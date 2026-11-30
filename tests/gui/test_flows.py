@@ -382,6 +382,8 @@ def test_the_uatu_panel_sends_the_cover_with_the_chosen_model_and_asks_every_per
     chat = window.assistant_box
     pump(lambda: chat.entry.get_sensitive(), what="la primera respuesta")
     assert chat.backdrop.layout is not None and not chat.backdrop.problem
+    if hasattr(chat.model_list, "get_search_match_mode"):   # «free» encuentra aunque vaya al final
+        assert chat.model_list.get_search_match_mode() == window_module.Gtk.StringFilterMatchMode.SUBSTRING
     assert "Alf nº 1 <de> Forum" in chat_texts(chat)          # el formato, aplicado y escapado
     shown = chat_texts(chat)   # la tabla, en celdas con su formato y sin barras ni asteriscos
     assert {"Dato", "Valor", "Editorial", "Forum / Planeta DeAgostini, edición en español de 1997"} <= set(shown)

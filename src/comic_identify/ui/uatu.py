@@ -167,6 +167,9 @@ class UatuChat(Gtk.Box):
         top.append(Gtk.Label(label=_("Modelo:"), css_classes=["dim-label"]))
         self.model_list = Gtk.DropDown(hexpand=True, sensitive=False, enable_search=True,
                                        expression=Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
+        if hasattr(self.model_list, "set_search_match_mode"):   # GTK 4.12; antes solo se busca por el principio
+            # los identificadores empiezan por el proveedor: «free» o «haiku» van en medio o al final
+            self.model_list.set_search_match_mode(Gtk.StringFilterMatchMode.SUBSTRING)
         self.model_list.connect("notify::selected", self._model_picked)
         top.append(self.model_list)
         self.append(top)
