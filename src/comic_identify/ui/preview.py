@@ -120,11 +120,22 @@ class PreviewMixin:
                 self._show_catalog_series(candidate)
             elif candidate.extra.get("level") != "series" and candidate.extra.get("page"):
                 self._show_catalog_ficha(candidate)
-        elif candidate.source == "GCD" and candidate.url.startswith(GCD_SITE):
+        elif candidate.source == "GCD":
+            self._show_gcd(candidate)
+
+    def _show_gcd(self, candidate: Candidate):
+        """La ficha o la colección de GCD en el panel propio; un número que no está en el índice local (el que se trajo
+        de su API) solo se puede ver en la web."""
+        issue_id = candidate.extra.get("issue_id", "")
+        if "ApiIssueDetails" in candidate.extra:
             if webkit_available():
                 self._show_web(candidate.url, _("Ficha de Grand Comics Database"))
-            else:   # sin WebKit no hay panel para esa web: se abre en el navegador
+            else:
                 Gtk.UriLauncher.new(candidate.url).launch(self, None, lambda *_args: None)
+        elif issue_id:
+            self._show_catalog_ficha(candidate)
+        elif candidate.series_id:
+            self._show_catalog_series(candidate)
 
     @staticmethod
     def _is_single_issue(series: Candidate) -> bool:

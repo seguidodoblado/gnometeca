@@ -290,6 +290,18 @@ class SeriesInfo:
     brand: str = ""     # el sello más frecuente entre los números de la serie
 
 
+@dataclass
+class GcdStory:
+    """Una historia (o la portada) de un número, con quién hizo qué."""
+    title: str = ""
+    is_cover: bool = False
+    credits: dict[str, str] = field(default_factory=dict)   # papel de GCD («script») -> nombres separados por coma
+    inherited: bool = False                                 # los créditos vienen de la historia original reimpresa
+    genre: str = ""
+    characters: str = ""
+    synopsis: str = ""
+
+
 class GcdIndex:
     def __init__(self, path: Path):
         self.path = path
@@ -379,6 +391,40 @@ class GcdIndex:
             if len(hits) >= limit:
                 break
         return hits[:limit]
+
+    def numbers_of(self, series_id: int) -> list[tuple[int, str]]:
+        """(identificador, número) de los números de una serie, sin las variantes: por número y, al final, los que no
+        son un número («[nn]»)."""
+        with closing(sqlite3.connect(self.path)) as db:
+            rows = db.execute("SELECT id, number, key_date FROM issues WHERE series_id = ? AND is_variant = 0",
+                              (series_id,)).fetchall()
+
+        def order(row):
+            digits = re.match(r"\s*(\d+)", row[1] or "")
+            return (0, int(digits.group(1)), row[1], row[2]) if digits else (1, 0, row[1], row[2])
+        return [(issue_id, number) for issue_id, number, _date in sorted(rows, key=order)]
+
+    def stories(self, issue_id: int) -> list[GcdStory]:
+        """La portada y las historias de un número, en su orden; sin anuncios, cartas ni índices. Vacío con un índice
+        de una versión sin historias."""
+        if not self.has_details():
+            return []
+        found = []
+        with closing(sqlite3.connect(self.path)) as db:
+            for sid, type_id, title, genre, characters, synopsis in db.execute(
+                    "SELECT id, type_id, title, genre, characters, synopsis FROM stories WHERE issue_id = ? "
+                    "ORDER BY sequence, id", (issue_id,)).fetchall():
+                if type_id in NON_CONTENT_TYPES and type_id != COVER_TYPE:
+                    continue
+                rows = db.execute("SELECT role, name, inherited FROM credits WHERE story_id = ?", (sid,)).fetchall()
+                pairs = [(role, name) for role, name, _inherited in rows]
+                credits = {role: ", ".join(_names(pairs, role)) for role, _name in pairs}
+                genres = ", ".join(dict.fromkeys(GENRES.get(g.lower(), g) for g in _split(genre)))
+                story = GcdStory(title, type_id == COVER_TYPE, credits, any(r[2] for r in rows), genres,
+                                 ", ".join(_split(characters)), synopsis.strip())
+                if story.title or story.credits or story.genre or story.characters or story.synopsis:
+                    found.append(story)
+        return found
 
     def issue_details(self, issue_id: int) -> IssueDetails | None:
         """Créditos, género, personajes, sinopsis y datos del número `issue_id`; None si no existe o el índice es de

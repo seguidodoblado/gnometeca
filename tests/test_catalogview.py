@@ -4,8 +4,13 @@ import urllib.error
 from comic_identify import tebeosfera as tb
 from comic_identify.catalogview import (
     Collection,
+    GcdSheet,
     chunks,
     failure_kind,
+    gcd_issue_id,
+    gcd_issues,
+    gcd_page,
+    gcd_view,
     grouped,
     main_tab_label,
     marvel_view,
@@ -13,6 +18,7 @@ from comic_identify.catalogview import (
     tebeosfera_issues,
     tebeosfera_view,
 )
+from comic_identify.gcd import GcdHit, GcdStory, IssueDetails
 from comic_identify.tbficha import TbFicha
 from comic_identify.universomarvel import (
     _SCHEMA,
@@ -121,3 +127,20 @@ def test_a_missing_page_and_a_timeout_are_told_apart_from_other_failures():
     for cause in (TimeoutError("read"), urllib.error.URLError(TimeoutError("connect"))):
         assert failure_kind(wrapped(cause)) == "timeout"
     assert failure_kind(wrapped(urllib.error.URLError("sin red"))) == "" and failure_kind(RuntimeError("x")) == ""
+
+
+def test_gcd_issues_and_sheet_say_when_there_is_nothing_annotated():
+    assert [(i.label, i.page) for i in gcd_issues([(5, "1"), (9, "[nn]")])] == [("1", "issue/5/"), ("s/n", "issue/9/")]
+    assert gcd_issue_id(gcd_page(123)) == 123
+    hit = GcdHit("Alf", "Forum", "1988–1989", "1", date="1988-09-00", issue_id=5, country="es", brand="Comics Forum")
+    view = gcd_view(GcdSheet(hit, None))
+    assert (view.title, view.publisher) == ("Alf #1", "Comics Forum · Forum")
+    assert view.facts == ["1988-09", "Serie: Alf (1988–1989)", "País: ES"]
+    assert [s.title for s in view.sections] == ["Historias y créditos"]
+    stories = [GcdStory(is_cover=True, credits={"pencils": "A"}), GcdStory("Uno", credits={"script": "B"},
+                                                                          inherited=True, characters="Alf")]
+    view = gcd_view(GcdSheet(hit, IssueDetails(price="140 ESP", key_date="1988-09-00"), stories))
+    assert view.facts[:2] == ["1988-09", "Precio: 140 ESP"]
+    assert [(s.title, [line.text for line in s.lines]) for s in view.sections] == [
+        ("Portada", ["Lápiz: A"]),
+        ("Uno", ["Guion: B", "Créditos de la historia original que reimprime.", "Personajes: Alf"])]

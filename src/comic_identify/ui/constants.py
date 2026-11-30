@@ -5,6 +5,7 @@ from ..settings import Settings
 COMICVINE_API_URL = "https://comicvine.gamespot.com/api/"
 GCD_DOWNLOAD_URL = "https://www.comics.org/download/"
 GCD_SITE = "https://www.comics.org/"
+GCD_LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/deed.es"
 COMICVINE_HOST, GCD_HOST = "comicvine.gamespot.com", "www.comics.org"
 FALLBACK_ICON = "applications-internet-symbolic"
 MAX_ALTERNATIVES = 30   # fichas que se ofrecen de una serie cuyo número no se encuentra

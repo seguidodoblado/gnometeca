@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urljoin
 
 from . import tebeosfera as tb
+from .gcd import SERIES_URL, GcdHit, GcdIndex, GcdStory, IssueDetails
 from .i18n import _
 from .identify import usa_refs
 from .metaform import LABELS
@@ -13,7 +14,8 @@ from .personajes import resolve_character
 from .tbficha import TbFicha, smart_title
 from .universomarvel import BASE, Ficha, SeriesIssue, Subpage, split_ficha_title
 
-CHUNK = 100   # una colección de Tebeosfera más larga que esto se reparte en tramos: miles de botones no se manejan
+CHUNK = 100   # una colección local más larga que esto se reparte en tramos: miles de botones no se manejan
+LOCAL_SITES = ("Tebeosfera", "GCD")   # sus números salen del índice local: se conocen todos de antemano
 
 
 @dataclass
@@ -33,8 +35,8 @@ class Collection:
 
     @property
     def walkable(self) -> list[SeriesIssue]:
-        """Por los que se pasa con «anterior» y «siguiente»: en Tebeosfera se conocen todos de antemano."""
-        return self.issues if self.site == "Tebeosfera" else self.listed
+        """Por los que se pasa con «anterior» y «siguiente»: con los números en local se conocen todos de antemano."""
+        return self.issues if self.site in LOCAL_SITES else self.listed
 
     def contains(self, page: str) -> bool:
         return any(issue.page == page for issue in (*self.issues, *self.range_issues))
@@ -90,6 +92,88 @@ def character_markup(names: Sequence[str], links: dict, index: list, escape) -> 
             uri = f"pj?:{target.query}"
         shown.append(f'<a href="{escape(uri)}">{escape(name)}</a>')
     return " · ".join(shown)
+
+
+@dataclass
+class GcdEntry:
+    """Una serie de GCD como colección del panel."""
+    series_id: int
+    title: str
+
+    @property
+    def url(self) -> str:
+        return SERIES_URL.format(self.series_id)
+
+
+def gcd_page(issue_id: int) -> str:
+    """La «ruta» de un número de GCD en el panel, que es también la de su ficha en comics.org."""
+    return f"issue/{issue_id}/"
+
+
+def gcd_issue_id(page: str) -> int:
+    return int(page.strip("/").rsplit("/", 1)[-1])
+
+
+def gcd_issues(numbers: Sequence[tuple[int, str]]) -> list[SeriesIssue]:
+    return [SeriesIssue("", _("s/n") if number in ("", "[nn]") else number, gcd_page(issue_id))
+            for issue_id, number in numbers]
+
+
+@dataclass
+class GcdSheet:
+    """Todo lo que el índice local sabe de un número."""
+    hit: GcdHit
+    details: IssueDetails | None
+    stories: list[GcdStory] = field(default_factory=list)
+
+
+class GcdSource:
+    """El índice local de GCD con la misma forma que los clientes de las otras webs: no pide nada a la red."""
+
+    def __init__(self, index: GcdIndex):
+        self.index = index
+
+    def ficha(self, page: str) -> GcdSheet:
+        issue_id = gcd_issue_id(page)
+        hit = self.index.issue_by_id(issue_id) if self.index.is_ready() else None
+        if hit is None:
+            raise LookupError(_("Ese número no está en tu índice de GCD."))
+        return GcdSheet(hit, self.index.issue_details(issue_id), self.index.stories(issue_id))
+
+
+def gcd_view(sheet: GcdSheet) -> FichaView:
+    hit, details = sheet.hit, sheet.details
+    title = f"{hit.series} #{hit.number}" if hit.number not in ("", "[nn]") else hit.series
+    publisher = " · ".join(dict.fromkeys(_present([hit.brand, hit.publisher])))
+    facts = []
+    if details is not None:
+        date = "-".join(part.zfill(2) for part in details.date if part)
+        facts = _present([date, _labelled(_("A la venta"), details.on_sale), _labelled(_("Precio"), details.price),
+                          _("Código de barras: {outcome_barcode}").format(outcome_barcode=details.barcode)
+                          if details.barcode else "", f"ISBN {details.isbn}" if details.isbn else ""])
+    elif hit.date:
+        facts = [hit.date.removesuffix("-00").removesuffix("-00")]
+    facts += _present([_labelled(_("Serie"), f"{hit.series} ({hit.years})" if hit.years else ""),
+                       _labelled(_("País"), hit.country.upper())])
+    roles = (("script", _("Guion")), ("pencils", _("Lápiz")), ("inks", _("Tinta")), ("colors", _("Color")),
+             ("letters", _("Rotulación")), ("translator", _("Traducción")), ("editing", _("Edición")))
+    sections = []
+    position = 0
+    for story in sheet.stories:
+        position += not story.is_cover
+        heading = _("Portada") if story.is_cover else story.title or _("Historia {position}").format(position=position)
+        lines = [Line(f"{label}: {story.credits[role]}") for role, label in roles if story.credits.get(role)]
+        if story.inherited:
+            lines.append(Line(_("Créditos de la historia original que reimprime."), dim=True))
+        lines += [Line(text) for text in _present([_labelled(_("Género"), story.genre),
+                                                   _labelled(_("Personajes"), story.characters)])]
+        if story.synopsis:
+            lines.append(Line(story.synopsis, dim=True))
+        sections.append(Section(heading, lines))
+    if not sections:
+        sections.append(Section(_("Historias y créditos"), [Line(_(
+            "GCD no tiene anotadas las historias ni los créditos de este número."), dim=True)]))
+    return FichaView(title, hit.title, publisher, facts, "", sections)
 
 
 def failure_kind(error: BaseException) -> str:

@@ -56,7 +56,6 @@ from .widgets import (
     icon_button,
     later,
     pick_icon,
-    webkit_available,
 )
 
 
@@ -728,7 +727,7 @@ class IdentifyMixin:
         self._set_summary(summary, hints, quiet=bool(outcome.candidates) and not outcome.notes)
 
     def _add_panel_hint(self, summary, candidates):
-        if any(c.source in ("ComicVine", *CATALOG_SOURCES) or (c.source == "GCD" and webkit_available())
+        if any(c.source in ("ComicVine", "GCD", *CATALOG_SOURCES)
                for c in candidates):
             summary.append(_("Haz clic en una sugerencia para ver su ficha a la derecha."))
 

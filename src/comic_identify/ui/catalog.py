@@ -1,16 +1,24 @@
-"""Panel propio de los catálogos (Universo Marvel y Tebeosfera): la colección (sus números) y la ficha de un número,
-sin navegar por sus webs."""
+"""Panel propio de los catálogos (Universo Marvel, Tebeosfera y GCD): la colección (sus números) y la ficha de un número,
+sin navegar por sus webs. GCD sale entero de su índice local."""
+import sqlite3
 from threading import Lock, Thread
 from urllib.parse import urlencode, urljoin
 
 from .. import tebeosfera as tb
 from .. import wikipedia
 from ..catalogview import (
+    LOCAL_SITES,
     Collection,
     FichaView,
+    GcdEntry,
+    GcdSource,
     character_markup,
     chunks,
     failure_kind,
+    gcd_issue_id,
+    gcd_issues,
+    gcd_page,
+    gcd_view,
     grouped,
     main_tab_label,
     marvel_view,
@@ -18,6 +26,7 @@ from ..catalogview import (
     tebeosfera_issues,
     tebeosfera_view,
 )
+from ..gcd import GcdIndex
 from ..i18n import _, ngettext
 from ..identify import (
     Candidate,
@@ -28,7 +37,7 @@ from ..identify import (
     tebeosfera_page_candidate,
 )
 from ..personajes import INDEX_PAGE, CharacterRef, match_character
-from ..settings import TEBEOSFERA_DB, UNIVERSOMARVEL_DB
+from ..settings import GCD_DB, TEBEOSFERA_DB, UNIVERSOMARVEL_DB
 from ..universomarvel import (
     BASE,
     Entry,
@@ -38,17 +47,19 @@ from ..universomarvel import (
     UniversoMarvelError,
     UniversoMarvelIndex,
 )
-from .constants import SOURCE_STYLES
+from .constants import GCD_LICENSE_URL, GCD_SITE, SOURCE_STYLES
 from .widgets import Gdk, GLib, Gtk, Pango, icon_button, later, pick_icon, webkit_available
 
-SITES = {"Universo Marvel": BASE, "Tebeosfera": tb.BASE}
-ERRORS = (UniversoMarvelError, tb.TebeosferaError, wikipedia.WikipediaError, OSError)
+SITES = {"Universo Marvel": BASE, "Tebeosfera": tb.BASE, "GCD": GCD_SITE}
+ERRORS = (UniversoMarvelError, tb.TebeosferaError, wikipedia.WikipediaError, OSError, LookupError, sqlite3.Error)
 
 COVER_SIZE = (170, 260)
 
 
 def candidate_entry(candidate: Candidate):
     """La entrada del índice de la que sale un candidato de colección."""
+    if candidate.source == "GCD":
+        return GcdEntry(candidate.series_id, candidate.title)
     if candidate.source == "Tebeosfera":
         return tebeosfera_entry(candidate)
     return Entry(candidate.extra.get("index_publisher", ""), candidate.extra.get("section", ""),
@@ -56,6 +67,8 @@ def candidate_entry(candidate: Candidate):
 
 
 def new_client(site: str):
+    if site == "GCD":
+        return GcdSource(GcdIndex(GCD_DB))
     if site == "Wikipedia":   # sus respuestas se guardan en la base de Universo Marvel, de donde vienen los nombres
         return wikipedia.WikipediaClient(UniversoMarvelIndex(UNIVERSOMARVEL_DB))
     if site == "Tebeosfera":
@@ -110,17 +123,19 @@ class CatalogPanelMixin:
         view.append(self.cat_character_bar)
         view.append(self.cat_scroll)
         view.append(Gtk.Separator())
-        self.cat_credits = {site: self._attribution(site, url) for site, url in SITES.items()}
-        self.cat_credits["Wikipedia"] = self._wikipedia_credit()
+        self.cat_credits = {site: self._attribution(site, url) for site, url in SITES.items() if site != "GCD"}
+        self.cat_credits["GCD"] = self._licensed_credit("GCD", GCD_SITE, _("Datos de"), GCD_LICENSE_URL)
+        self.cat_credits["Wikipedia"] = self._licensed_credit("Wikipedia", wikipedia.SITE, _("Texto de"),
+                                                              wikipedia.LICENSE_URL)
         for credit in self.cat_credits.values():   # fija al pie: la fuente se ve siempre, sin desplazarse
             view.append(credit)
         return view
 
-    def _wikipedia_credit(self):
-        """Wikipedia pide, además de nombrarla, decir con qué licencia se reutiliza su texto."""
+    def _licensed_credit(self, source: str, url: str, caption: str, license_url: str):
+        """Wikipedia y GCD piden, además de nombrarlos, decir con qué licencia se reutiliza lo suyo."""
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, visible=False)
-        box.append(self._attribution("Wikipedia", wikipedia.SITE, _("Texto de")))
-        box.append(Gtk.LinkButton(uri=wikipedia.LICENSE_URL, halign=Gtk.Align.CENTER,
+        box.append(self._attribution(source, url, caption))
+        box.append(Gtk.LinkButton(uri=license_url, halign=Gtk.Align.CENTER,
                                   label=_("Licencia {license}").format(license=wikipedia.LICENSE_NAME)))
         return box
 
@@ -161,8 +176,8 @@ class CatalogPanelMixin:
             box.append(button)
         self.cat_scroll.set_child(box)
 
-    def _cat_web_button(self, url: str):
-        button = Gtk.Button(label=_("Ver la web"), halign=Gtk.Align.CENTER)
+    def _cat_web_button(self, url: str, label: str = ""):
+        button = Gtk.Button(label=label or _("Ver la web"), halign=Gtk.Align.CENTER)
         button.connect("clicked", lambda _b: self._show_web(url, _("Ficha de {candidate_source}").format(
             candidate_source=self._cat_site)))
         return button
@@ -199,8 +214,9 @@ class CatalogPanelMixin:
         self._cat_set_tabs([])
 
         def work(client):
-            if site == "Tebeosfera":   # los números ya están en el índice local: no se pide nada a la web
-                issues = tebeosfera_issues(client.issues(entry))
+            if site in LOCAL_SITES:   # los números ya están en el índice local: no se pide nada a la web
+                issues = (gcd_issues(client.index.numbers_of(entry.series_id)) if site == "GCD"
+                          else tebeosfera_issues(client.issues(entry)))
                 return issues, chunks(issues)[0]
             return client.listing(entry)
         self._cat_fetch(site, work, lambda found: self._cat_loaded(site, entry, *found), entry.url)
@@ -214,7 +230,7 @@ class CatalogPanelMixin:
 
     def _cat_loaded(self, site: str, entry, issues: list[SeriesIssue], subpages: list[Subpage]):
         self._cat_collection = Collection(site, entry, issues, subpages)
-        if site == "Tebeosfera" and subpages:   # colección larga: se abre por su primer tramo
+        if site in LOCAL_SITES and subpages:   # colección larga: se abre por su primer tramo
             self._cat_open_range(self._cat_collection, subpages[0])
         else:
             self._cat_show_collection()
@@ -223,7 +239,7 @@ class CatalogPanelMixin:
         def done(issues):
             collection.range_page, collection.range_issues = sub.page, issues
             self._cat_show_collection()
-        if collection.site == "Tebeosfera":
+        if collection.site in LOCAL_SITES:
             self._cat_page = ""
             done(chunks(collection.issues)[1][sub.page])
             return
@@ -237,7 +253,7 @@ class CatalogPanelMixin:
         self._cat_load += 1   # una ficha aún en camino ya no se enseña
         self._cat_site = collection.site
         current, self._cat_page = self._cat_page, ""
-        if current and collection.site == "Tebeosfera":   # volver al tramo del número que se estaba viendo
+        if current and collection.site in LOCAL_SITES:   # volver al tramo del número que se estaba viendo
             for key, part in chunks(collection.issues)[1].items():
                 if any(issue.page == current for issue in part):
                     collection.range_page, collection.range_issues = key, part
@@ -255,9 +271,9 @@ class CatalogPanelMixin:
                 ranges.append(button)
             box.append(ranges)
             box.append(Gtk.Separator())
-        # una colección de Tebeosfera repartida en tramos no enseña nada hasta abrir uno
+        # una colección local repartida en tramos no enseña nada hasta abrir uno
         listed = collection.listed if collection.range_page or not (
-            collection.site == "Tebeosfera" and collection.subpages) else []
+            collection.site in LOCAL_SITES and collection.subpages) else []
         for title, issues in grouped(listed):
             if title:
                 box.append(Gtk.Label(label=title, xalign=0, wrap=True, css_classes=["heading"]))
@@ -278,6 +294,8 @@ class CatalogPanelMixin:
                                      xalign=0, wrap=True, max_width_chars=40, css_classes=["dim-label"]))
                 if webkit_available():
                     box.append(self._cat_web_button(collection.entry.url))
+        if collection.site == "GCD" and webkit_available():
+            box.append(self._cat_web_button(collection.entry.url, _("Ver las portadas en comics.org")))
         self.cat_scroll.set_child(box)
 
     @staticmethod
@@ -288,7 +306,8 @@ class CatalogPanelMixin:
     # ---- La ficha de un número -------------------------------------------------------------
     def _show_catalog_ficha(self, candidate: Candidate):
         """La ficha del resultado elegido; la colección se conserva solo si esa ficha es una de las suyas."""
-        site, page = candidate.source, candidate.extra["page"]
+        site = candidate.source
+        page = gcd_page(int(candidate.extra["issue_id"])) if site == "GCD" else candidate.extra["page"]
         collection = self._cat_collection
         if collection is not None and not (collection.site == site and collection.contains(page)):
             self._cat_collection = None
@@ -311,10 +330,11 @@ class CatalogPanelMixin:
         def work(client):
             ficha = client.ficha(page)
             try:
-                cover = client.cover(ficha.cover_image) if ficha.cover_image else None
+                image = getattr(ficha, "cover_image", "")   # GCD no tiene portadas
+                cover = client.cover(image) if image else None
             except ERRORS:
                 cover = None   # sin portada la ficha vale igual
-            view = (tebeosfera_view if site == "Tebeosfera" else marvel_view)(ficha)
+            view = {"Tebeosfera": tebeosfera_view, "GCD": gcd_view}.get(site, marvel_view)(ficha)
             if any(section.characters for section in view.sections):
                 try:
                     view.character_index = client.characters()
@@ -387,7 +407,9 @@ class CatalogPanelMixin:
             self._cat_title = view.title
             if not self._cat_tab_buttons and view.originals:
                 self._cat_set_tabs([(main_tab_label(view), page), *view.originals])
-        chosen = self.selected is not None and self.selected.extra.get("SpanishPage") == page
+        chosen = self.selected is not None and (
+            self.selected.extra.get("issue_id") == str(gcd_issue_id(page)) if self._cat_site == "GCD"
+            else self.selected.extra.get("SpanishPage") == page)
         self.use_ficha.set_visible(main and not chosen)   # los metadatos son los del ejemplar, no los del original
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=4, margin_end=10)
         top = Gtk.Box(spacing=12)
@@ -408,6 +430,8 @@ class CatalogPanelMixin:
                 facts.append(self._cat_text(text, css))
         top.append(facts)
         box.append(top)
+        if self._cat_site == "GCD" and webkit_available():   # la portada solo está en su web
+            box.append(self._cat_web_button(urljoin(GCD_SITE, page), _("Ver la portada en comics.org")))
         for section in view.sections:
             box.append(Gtk.Separator())
             box.append(self._cat_text(section.title, "heading"))
@@ -713,6 +737,10 @@ class CatalogPanelMixin:
         """La ficha que se ve pasa a ser el resultado elegido, con todos sus datos."""
         page, title, collection = self._cat_page, self._cat_title, self._cat_collection
         if not page or not title:
+            return
+        if self._cat_site == "GCD":   # ya está entero en local: se elige al momento
+            self.use_ficha.set_visible(False)
+            self._use_gcd_ficha(gcd_issue_id(page))
             return
         if self._cat_site == "Tebeosfera":
             if collection is not None:   # con la editorial de su colección
