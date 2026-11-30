@@ -225,6 +225,8 @@ def build_index(target: Path, publishers: dict[str, str] | None = None, fetch: C
         if not found:
             raise UniversoMarvelError(_("La página de {publisher} no trae ninguna serie: ¿ha cambiado la web?").format(publisher=publisher))
         entries += found
+    # una serie repetida en una página de la web cuenta una vez (la base no admite dos iguales)
+    entries = list({(e.publisher, e.title, e.page): e for e in entries}.values())
     target.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(target)) as db:
         db.executescript(_SCHEMA)

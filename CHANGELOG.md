@@ -7,6 +7,7 @@ en este archivo.
 
 ### Corregido
 
+- **Descargar el índice de Tebeosfera fallaba si la web repetía una colección** («UNIQUE constraint failed»), y la barra se quedaba girando con el botón apagado. Las direcciones repetidas cuentan una vez (también en Universo Marvel), y cualquier fallo al descargar un índice se muestra; el índice anterior se conserva.
 - **El título a buscar se sigue leyendo junto al asistente:** con su panel abierto, «Buscar en ComicVine» y «Buscar fuera» se quedan en su icono y el campo tiene un ancho mínimo.
 - **Las copias de seguridad incluyen lo de tu Handbook:** el índice con las fichas que elegiste a mano, y las traducciones con tus correcciones (los libros no se copian). Tras restaurar, la aplicación vuelve a leerlos.
 - **Personajes en Wikipedia que no son de Marvel, como Kull:** se descartaban porque su artículo no menciona Marvel. Si es el primer resultado, su título empieza por ese nombre y se presenta como personaje de ficción, se enseña. Y entre las sugerencias, si alguna nombra al personaje, ya no salen las que ni eso.

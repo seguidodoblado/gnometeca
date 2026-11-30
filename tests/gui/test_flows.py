@@ -3,6 +3,7 @@ servidor X, un bus D-Bus y un HOME temporales (así `pytest` nunca abre ventanas
 import io
 import os
 import socket
+import sqlite3
 import sys
 import threading
 import time
@@ -18,6 +19,7 @@ from comic_identify.catalogview import marvel_view
 from comic_identify.comicinfo import read_info
 from comic_identify.identify import Candidate
 from comic_identify.personajes import Character
+from comic_identify.ui import settings as settings_ui
 from comic_identify.ui import window as window_module
 from comic_identify.ui.constants import ASSISTANT_WIDTH, INITIAL_STATUS
 from comic_identify.umficha import Ficha, Story, UsaRef
@@ -802,3 +804,19 @@ def test_the_title_field_stays_readable_next_to_the_assistant(open_window):
     window._open_preview("Uatu", "", "assistant", ASSISTANT_WIDTH)
     window._close_preview(None)
     assert {"Buscar en ComicVine", "Buscar fuera"} <= set(texts())
+
+
+@pytest.mark.parametrize(("builder", "name"), [("build_tebeosfera_index", "tebeosfera"),
+                                               ("build_marvel_index", "marvel")])
+def test_an_unexpected_failure_while_downloading_an_index_is_told_and_the_button_comes_back(
+        open_window, monkeypatch, builder, name):
+    def explode(*_args, **_kwargs):
+        raise sqlite3.IntegrityError("UNIQUE constraint failed: series.slug")
+    monkeypatch.setattr(settings_ui, builder, explode)
+    window = open_window()
+    button = getattr(window, f"{name}_button")
+    button.emit("clicked")
+    pump(lambda: button.get_sensitive(), what="que el botón vuelva")
+    settle()
+    assert "UNIQUE constraint failed" in getattr(window, f"{name}_info").get_text()
+    assert not getattr(window, f"{name}_progress").get_visible()

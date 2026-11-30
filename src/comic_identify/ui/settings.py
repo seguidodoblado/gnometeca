@@ -15,10 +15,9 @@ from ..settings import (
     UNIVERSOMARVEL_DB,
     Settings,
 )
-from ..tebeosfera import TebeosferaError, TebeosferaIndex
+from ..tebeosfera import TebeosferaIndex
 from ..tebeosfera import build_index as build_tebeosfera_index
 from ..universomarvel import (
-    UniversoMarvelError,
     UniversoMarvelIndex,
 )
 from ..universomarvel import build_index as build_marvel_index
@@ -722,7 +721,9 @@ class SettingsMixin:
         def run():
             try:
                 build_marvel_index(UNIVERSOMARVEL_DB, progress=lambda message: later(self.marvel_info.set_text, message))
-            except (UniversoMarvelError, OSError) as error:
+            # cualquier fallo se cuenta (el índice anterior se conserva): uno sin recoger dejaba la barra girando
+            # y el botón apagado
+            except Exception as error:  # noqa: BLE001 - se muestra al usuario
                 later(self.marvel_info.set_text, _("No se pudo descargar: {error}").format(error=error))
             else:
                 later(self._refresh_marvel)
@@ -754,7 +755,9 @@ class SettingsMixin:
             try:
                 build_tebeosfera_index(TEBEOSFERA_DB,
                                        progress=lambda message: later(self.tebeosfera_info.set_text, message))
-            except (TebeosferaError, OSError) as error:
+            # cualquier fallo se cuenta (el índice anterior se conserva): uno sin recoger dejaba la barra girando
+            # y el botón apagado
+            except Exception as error:  # noqa: BLE001 - se muestra al usuario
                 later(self.tebeosfera_info.set_text, _("No se pudo descargar: {error}").format(error=error))
             else:
                 later(self._refresh_tebeosfera)

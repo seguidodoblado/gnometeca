@@ -162,6 +162,8 @@ def parse_sitemaps(pages: list[str]) -> tuple[list[str], dict[str, list[str]]]:
                 collections.append(name)
             elif kind == "numeros" and name:
                 numbers.append(name)
+    collections = list(dict.fromkeys(collections))   # la web a veces repite una dirección: cuenta una vez
+    numbers = list(dict.fromkeys(numbers))
     known = set(collections)
     found: dict[str, list[str]] = defaultdict(list)
     for name in numbers:

@@ -1,5 +1,6 @@
 import gzip
 import io
+import re
 import sqlite3
 import types
 from contextlib import closing
@@ -274,3 +275,19 @@ def test_results_are_ordered_collection_then_tebeosfera_then_universo_marvel_the
     exacta = Candidate("g3", "GCD", exact=True)
     ordered = [c.title for c in sorted([*mixed, parecida, exacta], key=lambda c: c.rank)]
     assert ordered[:3] == ["l", "g3", "g2"]   # tu colección siempre primero; luego el código de barras y la portada parecida
+
+
+def test_an_address_repeated_in_the_sitemaps_counts_once(tmp_path):
+    """La web repitió una colección y la descarga fallaba entera («UNIQUE constraint failed: series.slug»)."""
+    def repeating(url):
+        data = fetcher()(url)
+        if url.endswith("robots.txt"):
+            return data
+        text = tb.decode(data)
+        entries = "".join(re.findall(r"<url>.*?</url>", text, re.DOTALL))
+        return text.replace("</urlset>", entries + "</urlset>").encode()
+    target = tmp_path / "t.db"
+    assert tb.build_index(target, repeating) == 6
+    index = tb.TebeosferaIndex(target)
+    assert index.counts() == {"colecciones": 6, "números": 9}
+    assert index.numbers_of("universo_dc_1989_zinco") == ["2", "10", "37", "variante_2"]
