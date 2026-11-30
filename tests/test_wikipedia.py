@@ -35,6 +35,25 @@ def test_an_article_is_clear_only_when_its_subject_is_that_name():
         [], ["Rawhide Kid"])
 
 
+def test_a_character_from_outside_marvel_is_found_when_it_is_clearly_him():
+    intro = "Kull de Atlantis o Kull el Conquistador es un personaje ficticio creado por Robert E. Howard."
+    kull = ("Kull de Atlantis", intro, {})
+    kraken = ("Kraken (Marvel Comics)", "Kraken es un nombre compartido por varios personajes en Marvel Comics.", {})
+    assert titles("Kull", kull, kraken) == (["Kull de Atlantis"], ["Kraken (Marvel Comics)"])
+    # ni una película, ni un tocayo que no es un personaje, ni uno que no sale el primero
+    film = ("Kull el Conquistador", "Kull el Conquistador es una película sobre un personaje de Howard.", {})
+    person = ("Kull", "Kull es un biosemiólogo estonio.", {})
+    assert titles("Kull", film) == titles("Kull", person) == ([], [])
+    assert titles("Kull", kraken, kull)[0] == []
+
+
+def test_suggestions_that_never_name_him_are_dropped_when_some_do():
+    kraken = ("Kraken", "Kraken es un personaje de Marvel Comics.", {})
+    rival = ("Thulsa", "Thulsa es un villano de Marvel enemigo de Kull.", {})
+    assert titles("Kull", kraken, rival)[1] == ["Thulsa"]
+    assert titles("Kull", kraken)[1] == ["Kraken"]   # si ninguno lo nombra, se ofrecen igual
+
+
 def test_disambiguation_pages_and_articles_not_about_marvel_beings_are_dropped():
     assert titles("Aurora", ("Aurora", "Aurora puede referirse a un personaje de Marvel.",
                              {"pageprops": {"disambiguation": ""}}),

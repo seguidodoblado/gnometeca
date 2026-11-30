@@ -31,6 +31,9 @@ CACHE_SECONDS = 30 * 24 * 3600
 USER_AGENT = f"comic-identify/{__version__} (https://github.com/seguidodoblado/comic-identify; consultas puntuales)"
 
 _COMICS = re.compile(r"marvel", re.IGNORECASE)
+# «Kull de Atlantis… es un personaje ficticio creado por Robert E. Howard»: en los cómics de Marvel pero no de Marvel
+_FICTIONAL = re.compile(r"\b(?:es|fue|son) (?:un |una |el |la |unos )?(?:personajes? (?:de ficci[oó]n|ficticios?)|"
+                        r"superh[eé]ro)", re.IGNORECASE)
 _BEING = re.compile(r"personaje|superh[eé]ro|supervillan|villan|equipo|raza|grupo|mutante|nombre de varios", re.IGNORECASE)
 
 
@@ -105,6 +108,19 @@ def _is_subject(name: str, article: Article) -> bool:
     return re.search(rf"(?<!\w){re.escape(wanted)}(?!\w)", _plain(parts[0])) is not None
 
 
+def _own_character(name: str, article: Article) -> bool:
+    """Si es sin duda un personaje de ficción que se llama así, aunque su artículo no hable de Marvel: su título empieza
+    por el nombre, es su sujeto y la primera frase lo presenta como personaje."""
+    wanted, title = _plain(name), _plain(clean_name(article.title))
+    return ((title == wanted or title.startswith(wanted + " ")) and _is_subject(name, article)
+            and _FICTIONAL.search(article.extract.split("\n", 1)[0]) is not None)
+
+
+def _mentions(name: str, article: Article) -> bool:
+    return re.search(rf"(?<!\w){re.escape(_plain(name))}(?!\w)",
+                     _plain(f"{article.title} {article.extract}")) is not None
+
+
 def parse_search(data: bytes, name: str) -> Found:
     try:
         payload = json.loads(data)
@@ -113,15 +129,22 @@ def parse_search(data: bytes, name: str) -> Found:
         raise WikipediaError(_("La respuesta de Wikipedia no se entiende.")) from error
     if "error" in payload:
         raise WikipediaError(str(payload["error"].get("info", payload["error"])))
-    found = Found([], [])
-    for page in pages:
+    found, outsiders = Found([], []), []
+    for position, page in enumerate(pages):
         extract = page.get("extract", "").strip()
         if "disambiguation" in page.get("pageprops", {}) or not extract:
             continue
-        if not (_COMICS.search(extract) and _BEING.search(extract)):
-            continue
         article = Article(page["title"], extract, page.get("fullurl", ""))
+        if not (_COMICS.search(extract) and _BEING.search(extract)):
+            # solo el primer resultado de la búsqueda: más abajo, un tocayo ajeno a los cómics es más probable
+            if position == 0 and _own_character(name, article):
+                outsiders.append(article)
+            continue
         (found.clear if _is_subject(name, article) else found.possible).append(article)
+    if not found.clear:   # uno de Marvel que sea claramente él tiene preferencia
+        found.clear = outsiders
+    if named := [article for article in found.possible if _mentions(name, article)]:
+        found.possible = named   # habiendo quien lo nombra, los que ni eso sobran
     return found
 
 
