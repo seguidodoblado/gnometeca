@@ -45,6 +45,7 @@ CSS = b"""
 .source-wikipedia { background-color: #455a64; }
 /* fondo claro: un logotipo negro no se ve en el tema oscuro */
 .publisher-logo { background-color: rgba(255, 255, 255, 0.85); border-radius: 4px; padding: 2px 4px; }
+.settings-block { border: 1px solid alpha(currentColor, 0.22); border-radius: 8px; padding: 12px; }
 .meta-title { font-size: 0.8em; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; opacity: 0.6; }
 .meta-table { border: 1px solid alpha(currentColor, 0.22); border-radius: 8px; }
 .meta-cell { padding: 4px 9px; border-top: 1px solid alpha(currentColor, 0.14); }

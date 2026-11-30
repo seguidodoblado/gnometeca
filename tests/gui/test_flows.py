@@ -569,3 +569,21 @@ def test_character_wikipedia_and_comicvine_data_are_drawn_as_tables(open_window)
     window._show_native(Candidate("Alf", "ComicVine", number="3", year="1988"))
     assert [window.native_values[key].get_text() for key in ("name", "year", "issue")] == ["Alf", "1988", "#3"]
     window._close_preview(None)
+
+
+def test_settings_are_split_in_sections_behind_a_sidebar(open_window):
+    window = open_window()
+    stack = window.settings_stack
+    pages = {name: stack.get_child_by_name(name) for name in ("general", "sources", "assistant", "collection",
+                                                             "backup", "credits")}
+    assert all(pages.values()) and stack.get_visible_child_name() == "general"
+    for name, widgets in (("general", [window.theme_info, window.language_info]),
+                          ("sources", [window.key, window.gcd_info, window.marvel_info, window.tebeosfera_info]),
+                          ("assistant", [window.persona_name, window.uatu_background, window.assistant_entry,
+                                         window.prompt_view]),
+                          ("collection", [window.gcstar_entry, window.undo_info, window.metadata_undo_info]),
+                          ("backup", [window.backup_entry, window.backup_keep])):
+        assert all(widget.is_ancestor(pages[name]) for widget in widgets), name
+    assert {"Comic Vine", "Grand Comics Database (GCD)", "Universo Marvel", "Tebeosfera",
+            "Wikipedia"} <= {label.get_text() for label in labels(pages["credits"])}
+    assert "Wikipedia" in {label.get_text() for label in labels(pages["sources"])}

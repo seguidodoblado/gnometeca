@@ -24,6 +24,7 @@ en este archivo.
 
 ### Cambiado
 
+- **Ajustes, por secciones:** un menú lateral con General (tema e idioma), Fuentes de datos, Asistente (aspecto y personalidad, y conexión), Colección (GCstar y deshacer), Copias de seguridad y Créditos. Cada apartado va en su recuadro, con una línea que dice para qué es y la explicación completa tras el botón ⓘ. Wikipedia figura ya en Fuentes de datos y en Créditos.
 - **Fichas del panel derecho en tablas:** en las de cómics (Universo Marvel, Tebeosfera y GCD), los datos junto a la portada, cada uno con su etiqueta, y una tabla por historia o apartado con sus créditos, enlaces y personajes. En Tebeosfera, que da muchos más datos, junto a la portada van solo los principales y el resto en «Datos de la edición». En las de personajes (Universo Marvel y Wikipedia) y en la de ComicVine, sus datos en la misma tabla; en las de personajes, la imagen va arriba y la tabla a todo el ancho. «Abrir en el navegador» pasa a ser un icono en la cabecera del panel.
 - **Columna de la portada:** el ComicInfo.xml se muestra como una ficha en forma de tabla, con más altura, y el resumen y las notas en su propia pestaña. Las páginas y «Extraer portada» quedan en una sola línea discreta bajo la portada (anterior y siguiente, y un icono para extraerla); para ir a la primera o a la última se usa la ventana grande (doble clic).
 - **«Preguntar a la IA» pasa a llamarse «Preguntar a Uatu»**, con un icono propio. Sigue abriendo tu asistente de IA con tu sesión.

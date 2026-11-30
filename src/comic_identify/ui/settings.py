@@ -22,6 +22,8 @@ from ..universomarvel import (
     UniversoMarvelIndex,
 )
 from ..universomarvel import build_index as build_marvel_index
+from ..wikipedia import HOST as WIKIPEDIA_HOST
+from ..wikipedia import SITE as WIKIPEDIA_SITE
 from .constants import (
     AUTHOR,
     AUTHOR_EMAIL,
@@ -40,6 +42,7 @@ from .widgets import (
     Pango,
     icon_button,
     later,
+    pick_icon,
     theme_state,
 )
 
@@ -76,30 +79,55 @@ class SettingsMixin:
         return row
 
     def _settings_page(self):
-        page = self._box()
-        self._settings_credits(page)
-        self._settings_comicvine(page)
-        self._settings_gcd(page)
-        self._settings_theme(page)
-        self._settings_language(page)
-        self._settings_marvel(page)
-        self._settings_tebeosfera(page)
-        self._settings_assistant(page)
-        self._settings_undo(page)
-        self._settings_gcstar(page)
-        self._settings_backup(page)
-        scroll = Gtk.ScrolledWindow()   # la página es más alta que la ventana
-        scroll.set_child(page)
-        return scroll
+        """Un menú lateral con las secciones: a la vista, solo la elegida."""
+        self.settings_stack = Gtk.Stack(hexpand=True, vexpand=True)
+        for name, title, parts in (
+                ("general", _("General"), (self._settings_theme, self._settings_language)),
+                ("sources", _("Fuentes de datos"), (self._settings_comicvine, self._settings_gcd,
+                                                    self._settings_marvel, self._settings_tebeosfera,
+                                                    self._settings_wikipedia)),
+                ("assistant", _("Asistente"), (self._settings_persona, self._settings_assistant)),
+                ("collection", _("Colección"), (self._settings_gcstar, self._settings_undo)),
+                ("backup", _("Copias de seguridad"), (self._settings_backup,)),
+                ("credits", _("Créditos"), (self._settings_credits,))):
+            page = self._box(spacing=14)
+            for part in parts:
+                part(page)
+            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+            scroll.set_child(page)
+            self.settings_stack.add_titled(scroll, name, title)
+        box = Gtk.Box()
+        box.append(Gtk.StackSidebar(stack=self.settings_stack))
+        box.append(self.settings_stack)
+        return box
+
+    def _block(self, page, title: str, hint: str = "", host: str = "", details: str = ""):
+        """Un recuadro con su título (y el icono de la fuente, si es de una), una línea que dice para qué es y, tras el
+        botón ⓘ, la explicación completa. Devuelve la caja donde van sus controles."""
+        block = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["settings-block"])
+        header = Gtk.Box(spacing=8)
+        if host:
+            header.append(self._icon(host, 24))
+        header.append(Gtk.Label(label=title, xalign=0, hexpand=True, wrap=True, css_classes=["heading"]))
+        if details:
+            text = Gtk.Label(label=details, xalign=0, wrap=True, max_width_chars=60, margin_top=8, margin_bottom=8,
+                             margin_start=8, margin_end=8)
+            header.append(Gtk.MenuButton(icon_name=pick_icon("dialog-information-symbolic"), has_frame=False,
+                                         popover=Gtk.Popover(child=text), tooltip_text=_("Más información")))
+        block.append(header)
+        if hint:
+            block.append(Gtk.Label(label=hint, xalign=0, wrap=True, css_classes=["dim-label"]))
+        page.append(block)
+        return block
 
     def _settings_credits(self, page):
         """Cabecera de Ajustes: «Acerca de» y los créditos de las fuentes."""
         about = icon_button(("help-about-symbolic", "dialog-information-symbolic"), _("Acerca de…"),
                             halign=Gtk.Align.END, tooltip_text=_("Versión, autor, licencia y datos de terceros"))
         about.connect("clicked", self._about)
-        page.append(about)   # arriba: la página es larga y así se ve al entrar
+        page.append(about)
         page.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Esta aplicación se apoya en el trabajo de cuatro comunidades de colaboradores, que son las que "
+            _("Esta aplicación se apoya en el trabajo de cinco comunidades de colaboradores, que son las que "
             "han hecho el trabajo duro:"))))
         page.append(self._credit(COMICVINE_HOST, "Comic Vine", (
             _("Enciclopedia colaborativa de cómics con una API gratuita. Aporta series, números y portadas, "
@@ -119,11 +147,14 @@ class SettingsMixin:
             "la Asociación Cultural Tebeosfera y sus colaboradores. De él salen las colecciones y las fichas de "
             "cada ejemplar: fecha, precio, créditos, géneros, ISBN y portada. Sus textos tienen licencia "
             "CC BY-SA 4.0 y las imágenes son de sus titulares.")), "https://www.tebeosfera.com/"))
+        page.append(self._credit(WIKIPEDIA_HOST, "Wikipedia", (
+            _("La enciclopedia libre, escrita por voluntarios. De su edición en español salen las fichas de "
+              "personajes: datos, historia e imagen. Sus textos tienen licencia CC BY-SA 4.0 y cada imagen, la "
+              "de su autor.")), WIKIPEDIA_SITE))
 
     def _settings_comicvine(self, page):
         """Clave de la API de ComicVine."""
-        page.append(Gtk.Separator(margin_top=6, margin_bottom=6))
-        page.append(Gtk.Label(label=_("Clave de la API de ComicVine (gratuita):"), xalign=0))
+        page = self._block(page, "Comic Vine", _("Clave de la API de ComicVine (gratuita):"), host=COMICVINE_HOST)
         self.key = Gtk.PasswordEntry(show_peek_icon=True, text=self.settings.api_key)
         save = icon_button(("document-save-symbolic",), _("Guardar"), halign=Gtk.Align.START)
         save.connect("clicked", self._save_key)
@@ -134,10 +165,10 @@ class SettingsMixin:
 
     def _settings_gcd(self, page):
         """Volcado de GCD."""
-        page.append(Gtk.Separator(margin_top=6, margin_bottom=6))
-        page.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Grand Comics Database (ediciones en español, sin límites ni conexión). Descarga el volcado "
-            "SQLite desde comics.org (requiere cuenta gratuita), descomprímelo e impórtalo aquí una vez."))))
+        page = self._block(page, _("Grand Comics Database"), _("Ediciones en español, sin conexión: importa su volcado una vez."),
+                           host=GCD_HOST,
+                           details=_("Grand Comics Database (ediciones en español, sin límites ni conexión). Descarga el volcado "
+            "SQLite desde comics.org (requiere cuenta gratuita), descomprímelo e impórtalo aquí una vez."))
         self.gcd_button = icon_button(("document-open-symbolic", "folder-download-symbolic"),
                                       _("Importar volcado de GCD…"), halign=Gtk.Align.START)
         self.gcd_button.connect("clicked", self._choose_gcd)
@@ -151,10 +182,9 @@ class SettingsMixin:
 
     def _settings_theme(self, page):
         """Tema Sistema/Claro/Oscuro."""
-        page.append(Gtk.Separator(margin_top=6, margin_bottom=6))
-        page.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Tema: claro (iconos de color de tu tema), oscuro (iconos simbólicos) o el del sistema. Se recuerda al "
-            "reiniciar; cambiarlo reinicia la aplicación conservando el cómic abierto y los campos."))))
+        page = self._block(page, _("Tema"), _("Cambiarlo reinicia la aplicación."),
+                           details=_("Tema: claro (iconos de color de tu tema), oscuro (iconos simbólicos) o el del sistema. Se recuerda al "
+            "reiniciar; cambiarlo reinicia la aplicación conservando el cómic abierto y los campos."))
         theme_buttons = Gtk.Box(spacing=8, halign=Gtk.Align.START)
         self.theme_buttons = {}
         for dark, text, icons in ((False, _("Claro"), ("weather-clear",)), (True, _("Oscuro"), ("weather-clear-night",)),
@@ -170,9 +200,9 @@ class SettingsMixin:
 
     def _settings_language(self, page):
         """Selector de idioma."""
-        page.append(Gtk.Separator(margin_top=6, margin_bottom=6))
-        page.append(Gtk.Label(xalign=0, wrap=True, label=_(
-            "Idioma: el del sistema o uno fijo. Cambiarlo reinicia la aplicación conservando el cómic abierto y los campos.")))
+        page = self._block(page, _("Idioma"), _("Cambiarlo reinicia la aplicación."),
+                           details=_(
+            "Idioma: el del sistema o uno fijo. Cambiarlo reinicia la aplicación conservando el cómic abierto y los campos."))
         language_buttons = Gtk.Box(spacing=8, halign=Gtk.Align.START)
         self.language_buttons = {}
         for code, text in ((None, _("Sistema")), ("es", "Español"), ("en", "English")):
@@ -187,12 +217,12 @@ class SettingsMixin:
 
     def _settings_marvel(self, page):
         """Índice de Universo Marvel."""
-        page.append(Gtk.Separator(margin_top=6, margin_bottom=6))
-        page.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Universo Marvel (fichas.universomarvel.com): catálogo de las ediciones españolas de Marvel (Forum/"
+        page = self._block(page, _("Universo Marvel"), _("Catálogo de las ediciones españolas de Marvel."),
+                           host="fichas.universomarvel.com",
+                           details=_("Universo Marvel (fichas.universomarvel.com): catálogo de las ediciones españolas de Marvel (Forum/"
             "Planeta, Panini, Vértice, Bruguera y otras 27 editoriales). Es una web personal, así que no se rastrea: "
             "se descarga el índice de series (una petición por editorial, espaciadas: casi un minuto) para buscar al escribir y, al elegir una serie con su número "
-            "escrito, solo la ficha de ese ejemplar, una vez; queda guardada en la base local."))))
+            "escrito, solo la ficha de ese ejemplar, una vez; queda guardada en la base local."))
         self.marvel_button = icon_button(("folder-download-symbolic", "document-save-symbolic"),
                                          _("Descargar el índice de Universo Marvel"), halign=Gtk.Align.START)
         self.marvel_button.connect("clicked", self._download_marvel)
@@ -205,13 +235,13 @@ class SettingsMixin:
 
     def _settings_tebeosfera(self, page):
         """Índice de Tebeosfera."""
-        page.append(Gtk.Separator(margin_top=6, margin_bottom=6))
-        page.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Tebeosfera (www.tebeosfera.com): el catálogo de la historieta editada en España, de todas las editoriales "
+        page = self._block(page, _("Tebeosfera"), _("La historieta editada en España, de todas las editoriales."),
+                           host="www.tebeosfera.com",
+                           details=_("Tebeosfera (www.tebeosfera.com): el catálogo de la historieta editada en España, de todas las editoriales "
             "(Panini, ECC, Norma, Planeta, Zinco, Forum, Vértice…). Es el proyecto de una asociación cultural, así "
             "que no se rastrea: el índice sale de sus sitemaps públicos (unas 13 peticiones espaciadas, unos 20 "
             "segundos) para buscar al escribir y, al elegir una colección con su número escrito, solo la ficha "
-            "de ese ejemplar, una vez; queda guardada en la base local. Las imágenes son de sus titulares."))))
+            "de ese ejemplar, una vez; queda guardada en la base local. Las imágenes son de sus titulares."))
         self.tebeosfera_button = icon_button(("folder-download-symbolic", "document-save-symbolic"),
                                              _("Descargar el índice de Tebeosfera"), halign=Gtk.Align.START)
         self.tebeosfera_button.connect("clicked", self._download_tebeosfera)
@@ -222,15 +252,27 @@ class SettingsMixin:
             page.append(widget)
         self._refresh_tebeosfera()
 
+    def _settings_wikipedia(self, page):
+        """Wikipedia no se configura: no hay índice ni clave. Se dice cuándo se consulta y con qué licencia."""
+        page = self._block(page, "Wikipedia", _("Fichas de personajes, en español. No hay nada que configurar."),
+                           host=WIKIPEDIA_HOST, details=_(
+            "Se consulta con su API oficial solo cuando pulsas un personaje: se envía su nombre y se descarga el "
+            "artículo con su imagen, que quedan guardados un mes en la base local. Sus textos tienen licencia "
+            "CC BY-SA 4.0; cada imagen tiene su autor y su licencia, enlazados en la ficha."))
+        page.append(Gtk.LinkButton(uri=WIKIPEDIA_SITE, label="es.wikipedia.org", halign=Gtk.Align.START))
+
     def _settings_assistant(self, page):
         """Comando y mensaje del asistente de IA."""
-        page.append(Gtk.Separator(margin_top=6, margin_bottom=6))
-        page.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Asistente de IA (botón «Preguntar a Uatu», o con el nombre que le pongas): comando que se abre en un terminal con tu propia "
+        page = self._block(page, _("Conexión"), _("Con qué programa se pregunta y qué se le pide."),
+                           details=_("Asistente de IA (botón «Preguntar a Uatu», o con el nombre que le pongas): comando que se abre en un terminal con tu propia "
             "sesión. {{prompt}} se sustituye por el mensaje. Ejemplos: «claude {{prompt}}», «codex {{prompt}}», "
-            "«opencode --prompt {{prompt}}».").format())))
+            "«opencode --prompt {{prompt}}».").format())
         self.assistant_entry = Gtk.Entry(text=self.settings.assistant)
         page.append(self.assistant_entry)
+        use = Gtk.CheckButton(label=_("Con OpenCode, usar el panel propio (sin marcar, el terminal)"),
+                              active=self.settings.assistant_panel)
+        use.connect("toggled", lambda b: self._set_uatu(assistant_panel=b.get_active()))
+        page.append(use)
         page.append(Gtk.Label(xalign=0, wrap=True, label=(
             _("Mensaje que sustituye a {{prompt}} ({{image}} es la portada que se le pasa). Se puede cambiar para "
             "pedirle otras cosas o usar otras webs:").format())))
@@ -251,15 +293,9 @@ class SettingsMixin:
         self.assistant_info = Gtk.Label(xalign=0, wrap=True)
         for widget in (prompt_scroll, buttons, self.assistant_info):
             page.append(widget)
-        self._settings_uatu_panel(page)
 
-    def _settings_uatu_panel(self, page):
-        """El panel de Uatu (con OpenCode): si se usa y qué fondo lleva."""
-        self._settings_persona(page)
-        use = Gtk.CheckButton(label=_("Con OpenCode, usar el panel propio (sin marcar, el terminal)"),
-                              active=self.settings.assistant_panel)
-        use.connect("toggled", lambda b: self._set_uatu(assistant_panel=b.get_active()))
-        page.append(use)
+    def _settings_background(self, page):
+        """El fondo del panel de conversación."""
         page.append(Gtk.Label(xalign=0, wrap=True, label=_(
             "Fondo del panel: un arte ASCII (.txt) o una imagen de tu equipo. Solo se guarda la ruta; el archivo no se "
             "copia ni entra en las copias de seguridad. Se aplica la próxima vez que preguntes.")))
@@ -283,10 +319,11 @@ class SettingsMixin:
 
     def _settings_persona(self, page):
         """Nombre del asistente y personalidad de sus respuestas."""
-        page.append(Gtk.Label(xalign=0, wrap=True, label=_(
+        page = self._block(page, _("Aspecto y personalidad"), _("Cómo se llama, qué aspecto tiene y cómo responde."),
+                           details=_(
             "Nombre y personalidad de tu asistente. El nombre sale en los botones y en el panel; con la personalidad "
             "responde haciendo guiños a ese personaje (se envía con el primer mensaje, en el panel y en el terminal). Vacíos: Uatu, sin "
-            "personalidad. Se aplica la próxima vez que preguntes.")))
+            "personalidad. Se aplica la próxima vez que preguntes."))
         self.persona_name = Gtk.Entry(text=self.settings.assistant_name, max_length=30,
                                       placeholder_text=_("Nombre (por ejemplo, Punisher)"))
         self.persona_view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD, top_margin=6, bottom_margin=6,
@@ -315,6 +352,8 @@ class SettingsMixin:
         for widget in (self.persona_name, Gtk.Label(xalign=0, label=_("Personalidad:")), scroll, self.persona_save,
                        self.persona_info):
             page.append(widget)
+        page.append(Gtk.Separator(margin_top=4, margin_bottom=4))
+        self._settings_background(page)
 
     def _choose_assistant_icon(self, _button):
         kinds = Gtk.FileFilter(name=_("Imagen"))
@@ -375,34 +414,32 @@ class SettingsMixin:
 
     def _settings_undo(self, page):
         """Deshacer renombrados y metadatos."""
-        page.append(Gtk.Separator(margin_top=6, margin_bottom=6))
-        page.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Normalización de nombres: cada renombrado queda registrado y se puede deshacer, de uno en uno, "
-            "del último al primero."))))
+        names = self._block(page, _("Deshacer renombrados"), _("De uno en uno, del último al primero."),
+                            details=_("Normalización de nombres: cada renombrado queda registrado y se puede deshacer, de uno en uno, "
+            "del último al primero."))
         undo = icon_button(("edit-undo-symbolic", "view-refresh-symbolic"), _("Deshacer el último renombrado"),
                            halign=Gtk.Align.START)
         undo.connect("clicked", self._undo_rename)
         self.undo_info = Gtk.Label(xalign=0, wrap=True)
         for widget in (undo, self.undo_info):
-            page.append(widget)
-        page.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Metadatos: cada escritura queda registrada con el ComicInfo.xml anterior. Deshacer revierte el último "
-            "lote entero, sin pisar archivos que se hayan modificado o movido después."))))
+            names.append(widget)
+        metadata = self._block(page, _("Deshacer metadatos"), _("El último lote entero."),
+                               details=_("Metadatos: cada escritura queda registrada con el ComicInfo.xml anterior. Deshacer revierte el último "
+            "lote entero, sin pisar archivos que se hayan modificado o movido después."))
         self.metadata_undo_button = icon_button(("edit-undo-symbolic", "view-refresh-symbolic"),
                                                 _("Deshacer el último lote de metadatos"), halign=Gtk.Align.START)
         self.metadata_undo_button.connect("clicked", self._undo_metadata)
         self.metadata_undo_info = Gtk.Label(xalign=0, wrap=True)
         for widget in (self.metadata_undo_button, self.metadata_undo_info):
-            page.append(widget)
+            metadata.append(widget)
 
     def _settings_gcstar(self, page):
         """Ruta de la colección de GCstar."""
-        page.append(Gtk.Separator(margin_top=6, margin_bottom=6))
-        page.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Transferir a GCstar (botón «Transferir a GCstar…»): añade el cómic a una colección de GCstar sin "
+        page = self._block(page, _("GCstar"), _("Tu colección, para «Transferir a GCstar…»."),
+                           details=_("Transferir a GCstar (botón «Transferir a GCstar…»): añade el cómic a una colección de GCstar sin "
             "tocar el resto de su archivo .gcs, con su portada y contraportada junto a él, con la misma "
             "convención de nombres que ya uses. Necesita que la carpeta del cómic esté en «Mi colección», "
-            "arriba, para saber dónde ponerlas."))))
+            "arriba, para saber dónde ponerlas."))
         self.gcstar_entry = Gtk.Entry(text=self.settings.gcstar_path, hexpand=True,
                                       placeholder_text=_("Archivo .gcs de tu colección"))
         choose_gcstar = icon_button(("document-open-symbolic", "folder-open-symbolic"), _("Elegir archivo .gcs…"))
@@ -421,12 +458,11 @@ class SettingsMixin:
 
     def _settings_backup(self, page):
         """Copias de seguridad."""
-        page.append(Gtk.Separator(margin_top=6, margin_bottom=6))
-        page.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Copias de seguridad: guardan tus índices (colección y GCD), los ajustes y los registros de deshacer "
+        page = self._block(page, _("Copias de seguridad"), _("Tus índices, ajustes y registros de deshacer, en un .zip."),
+                           details=_("Copias de seguridad: guardan tus índices (colección y GCD), los ajustes y los registros de deshacer "
             "en un .zip verificado. Se hace una automática al cerrar la aplicación (solo si algo ha cambiado) y "
             "las que quieras a mano. Las automáticas más antiguas se borran; las manuales, nunca. Ojo: el zip "
-            "incluye tu clave de ComicVine."))))
+            "incluye tu clave de ComicVine."))
         self.backup_entry = Gtk.Entry(text=self.settings.backup_dir, hexpand=True,
                                       placeholder_text=_("Carpeta donde guardar las copias"))
         choose_backup = icon_button(("folder-open-symbolic", "document-open-symbolic"), _("Elegir carpeta…"))
