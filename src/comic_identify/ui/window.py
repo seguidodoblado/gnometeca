@@ -15,6 +15,7 @@ from ..wikipedia import HOST as WIKIPEDIA_HOST
 from .assistant import AssistantMixin
 from .backup import BackupMixin
 from .catalog import CatalogPanelMixin
+from .chatapps import ChatAppsMixin
 from .constants import (
     COMICVINE_HOST,
     CSS,
@@ -50,7 +51,7 @@ from .widgets import (
 ICONS = Path(__file__).resolve().parent.parent / "assets" / "icons"
 
 
-class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, GcstarMixin, IdentifyMixin, LibraryMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, SettingsMixin, ViewerMixin, Gtk.ApplicationWindow):
+class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, ChatAppsMixin, GcstarMixin, IdentifyMixin, LibraryMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, SettingsMixin, ViewerMixin, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Comic Identify")
         self.set_default_size(WINDOW_WIDTH, WINDOW_HEIGHT)

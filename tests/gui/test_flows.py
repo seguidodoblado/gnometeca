@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from conftest import jpeg, make_cover
 
-from comic_identify import gcstar, settings
+from comic_identify import chatapps, gcstar, settings
 from comic_identify.comicinfo import read_info
 from comic_identify.ui import window as window_module
 from comic_identify.ui.constants import INITIAL_STATUS
@@ -418,3 +418,26 @@ def test_the_uatu_panel_waits_if_the_chosen_model_is_gone(open_window, comic, tm
     pump(lambda: chat.entry.get_sensitive(), what="la respuesta")
     assert window.settings.assistant_model == "fake/default"
     window._close_preview(None)
+
+
+def test_asking_in_a_chat_app_prepares_message_and_cover_without_sending(open_window, comic, monkeypatch):
+    launched = []
+    monkeypatch.setattr(window_module.Window, "_installed_chats", lambda _self: list(chatapps.APPS))
+    monkeypatch.setattr(window_module.Window, "_launch_chat",
+                        lambda _self, app, url: launched.append((app.name, url)))
+    window = open_window()
+    load(window, comic)
+    window.chat_buttons["Claude"].emit("clicked")
+    assert launched[-1][1].startswith("claude://claude.ai/new?q=")
+    assert window.chat_bar.get_visible()
+    assert window.get_clipboard().get_formats().contain_mime_type("image/png")   # pegable en otra aplicación
+
+    window.chat_buttons["ChatGPT"].emit("clicked")
+    assert launched[-1][0] == "ChatGPT" and launched[-1][1].startswith("codex://new?prompt=")
+    assert window.get_clipboard().get_formats().contain_mime_type("image/png")
+    window.copy_message_button.emit("clicked")   # por si el enlace no escribiera el mensaje
+    assert window.get_clipboard().get_formats().contain_mime_type("text/plain;charset=utf-8")
+    window.copy_cover_button.emit("clicked")
+    assert window.get_clipboard().get_formats().contain_mime_type("image/png")
+    window._reset(None)
+    assert not window.chat_bar.get_visible()

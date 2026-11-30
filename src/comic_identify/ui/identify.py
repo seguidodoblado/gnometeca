@@ -72,7 +72,7 @@ class IdentifyMixin:
                           shrink_end_child=False, resize_end_child=False)
         paned.set_start_child(body)
         paned.set_end_child(self._preview_panel())
-        for widget in (controls, self.status, self.search_progress, paned):
+        for widget in (controls, self._chat_bar(), self.status, self.search_progress, paned):
             page.append(widget)
         drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
         drop.connect("drop", self._dropped)
@@ -118,7 +118,7 @@ class IdentifyMixin:
         catalog = self._identify_catalog_menu(folder_button, meta_folder)
         catalog.set_hexpand(True)
         catalog.set_halign(Gtk.Align.END)
-        for widget in (open_button, paste_button, clear, catalog, self.ask_button):
+        for widget in (open_button, paste_button, clear, catalog, self._ask_controls()):
             controls.append(widget)
         return controls
 
@@ -483,6 +483,7 @@ class IdentifyMixin:
                 old.unlink(missing_ok=True)
         if self.preview.get_visible():   # el panel era de otro cómic (o de su sesión de IA): un elemento nuevo lo cierra
             self._close_preview(None)
+        self.chat_bar.set_visible(False)   # el mensaje era de otro cómic
         self.source_file = source
         self.image = image
         self._set_pages([])
@@ -636,6 +637,7 @@ class IdentifyMixin:
         self.selected = None
         self._close_preview(None)
         self.ask_button.set_sensitive(False)
+        self.chat_bar.set_visible(False)
         self._update_normalize()
         self.status.set_text(INITIAL_STATUS)
 

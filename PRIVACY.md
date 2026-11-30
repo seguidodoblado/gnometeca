@@ -41,6 +41,9 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
   Esas webs tienen sus propias políticas; la aplicación bloquea en el panel la medición y la publicidad de
   Tebeosfera y de Universo Marvel, y consulta esas dos sin cookies. No guarda ninguna cookie en disco: la de
   acceso de comics.org vive solo en memoria.
+- **«Preguntar en Claude» o «en ChatGPT» solo si lo pulsas.** La portada y el mensaje (los campos rellenos y los
+  primeros candidatos, sin rutas; de «Mi colección» va el nombre del archivo) se copian al portapapeles. El mensaje se entrega
+  además a la aplicación elegida en el enlace que la abre, antes de que lo envíes. Pegar y enviar lo haces tú.
 - **El asistente de IA («Preguntar a Uatu») es opcional y usa tu propia sesión.** Si lo activas, la aplicación ejecuta el comando
   que tú configuras (por defecto, `claude`) con un mensaje y la ruta de la portada. Lo que ese programa envíe
   a su servicio se rige por su propia política, no por esta.
@@ -105,6 +108,9 @@ used when you ask for it, and requests go from your computer to:
   browser. Those sites have their own policies; the application blocks the measurement and advertising of
   Tebeosfera and Universo Marvel in the panel, and browses those two without cookies. It stores no cookie on disk:
   comics.org's access cookie lives only in memory.
+- **"Ask in Claude" or "in ChatGPT" only when you press it.** The cover and the message (the filled-in fields and the
+  first candidates, no paths; from your collection, the file name) are copied to the clipboard. The message is also handed to the chosen
+  application in the link that opens it, before you send it. You do the pasting and sending.
 - **The AI assistant ("Ask Uatu") is optional and uses your own session.** If you enable it, the application runs the
   command you configure (by default, `claude`) with a message and the path of the cover. What that program
   sends to its own service is governed by its own policy, not this one.
