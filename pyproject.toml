@@ -18,7 +18,7 @@ comic-identify = "comic_identify.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-comic_identify = ["assets/*.svg"]
+comic_identify = ["assets/*.svg", "assets/icons/hicolor/symbolic/apps/*.svg"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]

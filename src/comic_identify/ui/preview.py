@@ -64,9 +64,9 @@ class PreviewMixin:
         self.preview.set_size_request(PREVIEW_WIDTH, -1)
         header = Gtk.Box(spacing=8)
         self.preview_title = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END)   # se recorta antes que ensanchar el panel
-        self.assistant_back = icon_button(("go-previous-symbolic",), _("Volver al asistente"), visible=False)
+        self.assistant_back = icon_button(("go-previous-symbolic",), _("Volver a Uatu"), visible=False)
         self.assistant_back.connect("clicked", lambda _b: self._open_preview(
-            _("Asistente de IA"), "", "assistant", ASSISTANT_WIDTH))
+            _("Uatu (asistente de IA)"), "", "assistant", ASSISTANT_WIDTH))
         self.preview_link = Gtk.LinkButton(uri=GCD_SITE, label=_("Abrir en el navegador"))
         self.use_ficha = Gtk.Button(label=_("Usar esta ficha"), visible=False, css_classes=["suggested-action"], tooltip_text=(
             _("Es la ficha de un ejemplar de Universo Marvel, Tebeosfera o GCD: la usa para rellenar los metadatos")))

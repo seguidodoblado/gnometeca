@@ -224,7 +224,7 @@ class SettingsMixin:
         """Comando y mensaje del asistente de IA."""
         page.append(Gtk.Separator(margin_top=6, margin_bottom=6))
         page.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Asistente de IA (botón «Preguntar a la IA»): comando que se abre en un terminal con tu propia "
+            _("Asistente de IA (botón «Preguntar a Uatu»): comando que se abre en un terminal con tu propia "
             "sesión. {{prompt}} se sustituye por el mensaje. Ejemplos: «claude {{prompt}}», «codex {{prompt}}», "
             "«opencode --prompt {{prompt}}».").format())))
         self.assistant_entry = Gtk.Entry(text=self.settings.assistant)

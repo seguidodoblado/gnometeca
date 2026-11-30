@@ -45,6 +45,10 @@ from .widgets import (
     theme_state,
 )
 
+# como un tema de iconos (hicolor/symbolic/…): suelto en una carpeta, GTK no lo trata como simbólico y no toma el
+# color del tema
+ICONS = Path(__file__).resolve().parent.parent / "assets" / "icons"
+
 
 class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, GcstarMixin, IdentifyMixin, LibraryMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, SettingsMixin, ViewerMixin, Gtk.ApplicationWindow):
     def __init__(self, app):
@@ -54,6 +58,8 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, GcstarMixin, Identi
         provider.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        # los iconos propios (el de Uatu), antes de construir los botones que los usan
+        Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(ICONS))
         self.settings = Settings.load()
         self.image: Path | None = None
         self.busy = False

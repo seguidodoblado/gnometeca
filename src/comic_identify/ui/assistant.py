@@ -54,7 +54,7 @@ class AssistantMixin:
         box.append(terminal)
         self.preview_stack.add_named(box, "assistant")
         self.assistant_box, self.assistant_terminal = box, terminal
-        self._open_preview(_("Asistente de IA"), "", "assistant", ASSISTANT_WIDTH)
+        self._open_preview(_("Uatu (asistente de IA)"), "", "assistant", ASSISTANT_WIDTH)
         # child_setup y child_setup_data quedan a None; -1 = sin límite de tiempo; sin cancelable.
         terminal.spawn_async(Vte.PtyFlags.DEFAULT, str(work), shell_argv(argv), None, GLib.SpawnFlags.SEARCH_PATH,
                              None, None, -1, None, self._assistant_spawned)

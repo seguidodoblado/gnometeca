@@ -88,9 +88,11 @@ class IdentifyMixin:
             _("Pega una imagen copiada, o un cómic (CBR, CBZ, CB7) o imagen copiados en el gestor de archivos (Ctrl+V)")))
         open_button.connect("clicked", self._choose_image)
         paste_button.connect("clicked", lambda _button: self._paste())
-        self.ask_button = icon_button(("utilities-terminal-symbolic", "dialog-question-symbolic"),
-                                      _("Preguntar a la IA"), sensitive=False, tooltip_text=(
-            _("Abre un terminal con tu propia sesión (Claude Code, OpenCode…) para que identifique la portada")))
+        # Uatu, el Vigilante, todo lo observa: un guiño para el asistente de IA (el icono es propio, no arte de Marvel)
+        self.ask_button = icon_button(("comic-identify-uatu-symbolic", "dialog-question-symbolic"),
+                                      _("Preguntar a Uatu"), sensitive=False, tooltip_text=(
+            _("Pregunta a tu asistente de IA: abre un terminal con tu propia sesión (Claude Code, OpenCode…) para que "
+              "identifique la portada")))
         self.ask_button.connect("clicked", self._ask_ai)
         self.normalize_button = icon_button(("document-edit-symbolic",), _("Normalizar nombre…"), sensitive=False,
                                             tooltip_text=(

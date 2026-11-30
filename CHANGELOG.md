@@ -15,6 +15,7 @@ en este archivo.
 
 ### Cambiado
 
+- **«Preguntar a la IA» pasa a llamarse «Preguntar a Uatu»**, con un icono propio. Sigue abriendo tu asistente de IA con tu sesión.
 - **Ventana de metadatos reorganizada** en pestañas «General», «Créditos» y «Contenido» (y «Archivos» al etiquetar una carpeta). Con un solo archivo, número, título y resumen van en el formulario, con el resumen a varias líneas. Los campos que se van a escribir se marcan como nuevos o como cambios, con el valor anterior al pasar el ratón, y se avisa de los que cambian sin tener campo a la vista. La categoría es una lista y las explicaciones quedan tras un botón. Lo que se escribe no cambia.
 - **Cabecera de los metadatos:** «ComicInfo.xml» pasa a ser un rótulo discreto con una línea encima, y «Eliminar datos» es un icono de papelera a la derecha, que solo aparece si el archivo tiene `ComicInfo.xml` y **ahora pide confirmación**.
 - **Universo Marvel sin publicidad en el panel:** se bloquean Google AdSense y su aviso de consentimiento, que tapaban la ficha, y la web se consulta sin cookies, como Tebeosfera. «Abrir en el navegador» la enseña tal cual.

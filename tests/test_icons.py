@@ -1,6 +1,7 @@
 import io
 import os
 import time
+from pathlib import Path
 
 from PIL import Image
 
@@ -102,3 +103,11 @@ def test_a_failure_before_the_fallback_existed_is_retried_but_a_new_one_is_not(t
     assert (tmp_path / "nada.es.none").read_text() == MARKER and len(nothing.calls) == 2
     ensure_icons([("nada.es", False)], tmp_path, lambda h, p: None, nothing)
     assert len(nothing.calls) == 2                                    # no se insiste durante una semana
+
+
+def test_the_own_icons_are_laid_out_as_an_icon_theme_and_packaged():
+    """Fuera de «hicolor/symbolic» GTK no los recolorea: en el tema oscuro casi no se verían."""
+    root = Path(__file__).resolve().parent.parent
+    icon = root / "src/comic_identify/assets/icons/hicolor/symbolic/apps/comic-identify-uatu-symbolic.svg"
+    assert icon.is_file()
+    assert "assets/icons/hicolor/symbolic/apps/*.svg" in (root / "pyproject.toml").read_text(encoding="utf-8")
