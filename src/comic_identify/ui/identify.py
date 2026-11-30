@@ -41,6 +41,7 @@ from ..universomarvel import (
     UniversoMarvelIndex,
 )
 from .constants import (
+    ASSISTANT_ICONS,
     COMICVINE_HOST,
     COVER_WIDTH,
     FALLBACK_ICON,
@@ -90,11 +91,13 @@ class IdentifyMixin:
         open_button.connect("clicked", self._choose_image)
         paste_button.connect("clicked", lambda _button: self._paste())
         # Uatu, el Vigilante, todo lo observa: un guiño para el asistente de IA (el icono es propio, no arte de Marvel)
-        self.ask_button = icon_button(("comic-identify-uatu-symbolic", "dialog-question-symbolic"),
-                                      _("Preguntar a Uatu"), sensitive=False, tooltip_text=(
+        self.ask_button = icon_button(ASSISTANT_ICONS,
+                                      _("Preguntar a {name}").format(name=self.settings.shown_name),
+                                      sensitive=False, tooltip_text=(
             _("Pregunta a tu asistente de IA: abre un terminal con tu propia sesión (Claude Code, OpenCode…) para que "
               "identifique la portada")))
         self.ask_button.connect("clicked", self._ask_ai)
+        self._show_assistant_icon(self.ask_button.icon_widget)
         self.normalize_button = icon_button(("document-edit-symbolic",), _("Normalizar nombre…"), sensitive=False,
                                             tooltip_text=(
             _("Renombra el CBR/CBZ con el patrón de Estructura.md (abre un cómic o elige una coincidencia de "

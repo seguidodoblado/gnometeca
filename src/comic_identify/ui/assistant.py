@@ -2,24 +2,52 @@
 from pathlib import Path
 
 from ..acp import panel_command
-from ..assistant import PROMPT, build_argv, build_prompt, prepare_workspace, shell_argv
+from ..assistant import (
+    PROMPT,
+    build_argv,
+    build_prompt,
+    in_character,
+    prepare_workspace,
+    shell_argv,
+)
 from ..i18n import _
 from .constants import (
+    ASSISTANT_ICONS,
     ASSISTANT_WIDTH,
     TERMINAL_FONT,
     TERMINAL_FONT_SIZE,
 )
 from .uatu import UatuChat
 from .widgets import (
+    Gio,
     GLib,
     Gtk,
     Pango,
     gi,
+    pick_icon,
     vte_available,
 )
 
 
 class AssistantMixin:
+    def _show_assistant_name(self):
+        """El nombre elegido, en los botones que lo llevan."""
+        name = self.settings.shown_name
+        self._show_assistant_icon(self.ask_button.icon_widget)
+        self.ask_button.label_widget.set_text(_("Preguntar a {name}").format(name=name))
+        self.assistant_back.label_widget.set_text(_("Volver a {name}").format(name=name))
+
+    def _show_assistant_icon(self, image):
+        """El icono elegido en Ajustes; sin él, o si el archivo ya no está, el de Uatu. Un «…-symbolic.svg» toma el color
+        del tema, como los demás iconos."""
+        path = self.settings.assistant_icon
+        if path and Path(path).is_file():
+            image.set_from_gicon(Gio.FileIcon.new(Gio.File.new_for_path(path)))
+            image.set_pixel_size(20)   # un dibujo propio, a 16, casi no se distingue
+        else:
+            image.set_from_icon_name(pick_icon(*ASSISTANT_ICONS))
+            image.set_pixel_size(-1)
+
     def _ask_ai(self, _button):
         if self.image is None:
             return
@@ -27,13 +55,15 @@ class AssistantMixin:
         try:
             prepare_workspace(self.image, work)
             image_name = next(work.glob("portada.*")).name
-            argv = build_argv(self.settings.assistant, build_prompt(image_name, self.settings.prompt))
+            prompt = in_character(build_prompt(image_name, self.settings.prompt), self.settings.assistant_name,
+                                  self.settings.assistant_personality)
+            argv = build_argv(self.settings.assistant, prompt)
         except (OSError, ValueError) as error:
             self.status.set_text(_("No se pudo preparar el asistente: {error}").format(error=error))
             return
         panel = panel_command(argv) if self.settings.assistant_panel else None
         if panel is not None:
-            self._open_chat(work, panel, build_prompt(image_name, self.settings.prompt), work / image_name)
+            self._open_chat(work, panel, prompt, work / image_name)
         elif not vte_available():
             self.status.set_text(_("Falta el terminal embebido: instala el paquete gir1.2-vte-3.91."))
         else:
@@ -48,10 +78,11 @@ class AssistantMixin:
             self.settings.assistant_model = model
             self.settings.save()
         chat = UatuChat(command, work, prompt, image, self.settings.assistant_model,
-                        self.settings.assistant_background, self.settings.assistant_opacity, remember)
+                        self.settings.assistant_background, self.settings.assistant_opacity, remember,
+                        name=self.settings.shown_name)
         self.preview_stack.add_named(chat, "assistant")
         self.assistant_box = chat
-        self._open_preview(_("Uatu (asistente de IA)"), "", "assistant", ASSISTANT_WIDTH)
+        self._open_preview(self.settings.shown_name, "", "assistant", ASSISTANT_WIDTH)
 
     def _open_assistant(self, work: Path, argv: list[str]):
         gi.require_version("Vte", "3.91")
@@ -73,7 +104,7 @@ class AssistantMixin:
         box.append(terminal)
         self.preview_stack.add_named(box, "assistant")
         self.assistant_box, self.assistant_terminal = box, terminal
-        self._open_preview(_("Uatu (asistente de IA)"), "", "assistant", ASSISTANT_WIDTH)
+        self._open_preview(self.settings.shown_name, "", "assistant", ASSISTANT_WIDTH)
         # child_setup y child_setup_data quedan a None; -1 = sin límite de tiempo; sin cancelable.
         terminal.spawn_async(Vte.PtyFlags.DEFAULT, str(work), shell_argv(argv), None, GLib.SpawnFlags.SEARCH_PATH,
                              None, None, -1, None, self._assistant_spawned)

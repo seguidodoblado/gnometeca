@@ -409,6 +409,36 @@ def test_the_uatu_panel_sends_the_cover_with_the_chosen_model_and_asks_every_per
     assert window.assistant_box is None
 
 
+def test_the_assistant_takes_the_chosen_name_and_personality(open_window, comic, tmp_path):
+    window = open_window(assistant=uatu_command(tmp_path), prompt="identifica {image}")
+    window.persona_name.set_text("Punisher")
+    window.persona_view.get_buffer().set_text("antiheroe atormentado")
+    window.persona_save.emit("clicked")
+    assert window.ask_button.label_widget.get_text() == "Preguntar a Punisher"
+    load(window, comic)
+    window.ask_button.emit("clicked")
+    pump(lambda: window.assistant_box.entry.get_sensitive(), what="la respuesta")
+    assert window.preview_title.get_text() == "Punisher"
+    drawing = tmp_path / "calavera.png"
+    make_cover(1, (64, 64)).save(drawing)
+    window._set_assistant_icon(str(drawing))
+    assert window.ask_button.icon_widget.get_gicon().get_file().get_path() == str(drawing)
+    drawing.unlink()   # si el archivo desaparece, vuelve el icono de Uatu
+    window._show_assistant_name()
+    assert window.ask_button.icon_widget.get_icon_name()
+    assert "antiheroe atormentado" in (tmp_path / "acp.log").read_text()
+    chat = window.assistant_box
+    assert not window.ficha_back.get_visible()   # no había ninguna ficha antes
+    window._open_preview("Una ficha", "https://example.org/", "native")
+    window.assistant_back.emit("clicked")
+    assert window.ficha_back.get_visible()
+    window.ficha_back.emit("clicked")
+    assert window.preview_title.get_text() == "Una ficha" and window.assistant_box is chat
+    assert window.preview_stack.get_visible_child_name() == "native" and window.assistant_back.get_visible()
+    window.assistant_back.emit("clicked")
+    window._close_preview(None)
+
+
 def test_the_uatu_panel_waits_if_the_chosen_model_is_gone(open_window, comic, tmp_path):
     window = open_window(assistant=uatu_command(tmp_path), assistant_model="ya/no-existe")
     load(window, comic)

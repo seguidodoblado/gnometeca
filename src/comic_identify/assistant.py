@@ -26,6 +26,24 @@ def build_prompt(image_name: str, template: str = PROMPT) -> str:
     return (template.strip() or PROMPT).replace("{image}", image_name)
 
 
+DEFAULT_NAME = "Uatu"
+
+
+def in_character(prompt: str, name: str, personality: str) -> str:
+    """El mensaje con el nombre y la personalidad elegidos en Ajustes. Sin nada elegido, queda tal cual: con la
+    personalidad se piden guiños al personaje, sin perder rigor en la identificación."""
+    name, personality = name.strip(), personality.strip()
+    if not personality and name in ("", DEFAULT_NAME):
+        return prompt
+    parts = [prompt, _("En esta conversación te llamas {name}.").format(name=name or DEFAULT_NAME)]
+    if personality:
+        parts.append(_("Quiero que me respondas haciendo guiños a esta personalidad:") + "\n" + personality + "\n" +
+                     _("Que se note en cada respuesta de la conversación: su forma de hablar, referencias a su historia y "
+                       "su mundo, y comentarios propios del personaje sobre el cómic. Los guiños van aparte de los datos: "
+                       "estos siguen siendo rigurosos, sin inventar nada, y si no estás seguro tienes que decirlo."))
+    return "\n\n".join(parts)
+
+
 def build_argv(template: str, prompt: str) -> list[str]:
     """Trocea la plantilla del comando y sustituye `{prompt}`; lanza ValueError si está vacía o mal formada."""
     tokens = shlex.split(template)

@@ -64,16 +64,22 @@ class PreviewMixin:
         self.preview.set_size_request(PREVIEW_WIDTH, -1)
         header = Gtk.Box(spacing=8)
         self.preview_title = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END)   # se recorta antes que ensanchar el panel
-        self.assistant_back = icon_button(("go-previous-symbolic",), _("Volver a Uatu"), visible=False)
+        self.assistant_back = icon_button(("go-previous-symbolic",), _("Volver a {name}").format(name=self.settings.shown_name),
+                                          visible=False)
         self.assistant_back.connect("clicked", lambda _b: self._open_preview(
-            _("Uatu (asistente de IA)"), "", "assistant", ASSISTANT_WIDTH))
+            self.settings.shown_name, "", "assistant", ASSISTANT_WIDTH))
+        # y a la inversa: desde el asistente, a lo que enseñaba el panel, sin cerrar la conversación
+        self._panel_page, self._before_assistant = "", None
+        self.ficha_back = icon_button(("go-previous-symbolic",), _("Volver a la ficha"), visible=False)
+        self.ficha_back.connect("clicked", lambda _b: self._back_to_ficha())
         self.preview_link = Gtk.LinkButton(uri=GCD_SITE, label=_("Abrir en el navegador"))
         self.use_ficha = Gtk.Button(label=_("Usar esta ficha"), visible=False, css_classes=["suggested-action"], tooltip_text=(
             _("Es la ficha de un ejemplar de Universo Marvel, Tebeosfera o GCD: la usa para rellenar los metadatos")))
         self.use_ficha.connect("clicked", self._use_web_ficha)
         close = Gtk.Button(icon_name=pick_icon("window-close-symbolic"), tooltip_text=_("Cerrar el panel"))
         close.connect("clicked", self._close_preview)
-        for widget in (self.preview_title, self.use_ficha, self.preview_link, self.assistant_back, close):
+        for widget in (self.preview_title, self.use_ficha, self.preview_link, self.assistant_back,
+                       self.ficha_back, close):
             header.append(widget)
         # hhomogeneous=False: solo la página visible cuenta para el ancho (por defecto un Stack reserva el de la más ancha,
         # aunque esté oculta, y tras usar el terminal el panel de WebKit seguía ocupando su ancho)
@@ -252,6 +258,11 @@ class PreviewMixin:
 
     def _open_preview(self, title: str, url: str, page: str, width: int = PREVIEW_WIDTH):
         width = self._panel_room(width)
+        if page == "assistant" and self.preview.get_visible() and self._panel_page not in ("", "assistant"):
+            # tal como está ahora: la ficha puede haber cambiado su título después de abrirse
+            self._before_assistant = (self.preview_title.get_text(), self.preview_link.get_uri(), self._panel_page,
+                                      self._panel_width, self.preview_link.get_visible(), self.use_ficha.get_visible())
+        self._panel_page = page
         if not self.preview.get_visible():   # la ventana crece para no aplastar la lista
             self._resize_for_panel(width)
             self.preview.set_visible(True)
@@ -268,6 +279,13 @@ class PreviewMixin:
         if page != "catalog":
             self._cat_load += 1   # lo que aún llegue del panel propio ya no se enseña
         self.assistant_back.set_visible(self.assistant_box is not None and page != "assistant")
+        self.ficha_back.set_visible(page == "assistant" and self._before_assistant is not None)
+
+    def _back_to_ficha(self):
+        title, url, page, width, linked, usable = self._before_assistant
+        self._open_preview(title, url, page, width)
+        self.preview_link.set_visible(linked)
+        self.use_ficha.set_visible(usable)
 
     def _show_web(self, url: str, title: str = _("Ficha de Grand Comics Database")):
         if self.webview is None:
@@ -435,6 +453,8 @@ class PreviewMixin:
             self.native_picture.set_paintable(None)
 
     def _close_preview(self, _button):
+        self._panel_page, self._before_assistant = "", None
+        self.ficha_back.set_visible(False)
         self._cat_load += 1
         if self.preview.get_visible():
             self._resize_for_panel(-self._panel_width)

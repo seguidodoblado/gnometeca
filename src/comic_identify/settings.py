@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .assistant import PROMPT
+from .assistant import DEFAULT_NAME, PROMPT
 
 
 def _xdg(variable: str, default: str) -> Path:
@@ -45,6 +45,13 @@ class Settings:
     assistant_model: str = ""       # el último modelo elegido en el panel
     assistant_background: str = ""  # arte ASCII (.txt) o imagen de fondo del panel; el archivo no se copia
     assistant_opacity: int = 40     # opacidad del fondo, en %: un arte ASCII, con letras diminutas, pide bastante
+    assistant_name: str = ""        # cómo se llama el asistente en la aplicación; vacío: Uatu
+    assistant_personality: str = ""  # con qué personalidad responde; se añade al primer mensaje
+    assistant_icon: str = ""        # imagen elegida para sus botones; el archivo no se copia. Vacío: el icono de Uatu
+
+    @property
+    def shown_name(self) -> str:
+        return self.assistant_name.strip() or DEFAULT_NAME
 
     @classmethod
     def load(cls, path: Path = CONFIG_FILE) -> "Settings":
@@ -60,7 +67,9 @@ class Settings:
                    data["language"] if data.get("language") in LANGUAGES else None,
                    data.get("assistant_panel") is not False, str(data.get("assistant_model", "")),
                    str(data.get("assistant_background", "")),
-                   min(_positive(data.get("assistant_opacity"), cls.assistant_opacity), 100))
+                   min(_positive(data.get("assistant_opacity"), cls.assistant_opacity), 100),
+                   str(data.get("assistant_name", "")), str(data.get("assistant_personality", "")),
+                   str(data.get("assistant_icon", "")))
 
     def save(self, path: Path = CONFIG_FILE) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -75,5 +84,7 @@ class Settings:
                        "language": self.language, "assistant_panel": self.assistant_panel,
                        "assistant_model": self.assistant_model,
                        "assistant_background": self.assistant_background,
-                       "assistant_opacity": self.assistant_opacity},
+                       "assistant_opacity": self.assistant_opacity, "assistant_name": self.assistant_name,
+                       "assistant_personality": self.assistant_personality,
+                       "assistant_icon": self.assistant_icon},
                       handle, indent=2)

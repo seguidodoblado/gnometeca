@@ -226,7 +226,7 @@ class SettingsMixin:
         """Comando y mensaje del asistente de IA."""
         page.append(Gtk.Separator(margin_top=6, margin_bottom=6))
         page.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Asistente de IA (botón «Preguntar a Uatu»): comando que se abre en un terminal con tu propia "
+            _("Asistente de IA (botón «Preguntar a Uatu», o con el nombre que le pongas): comando que se abre en un terminal con tu propia "
             "sesión. {{prompt}} se sustituye por el mensaje. Ejemplos: «claude {{prompt}}», «codex {{prompt}}», "
             "«opencode --prompt {{prompt}}».").format())))
         self.assistant_entry = Gtk.Entry(text=self.settings.assistant)
@@ -255,7 +255,8 @@ class SettingsMixin:
 
     def _settings_uatu_panel(self, page):
         """El panel de Uatu (con OpenCode): si se usa y qué fondo lleva."""
-        use = Gtk.CheckButton(label=_("Con OpenCode, usar el panel de Uatu (sin marcar, el terminal)"),
+        self._settings_persona(page)
+        use = Gtk.CheckButton(label=_("Con OpenCode, usar el panel propio (sin marcar, el terminal)"),
                               active=self.settings.assistant_panel)
         use.connect("toggled", lambda b: self._set_uatu(assistant_panel=b.get_active()))
         page.append(use)
@@ -279,6 +280,72 @@ class SettingsMixin:
         opacity.append(spin)
         page.append(opacity)
         self._show_uatu_background()
+
+    def _settings_persona(self, page):
+        """Nombre del asistente y personalidad de sus respuestas."""
+        page.append(Gtk.Label(xalign=0, wrap=True, label=_(
+            "Nombre y personalidad de tu asistente. El nombre sale en los botones y en el panel; con la personalidad "
+            "responde haciendo guiños a ese personaje (se envía con el primer mensaje, en el panel y en el terminal). Vacíos: Uatu, sin "
+            "personalidad. Se aplica la próxima vez que preguntes.")))
+        self.persona_name = Gtk.Entry(text=self.settings.assistant_name, max_length=30,
+                                      placeholder_text=_("Nombre (por ejemplo, Punisher)"))
+        self.persona_view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD, top_margin=6, bottom_margin=6,
+                                         left_margin=8, right_margin=8,
+                                         tooltip_text=_("Por ejemplo: un antihéroe atormentado, seco y de pocas palabras"))
+        self.persona_view.get_buffer().set_text(self.settings.assistant_personality)
+        scroll = Gtk.ScrolledWindow(min_content_height=80, max_content_height=180, propagate_natural_height=True,
+                                    has_frame=True)
+        scroll.set_child(self.persona_view)
+        self.persona_save = icon_button(("document-save-symbolic",), _("Guardar nombre y personalidad"),
+                                        halign=Gtk.Align.START)
+        self.persona_info = Gtk.Label(xalign=0, wrap=True)
+        self.persona_save.connect("clicked", self._save_persona)
+        icon_line = Gtk.Box(spacing=8)
+        self.persona_icon = Gtk.Image()
+        self._show_assistant_icon(self.persona_icon)
+        choose = icon_button(("document-open-symbolic",), _("Elegir icono…"), tooltip_text=_(
+            "Una imagen pequeña y cuadrada (SVG o PNG). Un archivo «…-symbolic.svg» toma el color del tema. Solo se "
+            "guarda la ruta: el archivo no se copia ni entra en las copias de seguridad"))
+        choose.connect("clicked", self._choose_assistant_icon)
+        default = icon_button(("edit-clear-symbolic",), _("Quitar"))
+        default.connect("clicked", lambda _b: self._set_assistant_icon(""))
+        for widget in (self.persona_icon, choose, default):
+            icon_line.append(widget)
+        page.append(icon_line)
+        for widget in (self.persona_name, Gtk.Label(xalign=0, label=_("Personalidad:")), scroll, self.persona_save,
+                       self.persona_info):
+            page.append(widget)
+
+    def _choose_assistant_icon(self, _button):
+        kinds = Gtk.FileFilter(name=_("Imagen"))
+        for pattern in ("*.svg", "*.png", "*.jpg", "*.jpeg", "*.webp"):
+            kinds.add_pattern(pattern)
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(kinds)
+
+        def chosen(dialog, result):
+            try:
+                path = dialog.open_finish(result).get_path()
+            except GLib.Error:
+                return   # selección cancelada
+            self._set_assistant_icon(path)
+        Gtk.FileDialog(title=_("Icono del asistente"), filters=filters).open(self, None, chosen)
+
+    def _set_assistant_icon(self, path: str):
+        """Se aplica al momento: en el botón de preguntar, el de volver y la muestra de Ajustes."""
+        self.settings.assistant_icon = path
+        self.settings.save()
+        for image in (self.persona_icon, self.ask_button.icon_widget, self.assistant_back.icon_widget):
+            self._show_assistant_icon(image)
+
+    def _save_persona(self, _button):
+        buffer = self.persona_view.get_buffer()
+        self.settings.assistant_name = self.persona_name.get_text().strip()
+        self.settings.assistant_personality = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(),
+                                                              False).strip()
+        self.settings.save()
+        self._show_assistant_name()
+        self.persona_info.set_text(_("Nombre y personalidad guardados."))
 
     def _show_uatu_background(self):
         self.uatu_background.set_text(self.settings.assistant_background or _("Sin fondo"))

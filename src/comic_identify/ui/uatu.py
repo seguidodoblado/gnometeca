@@ -137,9 +137,10 @@ class UatuChat(Gtk.Box):
     quedado puesto; si no, espera a que elijas uno."""
 
     def __init__(self, command: list[str], work: Path, first: str, image: Path, model: str, background: str,
-                 opacity: int, on_model, login_shell: bool = True):
+                 opacity: int, on_model, login_shell: bool = True, name: str = "Uatu"):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.first, self.image, self.on_model = first, image, on_model
+        self.name = name
         self.wanted = model or PREFERRED_MODEL
         self.models: list[tuple[str, str]] = []
         self.client = None
@@ -328,7 +329,7 @@ class UatuChat(Gtk.Box):
     def _prompt(self, content: list[dict]):
         self.busy = True
         self._enable()
-        self._activity(_("Uatu está observando…"))
+        self._activity(_("{name} está observando…").format(name=self.name))
         self.client.prompt(content, lambda stop, problem: later(self._turn_done, stop, problem))
 
     def _turn_done(self, stop: str, problem: str):

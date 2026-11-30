@@ -27,6 +27,7 @@ COVER_WIDTH = 440
 META_MAX_HEIGHT = 520   # alto máximo del panel del ComicInfo.xml; si hay más campos, se desplaza
 WINDOW_WIDTH = 1500   # ancho por defecto: los siete botones de arriba caben en una línea
 PREVIEW_WIDTH = 520
+ASSISTANT_ICONS = ("comic-identify-uatu-symbolic", "dialog-question-symbolic")
 ASSISTANT_WIDTH = 760   # el terminal necesita ~80 columnas
 MIN_PANEL_WIDTH = 420   # lo mínimo que se le deja al panel derecho si la pantalla no da para más
 PANEL_FRAME = 40   # lo que ocupan el separador y los márgenes junto al panel derecho (~27 px), con holgura
