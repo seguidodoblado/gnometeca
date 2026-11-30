@@ -178,6 +178,9 @@ class UatuChat(Gtk.Box):
                                   margin_start=8, margin_end=12)
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, css_classes=["uatu-chat"])
         scroll.set_child(self.transcript)
+        # con el alto mínimo, el de serie, una petición larga (un guion entero) creía caber: no se podía bajar hasta
+        # sus botones
+        scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
         self._follow = True   # se queda abajo mientras no subas a leer
         adjustment = scroll.get_vadjustment()
         adjustment.connect("value-changed", lambda a: setattr(

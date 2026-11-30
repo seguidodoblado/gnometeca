@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-11-30 21:40+0100\n"
+"POT-Creation-Date: 2026-11-30 23:00+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -1068,7 +1068,7 @@ msgstr "Ask {name}"
 msgid "Volver a {name}"
 msgstr "Back to {name}"
 
-#: src/comic_identify/ui/assistant.py:62 src/comic_identify/ui/uatu.py:310
+#: src/comic_identify/ui/assistant.py:62 src/comic_identify/ui/uatu.py:313
 #, python-brace-format
 msgid "No se pudo preparar el asistente: {error}"
 msgstr "Could not prepare the assistant: {error}"
@@ -3493,12 +3493,14 @@ msgstr ""
 "prompt {{prompt}}\"."
 
 #: src/comic_identify/ui/settings.py:306
-msgid "Con OpenCode, usar el panel propio"
-msgstr "With OpenCode, use the built-in panel"
+msgid "Usar panel nativo"
+msgstr "Use native panel"
 
 #: src/comic_identify/ui/settings.py:307
-msgid "Sin marcar, la conversación se abre en un terminal"
-msgstr "Unticked, the conversation opens in a terminal"
+msgid ""
+"Disponible con OpenCode. Sin marcar, la conversación se abre en un terminal"
+msgstr ""
+"Available with OpenCode. Unticked, the conversation opens in a terminal"
 
 #: src/comic_identify/ui/settings.py:311
 msgid "Mensaje:"
@@ -3508,7 +3510,9 @@ msgstr "Message:"
 msgid ""
 "Mensaje que sustituye a {{prompt}} ({{image}} es la portada que se le pasa). "
 "Se puede cambiar para pedirle otras cosas o usar otras webs."
-msgstr "Message that replaces {{prompt}} ({{image}} is the cover passed to it). You can change it to ask for other things or use other websites."
+msgstr ""
+"Message that replaces {{prompt}} ({{image}} is the cover passed to it). You "
+"can change it to ask for other things or use other websites."
 
 #: src/comic_identify/ui/settings.py:322
 msgid "Guardar comando y mensaje"
@@ -3946,93 +3950,93 @@ msgstr "Connecting…"
 msgid "Modelo:"
 msgstr "Model:"
 
-#: src/comic_identify/ui/uatu.py:193
+#: src/comic_identify/ui/uatu.py:196
 #, python-brace-format
 msgid "No se pudo cargar el fondo: {error}"
 msgstr "The background could not be loaded: {error}"
 
-#: src/comic_identify/ui/uatu.py:198
+#: src/comic_identify/ui/uatu.py:201
 msgid "Pregunta algo más…"
 msgstr "Ask something else…"
 
-#: src/comic_identify/ui/uatu.py:201
+#: src/comic_identify/ui/uatu.py:204
 msgid "Enviar"
 msgstr "Send"
 
-#: src/comic_identify/ui/uatu.py:203
+#: src/comic_identify/ui/uatu.py:206
 msgid "Detener"
 msgstr "Stop"
 
-#: src/comic_identify/ui/uatu.py:241
+#: src/comic_identify/ui/uatu.py:244
 #, python-brace-format
 msgid "No se pudo iniciar el asistente: {error}"
 msgstr "The assistant could not be started: {error}"
 
-#: src/comic_identify/ui/uatu.py:250
+#: src/comic_identify/ui/uatu.py:253
 #, python-brace-format
 msgid "El modelo «{model}» no está disponible."
 msgstr "The model “{model}” is not available."
 
-#: src/comic_identify/ui/uatu.py:263
+#: src/comic_identify/ui/uatu.py:266
 msgid "Elige un modelo arriba y pulsa el botón."
 msgstr "Choose a model above and press the button."
 
-#: src/comic_identify/ui/uatu.py:264
+#: src/comic_identify/ui/uatu.py:267
 msgid "Identificar con este modelo"
 msgstr "Identify with this model"
 
-#: src/comic_identify/ui/uatu.py:313
+#: src/comic_identify/ui/uatu.py:316
 msgid ""
 "El agente dice que no admite imágenes: solo recibe la ruta de la portada."
 msgstr ""
 "The agent says it does not accept images: it only receives the cover's path."
 
-#: src/comic_identify/ui/uatu.py:315
+#: src/comic_identify/ui/uatu.py:318
 #, python-brace-format
 msgid "Portada enviada. Modelo: {model}"
 msgstr "Cover sent. Model: {model}"
 
-#: src/comic_identify/ui/uatu.py:332
+#: src/comic_identify/ui/uatu.py:335
 #, python-brace-format
 msgid "{name} está observando…"
 msgstr "{name} is watching…"
 
-#: src/comic_identify/ui/uatu.py:342
+#: src/comic_identify/ui/uatu.py:345
 #, python-brace-format
 msgid "El asistente ha fallado: {error}"
 msgstr "The assistant failed: {error}"
 
-#: src/comic_identify/ui/uatu.py:344
+#: src/comic_identify/ui/uatu.py:347
 msgid "La respuesta se ha detenido. Escribe para continuar."
 msgstr "The answer was stopped. Type to continue."
 
-#: src/comic_identify/ui/uatu.py:346
+#: src/comic_identify/ui/uatu.py:349
 #, python-brace-format
 msgid "La respuesta ha terminado antes de tiempo ({reason})."
 msgstr "The answer ended early ({reason})."
 
-#: src/comic_identify/ui/uatu.py:360
+#: src/comic_identify/ui/uatu.py:363
 msgid "Pensando…"
 msgstr "Thinking…"
 
-#: src/comic_identify/ui/uatu.py:378
+#: src/comic_identify/ui/uatu.py:381
 msgid "Usando herramientas…"
 msgstr "Using tools…"
 
-#: src/comic_identify/ui/uatu.py:387
+#: src/comic_identify/ui/uatu.py:390
 #, python-brace-format
 msgid "Tu asistente pide permiso ({kind}):"
 msgstr "Your assistant asks for permission ({kind}):"
 
-#: src/comic_identify/ui/uatu.py:413
+#: src/comic_identify/ui/uatu.py:416
 msgid "Esperando tu respuesta…"
 msgstr "Waiting for your answer…"
 
-#: src/comic_identify/ui/uatu.py:419
+#: src/comic_identify/ui/uatu.py:422
 msgid "Sin contestar: el turno ha terminado."
 msgstr "Not answered: the turn has ended."
 
-#: src/comic_identify/ui/uatu.py:429
+#: src/comic_identify/ui/uatu.py:432
 #, python-brace-format
 msgid "El asistente se ha cerrado. Pulsa × y vuelve a preguntar. {error}"
 msgstr "The assistant has closed. Press × and ask again. {error}"

@@ -303,8 +303,8 @@ class SettingsMixin:
         self.assistant_entry.connect("changed", lambda _e: self._mark_preset())
         page.append(self.assistant_entry)
         self._mark_preset()
-        use = Gtk.CheckButton(label=_("Con OpenCode, usar el panel propio"), active=self.settings.assistant_panel,
-                              tooltip_text=_("Sin marcar, la conversación se abre en un terminal"))
+        use = Gtk.CheckButton(label=_("Usar panel nativo"), active=self.settings.assistant_panel, tooltip_text=_(
+            "Disponible con OpenCode. Sin marcar, la conversación se abre en un terminal"))
         use.connect("toggled", lambda b: self._set_uatu(assistant_panel=b.get_active()))
         page.append(use)
         message = Gtk.Box(spacing=4)

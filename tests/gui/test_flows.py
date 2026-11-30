@@ -419,6 +419,8 @@ def test_the_uatu_panel_sends_the_cover_with_the_chosen_model_and_asks_every_per
     chat = window.assistant_box
     pump(lambda: chat.entry.get_sensitive(), what="la primera respuesta")
     assert chat.backdrop.layout is not None and not chat.backdrop.problem
+    viewport = chat.transcript.get_parent()   # se comprueba el ajuste: esta pantalla no reproduce el recorte
+    assert viewport.get_vscroll_policy() == window_module.Gtk.ScrollablePolicy.NATURAL
     if hasattr(chat.model_list, "get_search_match_mode"):   # «free» encuentra aunque vaya al final
         assert chat.model_list.get_search_match_mode() == window_module.Gtk.StringFilterMatchMode.SUBSTRING
     assert "Alf nº 1 <de> Forum" in chat_texts(chat)          # el formato, aplicado y escapado
@@ -764,10 +766,10 @@ def test_assistant_presets_and_background_preview(open_window, tmp_path):
     assert len({y for _x, y, _w, _h in placed}) == 1, placed
     assert all(a[0] + a[2] <= b[0] + 1 for a, b in pairwise(placed)), placed
     assert max(y + h for _x, y, _w, h in placed) <= box(window.assistant_entry)[1], (placed, box(window.assistant_entry))
-    window.preset_buttons["copilot -i {prompt}"].emit("clicked")
+    window.preset_buttons["codex {prompt}"].emit("clicked")
     saved = settings.Settings.load()
-    assert (saved.assistant, saved.prompt) == ("copilot -i {prompt}", "mi mensaje {image}")
-    assert marked() == ["copilot -i {prompt}"] and window.assistant_entry.get_text() == "copilot -i {prompt}"
+    assert (saved.assistant, saved.prompt) == ("codex {prompt}", "mi mensaje {image}")
+    assert marked() == ["codex {prompt}"] and window.assistant_entry.get_text() == "codex {prompt}"
     window.assistant_entry.set_text("otro {prompt}")
     assert marked() == []
 

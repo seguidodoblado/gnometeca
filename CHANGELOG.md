@@ -7,6 +7,7 @@ en este archivo.
 
 ### Corregido
 
+- **En el panel del asistente no se llegaba a los botones de una petición de permiso larga:** la conversación daba por hecho que cabía y no dejaba bajar más.
 - **Descargar el índice de Tebeosfera fallaba si la web repetía una colección** («UNIQUE constraint failed»), y la barra se quedaba girando con el botón apagado. Las direcciones repetidas cuentan una vez (también en Universo Marvel), y cualquier fallo al descargar un índice se muestra; el índice anterior se conserva.
 - **El título a buscar se sigue leyendo junto al asistente:** con su panel abierto, «Buscar en ComicVine» y «Buscar fuera» se quedan en su icono y el campo tiene un ancho mínimo.
 - **Las copias de seguridad incluyen lo de tu Handbook:** el índice con las fichas que elegiste a mano, y las traducciones con tus correcciones (los libros no se copian). Tras restaurar, la aplicación vuelve a leerlos.
@@ -30,7 +31,7 @@ en este archivo.
 ### Cambiado
 
 - **Ajustes → Asistente, más limpio:** el fondo del panel tiene su propio recuadro y enseña solo el nombre del archivo (la ruta, al pasar el ratón), y las explicaciones del fondo y del mensaje pasan a su botón de información.
-- **Ajustes del asistente:** vista previa del fondo, tal como se verá en el panel y al momento al cambiar el archivo o la opacidad; y botones de Claude Code, Codex, OpenCode, Copilot y Gemini que ponen y guardan su comando sin tocar el mensaje.
+- **Ajustes del asistente:** vista previa del fondo, tal como se verá en el panel y al momento al cambiar el archivo o la opacidad; y botones de Claude Code, Codex y OpenCode que ponen y guardan su comando sin tocar el mensaje.
 - **Originales agrupados por serie:** en las fichas de Universo Marvel, cada serie aparece una vez con un botón por número, para verlos todos de un vistazo sin que las pestañas se salgan del panel. Los que no llevan número van al final con su nombre, los ya abiertos quedan marcados y, si hay muchos, la lista se desplaza.
 - **Ajustes, por secciones:** un menú lateral con General (tema e idioma), Fuentes de datos, Asistente (aspecto y personalidad, y conexión), Colección (GCstar y deshacer), Copias de seguridad y Créditos. Cada apartado va en su recuadro, con una línea que dice para qué es y la explicación completa tras el botón ⓘ. Wikipedia figura ya en Fuentes de datos y en Créditos.
 - **Fichas del panel derecho en tablas:** en las de cómics (Universo Marvel, Tebeosfera y GCD), los datos junto a la portada, cada uno con su etiqueta, y una tabla por historia o apartado con sus créditos, enlaces y personajes. En Tebeosfera, que da muchos más datos, junto a la portada van solo los principales y el resto en «Datos de la edición». En las de personajes (Universo Marvel y Wikipedia) y en la de ComicVine, sus datos en la misma tabla; en las de personajes, la imagen va arriba y la tabla a todo el ancho. «Abrir en el navegador» pasa a ser un icono en la cabecera del panel.
