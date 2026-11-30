@@ -106,9 +106,10 @@ class MetaTable:
     def full(self, cell):
         self._attach(cell)
 
-    def row(self, label: str, value):
+    def row(self, label: str, value, wrap_label: bool = False):
+        """`wrap_label`: para etiquetas que no son nuestras (las de una web), que pueden ser largas."""
         key = meta_cell(label, "meta-key")
-        key.set_wrap(False)
+        key.set_wrap(wrap_label)
         self._attach(key, value)
 
     def stacked(self, label: str, value):

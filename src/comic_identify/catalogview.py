@@ -273,18 +273,23 @@ def tebeosfera_view(ficha: TbFicha) -> FichaView:
         title = _("{title} (de {count})").format(title=title, count=ficha.count)
     publisher = " · ".join(dict.fromkeys(_present([ficha.imprint, ficha.publisher, ficha.group])))
     pages = ficha.pages_text or str(ficha.pages or "")
+    # junto a la portada, solo lo principal (como en Universo Marvel); Tebeosfera da mucho más y haría una tabla
+    # larguísima y estrecha: el resto va en su propia tabla, a todo el ancho
     facts = _filled([(_("Fecha"), ficha.date_label), (_("Páginas"), pages), (_("Precio"), ficha.price_label),
-                     (_("Color"), ficha.color_text), (_("Formato"), ficha.format), (_("Tamaño"), ficha.size),
-                     (_("Edición"), ficha.edition), (_("Origen"), ficha.origin), (_("Idioma"), ficha.language_text),
-                     (_("Impresión"), ficha.printing), (_("Distribución"), ficha.distributor),
-                     (_("Ciudad"), ficha.city), ("ISBN", ficha.isbn), (_("Código de barras"), ficha.gtin),
-                     ("ISSN", ficha.issn), (_("Depósito legal"), ficha.legal_deposit)])
-    credits = [Line(names, label=LABELS.get(key, key)) for key, names in ficha.credits.items() if names]
+                     (_("Color"), ficha.color_text), (_("Formato"), ficha.format)])
+    edition = [Line(value, label=label) for label, value in _filled(
+        [(_("Tamaño"), ficha.size), (_("Edición"), ficha.edition), (_("Origen"), ficha.origin),
+         (_("Idioma"), ficha.language_text), (_("Impresión"), ficha.printing),
+         (_("Distribución"), ficha.distributor), (_("Ciudad"), ficha.city), ("ISBN", ficha.isbn),
+         (_("Código de barras"), ficha.gtin), ("ISSN", ficha.issn), (_("Depósito legal"), ficha.legal_deposit)])]
+    credits = [Line(names, label=LABELS.get(key, key)) for key, names in ficha.credits.items()
+               if names and key != "CoverArtist"]   # quién firma la portada va junto a ella
     credits += [Line(names, label=role) for role, names in ficha.other_credits.items() if names]
     groups = ((_("Créditos"), credits),
+              (_("Datos de la edición"), edition),
               (_("Géneros"), [Line(", ".join(ficha.genres))] if ficha.genres else []),
               (_("Sagas"), [Line(", ".join(ficha.sagas))] if ficha.sagas else []),
               (_("Ediciones relacionadas"), [Line(text) for text in ficha.related]),
               (_("Comentarios de la edición"), [Line(text) for text in ficha.comments]))
-    return FichaView(title, ficha.issue_title, publisher, facts, "",
+    return FichaView(title, ficha.issue_title, publisher, facts, ficha.credits.get("CoverArtist", ""),
                      [Section(heading, lines) for heading, lines in groups if lines])

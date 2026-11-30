@@ -49,10 +49,12 @@ from .widgets import (
     Gdk,
     GLib,
     Gtk,
+    MetaTable,
     Pango,
     gi,
     icon_button,
     later,
+    meta_cell,
     pick_icon,
     webkit_available,
 )
@@ -72,7 +74,10 @@ class PreviewMixin:
         self._panel_page, self._before_assistant = "", None
         self.ficha_back = icon_button(("go-previous-symbolic",), _("Volver a la ficha"), visible=False)
         self.ficha_back.connect("clicked", lambda _b: self._back_to_ficha())
-        self.preview_link = Gtk.LinkButton(uri=GCD_SITE, label=_("Abrir en el navegador"))
+        self.preview_link = Gtk.LinkButton(uri=GCD_SITE)
+        self.preview_link.set_child(Gtk.Image(icon_name=pick_icon("web-browser-symbolic", "external-link-symbolic",
+                                                                  "applications-internet-symbolic"), pixel_size=24))
+        self.preview_link.set_tooltip_text(_("Abrir en el navegador"))
         self.use_ficha = Gtk.Button(label=_("Usar esta ficha"), visible=False, css_classes=["suggested-action"], tooltip_text=(
             _("Es la ficha de un ejemplar de Universo Marvel, Tebeosfera o GCD: la usa para rellenar los metadatos")))
         self.use_ficha.connect("clicked", self._use_web_ficha)
@@ -93,18 +98,16 @@ class PreviewMixin:
     def _native_view(self):
         """Ficha propia para ComicVine: su web va cargada de publicidad, la API da lo necesario."""
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        grid = Gtk.Grid(column_spacing=14, row_spacing=6)
+        table = MetaTable()
+        table.grid.set_margin_end(10)
         self.native_values = {}
-        for row, (key, label) in enumerate((("name", _("Nombre:")), ("year", _("Año:")), ("issue", _("Issue:")))):
-            caption = Gtk.Label(xalign=0, yalign=0)
-            caption.set_markup(f"<big><b>{label}</b></big>")
-            value = Gtk.Label(xalign=0, wrap=True, hexpand=True)
-            grid.attach(caption, 0, row, 1, 1)
-            grid.attach(value, 1, row, 1, 1)
+        for key, label in (("name", _("Nombre")), ("year", _("Año")), ("issue", _("Número"))):
+            value = meta_cell("", "meta-value", selectable=True, hexpand=True)
+            table.row(label, value)
             self.native_values[key] = value
         self.native_picture = Gtk.Picture(can_shrink=True, content_fit=Gtk.ContentFit.CONTAIN, vexpand=True)
         attribution = self._attribution("ComicVine", "https://comicvine.gamespot.com/")
-        for widget in (grid, self.native_picture, attribution):
+        for widget in (table.grid, self.native_picture, attribution):
             box.append(widget)
         return box
 
@@ -421,7 +424,7 @@ class PreviewMixin:
         shown = {"name": name, "year": candidate.year or "—",
                  "issue": f"#{candidate.number}" if candidate.number else "—"}
         for key, text in shown.items():
-            self.native_values[key].set_markup(f"<big>{GLib.markup_escape_text(text)}</big>")
+            self.native_values[key].set_text(text)
         self._set_picture(candidate.cover)   # la miniatura ya descargada, mientras llega la grande
         self._open_preview(_("Ficha de ComicVine"), candidate.url, "native")
         self._native_url = candidate.image_url

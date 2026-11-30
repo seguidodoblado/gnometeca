@@ -1,5 +1,6 @@
 """Flujos principales sobre la ventana real. No se ejecutan sueltos: los lanza tests/test_gui.py, que les da un
 servidor X, un bus D-Bus y un HOME temporales (así `pytest` nunca abre ventanas en el escritorio del usuario)."""
+import io
 import os
 import socket
 import sys
@@ -14,9 +15,13 @@ from conftest import jpeg, make_cover
 from comic_identify import chatapps, gcstar, settings
 from comic_identify.catalogview import marvel_view
 from comic_identify.comicinfo import read_info
+from comic_identify.identify import Candidate
+from comic_identify.personajes import Character
 from comic_identify.ui import window as window_module
 from comic_identify.ui.constants import INITIAL_STATUS
 from comic_identify.umficha import Ficha, Story, UsaRef
+from comic_identify.wikiarticle import WikiPage
+from comic_identify.wikipedia import Article
 
 GCS = """<?xml version="1.0" encoding="UTF-8"?>
 <collection type="GCcomics" items="0" version="1.8.0">
@@ -363,6 +368,15 @@ def chat_texts(widget, found=None) -> list[str]:
     return found
 
 
+def pictures(widget) -> list:
+    found = [widget] if isinstance(widget, window_module.Gtk.Picture) else []
+    child = widget.get_first_child()
+    while child is not None:
+        found += pictures(child)
+        child = child.get_next_sibling()
+    return found
+
+
 def buttons(widget, label: str) -> list:
     found = []
     if isinstance(widget, window_module.Gtk.Button) and widget.get_label() == label:
@@ -488,3 +502,25 @@ def test_a_comic_ficha_is_drawn_as_tables(open_window):
     assert shown.index("Editorial") < shown.index("Fecha") < shown.index("Portada") < shown.index("Uno (22 págs.)")
     assert {"Forum", "1988", "B", "Guión", "A", "Original", "Alf #1 →", "Protagonistas", "Una sinopsis",
             "Historia 2", "Un comentario"} <= set(shown)
+
+
+def test_character_wikipedia_and_comicvine_data_are_drawn_as_tables(open_window):
+    window = open_window()
+    portrait = io.BytesIO()
+    make_cover(2, (900, 600)).save(portrait, "JPEG")
+    window._cat_draw_character("personajes/a.html", Character("Aaron Stack", facts=[("Especie", "Androide")]),
+                               [(portrait.getvalue(), "")])
+    settle()
+    assert {"Aaron Stack", "Especie", "Androide"} <= set(chat_texts(window.cat_scroll))
+    # la altura mínima es la que recibe en la zona con desplazamiento: con 0, la imagen desaparece
+    assert [p.measure(window_module.Gtk.Orientation.VERTICAL, -1)[0] for p in pictures(window.cat_scroll)] == [200]
+
+    page = WikiPage("Alf", facts=[("Creado por", "John Byrne"), ("", "Universo"), ("Raza", "Humano")])
+    window._cat_draw_article(Article("Alf", "Un artículo.", ""), page, None)
+    settle()
+    shown = chat_texts(window.cat_scroll)
+    assert shown.index("Creado por") < shown.index("John Byrne") < shown.index("Universo") < shown.index("Raza")
+
+    window._show_native(Candidate("Alf", "ComicVine", number="3", year="1988"))
+    assert [window.native_values[key].get_text() for key in ("name", "year", "issue")] == ["Alf", "1988", "#3"]
+    window._close_preview(None)

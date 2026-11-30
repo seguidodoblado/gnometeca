@@ -81,6 +81,14 @@ def test_the_tebeosfera_view_gathers_title_publisher_and_only_the_sections_with_
         ("Créditos", [("Guion", "A"), ("Supervisor", "B")]), ("Géneros", [("", "Humor, TV")])]
 
 
+def test_tebeosfera_keeps_only_the_main_data_next_to_the_cover():
+    view = tebeosfera_view(TbFicha(series="Alf", year=1988, pages=36, size="26 x 17 cm", city="Barcelona",
+                                   legal_deposit="B. 1-88", credits={"CoverArtist": "C", "Writer": "A"}))
+    assert [label for label, _value in view.facts] == ["Fecha", "Páginas"] and view.cover_credit == "C"
+    assert [(s.title, [line.label for line in s.lines]) for s in view.sections] == [
+        ("Créditos", ["Guion"]), ("Datos de la edición", ["Tamaño", "Ciudad", "Depósito legal"])]
+
+
 def test_long_collections_are_split_in_ranges_and_short_ones_are_not():
     issues = tebeosfera_issues([tb.Issue(str(n), f"numeros/a_{n}.html") for n in range(1, 251)]
                                + [tb.Issue("variante_2", "numeros/a_variante_2.html")])

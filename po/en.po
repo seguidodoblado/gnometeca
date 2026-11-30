@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-11-30 13:16+0100\n"
+"POT-Creation-Date: 2026-11-30 17:48+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -141,7 +141,7 @@ msgid "Ese número no está en tu índice de GCD."
 msgstr "That issue is not in your GCD index."
 
 #: src/comic_identify/catalogview.py:152 src/comic_identify/catalogview.py:155
-#: src/comic_identify/catalogview.py:249 src/comic_identify/catalogview.py:276
+#: src/comic_identify/catalogview.py:249 src/comic_identify/catalogview.py:278
 #: src/comic_identify/metaform.py:235
 msgid "Fecha"
 msgstr "Date"
@@ -151,12 +151,12 @@ msgid "A la venta"
 msgstr "On sale"
 
 #: src/comic_identify/catalogview.py:152 src/comic_identify/catalogview.py:249
-#: src/comic_identify/catalogview.py:276
+#: src/comic_identify/catalogview.py:278
 msgid "Precio"
 msgstr "Price"
 
 #: src/comic_identify/catalogview.py:153 src/comic_identify/catalogview.py:251
-#: src/comic_identify/catalogview.py:280 src/comic_identify/metaform.py:165
+#: src/comic_identify/catalogview.py:284 src/comic_identify/metaform.py:165
 #: src/comic_identify/ui/results.py:131
 msgid "Código de barras"
 msgstr "Barcode"
@@ -186,7 +186,7 @@ msgid "Tinta"
 msgstr "Inks"
 
 #: src/comic_identify/catalogview.py:158 src/comic_identify/catalogview.py:250
-#: src/comic_identify/catalogview.py:277 src/comic_identify/metaform.py:159
+#: src/comic_identify/catalogview.py:279 src/comic_identify/metaform.py:159
 #: src/comic_identify/ui/metadata.py:74
 msgid "Color"
 msgstr "Colors"
@@ -202,13 +202,13 @@ msgid "Traducción"
 msgstr "Translation"
 
 #: src/comic_identify/catalogview.py:159 src/comic_identify/catalogview.py:250
-#: src/comic_identify/catalogview.py:278 src/comic_identify/metaform.py:159
+#: src/comic_identify/catalogview.py:281 src/comic_identify/metaform.py:159
 #: src/comic_identify/ui/metadata.py:75
 msgid "Edición"
 msgstr "Editing"
 
 #: src/comic_identify/catalogview.py:164 src/comic_identify/metaform.py:159
-#: src/comic_identify/ui/catalog.py:439 src/comic_identify/ui/metadata.py:74
+#: src/comic_identify/ui/catalog.py:441 src/comic_identify/ui/metadata.py:74
 msgid "Portada"
 msgstr "Cover"
 
@@ -239,21 +239,21 @@ msgstr "Stories and credits"
 msgid "GCD no tiene anotadas las historias ni los créditos de este número."
 msgstr "GCD has no stories or credits recorded for this issue."
 
-#: src/comic_identify/catalogview.py:249 src/comic_identify/catalogview.py:276
+#: src/comic_identify/catalogview.py:249 src/comic_identify/catalogview.py:278
 #: src/comic_identify/metaform.py:161
 msgid "Páginas"
 msgstr "Pages"
 
-#: src/comic_identify/catalogview.py:250 src/comic_identify/catalogview.py:277
+#: src/comic_identify/catalogview.py:250 src/comic_identify/catalogview.py:279
 #: src/comic_identify/metaform.py:161 src/comic_identify/ui/metadata.py:72
 msgid "Formato"
 msgstr "Format"
 
-#: src/comic_identify/catalogview.py:250 src/comic_identify/catalogview.py:277
+#: src/comic_identify/catalogview.py:250 src/comic_identify/catalogview.py:281
 msgid "Tamaño"
 msgstr "Size"
 
-#: src/comic_identify/catalogview.py:255 src/comic_identify/ui/catalog.py:368
+#: src/comic_identify/catalogview.py:255 src/comic_identify/ui/catalog.py:370
 msgid "Original"
 msgid_plural "Originales"
 msgstr[0] "Original"
@@ -263,7 +263,7 @@ msgstr[1] "Originals"
 msgid "En España"
 msgstr "In Spain"
 
-#: src/comic_identify/catalogview.py:263 src/comic_identify/catalogview.py:288
+#: src/comic_identify/catalogview.py:263 src/comic_identify/catalogview.py:293
 msgid "Comentarios de la edición"
 msgstr "Edition notes"
 
@@ -272,44 +272,48 @@ msgstr "Edition notes"
 msgid "{title} (de {count})"
 msgstr "{title} (of {count})"
 
-#: src/comic_identify/catalogview.py:278
+#: src/comic_identify/catalogview.py:281
 msgid "Origen"
 msgstr "Source"
 
-#: src/comic_identify/catalogview.py:278 src/comic_identify/metaform.py:161
+#: src/comic_identify/catalogview.py:282 src/comic_identify/metaform.py:161
 #: src/comic_identify/ui/metadata.py:72
 msgid "Idioma"
 msgstr "Language"
 
-#: src/comic_identify/catalogview.py:279
+#: src/comic_identify/catalogview.py:282
 msgid "Impresión"
 msgstr "Printing"
 
-#: src/comic_identify/catalogview.py:279
+#: src/comic_identify/catalogview.py:283
 msgid "Distribución"
 msgstr "Distribution"
 
-#: src/comic_identify/catalogview.py:280
+#: src/comic_identify/catalogview.py:283
 msgid "Ciudad"
 msgstr "City"
 
-#: src/comic_identify/catalogview.py:281
+#: src/comic_identify/catalogview.py:284
 msgid "Depósito legal"
 msgstr "Legal deposit"
 
-#: src/comic_identify/catalogview.py:284 src/comic_identify/ui/metadata.py:347
+#: src/comic_identify/catalogview.py:288 src/comic_identify/ui/metadata.py:347
 msgid "Créditos"
 msgstr "Credits"
 
-#: src/comic_identify/catalogview.py:285
+#: src/comic_identify/catalogview.py:289
+msgid "Datos de la edición"
+msgstr "Edition details"
+
+#: src/comic_identify/catalogview.py:290
 msgid "Géneros"
 msgstr "Genres"
 
-#: src/comic_identify/catalogview.py:286
+#: src/comic_identify/catalogview.py:291
 msgid "Sagas"
 msgstr "Sagas"
 
-#: src/comic_identify/catalogview.py:287
+#: src/comic_identify/catalogview.py:292
 msgid "Ediciones relacionadas"
 msgstr "Related editions"
 
@@ -332,19 +336,19 @@ msgstr ""
 msgid "Título"
 msgstr "Title"
 
-#: src/comic_identify/chatapps.py:43
+#: src/comic_identify/chatapps.py:43 src/comic_identify/ui/preview.py:104
 msgid "Número"
 msgstr "Number"
 
 #: src/comic_identify/chatapps.py:43 src/comic_identify/metaform.py:160
-#: src/comic_identify/sources.py:42 src/comic_identify/ui/catalog.py:439
+#: src/comic_identify/sources.py:42 src/comic_identify/ui/catalog.py:441
 #: src/comic_identify/ui/metadata.py:70 src/comic_identify/ui/normalizers.py:98
 #: src/comic_identify/ui/normalizers.py:364
 msgid "Editorial"
 msgstr "Publisher"
 
 #: src/comic_identify/chatapps.py:43 src/comic_identify/ui/identify.py:247
-#: src/comic_identify/ui/metadata.py:71
+#: src/comic_identify/ui/metadata.py:71 src/comic_identify/ui/preview.py:104
 msgid "Año"
 msgstr "Year"
 
@@ -1005,7 +1009,7 @@ msgstr ""
 msgid "Preguntar a {name}"
 msgstr "Ask {name}"
 
-#: src/comic_identify/ui/assistant.py:38 src/comic_identify/ui/preview.py:67
+#: src/comic_identify/ui/assistant.py:38 src/comic_identify/ui/preview.py:69
 #, python-brace-format
 msgid "Volver a {name}"
 msgstr "Back to {name}"
@@ -1145,110 +1149,110 @@ msgstr "Restored: {result_restored}. Previous state saved in \"{name}\"."
 msgid "ninguna copia (no había datos)"
 msgstr "no backup (there was no data)"
 
-#: src/comic_identify/ui/catalog.py:102
+#: src/comic_identify/ui/catalog.py:104
 msgid "Colección"
 msgstr "Series"
 
-#: src/comic_identify/ui/catalog.py:102
+#: src/comic_identify/ui/catalog.py:104
 msgid "Volver a los números"
 msgstr "Back to the issue list"
 
-#: src/comic_identify/ui/catalog.py:104
+#: src/comic_identify/ui/catalog.py:106
 msgid "Número anterior"
 msgstr "Previous issue"
 
-#: src/comic_identify/ui/catalog.py:105
+#: src/comic_identify/ui/catalog.py:107
 msgid "Número siguiente"
 msgstr "Next issue"
 
-#: src/comic_identify/ui/catalog.py:129
+#: src/comic_identify/ui/catalog.py:131
 msgid "Volver al cómic"
 msgstr "Back to the comic"
 
-#: src/comic_identify/ui/catalog.py:138
+#: src/comic_identify/ui/catalog.py:140
 msgid "Datos de"
 msgstr "Data from"
 
-#: src/comic_identify/ui/catalog.py:139
+#: src/comic_identify/ui/catalog.py:141
 msgid "Texto de"
 msgstr "Text from"
 
-#: src/comic_identify/ui/catalog.py:150
+#: src/comic_identify/ui/catalog.py:152
 #, python-brace-format
 msgid "Licencia {license}"
 msgstr "{license} license"
 
-#: src/comic_identify/ui/catalog.py:157
+#: src/comic_identify/ui/catalog.py:159
 msgid "Datos e imagen de"
 msgstr "Data and image from"
 
-#: src/comic_identify/ui/catalog.py:167
+#: src/comic_identify/ui/catalog.py:169
 #, python-brace-format
 msgid "Consultando {site}…"
 msgstr "Querying {site}…"
 
-#: src/comic_identify/ui/catalog.py:191
+#: src/comic_identify/ui/catalog.py:193
 msgid "Ver la web"
 msgstr "View the website"
 
-#: src/comic_identify/ui/catalog.py:192 src/comic_identify/ui/catalog.py:339
+#: src/comic_identify/ui/catalog.py:194 src/comic_identify/ui/catalog.py:341
 #, python-brace-format
 msgid "Ficha de {candidate_source}"
 msgstr "Record from {candidate_source}"
 
-#: src/comic_identify/ui/catalog.py:202
+#: src/comic_identify/ui/catalog.py:204
 #, python-brace-format
 msgid "{site} enlaza esta página, pero no existe en su web (todavía o ya)."
 msgstr ""
 "{site} links to this page, but it does not exist on its website (not yet, or "
 "not any more)."
 
-#: src/comic_identify/ui/catalog.py:204
+#: src/comic_identify/ui/catalog.py:206
 #, python-brace-format
 msgid "{site} no ha respondido a tiempo. Vuelve a intentarlo."
 msgstr "{site} did not respond in time. Try again."
 
-#: src/comic_identify/ui/catalog.py:205 src/comic_identify/ui/preview.py:171
+#: src/comic_identify/ui/catalog.py:207 src/comic_identify/ui/preview.py:174
 #, python-brace-format
 msgid "No se pudo consultar {site}: {error}"
 msgstr "Could not query {site}: {error}"
 
-#: src/comic_identify/ui/catalog.py:206
+#: src/comic_identify/ui/catalog.py:208
 msgid "Reintentar"
 msgstr "Retry"
 
-#: src/comic_identify/ui/catalog.py:301
+#: src/comic_identify/ui/catalog.py:303
 msgid "Elige un rango de números."
 msgstr "Choose an issue range."
 
-#: src/comic_identify/ui/catalog.py:304
+#: src/comic_identify/ui/catalog.py:306
 msgid "No hay números de esta colección: prueba a escribir uno en «Nº»."
 msgstr "There are no issues for this series: try typing one in “No.”."
 
-#: src/comic_identify/ui/catalog.py:309
+#: src/comic_identify/ui/catalog.py:311
 msgid "Ver las portadas en comics.org"
 msgstr "View the covers on comics.org"
 
-#: src/comic_identify/ui/catalog.py:367
+#: src/comic_identify/ui/catalog.py:369
 msgid "Edición española"
 msgstr "Spanish edition"
 
-#: src/comic_identify/ui/catalog.py:447
+#: src/comic_identify/ui/catalog.py:449
 msgid "Ver la portada en comics.org"
 msgstr "View the cover on comics.org"
 
-#: src/comic_identify/ui/catalog.py:535 src/comic_identify/ui/catalog.py:548
-#: src/comic_identify/ui/catalog.py:588 src/comic_identify/ui/catalog.py:670
-#: src/comic_identify/ui/catalog.py:700
+#: src/comic_identify/ui/catalog.py:537 src/comic_identify/ui/catalog.py:550
+#: src/comic_identify/ui/catalog.py:590 src/comic_identify/ui/catalog.py:665
+#: src/comic_identify/ui/catalog.py:705
 msgid "Ficha de personaje"
 msgstr "Character page"
 
-#: src/comic_identify/ui/catalog.py:542 src/comic_identify/ui/catalog.py:559
+#: src/comic_identify/ui/catalog.py:544 src/comic_identify/ui/catalog.py:561
 #, python-brace-format
 msgid "Hay varias fichas para «{name}». Elige una:"
 msgstr "There are several pages for “{name}”. Choose one:"
 
-#: src/comic_identify/ui/catalog.py:561
+#: src/comic_identify/ui/catalog.py:563
 #, python-brace-format
 msgid ""
 "Wikipedia no tiene un artículo que sea claramente «{name}». Quizá sea alguno "
@@ -1256,7 +1260,7 @@ msgid ""
 msgstr ""
 "Wikipedia has no article that is clearly “{name}”. It may be one of these:"
 
-#: src/comic_identify/ui/catalog.py:564
+#: src/comic_identify/ui/catalog.py:566
 #, python-brace-format
 msgid "No hay información de «{name}» en Universo Marvel ni en Wikipedia."
 msgstr ""
@@ -1266,19 +1270,19 @@ msgstr ""
 msgid "Autor y licencia ↗"
 msgstr "Author and license ↗"
 
-#: src/comic_identify/ui/catalog.py:618
+#: src/comic_identify/ui/catalog.py:613
 msgid "Ver el artículo en Wikipedia ↗"
 msgstr "View the article on Wikipedia ↗"
 
-#: src/comic_identify/ui/catalog.py:619
+#: src/comic_identify/ui/catalog.py:614
 msgid "Texto de Wikipedia adaptado: sin referencias ni tablas."
 msgstr "Adapted Wikipedia text: without references or tables."
 
-#: src/comic_identify/ui/catalog.py:726
+#: src/comic_identify/ui/catalog.py:725
 msgid "Más imágenes"
 msgstr "More images"
 
-#: src/comic_identify/ui/catalog.py:729
+#: src/comic_identify/ui/catalog.py:728
 #, python-brace-format
 msgid "Ver más imágenes ({count})"
 msgstr "Show more images ({count})"
@@ -2452,7 +2456,7 @@ msgstr ""
 "In {target_parent}. This same file is renamed, not a copy; it can be undone "
 "from Settings."
 
-#: src/comic_identify/ui/normalizers.py:95
+#: src/comic_identify/ui/normalizers.py:95 src/comic_identify/ui/preview.py:104
 msgid "Nombre"
 msgstr "Name"
 
@@ -2819,19 +2823,19 @@ msgid ""
 msgstr ""
 "Undone a batch of {pairs_count} rename(s), the last one: {name} → {name_2}"
 
-#: src/comic_identify/ui/preview.py:73
+#: src/comic_identify/ui/preview.py:75
 msgid "Volver a la ficha"
 msgstr "Back to the record"
 
-#: src/comic_identify/ui/preview.py:75
+#: src/comic_identify/ui/preview.py:80
 msgid "Abrir en el navegador"
 msgstr "Open in browser"
 
-#: src/comic_identify/ui/preview.py:76
+#: src/comic_identify/ui/preview.py:81
 msgid "Usar esta ficha"
 msgstr "Use this record"
 
-#: src/comic_identify/ui/preview.py:77
+#: src/comic_identify/ui/preview.py:82
 msgid ""
 "Es la ficha de un ejemplar de Universo Marvel, Tebeosfera o GCD: la usa para "
 "rellenar los metadatos"
@@ -2839,37 +2843,25 @@ msgstr ""
 "It is the record of an issue from Universo Marvel, Tebeosfera or GCD: it "
 "uses it to fill in the metadata"
 
-#: src/comic_identify/ui/preview.py:79
+#: src/comic_identify/ui/preview.py:84
 msgid "Cerrar el panel"
 msgstr "Close the panel"
 
-#: src/comic_identify/ui/preview.py:98
-msgid "Nombre:"
-msgstr "Name:"
-
-#: src/comic_identify/ui/preview.py:98
-msgid "Año:"
-msgstr "Year:"
-
-#: src/comic_identify/ui/preview.py:98
-msgid "Issue:"
-msgstr "Issue:"
-
-#: src/comic_identify/ui/preview.py:138 src/comic_identify/ui/preview.py:290
+#: src/comic_identify/ui/preview.py:141 src/comic_identify/ui/preview.py:293
 msgid "Ficha de Grand Comics Database"
 msgstr "Grand Comics Database record"
 
-#: src/comic_identify/ui/preview.py:163
+#: src/comic_identify/ui/preview.py:166
 #, python-brace-format
 msgid "Consultando la ficha en {site}…"
 msgstr "Querying the record on {site}…"
 
-#: src/comic_identify/ui/preview.py:164
+#: src/comic_identify/ui/preview.py:167
 #, python-brace-format
 msgid "Buscando el nº {number} de «{series_title}» en {site}…"
 msgstr "Looking for no. {number} of \"{series_title}\" on {site}…"
 
-#: src/comic_identify/ui/preview.py:174
+#: src/comic_identify/ui/preview.py:177
 #, python-brace-format
 msgid ""
 "«{series_title}» no tiene el nº {number} en {site} (o no está catalogado "
@@ -2878,16 +2870,16 @@ msgstr ""
 "\"{series_title}\" has no no. {number} on {site} (or it is not catalogued "
 "yet)."
 
-#: src/comic_identify/ui/preview.py:174
+#: src/comic_identify/ui/preview.py:177
 msgid " Elige una de sus fichas en la lista."
 msgstr " Choose one of its records from the list."
 
-#: src/comic_identify/ui/preview.py:233
+#: src/comic_identify/ui/preview.py:236
 #, python-brace-format
 msgid " · {candidate_similarity:.0%} de parecido con tu portada"
 msgstr " · {candidate_similarity:.0%} similar to your cover"
 
-#: src/comic_identify/ui/preview.py:234
+#: src/comic_identify/ui/preview.py:237
 #, python-brace-format
 msgid ""
 "Ficha de {candidate_source}: {candidate_title} · {candidate_subtitle}{match}"
@@ -2895,21 +2887,21 @@ msgstr ""
 "Record from {candidate_source}: {candidate_title} · {candidate_subtitle}"
 "{match}"
 
-#: src/comic_identify/ui/preview.py:377
+#: src/comic_identify/ui/preview.py:380
 msgid "Ese número no está en tu índice de GCD: consultando su API pública…"
 msgstr "That issue is not in your GCD index: querying its public API…"
 
-#: src/comic_identify/ui/preview.py:393
+#: src/comic_identify/ui/preview.py:396
 #, python-brace-format
 msgid "No se pudo consultar la API pública de GCD: {problem}"
 msgstr "Could not query the GCD public API: {problem}"
 
-#: src/comic_identify/ui/preview.py:403
+#: src/comic_identify/ui/preview.py:406
 #, python-brace-format
 msgid "Ficha de GCD: {candidate_title} · {candidate_subtitle}"
 msgstr "GCD record: {candidate_title} · {candidate_subtitle}"
 
-#: src/comic_identify/ui/preview.py:426
+#: src/comic_identify/ui/preview.py:429
 msgid "Ficha de ComicVine"
 msgstr "ComicVine record"
 
@@ -3686,98 +3678,3 @@ msgstr "Querying the USA record \"{text}\" ({number}/{len})…"
 #: src/comic_identify/wikipedia.py:113 src/comic_identify/wikipedia.py:139
 msgid "La respuesta de Wikipedia no se entiende."
 msgstr "Wikipedia's answer cannot be read."
-
-#~ msgid ""
-#~ "La personalidad afecta solo al tono: los datos del cómic deben ser "
-#~ "rigurosos, sin inventar nada, y si no estás seguro tienes que decirlo."
-#~ msgstr ""
-#~ "The personality affects only the tone: the comic's details must be "
-#~ "rigorous, with nothing made up, and if you are not sure you must say so."
-
-#, python-brace-format
-#~ msgid "{name} (asistente de IA)"
-#~ msgstr "{name} (AI assistant)"
-
-#~ msgid "Preguntar a Uatu"
-#~ msgstr "Ask Uatu"
-
-#, python-brace-format
-#~ msgid "Publicado en España: {name}"
-#~ msgstr "Published in Spain: {name}"
-
-#, python-brace-format
-#~ msgid "Portada: {names}"
-#~ msgstr "Cover: {names}"
-
-#~ msgid "Primera página (la portada)"
-#~ msgstr "First page (the cover)"
-
-#~ msgid "Última página (la contraportada)"
-#~ msgstr "Last page (the back cover)"
-
-#~ msgid "Extraer portada…"
-#~ msgstr "Extract cover…"
-
-#, python-brace-format
-#~ msgid ""
-#~ "{app}: elige el modo Chat y pega el mensaje con Ctrl+V. Después pulsa "
-#~ "«Copiar portada», pégala y envía."
-#~ msgstr ""
-#~ "{app}: choose Chat mode and paste the message with Ctrl+V. Then press "
-#~ "“Copy cover”, paste it and send."
-
-#, python-brace-format
-#~ msgid "<b>{kind}:</b> {path}  ({files})"
-#~ msgstr "<b>{kind}:</b> {path}  ({files})"
-
-#~ msgid "Carpeta"
-#~ msgstr "Folder"
-
-#~ msgid "Archivo"
-#~ msgstr "File"
-
-#~ msgid "Créditos (se aplican a todos los archivos del lote):"
-#~ msgstr "Credits (applied to all the files in the batch):"
-
-#~ msgid ""
-#~ "Quita el ComicInfo.xml entero de este archivo (el propio archivo no se "
-#~ "toca); se puede deshacer con «Deshacer» en Ajustes, como cualquier otra "
-#~ "escritura de metadatos"
-#~ msgstr ""
-#~ "Removes the whole ComicInfo.xml from this file (the file itself is not "
-#~ "touched); it can be undone with \"Undo\" in Settings, like any other "
-#~ "metadata write"
-
-#~ msgid "Datos e imagen de Comic Vine"
-#~ msgstr "Data and image from Comic Vine"
-
-#~ msgid "Consultando Universo Marvel…"
-#~ msgstr "Querying Universo Marvel…"
-
-#~ msgid "Esta página no lista números."
-#~ msgstr "This page lists no issues."
-
-#~ msgid "Datos e imagen de Universo Marvel"
-#~ msgstr "Data and image from Universo Marvel"
-
-#, python-brace-format
-#~ msgid "Serie en {site}"
-#~ msgstr "Series on {site}"
-
-#~ msgid "Buscar en otras webs"
-#~ msgstr "Search other websites"
-
-#~ msgid "Abre en tu navegador la búsqueda del título en la web que elijas"
-#~ msgstr "Opens the title search in your browser on the website you choose"
-
-#, python-brace-format
-#~ msgid "Busca en {shop_host}"
-#~ msgstr "Search on {shop_host}"
-
-#, python-brace-format
-#~ msgid "Sugerencias para «{query}»: {found}"
-#~ msgstr "Suggestions for \"{query}\": {found}"
-
-#, python-brace-format
-#~ msgid "Datos de la ficha de {candidate_source}"
-#~ msgstr "Data from the {candidate_source} record"

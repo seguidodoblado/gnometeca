@@ -26,6 +26,7 @@ from ..catalogview import (
     tebeosfera_issues,
     tebeosfera_view,
 )
+from ..covers import thumbnail_bytes
 from ..gcd import GcdIndex
 from ..i18n import _, ngettext
 from ..identify import (
@@ -65,6 +66,7 @@ SITES = {"Universo Marvel": BASE, "Tebeosfera": tb.BASE, "GCD": GCD_SITE}
 ERRORS = (UniversoMarvelError, tb.TebeosferaError, wikipedia.WikipediaError, OSError, LookupError, sqlite3.Error)
 
 COVER_SIZE = (170, 260)
+PORTRAIT_SIDE = 300
 
 
 def candidate_entry(candidate: Candidate):
@@ -589,26 +591,19 @@ class CatalogPanelMixin:
         url = article.url or wikipedia.SITE
         box = self._cat_character_box()
         self._cat_character_name(box, page.title)
-        summary = Gtk.Box(spacing=14)
-        if image and (picture := self._cat_picture(image)) is not None:
-            frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=False, valign=Gtk.Align.START)
-            frame.append(picture)
+        if image and (picture := self._cat_portrait(image)) is not None:
+            box.append(picture)
             if page.image_page:   # cada imagen tiene su autor y su licencia: están en su página
-                frame.append(Gtk.LinkButton(uri=page.image_page, label=_("Autor y licencia ↗"),
-                                            tooltip_text=page.image_page))
-            summary.append(frame)
-        facts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True, valign=Gtk.Align.START)
+                box.append(Gtk.LinkButton(uri=page.image_page, label=_("Autor y licencia ↗"),
+                                          tooltip_text=page.image_page, halign=Gtk.Align.CENTER))
+        facts = self._cat_table("")
         for label, value in page.facts:
-            fact = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
             if label:
-                fact.append(self._cat_text(label, "meta-title"))
-                fact.append(self._cat_text(value))
+                facts.row(label, self._cat_value(value), wrap_label=True)
             else:   # el rótulo de un grupo de datos
-                fact.set_margin_top(6)
-                fact.append(self._cat_text(value, "heading"))
-            facts.append(fact)
-        summary.append(facts)
-        box.append(summary)
+                facts.head(meta_cell(value, "meta-heading", selectable=True))
+        if page.facts:
+            box.append(facts.grid)
         lead = page.lead or [("p", text) for text in article.extract.split("\n") if text.strip()]
         self._cat_blocks(box, lead)
         for section in page.sections:
@@ -695,24 +690,28 @@ class CatalogPanelMixin:
         picture.set_size_request(*COVER_SIZE)
         return picture
 
+    def _cat_portrait(self, data: bytes):
+        """La imagen principal de un personaje, arriba y centrada: reducida de antemano, para que ocupe justo lo que
+        mide (apaisada o vertical) sin dejar huecos."""
+        picture = self._cat_picture(thumbnail_bytes(data, PORTRAIT_SIDE) or data)
+        if picture is not None:
+            picture.set_size_request(-1, -1)
+            picture.set_can_shrink(False)   # si puede encoger, en la zona con desplazamiento se queda en alto 0
+            picture.set_halign(Gtk.Align.CENTER)
+        return picture
+
     def _cat_draw_character(self, page: str, character, images: list[tuple[bytes, str]]):
-        """Nombre; imagen y datos lado a lado; el aviso de la web; las secciones y, al final, las demás imágenes."""
+        """Nombre; la imagen y, debajo, sus datos; el aviso de la web; las secciones y, al final, las demás imágenes."""
         self.preview_title.set_text(_("Ficha de personaje"))
         box = self._cat_character_box()
         self._cat_character_name(box, character.title)
-        summary = Gtk.Box(spacing=14)
-        if images and (picture := self._cat_picture(images[0][0])) is not None:
-            frame = Gtk.Box(hexpand=False, valign=Gtk.Align.START)
-            frame.append(picture)
-            summary.append(frame)
-        facts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True, valign=Gtk.Align.START)
-        for label, value in character.facts:
-            fact = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-            fact.append(self._cat_text(label, "meta-title"))
-            fact.append(self._cat_text(value))
-            facts.append(fact)
-        summary.append(facts)
-        box.append(summary)
+        if images and (picture := self._cat_portrait(images[0][0])) is not None:
+            box.append(picture)
+        if character.facts:
+            facts = self._cat_table("")
+            for label, value in character.facts:
+                facts.row(label, self._cat_value(value), wrap_label=True)
+            box.append(facts.grid)
         if character.notice:   # a la vista y tal cual: de quién son y quién ha escrito la ficha
             notice = Gtk.Box(spacing=8, css_classes=["char-notice"])
             notice.append(Gtk.Image(icon_name=pick_icon("dialog-information-symbolic"), valign=Gtk.Align.START))
