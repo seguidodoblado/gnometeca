@@ -9,6 +9,7 @@ from PIL import Image
 
 from .i18n import _
 from .naming import natural_key
+from .tools import run_tool
 
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 COMIC_EXTENSIONS = (".cbz", ".cbr", ".cb7", ".zip", ".rar", ".7z")
@@ -32,7 +33,7 @@ def _from_zip(path: Path) -> bytes | None:
 
 def _run(command: list[str]) -> bytes | None:
     try:
-        done = subprocess.run(command, capture_output=True, timeout=60, check=False)
+        done = run_tool(command, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return done.stdout if done.returncode == 0 else None
@@ -74,8 +75,32 @@ def read_cover(path: Path) -> bytes | None:
     """
     try:
         return _from_zip(path) if zipfile.is_zipfile(path) else _from_rar(path)
-    except (OSError, zipfile.BadZipFile, KeyError):
+    except (OSError, zipfile.BadZipFile, KeyError, RuntimeError):
         return None
+
+
+def password_protected(path: Path) -> bool:
+    """Si el archivo está protegido con contraseña, para decir por qué no se puede leer (no se intenta ninguna)."""
+    try:
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as archive:
+                return any(info.flag_bits & 0x1 for info in archive.infolist())
+    except (OSError, zipfile.BadZipFile):
+        return False
+    for command in (["unrar", "lt", "--", str(path)], ["7z", "l", "-slt", "--", str(path)]):
+        if not shutil.which(command[0]):
+            continue
+        try:
+            done = run_tool(command, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        said = (done.stdout + done.stderr).lower()
+        if done.returncode == 0:
+            if b"flags: encrypted" in said or b"encrypted = +" in said:
+                return True
+        elif b"password" in said:
+            return True
+    return False
 
 
 def list_pages(path: Path) -> list[str]:
@@ -98,7 +123,7 @@ def read_page(path: Path, name: str) -> bytes | None:
         if zipfile.is_zipfile(path):
             with zipfile.ZipFile(path) as archive:
                 return archive.read(name)
-    except (OSError, zipfile.BadZipFile, KeyError):
+    except (OSError, zipfile.BadZipFile, KeyError, RuntimeError):
         return None
     for tool, command in (("unrar", ["unrar", "p", "-inul", "--", str(path), name]),
                           ("7z", ["7z", "x", "-so", "--", str(path), name])):

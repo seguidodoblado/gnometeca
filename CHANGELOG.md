@@ -5,6 +5,10 @@ en este archivo.
 
 ## [Unreleased]
 
+### Corregido
+
+- **La indexación se quedaba parada con archivos protegidos con contraseña:** `unrar` y `7z` la pedían por teclado y esperaban (al abrir la aplicación desde un terminal, cuatro bastaban para detenerlo todo, y «Cancelar» no servía). Ahora ningún programa externo puede preguntar; esos archivos se saltan, se indica que están protegidos y se cuenta cuántos son. No se intenta ninguna contraseña.
+
 ### Añadido
 
 - **Marca «✓ En GCstar»** debajo de la portada, nada más abrir el cómic, y en los resultados de «Mi colección» que ya están en tu colección de GCstar, y «Transferir a GCstar…» pasa a «Ya está en GCstar», desactivado, para ese archivo: se sabe sin intentarlo. La transferencia comprueba además de forma explícita que no se repita (antes solo fallaba de rebote cuando la imagen de la portada ya existía).

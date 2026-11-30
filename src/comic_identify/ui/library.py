@@ -174,6 +174,8 @@ class LibraryMixin:
         try:
             stats = Library(LIBRARY_DB).index(folders, progress, self.cancel)
             message = (_("Nuevas: {stats_indexed} · sin cambios: {stats_unchanged} · ilegibles: {stats_failed} · eliminadas: {stats_removed} · metadatos leídos en archivos ya indexados: {stats_refreshed}").format(stats_indexed=stats.indexed, stats_unchanged=stats.unchanged, stats_failed=stats.failed, stats_removed=stats.removed, stats_refreshed=stats.refreshed))
+            if stats.protected:
+                message += _("\nProtegidos con contraseña: {count} (no se pueden leer).").format(count=stats.protected)
             if stats.failed_files:
                 shown = stats.failed_files[:5]
                 more = _(" (y {stats_failed} más)").format(stats_failed=stats.failed - len(shown)) if stats.failed > len(shown) else ""

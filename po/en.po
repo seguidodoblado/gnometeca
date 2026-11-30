@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-11-30 09:25+0100\n"
+"POT-Creation-Date: 2026-11-30 10:53+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -312,129 +312,129 @@ msgstr "no total"
 msgid "completa"
 msgstr "complete"
 
-#: src/comic_identify/comicinfo.py:51
+#: src/comic_identify/comicinfo.py:52
 #, python-brace-format
 msgid "El ComicInfo.xml no es un XML válido: {error}"
 msgstr "The ComicInfo.xml is not valid XML: {error}"
 
-#: src/comic_identify/comicinfo.py:66
+#: src/comic_identify/comicinfo.py:67
 #, python-brace-format
 msgid "Campo desconocido de ComicInfo: {key}"
 msgstr "Unknown ComicInfo field: {key}"
 
-#: src/comic_identify/comicinfo.py:70
+#: src/comic_identify/comicinfo.py:71
 #, python-brace-format
 msgid "«{key}» debe ser un número entero válido, no «{value}»."
 msgstr "\"{key}\" must be a valid integer, not \"{value}\"."
 
-#: src/comic_identify/comicinfo.py:75
+#: src/comic_identify/comicinfo.py:76
 #, python-brace-format
 msgid "El ComicInfo.xml existente no es un XML válido: {error}"
 msgstr "The existing ComicInfo.xml is not valid XML: {error}"
 
-#: src/comic_identify/comicinfo.py:77
+#: src/comic_identify/comicinfo.py:78
 msgid "El XML existente no es un ComicInfo."
 msgstr "The existing XML is not a ComicInfo."
 
-#: src/comic_identify/comicinfo.py:128
+#: src/comic_identify/comicinfo.py:129
 #, python-brace-format
 msgid "Falta el programa «{command}»."
 msgstr "The program \"{command}\" is missing."
 
-#: src/comic_identify/comicinfo.py:130
+#: src/comic_identify/comicinfo.py:131
 #, python-brace-format
 msgid "Falló «{command}»: {error}"
 msgstr "\"{command}\" failed: {error}"
 
-#: src/comic_identify/comicinfo.py:135
+#: src/comic_identify/comicinfo.py:136
 #, python-brace-format
 msgid "código {code}"
 msgstr "code {code}"
 
-#: src/comic_identify/comicinfo.py:142
+#: src/comic_identify/comicinfo.py:143
 msgid "No se pudo listar el archivo"
 msgstr "Could not list the archive"
 
-#: src/comic_identify/comicinfo.py:154
+#: src/comic_identify/comicinfo.py:155
 msgid "Para leer RAR hace falta «unrar» o «7z»."
 msgstr "Reading RAR files requires \"unrar\" or \"7z\"."
 
-#: src/comic_identify/comicinfo.py:165 src/comic_identify/comicinfo.py:205
+#: src/comic_identify/comicinfo.py:166 src/comic_identify/comicinfo.py:206
 msgid "No se pudo leer el ComicInfo.xml"
 msgstr "Could not read the ComicInfo.xml"
 
-#: src/comic_identify/comicinfo.py:180 src/comic_identify/comicinfo.py:222
+#: src/comic_identify/comicinfo.py:181 src/comic_identify/comicinfo.py:223
 msgid "No es un archivo ZIP, RAR ni 7-Zip (¿está dañado?)."
 msgstr "Not a ZIP, RAR or 7-Zip file (is it damaged?)."
 
-#: src/comic_identify/comicinfo.py:188 src/comic_identify/comicinfo.py:198
+#: src/comic_identify/comicinfo.py:189 src/comic_identify/comicinfo.py:199
 msgid "El ComicInfo.xml es sospechosamente grande."
 msgstr "The ComicInfo.xml is suspiciously large."
 
-#: src/comic_identify/comicinfo.py:196
+#: src/comic_identify/comicinfo.py:197
 #, python-brace-format
 msgid "No se pudo leer el archivo: {error}"
 msgstr "Could not read the file: {error}"
 
-#: src/comic_identify/comicinfo.py:225
+#: src/comic_identify/comicinfo.py:226
 msgid "El ComicInfo.xml es demasiado grande."
 msgstr "The ComicInfo.xml is too large."
 
-#: src/comic_identify/comicinfo.py:229
+#: src/comic_identify/comicinfo.py:230
 msgid "No hay espacio libre suficiente en el disco para reescribir el archivo."
 msgstr "There is not enough free disk space to rewrite the file."
 
-#: src/comic_identify/comicinfo.py:237
+#: src/comic_identify/comicinfo.py:238
 #, python-brace-format
 msgid "No se pudo escribir el archivo: {error}"
 msgstr "Could not write the file: {error}"
 
-#: src/comic_identify/comicinfo.py:249
+#: src/comic_identify/comicinfo.py:250
 msgid "El archivo está cifrado."
 msgstr "The file is encrypted."
 
-#: src/comic_identify/comicinfo.py:257
+#: src/comic_identify/comicinfo.py:258
 #, python-brace-format
 msgid "ZIP dañado: {error}"
 msgstr "Damaged ZIP: {error}"
 
-#: src/comic_identify/comicinfo.py:272
+#: src/comic_identify/comicinfo.py:273
 msgid ""
 "Para escribir en un RAR hace falta el programa «rar» (paquete no libre "
 "«rar»)."
 msgstr ""
 "Writing to a RAR requires the \"rar\" program (non-free package \"rar\")."
 
-#: src/comic_identify/comicinfo.py:284
+#: src/comic_identify/comicinfo.py:285
 msgid "«rar» no pudo modificar el archivo"
 msgstr "\"rar\" could not modify the file"
 
-#: src/comic_identify/comicinfo.py:289
+#: src/comic_identify/comicinfo.py:290
 msgid "Para escribir en un 7-Zip hace falta el programa «7z»."
 msgstr "Writing to a 7-Zip requires the \"7z\" program."
 
-#: src/comic_identify/comicinfo.py:299
+#: src/comic_identify/comicinfo.py:300
 msgid "«7z» no pudo modificar el archivo"
 msgstr "\"7z\" could not modify the file"
 
-#: src/comic_identify/comicinfo.py:312
+#: src/comic_identify/comicinfo.py:313
 msgid "La copia reescrita no pasa la prueba de integridad."
 msgstr "The rewritten copy fails the integrity check."
 
-#: src/comic_identify/comicinfo.py:316 src/comic_identify/comicinfo.py:326
+#: src/comic_identify/comicinfo.py:317 src/comic_identify/comicinfo.py:327
 msgid "La copia reescrita no contiene exactamente los mismos archivos."
 msgstr "The rewritten copy does not contain exactly the same files."
 
-#: src/comic_identify/comicinfo.py:324
+#: src/comic_identify/comicinfo.py:325
 msgid "La copia reescrita no pasa la prueba de integridad"
 msgstr "The rewritten copy fails the integrity check"
 
-#: src/comic_identify/comicinfo.py:328
+#: src/comic_identify/comicinfo.py:329
 #, python-brace-format
 msgid "La copia reescrita no se puede abrir: {error}"
 msgstr "The rewritten copy cannot be opened: {error}"
 
-#: src/comic_identify/comicinfo.py:330
+#: src/comic_identify/comicinfo.py:331
 msgid "El ComicInfo.xml de la copia no es el esperado."
 msgstr "The copy's ComicInfo.xml is not the expected one."
 
@@ -461,16 +461,16 @@ msgstr "ComicVine: {error}"
 msgid "error desconocido"
 msgstr "unknown error"
 
-#: src/comic_identify/covers.py:114 src/comic_identify/covers.py:140
+#: src/comic_identify/covers.py:139 src/comic_identify/covers.py:165
 msgid "no se encontró ninguna imagen en el archivo"
 msgstr "no image found in the file"
 
-#: src/comic_identify/covers.py:128
+#: src/comic_identify/covers.py:153
 #, python-brace-format
 msgid "no se pudo leer la página «{name}»"
 msgstr "could not read page \"{name}\""
 
-#: src/comic_identify/covers.py:131
+#: src/comic_identify/covers.py:156
 #, python-brace-format
 msgid "ya existe un archivo llamado «{name}»"
 msgstr "a file named \"{name}\" already exists"
@@ -621,15 +621,19 @@ msgstr "Querying ComicVine: \"{text}\"…"
 msgid "Comparando con ComicVine ({index}/{len}): «{get}»…"
 msgstr "Comparing with ComicVine ({index}/{len}): \"{get}\"…"
 
-#: src/comic_identify/library.py:135
+#: src/comic_identify/library.py:21
+msgid "protegido con contraseña"
+msgstr "password protected"
+
+#: src/comic_identify/library.py:139
 msgid "sin imágenes o archivo dañado"
 msgstr "no images or damaged file"
 
-#: src/comic_identify/library.py:137
+#: src/comic_identify/library.py:141
 msgid "imagen no válida"
 msgstr "invalid image"
 
-#: src/comic_identify/library.py:139
+#: src/comic_identify/library.py:143
 msgid "imagen enorme"
 msgstr "huge image"
 
@@ -1384,7 +1388,9 @@ msgstr "Ask Uatu"
 msgid ""
 "Pregunta a tu asistente de IA: abre un terminal con tu propia sesión (Claude "
 "Code, OpenCode…) para que identifique la portada"
-msgstr "Ask your AI assistant: opens a terminal with your own session (Claude Code, OpenCode…) so it identifies the cover"
+msgstr ""
+"Ask your AI assistant: opens a terminal with your own session (Claude Code, "
+"OpenCode…) so it identifies the cover"
 
 #: src/comic_identify/ui/identify.py:97
 msgid "Normalizar nombre…"
@@ -1776,7 +1782,7 @@ msgstr "Could not extract the cover: {error}"
 msgid "Añadir carpeta…"
 msgstr "Add folder…"
 
-#: src/comic_identify/ui/library.py:33 src/comic_identify/ui/library.py:191
+#: src/comic_identify/ui/library.py:33 src/comic_identify/ui/library.py:193
 msgid "Indexar / actualizar"
 msgstr "Index / update"
 
@@ -1922,12 +1928,21 @@ msgstr ""
 "{stats_failed} · removed: {stats_removed} · metadata read in already indexed "
 "files: {stats_refreshed}"
 
-#: src/comic_identify/ui/library.py:179
+#: src/comic_identify/ui/library.py:178
+#, python-brace-format
+msgid ""
+"\n"
+"Protegidos con contraseña: {count} (no se pueden leer)."
+msgstr ""
+"\n"
+"Password protected: {count} (they cannot be read)."
+
+#: src/comic_identify/ui/library.py:181
 #, python-brace-format
 msgid " (y {stats_failed} más)"
 msgstr " (and {stats_failed} more)"
 
-#: src/comic_identify/ui/library.py:180
+#: src/comic_identify/ui/library.py:182
 msgid ""
 "\n"
 "Ilegibles: "
@@ -1935,7 +1950,7 @@ msgstr ""
 "\n"
 "Unreadable: "
 
-#: src/comic_identify/ui/library.py:183
+#: src/comic_identify/ui/library.py:185
 msgid ""
 "\n"
 "Sin acceso o vacías (su índice se conserva): "
@@ -1943,7 +1958,7 @@ msgstr ""
 "\n"
 "No access or empty (their index is kept): "
 
-#: src/comic_identify/ui/library.py:186
+#: src/comic_identify/ui/library.py:188
 #, python-brace-format
 msgid "Error al indexar: {error}"
 msgstr "Error while indexing: {error}"
@@ -3028,7 +3043,10 @@ msgid ""
 "terminal con tu propia sesión. {{prompt}} se sustituye por el mensaje. "
 "Ejemplos: «claude {{prompt}}», «codex {{prompt}}», «opencode --prompt "
 "{{prompt}}»."
-msgstr "AI assistant (\"Ask Uatu\" button): command that opens in a terminal with your own session. {{prompt}} is replaced by the message. Examples: \"claude {{prompt}}\", \"codex {{prompt}}\", \"opencode --prompt {{prompt}}\"."
+msgstr ""
+"AI assistant (\"Ask Uatu\" button): command that opens in a terminal with "
+"your own session. {{prompt}} is replaced by the message. Examples: \"claude "
+"{{prompt}}\", \"codex {{prompt}}\", \"opencode --prompt {{prompt}}\"."
 
 #: src/comic_identify/ui/settings.py:233
 msgid ""
@@ -3308,15 +3326,15 @@ msgstr "Page {page_index} of {count}"
 msgid "No se pudo leer la página {index} de este archivo."
 msgstr "Could not read page {index} of this file."
 
-#: src/comic_identify/ui/window.py:92
+#: src/comic_identify/ui/window.py:93
 msgid "Identificar"
 msgstr "Identify"
 
-#: src/comic_identify/ui/window.py:94
+#: src/comic_identify/ui/window.py:95
 msgid "Mi colección"
 msgstr "My collection"
 
-#: src/comic_identify/ui/window.py:95
+#: src/comic_identify/ui/window.py:96
 msgid "Ajustes"
 msgstr "Settings"
 
@@ -3356,6 +3374,132 @@ msgstr "Querying the USA record \"{text}\" ({number}/{len})…"
 #: src/comic_identify/wikipedia.py:113 src/comic_identify/wikipedia.py:139
 msgid "La respuesta de Wikipedia no se entiende."
 msgstr "Wikipedia's answer cannot be read."
+
+#~ msgid "El agente no ha abierto ninguna sesión."
+#~ msgstr "The agent did not open a session."
+
+#, python-brace-format
+#~ msgid "El agente no ha aceptado el cambio a «{value}»."
+#~ msgstr "The agent did not accept the change to “{value}”."
+
+#~ msgid "Con OpenCode, usar el panel de Uatu (sin marcar, el terminal)"
+#~ msgstr "With OpenCode, use Uatu's panel (unticked, the terminal)"
+
+#~ msgid ""
+#~ "Fondo del panel: un arte ASCII (.txt) o una imagen de tu equipo. Solo se "
+#~ "guarda la ruta; el archivo no se copia ni entra en las copias de "
+#~ "seguridad. Se aplica la próxima vez que preguntes."
+#~ msgstr ""
+#~ "Panel background: ASCII art (.txt) or an image on your computer. Only the "
+#~ "path is saved; the file is not copied and is not included in backups. It "
+#~ "applies the next time you ask."
+
+#~ msgid "Elegir…"
+#~ msgstr "Choose…"
+
+#~ msgid "Opacidad del fondo (%):"
+#~ msgstr "Background opacity (%):"
+
+#~ msgid "Sin fondo"
+#~ msgstr "No background"
+
+#~ msgid "Arte ASCII o imagen"
+#~ msgstr "ASCII art or image"
+
+#~ msgid "Fondo del panel de Uatu"
+#~ msgstr "Uatu panel background"
+
+#~ msgid "Permitir una vez"
+#~ msgstr "Allow once"
+
+#~ msgid "Permitir siempre"
+#~ msgstr "Allow always"
+
+#~ msgid "Rechazar"
+#~ msgstr "Reject"
+
+#~ msgid "Rechazar siempre"
+#~ msgstr "Reject always"
+
+#~ msgid "El arte ASCII es demasiado grande."
+#~ msgstr "The ASCII art is too large."
+
+#~ msgid "Conectando…"
+#~ msgstr "Connecting…"
+
+#~ msgid "Modelo:"
+#~ msgstr "Model:"
+
+#, python-brace-format
+#~ msgid "No se pudo cargar el fondo: {error}"
+#~ msgstr "The background could not be loaded: {error}"
+
+#~ msgid "Pregunta algo más…"
+#~ msgstr "Ask something else…"
+
+#~ msgid "Enviar"
+#~ msgstr "Send"
+
+#~ msgid "Detener"
+#~ msgstr "Stop"
+
+#, python-brace-format
+#~ msgid "No se pudo iniciar el asistente: {error}"
+#~ msgstr "The assistant could not be started: {error}"
+
+#, python-brace-format
+#~ msgid "El modelo «{model}» no está disponible."
+#~ msgstr "The model “{model}” is not available."
+
+#~ msgid "Elige un modelo arriba y pulsa el botón."
+#~ msgstr "Choose a model above and press the button."
+
+#~ msgid "Identificar con este modelo"
+#~ msgstr "Identify with this model"
+
+#~ msgid ""
+#~ "El agente dice que no admite imágenes: solo recibe la ruta de la portada."
+#~ msgstr ""
+#~ "The agent says it does not accept images: it only receives the cover's "
+#~ "path."
+
+#, python-brace-format
+#~ msgid "Portada enviada. Modelo: {model}"
+#~ msgstr "Cover sent. Model: {model}"
+
+#~ msgid "Uatu está observando…"
+#~ msgstr "Uatu is watching…"
+
+#, python-brace-format
+#~ msgid "El asistente ha fallado: {error}"
+#~ msgstr "The assistant failed: {error}"
+
+#~ msgid "La respuesta se ha detenido. Escribe para continuar."
+#~ msgstr "The answer was stopped. Type to continue."
+
+#, python-brace-format
+#~ msgid "La respuesta ha terminado antes de tiempo ({reason})."
+#~ msgstr "The answer ended early ({reason})."
+
+#~ msgid "Pensando…"
+#~ msgstr "Thinking…"
+
+#~ msgid "Usando herramientas…"
+#~ msgstr "Using tools…"
+
+#, python-brace-format
+#~ msgid "Tu asistente pide permiso ({kind}):"
+#~ msgstr "Your assistant asks for permission ({kind}):"
+
+#~ msgid "Esperando tu respuesta…"
+#~ msgstr "Waiting for your answer…"
+
+#~ msgid "Sin contestar: el turno ha terminado."
+#~ msgstr "Not answered: the turn has ended."
+
+#, python-brace-format
+#~ msgid "El asistente se ha cerrado. Pulsa × y vuelve a preguntar. {error}"
+#~ msgstr "The assistant has closed. Press × and ask again. {error}"
 
 #, python-brace-format
 #~ msgid "<b>{kind}:</b> {path}  ({files})"

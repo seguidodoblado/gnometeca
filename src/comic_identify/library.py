@@ -12,12 +12,13 @@ import numpy as np
 from PIL import Image
 
 from .comicinfo import MetadataError, category_of, read_info
-from .covers import COMIC_EXTENSIONS, read_cover
+from .covers import COMIC_EXTENSIONS, password_protected, read_cover
 from .hashing import HASH_BYTES, dhash_bytes, distances
 from .i18n import _
 
 Progress = Callable[[int, int], None]
 MAX_FAILED_LISTED = 20
+PROTECTED = _("protegido con contraseña")
 
 
 @dataclass
@@ -25,6 +26,7 @@ class IndexStats:
     indexed: int = 0
     unchanged: int = 0
     failed: int = 0
+    protected: int = 0    # de los ilegibles, los que tienen contraseña
     removed: int = 0
     refreshed: int = 0    # archivos sin cambios a los que solo se les han leído los metadatos
     unavailable: list[str] = field(default_factory=list)   # carpetas sin acceso o vacías: no se limpian
@@ -132,6 +134,8 @@ class Library:
                 try:
                     data = read_cover(path)
                     if not data:
+                        if password_protected(path):
+                            return entry, None, PROTECTED, meta
                         return entry, None, _("sin imágenes o archivo dañado"), meta
                     digest = dhash_bytes(data)
                     return entry, digest, "" if digest else _("imagen no válida"), meta
@@ -151,6 +155,7 @@ class Library:
                         stats.refreshed += 1
                     elif digest is None:
                         stats.failed += 1
+                        stats.protected += reason == PROTECTED
                         if len(stats.failed_files) < MAX_FAILED_LISTED:
                             stats.failed_files.append((str(entry[0]), reason))
                     else:

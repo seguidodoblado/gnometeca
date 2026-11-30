@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.45.0\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-11-30 09:25+0100\n"
+"POT-Creation-Date: 2026-11-30 10:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -301,128 +301,128 @@ msgstr ""
 msgid "completa"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:51
+#: src/comic_identify/comicinfo.py:52
 #, python-brace-format
 msgid "El ComicInfo.xml no es un XML válido: {error}"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:66
+#: src/comic_identify/comicinfo.py:67
 #, python-brace-format
 msgid "Campo desconocido de ComicInfo: {key}"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:70
+#: src/comic_identify/comicinfo.py:71
 #, python-brace-format
 msgid "«{key}» debe ser un número entero válido, no «{value}»."
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:75
+#: src/comic_identify/comicinfo.py:76
 #, python-brace-format
 msgid "El ComicInfo.xml existente no es un XML válido: {error}"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:77
+#: src/comic_identify/comicinfo.py:78
 msgid "El XML existente no es un ComicInfo."
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:128
+#: src/comic_identify/comicinfo.py:129
 #, python-brace-format
 msgid "Falta el programa «{command}»."
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:130
+#: src/comic_identify/comicinfo.py:131
 #, python-brace-format
 msgid "Falló «{command}»: {error}"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:135
+#: src/comic_identify/comicinfo.py:136
 #, python-brace-format
 msgid "código {code}"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:142
+#: src/comic_identify/comicinfo.py:143
 msgid "No se pudo listar el archivo"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:154
+#: src/comic_identify/comicinfo.py:155
 msgid "Para leer RAR hace falta «unrar» o «7z»."
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:165 src/comic_identify/comicinfo.py:205
+#: src/comic_identify/comicinfo.py:166 src/comic_identify/comicinfo.py:206
 msgid "No se pudo leer el ComicInfo.xml"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:180 src/comic_identify/comicinfo.py:222
+#: src/comic_identify/comicinfo.py:181 src/comic_identify/comicinfo.py:223
 msgid "No es un archivo ZIP, RAR ni 7-Zip (¿está dañado?)."
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:188 src/comic_identify/comicinfo.py:198
+#: src/comic_identify/comicinfo.py:189 src/comic_identify/comicinfo.py:199
 msgid "El ComicInfo.xml es sospechosamente grande."
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:196
+#: src/comic_identify/comicinfo.py:197
 #, python-brace-format
 msgid "No se pudo leer el archivo: {error}"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:225
+#: src/comic_identify/comicinfo.py:226
 msgid "El ComicInfo.xml es demasiado grande."
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:229
+#: src/comic_identify/comicinfo.py:230
 msgid "No hay espacio libre suficiente en el disco para reescribir el archivo."
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:237
+#: src/comic_identify/comicinfo.py:238
 #, python-brace-format
 msgid "No se pudo escribir el archivo: {error}"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:249
+#: src/comic_identify/comicinfo.py:250
 msgid "El archivo está cifrado."
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:257
+#: src/comic_identify/comicinfo.py:258
 #, python-brace-format
 msgid "ZIP dañado: {error}"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:272
+#: src/comic_identify/comicinfo.py:273
 msgid ""
 "Para escribir en un RAR hace falta el programa «rar» (paquete no libre "
 "«rar»)."
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:284
+#: src/comic_identify/comicinfo.py:285
 msgid "«rar» no pudo modificar el archivo"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:289
+#: src/comic_identify/comicinfo.py:290
 msgid "Para escribir en un 7-Zip hace falta el programa «7z»."
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:299
+#: src/comic_identify/comicinfo.py:300
 msgid "«7z» no pudo modificar el archivo"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:312
+#: src/comic_identify/comicinfo.py:313
 msgid "La copia reescrita no pasa la prueba de integridad."
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:316 src/comic_identify/comicinfo.py:326
+#: src/comic_identify/comicinfo.py:317 src/comic_identify/comicinfo.py:327
 msgid "La copia reescrita no contiene exactamente los mismos archivos."
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:324
+#: src/comic_identify/comicinfo.py:325
 msgid "La copia reescrita no pasa la prueba de integridad"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:328
+#: src/comic_identify/comicinfo.py:329
 #, python-brace-format
 msgid "La copia reescrita no se puede abrir: {error}"
 msgstr ""
 
-#: src/comic_identify/comicinfo.py:330
+#: src/comic_identify/comicinfo.py:331
 msgid "El ComicInfo.xml de la copia no es el esperado."
 msgstr ""
 
@@ -449,16 +449,16 @@ msgstr ""
 msgid "error desconocido"
 msgstr ""
 
-#: src/comic_identify/covers.py:114 src/comic_identify/covers.py:140
+#: src/comic_identify/covers.py:139 src/comic_identify/covers.py:165
 msgid "no se encontró ninguna imagen en el archivo"
 msgstr ""
 
-#: src/comic_identify/covers.py:128
+#: src/comic_identify/covers.py:153
 #, python-brace-format
 msgid "no se pudo leer la página «{name}»"
 msgstr ""
 
-#: src/comic_identify/covers.py:131
+#: src/comic_identify/covers.py:156
 #, python-brace-format
 msgid "ya existe un archivo llamado «{name}»"
 msgstr ""
@@ -606,15 +606,19 @@ msgstr ""
 msgid "Comparando con ComicVine ({index}/{len}): «{get}»…"
 msgstr ""
 
-#: src/comic_identify/library.py:135
-msgid "sin imágenes o archivo dañado"
-msgstr ""
-
-#: src/comic_identify/library.py:137
-msgid "imagen no válida"
+#: src/comic_identify/library.py:21
+msgid "protegido con contraseña"
 msgstr ""
 
 #: src/comic_identify/library.py:139
+msgid "sin imágenes o archivo dañado"
+msgstr ""
+
+#: src/comic_identify/library.py:141
+msgid "imagen no válida"
+msgstr ""
+
+#: src/comic_identify/library.py:143
 msgid "imagen enorme"
 msgstr ""
 
@@ -1709,7 +1713,7 @@ msgstr ""
 msgid "Añadir carpeta…"
 msgstr ""
 
-#: src/comic_identify/ui/library.py:33 src/comic_identify/ui/library.py:191
+#: src/comic_identify/ui/library.py:33 src/comic_identify/ui/library.py:193
 msgid "Indexar / actualizar"
 msgstr ""
 
@@ -1843,24 +1847,31 @@ msgid ""
 "ya indexados: {stats_refreshed}"
 msgstr ""
 
-#: src/comic_identify/ui/library.py:179
+#: src/comic_identify/ui/library.py:178
+#, python-brace-format
+msgid ""
+"\n"
+"Protegidos con contraseña: {count} (no se pueden leer)."
+msgstr ""
+
+#: src/comic_identify/ui/library.py:181
 #, python-brace-format
 msgid " (y {stats_failed} más)"
 msgstr ""
 
-#: src/comic_identify/ui/library.py:180
+#: src/comic_identify/ui/library.py:182
 msgid ""
 "\n"
 "Ilegibles: "
 msgstr ""
 
-#: src/comic_identify/ui/library.py:183
+#: src/comic_identify/ui/library.py:185
 msgid ""
 "\n"
 "Sin acceso o vacías (su índice se conserva): "
 msgstr ""
 
-#: src/comic_identify/ui/library.py:186
+#: src/comic_identify/ui/library.py:188
 #, python-brace-format
 msgid "Error al indexar: {error}"
 msgstr ""
@@ -3106,15 +3117,15 @@ msgstr ""
 msgid "No se pudo leer la página {index} de este archivo."
 msgstr ""
 
-#: src/comic_identify/ui/window.py:92
+#: src/comic_identify/ui/window.py:93
 msgid "Identificar"
 msgstr ""
 
-#: src/comic_identify/ui/window.py:94
+#: src/comic_identify/ui/window.py:95
 msgid "Mi colección"
 msgstr ""
 
-#: src/comic_identify/ui/window.py:95
+#: src/comic_identify/ui/window.py:96
 msgid "Ajustes"
 msgstr ""
 

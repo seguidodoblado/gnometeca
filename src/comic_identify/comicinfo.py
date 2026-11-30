@@ -16,6 +16,7 @@ from contextlib import suppress
 from pathlib import Path
 
 from .i18n import _
+from .tools import run_tool
 
 ENTRY_NAME = "ComicInfo.xml"
 MAX_XML_BYTES = 2 * 1024 * 1024          # un ComicInfo.xml real pesa unos pocos KB
@@ -123,7 +124,7 @@ def archive_kind(path: Path) -> str | None:
 
 def _run(command: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(command, capture_output=True, cwd=cwd, timeout=TOOL_TIMEOUT, check=False)
+        return run_tool(command, cwd=cwd, timeout=TOOL_TIMEOUT)
     except FileNotFoundError as error:
         raise MetadataError(_("Falta el programa «{command}».").format(command=command[0])) from error
     except (OSError, subprocess.TimeoutExpired) as error:
