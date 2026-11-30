@@ -48,7 +48,18 @@ from ..universomarvel import (
     UniversoMarvelIndex,
 )
 from .constants import GCD_LICENSE_URL, GCD_SITE, SOURCE_STYLES
-from .widgets import Gdk, GLib, Gtk, Pango, icon_button, later, pick_icon, webkit_available
+from .widgets import (
+    Gdk,
+    GLib,
+    Gtk,
+    MetaTable,
+    Pango,
+    icon_button,
+    later,
+    meta_cell,
+    pick_icon,
+    webkit_available,
+)
 
 SITES = {"Universo Marvel": BASE, "Tebeosfera": tb.BASE, "GCD": GCD_SITE}
 ERRORS = (UniversoMarvelError, tb.TebeosferaError, wikipedia.WikipediaError, OSError, LookupError, sqlite3.Error)
@@ -424,36 +435,53 @@ class CatalogPanelMixin:
                 top.append(frame)
             except GLib.Error:
                 pass
-        facts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
-        for text, css in ((view.heading, "heading"), (view.publisher, ""), *((fact, "") for fact in view.facts),
-                          (view.cover_credit, "dim-label")):
-            if text:
-                facts.append(self._cat_text(text, css))
-        top.append(facts)
+        facts = self._cat_table(view.heading)
+        rows = [(_("Editorial"), view.publisher), *view.facts, (_("Portada"), view.cover_credit)]
+        for label, value in rows:
+            if value:
+                facts.row(label, self._cat_value(value))
+        facts.grid.set_hexpand(True)
+        top.append(facts.grid)
         box.append(top)
         if self._cat_site == "GCD" and webkit_available():   # la portada solo está en su web
             box.append(self._cat_web_button(urljoin(GCD_SITE, page), _("Ver la portada en comics.org")))
-        for section in view.sections:
-            box.append(Gtk.Separator())
-            box.append(self._cat_text(section.title, "heading"))
+        for section in view.sections:   # una tabla por historia o apartado
+            table = self._cat_table(section.title)
             for line in section.lines:
-                label = self._cat_text(line.text, "dim-label" if line.dim else "")
-                if line.url:   # se abre en tu navegador
-                    url = GLib.markup_escape_text(line.url)
-                    inside = line.url.startswith(BASE + "esp/") or any(
-                        urljoin(SITES[self._cat_site], p) == line.url for p in self._cat_tab_buttons)
-                    arrow = "→" if inside else "↗"
-                    label.set_markup(f'<a href="{url}" title="{url}">{GLib.markup_escape_text(line.text)} {arrow}</a>')
-                    label.connect("activate-link", lambda _l, uri: self._cat_follow_link(uri))
-                box.append(label)
+                value = self._cat_value(line.text, "dim-label" if line.dim else "")
+                if line.url:
+                    self._cat_link(value, line)
+                if line.label:
+                    table.row(line.label, value)
+                else:
+                    table.full(value)
             for role, names in section.characters.items():
-                box.append(self._cat_text(role, "dim-label"))
-                label = self._cat_text("")
-                label.set_markup(character_markup(names, section.character_links, view.character_index,
+                value = self._cat_value("")
+                value.set_markup(character_markup(names, section.character_links, view.character_index,
                                                   GLib.markup_escape_text))
-                label.connect("activate-link", lambda _l, uri, i=view.character_index: self._cat_character_link(uri, i))
-                box.append(label)
+                value.connect("activate-link", lambda _l, uri, i=view.character_index: self._cat_character_link(uri, i))
+                table.row(role, value)
+            box.append(table.grid)
         self.cat_scroll.set_child(box)
+
+    @staticmethod
+    def _cat_table(heading: str):
+        table = MetaTable()
+        if heading:
+            table.head(meta_cell(heading, "meta-heading", selectable=True))
+        return table
+
+    @staticmethod
+    def _cat_value(text: str, style: str = ""):
+        return meta_cell(text, "meta-value", *([style] if style else []), selectable=True, hexpand=True)
+
+    def _cat_link(self, label, line):
+        """Se abre en tu navegador, salvo las fichas que el panel sabe enseñar."""
+        url = GLib.markup_escape_text(line.url)
+        inside = line.url.startswith(BASE + "esp/") or any(
+            urljoin(SITES[self._cat_site], p) == line.url for p in self._cat_tab_buttons)
+        label.set_markup(f'<a href="{url}" title="{url}">{GLib.markup_escape_text(line.text)} {"→" if inside else "↗"}</a>')
+        label.connect("activate-link", lambda _l, uri: self._cat_follow_link(uri))
 
     # ---- Personajes ------------------------------------------------------------------------
     def _cat_character_link(self, uri: str, index: list) -> bool:

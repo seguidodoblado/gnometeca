@@ -52,9 +52,10 @@ from .widgets import (
     Gdk,
     GLib,
     Gtk,
-    Pango,
+    MetaTable,
     icon_button,
     later,
+    meta_cell,
     pick_icon,
 )
 
@@ -585,42 +586,25 @@ class IdentifyMixin:
             self.meta_grid.remove(child)
         present = bool(describe_info(info))
         self.delete_meta_button.set_sensitive(present)
+        table = MetaTable(self.meta_grid)
         if error or not present:
             text = _("No se pudo leer: {error}").format(error=error) if error else _("Este archivo no tiene ComicInfo.xml.")
-            self.meta_grid.attach(self._meta_cell(text, "dim-label"), 0, 0, 2, 1)
+            table.full(meta_cell(text, "dim-label"))
         series, issue, published, rest = split_header({} if error else info)
-        line = 0
         if series:
             title = f"<b>{GLib.markup_escape_text(series)}</b>"
             if issue:
                 title += f"  {GLib.markup_escape_text(issue)}"
             if published:
                 title += f"\n{GLib.markup_escape_text(published)}"
-            header = self._meta_cell("", "meta-head", selectable=True)
+            header = meta_cell("", selectable=True)
             header.set_markup(title)
-            self.meta_grid.attach(header, 0, line, 2, 1)
-            line += 1
+            table.head(header)
         for label, value in describe_info(rest):
-            long = is_long_value(value)
-            key = self._meta_cell(label, "meta-key")
-            shown = self._meta_cell("", "meta-value", selectable=True, hexpand=True)
+            shown = meta_cell("", "meta-value", selectable=True, hexpand=True)
             shown.set_markup(self._link_markup(value))
-            if long:   # la etiqueta encabeza su fila y el texto va debajo, a todo el ancho
-                self.meta_grid.attach(key, 0, line, 2, 1)
-                line += 1
-                self.meta_grid.attach(shown, 0, line, 2, 1)
-            else:
-                key.set_wrap(False)
-                self.meta_grid.attach(key, 0, line, 1, 1)
-                self.meta_grid.attach(shown, 1, line, 1, 1)
-            line += 1
+            (table.stacked if is_long_value(value) else table.row)(label, shown)
         self.meta_box.set_visible(True)
-
-    @staticmethod
-    def _meta_cell(text: str, style: str, **properties):
-        """Una celda de la ficha: las rayas y los fondos los pone la hoja de estilo."""
-        return Gtk.Label(label=text, xalign=0, yalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
-                         width_chars=10, max_width_chars=36, css_classes=["meta-cell", style], **properties)
 
     def _reset(self, _button=None):
         """Vuelve al estado inicial: sin campos, resultados, portada, ficha ni sesión de IA."""

@@ -78,3 +78,40 @@ class NotesBox(Gtk.ScrolledWindow):
 
     def grab_focus(self):
         return self.view.grab_focus()
+
+def meta_cell(text: str, *styles: str, **properties):
+    """Una celda de las fichas en tabla: las rayas y los fondos los pone la hoja de estilo."""
+    return Gtk.Label(label=text, xalign=0, yalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
+                     width_chars=10, max_width_chars=36, css_classes=["meta-cell", *styles], **properties)
+
+
+class MetaTable:
+    """Una ficha en tabla de dos columnas (`grid`), que se rellena de arriba abajo."""
+
+    def __init__(self, grid=None):
+        self.grid = grid or Gtk.Grid(valign=Gtk.Align.START, css_classes=["meta-table"])
+        self.rows = 0
+
+    def _attach(self, *cells):
+        for column, cell in enumerate(cells):
+            if not self.rows:
+                cell.add_css_class("meta-first")   # sin raya encima: ya está el borde
+            self.grid.attach(cell, column, self.rows, 2 if len(cells) == 1 else 1, 1)
+        self.rows += 1
+
+    def head(self, cell):
+        cell.add_css_class("meta-head")
+        self._attach(cell)
+
+    def full(self, cell):
+        self._attach(cell)
+
+    def row(self, label: str, value):
+        key = meta_cell(label, "meta-key")
+        key.set_wrap(False)
+        self._attach(key, value)
+
+    def stacked(self, label: str, value):
+        """Un texto largo: la etiqueta encabeza su fila y el valor va debajo, a todo el ancho."""
+        self._attach(meta_cell(label, "meta-key"))
+        self._attach(value)

@@ -46,8 +46,9 @@ CSS = b"""
 .publisher-logo { background-color: rgba(255, 255, 255, 0.85); border-radius: 4px; padding: 2px 4px; }
 .meta-title { font-size: 0.8em; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; opacity: 0.6; }
 .meta-table { border: 1px solid alpha(currentColor, 0.22); border-radius: 8px; }
-.meta-cell { padding: 4px 9px; border-bottom: 1px solid alpha(currentColor, 0.14); }
-.meta-table > :last-child { border-bottom-style: none; }
+.meta-cell { padding: 4px 9px; border-top: 1px solid alpha(currentColor, 0.14); }
+.meta-first { border-top-style: none; }
+.meta-heading { font-weight: bold; }
 .meta-head { background-color: alpha(currentColor, 0.12); }
 .meta-key { background-color: alpha(currentColor, 0.06); font-size: 0.9em; font-weight: bold; }
 .char-name { font-size: 1.45em; font-weight: bold; }

@@ -53,10 +53,10 @@ def test_the_marvel_view_only_shows_what_the_ficha_has():
     view = marvel_view(Ficha(title="Alf vol.1 nº 1", date_text="1988", pages=36, price_text="140 ptas.",
                              stories=[Story("Uno", "22 págs.", {"Guión": "A"}, [UsaRef("Alf #1", "usa/a.html")]),
                                       Story("")]))
-    assert view.facts == ["1988", "36 págs.", "140 ptas."]
+    assert view.facts == [("Fecha", "1988"), ("Páginas", "36"), ("Precio", "140 ptas.")]
     assert [s.title for s in view.sections] == ["Uno (22 págs.)", "Historia 2"]
-    assert [(line.text, line.url) for line in view.sections[0].lines] == [
-        ("Guión: A", ""), ("Alf #1", "https://fichas.universomarvel.com/usa/a.html")]
+    assert [(line.label, line.text, line.url) for line in view.sections[0].lines] == [
+        ("Guión", "A", ""), ("Original", "Alf #1", "https://fichas.universomarvel.com/usa/a.html")]
 
 
 def test_each_original_gets_one_tab_and_the_mixed_usa_format_is_split():
@@ -66,8 +66,8 @@ def test_each_original_gets_one_tab_and_the_mixed_usa_format_is_split():
     assert main_tab_label(marvel_view(Ficha(title="Alf vol.1 nº 1", publisher="Forum"))) == "Forum nº 1"
     assert main_tab_label(marvel_view(Ficha(title="Un especial", publisher="Panini"))) == "Panini"
     mixed = marvel_view(Ficha(format="Grapa, 1.00 $, Editor, Sid Jacobson"))
-    assert mixed.facts == ["1.00 $", "Grapa", "Edición: Sid Jacobson"]
-    assert marvel_view(Ficha(format="Tomo tapa blanda")).facts == ["Tomo tapa blanda"]
+    assert mixed.facts == [("Precio", "1.00 $"), ("Formato", "Grapa"), ("Edición", "Sid Jacobson")]
+    assert marvel_view(Ficha(format="Tomo tapa blanda")).facts == [("Formato", "Tomo tapa blanda")]
 
 
 def test_the_tebeosfera_view_gathers_title_publisher_and_only_the_sections_with_data():
@@ -76,9 +76,9 @@ def test_the_tebeosfera_view_gathers_title_publisher_and_only_the_sections_with_
                                    group="Planeta", year=1988, month=9, issue_title="Hola",
                                    credits={"Writer": "A"}, other_credits={"Supervisor": "B"}, genres=["Humor", "TV"]))
     assert (view.title, view.heading, view.publisher) == ("Alf #1 (de 11)", "Hola", "Forum · Planeta")
-    assert view.facts == ["septiembre de 1988"]
-    assert [(s.title, [line.text for line in s.lines]) for s in view.sections] == [
-        ("Créditos", ["Guion: A", "Supervisor: B"]), ("Géneros", ["Humor, TV"])]
+    assert view.facts == [("Fecha", "septiembre de 1988")]
+    assert [(s.title, [(line.label, line.text) for line in s.lines]) for s in view.sections] == [
+        ("Créditos", [("Guion", "A"), ("Supervisor", "B")]), ("Géneros", [("", "Humor, TV")])]
 
 
 def test_long_collections_are_split_in_ranges_and_short_ones_are_not():
@@ -135,12 +135,13 @@ def test_gcd_issues_and_sheet_say_when_there_is_nothing_annotated():
     hit = GcdHit("Alf", "Forum", "1988–1989", "1", date="1988-09-00", issue_id=5, country="es", brand="Comics Forum")
     view = gcd_view(GcdSheet(hit, None))
     assert (view.title, view.publisher) == ("Alf #1", "Comics Forum · Forum")
-    assert view.facts == ["1988-09", "Serie: Alf (1988–1989)", "País: ES"]
+    assert view.facts == [("Fecha", "1988-09"), ("Serie", "Alf (1988–1989)"), ("País", "ES")]
     assert [s.title for s in view.sections] == ["Historias y créditos"]
     stories = [GcdStory(is_cover=True, credits={"pencils": "A"}), GcdStory("Uno", credits={"script": "B"},
                                                                           inherited=True, characters="Alf")]
     view = gcd_view(GcdSheet(hit, IssueDetails(price="140 ESP", key_date="1988-09-00"), stories))
-    assert view.facts[:2] == ["1988-09", "Precio: 140 ESP"]
+    assert view.facts[:2] == [("Fecha", "1988-09"), ("Precio", "140 ESP")]
     assert [(s.title, [line.text for line in s.lines]) for s in view.sections] == [
-        ("Portada", ["Lápiz: A"]),
-        ("Uno", ["Guion: B", "Créditos de la historia original que reimprime.", "Personajes: Alf"])]
+        ("Portada", ["A"]),
+        ("Uno", ["B", "Créditos de la historia original que reimprime.", "Alf"])]
+    assert [line.label for line in view.sections[1].lines] == ["Guion", "", "Personajes"]

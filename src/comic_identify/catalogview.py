@@ -47,6 +47,7 @@ class Line:
     text: str
     url: str = ""          # si es un enlace, que se abre en el navegador
     dim: bool = False
+    label: str = ""        # su celda en la tabla; sin etiqueta, el texto ocupa la fila entera
 
 
 @dataclass
@@ -63,8 +64,8 @@ class FichaView:
     title: str
     heading: str = ""                                            # el título del cómic
     publisher: str = ""
-    facts: list[str] = field(default_factory=list)
-    cover_credit: str = ""
+    facts: list[tuple[str, str]] = field(default_factory=list)   # (etiqueta, valor)
+    cover_credit: str = ""                                       # quién firma la portada, solo los nombres
     sections: list[Section] = field(default_factory=list)
     originals: list[tuple[str, str]] = field(default_factory=list)   # (texto, ruta) de las fichas USA: una pestaña cada una
     character_index: list = field(default_factory=list)          # las fichas de personajes que existen
@@ -148,13 +149,12 @@ def gcd_view(sheet: GcdSheet) -> FichaView:
     facts = []
     if details is not None:
         date = "-".join(part.zfill(2) for part in details.date if part)
-        facts = _present([date, _labelled(_("A la venta"), details.on_sale), _labelled(_("Precio"), details.price),
-                          _("Código de barras: {outcome_barcode}").format(outcome_barcode=details.barcode)
-                          if details.barcode else "", f"ISBN {details.isbn}" if details.isbn else ""])
+        facts = [(_("Fecha"), date), (_("A la venta"), details.on_sale), (_("Precio"), details.price),
+                 (_("Código de barras"), details.barcode), ("ISBN", details.isbn)]
     elif hit.date:
-        facts = [hit.date.removesuffix("-00").removesuffix("-00")]
-    facts += _present([_labelled(_("Serie"), f"{hit.series} ({hit.years})" if hit.years else ""),
-                       _labelled(_("País"), hit.country.upper())])
+        facts = [(_("Fecha"), hit.date.removesuffix("-00").removesuffix("-00"))]
+    facts = _filled([*facts, (_("Serie"), f"{hit.series} ({hit.years})" if hit.years else hit.series),
+                     (_("País"), hit.country.upper())])
     roles = (("script", _("Guion")), ("pencils", _("Lápiz")), ("inks", _("Tinta")), ("colors", _("Color")),
              ("letters", _("Rotulación")), ("translator", _("Traducción")), ("editing", _("Edición")))
     sections = []
@@ -162,11 +162,11 @@ def gcd_view(sheet: GcdSheet) -> FichaView:
     for story in sheet.stories:
         position += not story.is_cover
         heading = _("Portada") if story.is_cover else story.title or _("Historia {position}").format(position=position)
-        lines = [Line(f"{label}: {story.credits[role]}") for role, label in roles if story.credits.get(role)]
+        lines = [Line(story.credits[role], label=label) for role, label in roles if story.credits.get(role)]
         if story.inherited:
             lines.append(Line(_("Créditos de la historia original que reimprime."), dim=True))
-        lines += [Line(text) for text in _present([_labelled(_("Género"), story.genre),
-                                                   _labelled(_("Personajes"), story.characters)])]
+        lines += [Line(value, label=label) for label, value in _filled(
+            [(_("Género"), story.genre), (_("Personajes"), story.characters)])]
         if story.synopsis:
             lines.append(Line(story.synopsis, dim=True))
         sections.append(Section(heading, lines))
@@ -228,8 +228,8 @@ def _present(lines: Sequence[str]) -> list[str]:
     return [line for line in lines if line]
 
 
-def _labelled(label: str, value: str) -> str:
-    return f"{label}: {value}" if value else ""
+def _filled(facts: Sequence[tuple[str, str]]) -> list[tuple[str, str]]:
+    return [(label, value) for label, value in facts if value]
 
 
 def story_heading(story, position: int) -> str:
@@ -246,23 +246,23 @@ def marvel_view(ficha: Ficha) -> FichaView:
     mixed = _USA_FORMAT.match(ficha.format)
     kind, price, editor = (mixed["format"], mixed["price"], mixed["editor"] or "") if mixed else (
         ficha.format, ficha.price_text, "")
-    facts = _present([ficha.date_text, _("{pages} págs.").format(pages=ficha.pages) if ficha.pages else "",
-                      price, ficha.color, kind, ficha.size, _labelled(_("Edición"), editor), f"ISBN {ficha.isbn}" if ficha.isbn else "",
-                      _("Código de barras: {outcome_barcode}").format(outcome_barcode=ficha.barcode)
-                      if ficha.barcode else ""])
+    facts = _filled([(_("Fecha"), ficha.date_text), (_("Páginas"), str(ficha.pages or "")), (_("Precio"), price),
+                     (_("Color"), ficha.color), (_("Formato"), kind), (_("Tamaño"), ficha.size), (_("Edición"), editor),
+                     ("ISBN", ficha.isbn), (_("Código de barras"), ficha.barcode)])
     sections = []
     for position, story in enumerate(ficha.stories, 1):
-        lines = [Line(f"{role}: {names}") for role, names in story.credits.items()]
-        lines += [Line(ref.text, url=urljoin(BASE, ref.page)) for ref in story.usa]   # las fichas USA
-        lines += [Line(_("Publicado en España: {name}").format(name=name or page), url=urljoin(BASE, page))
+        lines = [Line(names, label=role) for role, names in story.credits.items()]
+        lines += [Line(ref.text, url=urljoin(BASE, ref.page), label=_("Original"))
+                  for ref in story.usa]   # las fichas USA
+        lines += [Line(name or page, url=urljoin(BASE, page), label=_("En España"))
                   for page, name in zip(story.spanish, story.spanish_names, strict=False)]
         if story.synopsis:
             lines.append(Line(story.synopsis, dim=True))
         sections.append(Section(story_heading(story, position), lines, story.characters, story.character_links))
     if ficha.comments:
-        sections.append(Section(_("Comentarios de la edición"), [Line(f"• {c}") for c in ficha.comments]))
+        sections.append(Section(_("Comentarios de la edición"), [Line(comment) for comment in ficha.comments]))
     return FichaView(ficha.title, ficha.comic_title, ficha.publisher, facts,
-                     _("Portada: {names}").format(names=ficha.cover_credits) if ficha.cover_credits else "", sections,
+                     ficha.cover_credits, sections,
                      [(text, page) for page, text in usa_refs(ficha)])
 
 
@@ -272,20 +272,19 @@ def tebeosfera_view(ficha: TbFicha) -> FichaView:
     if ficha.number and ficha.count:
         title = _("{title} (de {count})").format(title=title, count=ficha.count)
     publisher = " · ".join(dict.fromkeys(_present([ficha.imprint, ficha.publisher, ficha.group])))
-    pages = ficha.pages_text or (_("{pages} págs.").format(pages=ficha.pages) if ficha.pages else "")
-    facts = _present([ficha.date_label, pages, ficha.price_label, ficha.color_text, ficha.format, ficha.size,
-                      ficha.edition, _labelled(_("Origen"), ficha.origin), ficha.language_text,
-                      _labelled(_("Impresión"), ficha.printing), _labelled(_("Distribución"), ficha.distributor),
-                      ficha.city, f"ISBN {ficha.isbn}" if ficha.isbn else "",
-                      _("Código de barras: {outcome_barcode}").format(outcome_barcode=ficha.gtin) if ficha.gtin else "",
-                      f"ISSN {ficha.issn}" if ficha.issn else "",
-                      _labelled(_("Depósito legal"), ficha.legal_deposit)])
-    credits = [Line(f"{LABELS.get(key, key)}: {names}") for key, names in ficha.credits.items() if names]
-    credits += [Line(f"{role}: {names}") for role, names in ficha.other_credits.items() if names]
+    pages = ficha.pages_text or str(ficha.pages or "")
+    facts = _filled([(_("Fecha"), ficha.date_label), (_("Páginas"), pages), (_("Precio"), ficha.price_label),
+                     (_("Color"), ficha.color_text), (_("Formato"), ficha.format), (_("Tamaño"), ficha.size),
+                     (_("Edición"), ficha.edition), (_("Origen"), ficha.origin), (_("Idioma"), ficha.language_text),
+                     (_("Impresión"), ficha.printing), (_("Distribución"), ficha.distributor),
+                     (_("Ciudad"), ficha.city), ("ISBN", ficha.isbn), (_("Código de barras"), ficha.gtin),
+                     ("ISSN", ficha.issn), (_("Depósito legal"), ficha.legal_deposit)])
+    credits = [Line(names, label=LABELS.get(key, key)) for key, names in ficha.credits.items() if names]
+    credits += [Line(names, label=role) for role, names in ficha.other_credits.items() if names]
     groups = ((_("Créditos"), credits),
               (_("Géneros"), [Line(", ".join(ficha.genres))] if ficha.genres else []),
               (_("Sagas"), [Line(", ".join(ficha.sagas))] if ficha.sagas else []),
-              (_("Ediciones relacionadas"), [Line(f"• {text}") for text in ficha.related]),
+              (_("Ediciones relacionadas"), [Line(text) for text in ficha.related]),
               (_("Comentarios de la edición"), [Line(text) for text in ficha.comments]))
     return FichaView(title, ficha.issue_title, publisher, facts, "",
                      [Section(heading, lines) for heading, lines in groups if lines])

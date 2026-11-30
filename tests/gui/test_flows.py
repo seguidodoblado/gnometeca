@@ -12,9 +12,11 @@ import pytest
 from conftest import jpeg, make_cover
 
 from comic_identify import chatapps, gcstar, settings
+from comic_identify.catalogview import marvel_view
 from comic_identify.comicinfo import read_info
 from comic_identify.ui import window as window_module
 from comic_identify.ui.constants import INITIAL_STATUS
+from comic_identify.umficha import Ficha, Story, UsaRef
 
 GCS = """<?xml version="1.0" encoding="UTF-8"?>
 <collection type="GCcomics" items="0" version="1.8.0">
@@ -441,3 +443,18 @@ def test_asking_in_a_chat_app_prepares_message_and_cover_without_sending(open_wi
     assert window.get_clipboard().get_formats().contain_mime_type("image/png")
     window._reset(None)
     assert not window.chat_bar.get_visible()
+
+
+def test_a_comic_ficha_is_drawn_as_tables(open_window):
+    story = Story("Uno", "22 págs.", {"Guión": "A"}, [UsaRef("Alf #1", "usa/a.html")],
+                  characters={"Protagonistas": ["Alf"]}, synopsis="Una sinopsis")
+    view = marvel_view(Ficha(title="Alf vol.1 nº 1", publisher="Forum", date_text="1988", cover_credits="B",
+                             stories=[story, Story("")], comments=["Un comentario"]))
+    window = open_window()
+    window._cat_site, window._cat_page, window._cat_tab_buttons = "Universo Marvel", "esp/a.html", {}
+    window._cat_draw_ficha("esp/a.html", view, None)
+    settle()
+    shown = chat_texts(window.cat_scroll)   # todas las etiquetas dibujadas, en orden
+    assert shown.index("Editorial") < shown.index("Fecha") < shown.index("Portada") < shown.index("Uno (22 págs.)")
+    assert {"Forum", "1988", "B", "Guión", "A", "Original", "Alf #1 →", "Protagonistas", "Una sinopsis",
+            "Historia 2", "Un comentario"} <= set(shown)

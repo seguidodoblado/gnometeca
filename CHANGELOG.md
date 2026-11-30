@@ -22,6 +22,7 @@ en este archivo.
 
 ### Cambiado
 
+- **Fichas de cómics del panel derecho en tablas** (Universo Marvel, Tebeosfera y GCD): los datos junto a la portada, cada uno con su etiqueta, y una tabla por historia o apartado con sus créditos, enlaces y personajes.
 - **Columna de la portada:** el ComicInfo.xml se muestra como una ficha en forma de tabla, con más altura. Las páginas y «Extraer portada» quedan en una sola línea discreta bajo la portada (anterior y siguiente, y un icono para extraerla); para ir a la primera o a la última se usa la ventana grande (doble clic).
 - **«Preguntar a la IA» pasa a llamarse «Preguntar a Uatu»**, con un icono propio. Sigue abriendo tu asistente de IA con tu sesión.
 - **Ventana de metadatos reorganizada** en pestañas «General», «Créditos» y «Contenido» (y «Archivos» al etiquetar una carpeta). Con un solo archivo, número, título y resumen van en el formulario, con el resumen a varias líneas. Los campos que se van a escribir se marcan como nuevos o como cambios, con el valor anterior al pasar el ratón, y se avisa de los que cambian sin tener campo a la vista. La categoría es una lista y las explicaciones quedan tras un botón. Lo que se escribe no cambia.
