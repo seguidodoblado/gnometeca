@@ -76,15 +76,12 @@ def main_tab_label(view: FichaView) -> str:
 
 
 def character_markup(names: Sequence[str], index: list, escape) -> str:
-    """Los nombres en marcado de Pango: enlace «pj:ruta» si hay una sola ficha, «pj?:nombre» si hay varias donde elegir
-    y texto normal si no hay ninguna."""
+    """Los nombres en marcado de Pango, todos pulsables: «pj:ruta|nombre» si tiene una sola ficha en Universo Marvel, «pj?:nombre»
+    si hay varias donde elegir y «wiki:nombre» si no tiene ninguna (se busca en Wikipedia solo al pulsarlo)."""
     shown = []
     for name in names:
         hits = match_character(name, index)
-        if not hits:
-            shown.append(escape(name))
-            continue
-        target = f"pj:{hits[0].page}" if len(hits) == 1 else f"pj?:{name}"
+        target = f"wiki:{name}" if not hits else f"pj:{hits[0].page}|{name}" if len(hits) == 1 else f"pj?:{name}"
         shown.append(f'<a href="{escape(target)}">{escape(name)}</a>')
     return " · ".join(shown)
 

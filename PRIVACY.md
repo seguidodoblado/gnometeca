@@ -34,6 +34,9 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
 - **Grand Comics Database** (comics.org), **Universo Marvel**, **Tebeosfera** y **ComicVine**, para buscar y
   descargar fichas. A ComicVine se le envía tu clave de API y el texto de la búsqueda. A los demás, la consulta
   o la dirección de la ficha.
+- **Wikipedia** en español (es.wikipedia.org), solo cuando pulsas el nombre de un personaje que no tiene ficha en
+  Universo Marvel o pulsas su pestaña «Wikipedia»: se le envía ese nombre, y se descargan el artículo y su imagen
+  (esta, de los servidores de Wikimedia). Todo se guarda en tu equipo para no repetir las consultas.
 - Las webs de búsqueda y de compra que abres desde la aplicación, en el panel web integrado o en tu navegador.
   Esas webs tienen sus propias políticas; la aplicación bloquea en el panel la medición y la publicidad de
   Tebeosfera y de Universo Marvel, y consulta esas dos sin cookies. No guarda ninguna cookie en disco: la de
@@ -93,6 +96,9 @@ used when you ask for it, and requests go from your computer to:
 - **Grand Comics Database** (comics.org), **Universo Marvel**, **Tebeosfera** and **ComicVine**, to search and
   download records. ComicVine receives your API key and the search text. The others receive the query or the
   record's address.
+- Spanish **Wikipedia** (es.wikipedia.org), only when you click the name of a character with no page on Universo
+  Marvel, or open its "Wikipedia" tab: it receives that name, and the article and its picture are downloaded (the
+  latter from Wikimedia's servers). Everything is stored on your computer so queries are not repeated.
 - The search and shopping websites you open from the application, in the built-in web panel or in your
   browser. Those sites have their own policies; the application blocks the measurement and advertising of
   Tebeosfera and Universo Marvel in the panel, and browses those two without cookies. It stores no cookie on disk:

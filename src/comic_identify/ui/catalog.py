@@ -1,9 +1,10 @@
 """Panel propio de los catálogos (Universo Marvel y Tebeosfera): la colección (sus números) y la ficha de un número,
 sin navegar por sus webs."""
 from threading import Lock, Thread
-from urllib.parse import urljoin
+from urllib.parse import urlencode, urljoin
 
 from .. import tebeosfera as tb
+from .. import wikipedia
 from ..catalogview import (
     Collection,
     FichaView,
@@ -26,7 +27,7 @@ from ..identify import (
     tebeosfera_entry,
     tebeosfera_page_candidate,
 )
-from ..personajes import match_character
+from ..personajes import INDEX_PAGE, match_character
 from ..settings import TEBEOSFERA_DB, UNIVERSOMARVEL_DB
 from ..universomarvel import (
     BASE,
@@ -38,10 +39,10 @@ from ..universomarvel import (
     UniversoMarvelIndex,
 )
 from .constants import SOURCE_STYLES
-from .widgets import Gdk, GLib, Gtk, Pango, icon_button, later, webkit_available
+from .widgets import Gdk, GLib, Gtk, Pango, icon_button, later, pick_icon, webkit_available
 
 SITES = {"Universo Marvel": BASE, "Tebeosfera": tb.BASE}
-ERRORS = (UniversoMarvelError, tb.TebeosferaError, OSError)
+ERRORS = (UniversoMarvelError, tb.TebeosferaError, wikipedia.WikipediaError, OSError)
 
 COVER_SIZE = (170, 260)
 
@@ -55,6 +56,8 @@ def candidate_entry(candidate: Candidate):
 
 
 def new_client(site: str):
+    if site == "Wikipedia":   # sus respuestas se guardan en la base de Universo Marvel, de donde vienen los nombres
+        return wikipedia.WikipediaClient(UniversoMarvelIndex(UNIVERSOMARVEL_DB))
     if site == "Tebeosfera":
         return tb.TebeosferaClient(tb.TebeosferaIndex(TEBEOSFERA_DB))
     return UniversoMarvelClient(UniversoMarvelIndex(UNIVERSOMARVEL_DB))
@@ -90,18 +93,43 @@ class CatalogPanelMixin:
                                            propagate_natural_height=True)   # con muchos originales, se desplazan
         view.append(self.cat_bar)
         view.append(self.cat_tabs)
+        self._cat_character: tuple[str, list, list] = ("", [], [])   # nombre, índice y sus fichas de Universo Marvel
+        self.cat_sources = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.END, hexpand=True, visible=False)
+        self._cat_source_buttons: dict[str, Gtk.ToggleButton] = {}
+        for source in ("Universo Marvel", "Wikipedia"):   # un personaje puede tener datos en las dos
+            button = Gtk.ToggleButton(label=source)
+            if self._cat_source_buttons:
+                button.set_group(self._cat_source_buttons["Universo Marvel"])
+            button.connect("clicked", lambda _b, s=source: self._cat_show_source(s))
+            self._cat_source_buttons[source] = button
+            self.cat_sources.append(button)
+        back = icon_button(("go-previous-symbolic",), _("Volver al cómic"))
+        back.connect("clicked", lambda _b: self._cat_return())
+        self.cat_character_bar = Gtk.Box(spacing=8, visible=False)   # fija: no se desplaza con la ficha
+        self.cat_character_bar.append(back)
+        self.cat_character_bar.append(self.cat_sources)
+        view.append(self.cat_character_bar)
         view.append(self.cat_scroll)
         view.append(Gtk.Separator())
         self.cat_credits = {site: self._attribution(site, url) for site, url in SITES.items()}
+        self.cat_credits["Wikipedia"] = self._wikipedia_credit()
         for credit in self.cat_credits.values():   # fija al pie: la fuente se ve siempre, sin desplazarse
             view.append(credit)
         return view
 
-    def _attribution(self, source: str, url: str):
+    def _wikipedia_credit(self):
+        """Wikipedia pide, además de nombrarla, decir con qué licencia se reutiliza su texto."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, visible=False)
+        box.append(self._attribution("Wikipedia", wikipedia.SITE, _("Texto de")))
+        box.append(Gtk.LinkButton(uri=wikipedia.LICENSE_URL, halign=Gtk.Align.CENTER,
+                                  label=_("Licencia {license}").format(license=wikipedia.LICENSE_NAME)))
+        return box
+
+    def _attribution(self, source: str, url: str, caption: str = ""):
         """De quién son los datos: el icono de su web y su etiqueta de color, con un enlace a ella."""
         host, css_class = SOURCE_STYLES[source]
         content = Gtk.Box(spacing=8)
-        content.append(Gtk.Label(label=_("Datos e imagen de")))
+        content.append(Gtk.Label(label=caption or _("Datos e imagen de")))
         content.append(self._icon(host, 20))
         content.append(Gtk.Label(label=source, valign=Gtk.Align.CENTER, css_classes=["source-chip", css_class]))
         return Gtk.LinkButton(uri=url, child=content, halign=Gtk.Align.CENTER, tooltip_text=url)
@@ -153,10 +181,8 @@ class CatalogPanelMixin:
             again = Gtk.Button(label=_("Reintentar"))
             again.connect("clicked", lambda _b: retry())
             buttons.append(again)
-            if webkit_available():   # si el lector no entiende la página, queda la web
+            if site in SITES and webkit_available():   # si el lector no entiende la página, queda la web
                 buttons.append(self._cat_web_button(url))
-        if not self.cat_bar.get_visible() and not self.cat_tabs.get_visible() and self._cat_shown:
-            buttons.append(self._cat_return_button())   # venía de un personaje: hay que poder volver
         self._cat_message(text, *buttons)
         self.cat_scroll.get_child().set_tooltip_text(str(error))   # el detalle técnico, al pasar el ratón
 
@@ -180,10 +206,11 @@ class CatalogPanelMixin:
             return client.listing(entry)
         self._cat_fetch(site, work, lambda found: self._cat_loaded(site, entry, *found), entry.url)
 
-    def _cat_open(self, title: str, url: str):
+    def _cat_open(self, title: str, url: str, source: str = ""):
         self._open_preview(title, url, "catalog")
+        self.cat_character_bar.set_visible(False)
         for site, credit in self.cat_credits.items():
-            credit.set_visible(site == self._cat_site)
+            credit.set_visible(site == (source or self._cat_site))
         self.use_ficha.set_visible(False)
 
     def _cat_loaded(self, site: str, entry, issues: list[SeriesIssue], subpages: list[Subpage]):
@@ -394,13 +421,32 @@ class CatalogPanelMixin:
 
     # ---- Personajes ------------------------------------------------------------------------
     def _cat_character_link(self, uri: str, index: list) -> bool:
-        if uri.startswith("pj:"):
-            self._cat_show_character(uri.removeprefix("pj:"))
-        elif uri.startswith("pj?:"):
-            self._cat_choose_character(uri.removeprefix("pj?:"), index)
-        else:
+        """Al pulsar un nombre: su ficha de Universo Marvel (o la elección entre varias) y, si no tiene, Wikipedia."""
+        kind, _separator, rest = uri.partition(":")
+        if kind not in ("pj", "pj?", "wiki"):
             return False
+        page, name = rest.split("|", 1) if kind == "pj" else ("", rest)
+        self._cat_character = (name, index, match_character(name, index))
+        if kind == "pj":
+            self._cat_show_character(page)
+        else:
+            self._cat_show_source("Wikipedia" if kind == "wiki" else "Universo Marvel")
         return True
+
+    def _cat_show_source(self, source: str):
+        name, _index, hits = self._cat_character
+        if source == "Wikipedia":
+            self._cat_search_wikipedia(name)
+        elif len(hits) == 1:
+            self._cat_show_character(hits[0].page)
+        else:
+            self._cat_choose_character()
+
+    def _cat_set_source(self, source: str):
+        """Las dos pestañas del personaje; sin ficha en Universo Marvel solo queda Wikipedia y no hay que elegir."""
+        self._cat_source_buttons[source].set_active(True)
+        self.cat_sources.set_visible(bool(self._cat_character[2]))
+        self.cat_character_bar.set_visible(True)
 
     def _cat_leave_ficha(self):
         """Un personaje se ve sin la barra ni las pestañas del cómic, con un botón para volver a donde se estaba."""
@@ -409,41 +455,156 @@ class CatalogPanelMixin:
         self.cat_tabs.set_visible(False)
         self.use_ficha.set_visible(False)
 
-    def _cat_return_button(self):
-        button = icon_button(("go-previous-symbolic",), _("Volver al cómic"), halign=Gtk.Align.START)
-        button.connect("clicked", lambda _b: self._cat_return())
-        return button
-
     def _cat_return(self):
         self._cat_update_bar()
         self.cat_tabs.set_visible(bool(self._cat_tab_buttons))
         self._cat_load_ficha(self._cat_shown)
 
-    def _cat_choose_character(self, name: str, index: list):
+    def _cat_choose_character(self):
+        name, _index, hits = self._cat_character
         self._cat_leave_ficha()
-        buttons = [self._cat_return_button()]
-        for ref in match_character(name, index):
+        self._cat_open(_("Ficha de personaje"), BASE + INDEX_PAGE, "Universo Marvel")
+        self._cat_set_source("Universo Marvel")
+        buttons = []
+        for ref in hits:
             button = Gtk.Button(label=ref.name)
             button.connect("clicked", lambda _b, p=ref.page: self._cat_show_character(p))
             buttons.append(button)
         self._cat_message(_("Hay varias fichas para «{name}». Elige una:").format(name=name), *buttons)
 
+    def _cat_search_wikipedia(self, name: str):
+        """Un personaje sin ficha en Universo Marvel: se busca en Wikipedia, en español, solo al pulsarlo."""
+        url = wikipedia.SITE + "w/index.php?" + urlencode({"search": wikipedia.clean_name(name)})
+        self._cat_leave_ficha()
+        self._cat_open(_("Ficha de personaje"), url, "Wikipedia")
+        self._cat_set_source("Wikipedia")
+        self._cat_fetch("Wikipedia", lambda client: client.search(name),
+                        lambda found: self._cat_wikipedia_found(name, found), url)
+
+    def _cat_wikipedia_found(self, name: str, found):
+        if len(found.clear) == 1:
+            self._cat_load_article(found.clear[0])
+            return
+        choices = found.clear or found.possible
+        if found.clear:
+            text = _("Hay varias fichas para «{name}». Elige una:").format(name=name)
+        elif choices:
+            text = _("Wikipedia no tiene un artículo que sea claramente «{name}». Quizá sea alguno de estos:").format(
+                name=name)
+        else:
+            text = _("No hay información de «{name}» en Universo Marvel ni en Wikipedia.").format(name=name)
+        buttons = []
+        for article in choices:
+            button = Gtk.Button(label=article.title)
+            button.connect("clicked", lambda _b, a=article: self._cat_load_article(a))
+            buttons.append(button)
+        self._cat_message(text, *buttons)
+
+    def _cat_load_article(self, article):
+        """Pide el artículo entero (la búsqueda solo trae su introducción) y la imagen de su ficha lateral."""
+        url = article.url or wikipedia.SITE
+        self.preview_link.set_uri(url)
+
+        def work(client):
+            page = client.article(article.title)
+            try:
+                image = client.image(page.image) if page.image else None
+            except ERRORS:
+                image = None   # sin imagen el artículo vale igual
+            return page, image
+        self._cat_fetch("Wikipedia", work, lambda found: self._cat_draw_article(article, *found), url)
+
+    def _cat_draw_article(self, article, page, image: bytes | None):
+        """Como la ficha de un personaje: nombre, imagen y datos; la introducción y las secciones, plegadas."""
+        self.preview_title.set_text(_("Ficha de personaje"))
+        url = article.url or wikipedia.SITE
+        box = self._cat_character_box()
+        self._cat_character_name(box, page.title)
+        summary = Gtk.Box(spacing=14)
+        if image and (picture := self._cat_picture(image)) is not None:
+            frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=False, valign=Gtk.Align.START)
+            frame.append(picture)
+            if page.image_page:   # cada imagen tiene su autor y su licencia: están en su página
+                frame.append(Gtk.LinkButton(uri=page.image_page, label=_("Autor y licencia ↗"),
+                                            tooltip_text=page.image_page))
+            summary.append(frame)
+        facts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True, valign=Gtk.Align.START)
+        for label, value in page.facts:
+            fact = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            if label:
+                fact.append(self._cat_text(label, "meta-title"))
+                fact.append(self._cat_text(value))
+            else:   # el rótulo de un grupo de datos
+                fact.set_margin_top(6)
+                fact.append(self._cat_text(value, "heading"))
+            facts.append(fact)
+        summary.append(facts)
+        box.append(summary)
+        lead = page.lead or [("p", text) for text in article.extract.split("\n") if text.strip()]
+        self._cat_blocks(box, lead)
+        for section in page.sections:
+            box.append(Gtk.Separator())
+            box.append(self._cat_fold(section))
+        box.append(Gtk.Separator())
+        box.append(Gtk.LinkButton(uri=url, label=_("Ver el artículo en Wikipedia ↗"), halign=Gtk.Align.START))
+        box.append(self._cat_text(_("Texto de Wikipedia adaptado: sin referencias ni tablas."), "dim-label"))
+        self.cat_scroll.set_child(box)
+
+    def _cat_fold(self, section):
+        """Una sección plegada: los artículos son largos. Su texto se monta la primera vez que se abre."""
+        # en una sola línea y a todo el ancho: GtkExpander no calcula bien el alto de un rótulo con varias, que se
+        # estrecha y se monta sobre el siguiente
+        title = Gtk.Label(label=section.title, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END,
+                          tooltip_text=section.title, css_classes=["meta-title"], margin_top=2, margin_bottom=2)
+        expander = Gtk.Expander(label_widget=title)
+
+        def opened(widget, _property):
+            if widget.get_expanded() and widget.get_child() is None:
+                body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=8)
+                self._cat_blocks(body, section.blocks)
+                widget.set_child(body)
+        expander.connect("notify::expanded", opened)
+        return expander
+
+    def _cat_blocks(self, box, blocks: list[tuple[str, str]]):
+        for kind, text in blocks:
+            if kind == "h":
+                box.append(self._cat_text(text, "heading"))
+            elif kind == "li":
+                item = self._cat_text(f"• {text}", "char-text")
+                item.set_margin_start(8)
+                box.append(item)
+            else:
+                box.append(self._cat_text(text, "char-text"))
+
+    @staticmethod
+    def _cat_character_box():
+        return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=6, margin_bottom=12,
+                       margin_start=8, margin_end=14)
+
+    def _cat_character_name(self, box, title: str):
+        """«Aaron Stack / Hombre Máquina»: el primer nombre en grande y los demás debajo."""
+        name, *others = title.split(" / ")
+        header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        header.append(self._cat_text(name, "char-name"))
+        if others:
+            header.append(self._cat_text(" · ".join(others), "dim-label"))
+        box.append(header)
+
+    def _cat_section_title(self, box, title: str):
+        box.append(Gtk.Separator(margin_top=6))
+        box.append(self._cat_text(title, "meta-title"))
+
     def _cat_show_character(self, page: str):
         url = urljoin(BASE, page)
         self._cat_leave_ficha()
-        self._cat_open(_("Ficha de personaje"), url)
+        self._cat_open(_("Ficha de personaje"), url, "Universo Marvel")
+        self._cat_set_source("Universo Marvel")
 
         def work(client):
             character = client.character(page)
             return character, self._cat_images(client, character.images[:1])
         self._cat_fetch("Universo Marvel", work, lambda found: self._cat_draw_character(page, *found), url)
-        self._cat_prepend_return()
-
-    def _cat_prepend_return(self):
-        """Mientras carga (o si falla), también se puede volver."""
-        if (box := self.cat_scroll.get_child()) is not None:
-            box = box.get_child() if isinstance(box, Gtk.Viewport) else box
-            box.prepend(self._cat_return_button())
 
     @staticmethod
     def _cat_images(client, images) -> list[tuple[bytes, str]]:
@@ -466,28 +627,41 @@ class CatalogPanelMixin:
         return picture
 
     def _cat_draw_character(self, page: str, character, images: list[tuple[bytes, str]]):
-        self.preview_title.set_text(character.title)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=4, margin_end=10)
-        box.append(self._cat_return_button())
-        box.append(self._cat_text(character.title, "heading"))
-        if character.notice:   # arriba y tal cual: de quién son y quién ha escrito la ficha
-            box.append(self._cat_text(character.notice, "warning"))
-        gallery = self._cat_flow()
-        gallery.set_max_children_per_line(3)
-        self._cat_fill_gallery(gallery, images)
-        box.append(gallery)
+        """Nombre; imagen y datos lado a lado; el aviso de la web; las secciones y, al final, las demás imágenes."""
+        self.preview_title.set_text(_("Ficha de personaje"))
+        box = self._cat_character_box()
+        self._cat_character_name(box, character.title)
+        summary = Gtk.Box(spacing=14)
+        if images and (picture := self._cat_picture(images[0][0])) is not None:
+            frame = Gtk.Box(hexpand=False, valign=Gtk.Align.START)
+            frame.append(picture)
+            summary.append(frame)
+        facts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True, valign=Gtk.Align.START)
+        for label, value in character.facts:
+            fact = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            fact.append(self._cat_text(label, "meta-title"))
+            fact.append(self._cat_text(value))
+            facts.append(fact)
+        summary.append(facts)
+        box.append(summary)
+        if character.notice:   # a la vista y tal cual: de quién son y quién ha escrito la ficha
+            notice = Gtk.Box(spacing=8, css_classes=["char-notice"])
+            notice.append(Gtk.Image(icon_name=pick_icon("dialog-information-symbolic"), valign=Gtk.Align.START))
+            notice.append(self._cat_text(character.notice))
+            box.append(notice)
+        for section in character.sections:
+            self._cat_section_title(box, section.title)
+            for paragraph in section.paragraphs:
+                box.append(self._cat_text(paragraph, "char-text"))
         if len(character.images) > 1:   # las demás, solo si se piden: son una petición cada una
+            self._cat_section_title(box, _("Más imágenes"))
+            gallery = self._cat_flow()
+            gallery.set_max_children_per_line(3)
             more = Gtk.Button(label=_("Ver más imágenes ({count})").format(count=len(character.images) - 1),
                               halign=Gtk.Align.START)
             more.connect("clicked", lambda b: self._cat_more_images(b, gallery, character.images[1:]))
             box.append(more)
-        for label, value in character.facts:
-            box.append(self._cat_text(f"{label}: {value}"))
-        for section in character.sections:
-            box.append(Gtk.Separator())
-            box.append(self._cat_text(section.title, "heading"))
-            for paragraph in section.paragraphs:
-                box.append(self._cat_text(paragraph))
+            box.append(gallery)
         self.cat_scroll.set_child(box)
 
     def _cat_fill_gallery(self, gallery, images: list[tuple[bytes, str]]):

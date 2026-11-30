@@ -61,8 +61,8 @@ def test_usa_stories_bring_their_characters_and_spanish_editions_to_the_panel():
     assert [(line.text, line.url) for line in view.sections[0].lines] == [
         ("Publicado en Espa\xf1a: A vol.1 #1", "https://fichas.universomarvel.com/esp/a1.html")]
     markup = character_markup(["Aaron Stack", "Aala", "<Nadie>"], index(), lambda t: t.replace("<", "&lt;"))
-    assert markup == ('<a href="pj:personajes/aaron.html">Aaron Stack</a> · <a href="pj?:Aala">Aala</a> · '
-                      "&lt;Nadie>")
+    assert markup == ('<a href="pj:personajes/aaron.html|Aaron Stack">Aaron Stack</a> · <a href="pj?:Aala">Aala</a> · '
+                      '<a href="wiki:&lt;Nadie>">&lt;Nadie></a>')
 
 
 def test_the_client_asks_for_each_character_page_only_once(tmp_path):

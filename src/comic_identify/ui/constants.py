@@ -32,16 +32,21 @@ PANEL_FRAME = 40   # lo que ocupan el separador y los márgenes junto al panel d
 # Fuente de cada resultado -> (web de la que se toma el icono, clase CSS de su color)
 SOURCE_STYLES = {"GCD": (GCD_HOST, "source-gcd"), "Universo Marvel": ("fichas.universomarvel.com", "source-marvel"),
                  "Tebeosfera": ("www.tebeosfera.com", "source-tebeosfera"),
-                 "ComicVine": (COMICVINE_HOST, "source-comicvine")}
+                 "ComicVine": (COMICVINE_HOST, "source-comicvine"),
+                "Wikipedia": ("es.wikipedia.org", "source-wikipedia")}
 CSS = b"""
 .source-chip { color: white; font-weight: bold; font-size: 0.85em; border-radius: 9px; padding: 1px 9px; }
 .source-gcd { background-color: #7e57c2; }
 .source-marvel { background-color: #d32f2f; }
 .source-tebeosfera { background-color: #ef6c00; }
 .source-comicvine { background-color: #2e7d32; }
+.source-wikipedia { background-color: #455a64; }
 /* fondo claro: un logotipo negro no se ve en el tema oscuro */
 .publisher-logo { background-color: rgba(255, 255, 255, 0.85); border-radius: 4px; padding: 2px 4px; }
 .meta-title { font-size: 0.8em; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; opacity: 0.6; }
+.char-name { font-size: 1.45em; font-weight: bold; }
+.char-text { line-height: 1.35; }
+.char-notice { font-size: 0.85em; padding: 8px 10px; border-radius: 6px; background-color: alpha(currentColor, 0.08); }
 .publisher-badge { background-color: alpha(currentColor, 0.12); border-radius: 9px; padding: 1px 9px; font-size: 0.85em; }
 """
 RESTORE_VARIABLE = "COMIC_IDENTIFY_RESTORE"   # estado que pasa el proceso que se reinicia por el tema

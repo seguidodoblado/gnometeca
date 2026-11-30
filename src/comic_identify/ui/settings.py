@@ -55,7 +55,8 @@ class SettingsMixin:
             "Grand Comics Database (CC BY-SA 4.0) https://www.comics.org/",
             "Comic Vine https://comicvine.gamespot.com/",
             "Universo Marvel https://fichas.universomarvel.com/",
-            "Tebeosfera (textos CC BY-SA 4.0) https://www.tebeosfera.com/"])
+            "Tebeosfera (textos CC BY-SA 4.0) https://www.tebeosfera.com/",
+            "Wikipedia en español (textos CC BY-SA 4.0) https://es.wikipedia.org/"])
         about.present()
 
     def _credit(self, host: str, title: str, text: str, url: str):

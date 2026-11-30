@@ -11,6 +11,7 @@ from ..settings import (
     Settings,
 )
 from ..sources import SHOPS, SOURCES
+from ..wikipedia import HOST as WIKIPEDIA_HOST
 from .assistant import AssistantMixin
 from .backup import BackupMixin
 from .catalog import CatalogPanelMixin
@@ -120,7 +121,7 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, GcstarMixin, Identi
     def _load_icons(self):
         """Descarga (una sola vez, luego caché) los iconos de las webs; en segundo plano."""
         wanted = ([(source.host, False) for source in (*SOURCES, *SHOPS)]
-                  + [(COMICVINE_HOST, True), (GCD_HOST, True)])
+                  + [(COMICVINE_HOST, True), (GCD_HOST, True), (WIKIPEDIA_HOST, False)])
         ensure_icons(wanted, self.icon_dir, lambda host, path: later(self._icon_ready, host, path))
 
     # ---- Identificar -------------------------------------------------------------------
