@@ -19,6 +19,7 @@ from ..catalogview import (
     gcd_issues,
     gcd_page,
     gcd_view,
+    group_originals,
     grouped,
     main_tab_label,
     marvel_view,
@@ -66,6 +67,7 @@ SITES = {"Universo Marvel": BASE, "Tebeosfera": tb.BASE, "GCD": GCD_SITE}
 ERRORS = (UniversoMarvelError, tb.TebeosferaError, wikipedia.WikipediaError, OSError, LookupError, sqlite3.Error)
 
 COVER_SIZE = (170, 260)
+ORIGINALS_MAX_HEIGHT = 190   # alto máximo de la lista de originales; con más, se desplaza
 PORTRAIT_SIDE = 300
 
 
@@ -361,8 +363,9 @@ class CatalogPanelMixin:
 
     # ---- Pestañas de los originales -------------------------------------------------------
     def _cat_set_tabs(self, tabs: list[tuple[str, str]]):
-        """Las pestañas (texto, ruta): la primera, tu edición española; las demás, sus originales, en otra fila. Cada una
-        se pide a la web solo al abrirla. Sin originales no hay nada que elegir y no se enseñan."""
+        """Las pestañas (texto, ruta): la primera, tu edición española; las demás, sus originales, agrupados por serie
+        para que se vean todos de un vistazo. Cada una se pide a la web solo al abrirla, y las ya abiertas quedan
+        marcadas. Sin originales no hay nada que elegir y no se enseñan."""
         self._cat_tab_buttons = {}
         while (child := self.cat_tabs.get_first_child()) is not None:
             self.cat_tabs.remove(child)
@@ -370,25 +373,69 @@ class CatalogPanelMixin:
         if len(tabs) < 2:
             return
         spanish = _("Edición española")   # fuera de las f-strings: xgettext no lee dentro de ellas
-        originals = ngettext("Original", "Originales", len(tabs) - 1)
-        rows = ((f"🇪🇸 {spanish}", tabs[:1]), (f"🇺🇸 {originals}", tabs[1:]))
-        first = None
-        for line, (caption, entries) in enumerate(rows):
-            buttons = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.START)
-            for text, page in entries:
-                button = Gtk.ToggleButton(label=text, active=first is None)
-                if first is None:
-                    first = button
-                else:
-                    button.set_group(first)
-                button.connect("clicked", lambda _b, p=page: self._cat_load_ficha(p))
-                self._cat_tab_buttons[page] = button
-                buttons.append(button)
-            scroll = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, hexpand=True,
-                                        propagate_natural_height=True)   # con muchos originales, se desplazan
-            scroll.set_child(buttons)
-            self.cat_tabs.attach(Gtk.Label(label=caption, xalign=0, css_classes=["meta-title"]), 0, line, 1, 1)
-            self.cat_tabs.attach(scroll, 1, line, 1, 1)
+        count = len(tabs) - 1
+        originals = ngettext("Original", "Originales", count)
+        if count > 1:
+            originals = f"{originals} ({count})"
+
+        def caption(text: str):
+            return Gtk.Label(label=text, xalign=0, css_classes=["meta-title"])
+
+        first = self._cat_tab(tabs[0][0], tabs[0][1], None)
+        first.set_halign(Gtk.Align.START)
+        title = caption(f"🇪🇸 {spanish}")
+        # en su propia fila: en columnas de la rejilla de fuera, la primera se ensanchaba y descuadraba el botón
+        edition = Gtk.Box(spacing=self.cat_tabs.get_column_spacing())
+        edition.append(title)
+        edition.append(first)
+        self.cat_tabs.attach(edition, 0, 0, 2, 1)
+        # dos columnas: los nombres de las series ocupan lo mismo que este rótulo, y así todos los botones empiezan en
+        # el mismo punto. Es un ancho fijo: con solo «mismo tamaño» (SizeGroup), los botones le robaban unos píxeles
+        names_width = title.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+        title.set_size_request(names_width, -1)
+        self.cat_tabs.attach(caption(f"🇺🇸 {originals}"), 0, 1, 2, 1)
+        groups = Gtk.Grid(column_spacing=self.cat_tabs.get_column_spacing(), row_spacing=4, valign=Gtk.Align.START,
+                          css_classes=["originals"])
+        for row, (series, issues) in enumerate(group_originals(tabs[1:])):
+            flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=4, row_spacing=4, hexpand=True,
+                               min_children_per_line=1, max_children_per_line=30, homogeneous=False,
+                               valign=Gtk.Align.START)
+            for short, text, page in issues:
+                button = self._cat_tab(short, page, first, text)
+                if not series:   # sin número va el nombre entero, que se recorta antes que ensanchar el panel
+                    button.get_child().set_ellipsize(Pango.EllipsizeMode.END)
+                    button.get_child().set_max_width_chars(40)
+                button.set_halign(Gtk.Align.START)
+                flow.append(button)
+            if series:
+                name = Gtk.Label(label=series, xalign=0, yalign=0.5, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
+                                 width_chars=12, max_width_chars=12, valign=Gtk.Align.START, margin_top=6)
+                name.set_size_request(names_width, -1)
+                groups.attach(name, 0, row, 1, 1)
+                groups.attach(flow, 1, row, 1, 1)
+            else:
+                groups.attach(flow, 0, row, 2, 1)
+        # con muchas series no se comen la ficha: a partir de cierta altura se desplazan
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, hexpand=True,
+                                    propagate_natural_height=True, max_content_height=ORIGINALS_MAX_HEIGHT)
+        scroll.set_overlay_scrolling(False)
+        scroll.set_child(groups)
+        scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
+        self.cat_originals = scroll
+        self.cat_tabs.attach(scroll, 0, 2, 2, 1)
+
+    def _cat_tab(self, text: str, page: str, group, full: str = ""):
+        button = Gtk.ToggleButton(label=text, active=group is None, tooltip_text=full or None)
+        if group is not None:
+            button.set_group(group)
+
+        def clicked(_button):
+            if group is not None:
+                button.add_css_class("tab-seen")
+            self._cat_load_ficha(page)
+        button.connect("clicked", clicked)
+        self._cat_tab_buttons[page] = button
+        return button
 
     def _cat_follow_link(self, url: str) -> bool:
         """Un enlace a un original que tiene pestaña la abre y uno a otra edición española se ve en el panel; los demás

@@ -11,6 +11,7 @@ from comic_identify.catalogview import (
     gcd_issues,
     gcd_page,
     gcd_view,
+    group_originals,
     grouped,
     main_tab_label,
     marvel_view,
@@ -87,6 +88,16 @@ def test_tebeosfera_keeps_only_the_main_data_next_to_the_cover():
     assert [label for label, _value in view.facts] == ["Fecha", "Páginas"] and view.cover_credit == "C"
     assert [(s.title, [line.label for line in s.lines]) for s in view.sections] == [
         ("Créditos", ["Guion"]), ("Datos de la edición", ["Tamaño", "Ciudad", "Depósito legal"])]
+
+
+def test_originals_are_grouped_by_series_and_the_unnumbered_ones_go_last():
+    originals = [("Strange Tales vol.2 #1", "a"), ("Marvel Graphic Novel: Predator", "b"),
+                 ("Cloak and Dagger vol.2 #1", "c"), ("Strange Tales vol.2 #2", "d"),
+                 ("Cloak And Dagger vol.2 #2", "e")]
+    assert [(name, [(short, page) for short, _full, page in issues]) for name, issues in group_originals(originals)] == [
+        ("Strange Tales vol.2", [("#1", "a"), ("#2", "d")]),
+        ("Cloak and Dagger vol.2", [("#1", "c"), ("#2", "e")]), ("", [("Marvel Graphic Novel: Predator", "b")])]
+    assert group_originals([]) == []
 
 
 def test_long_collections_are_split_in_ranges_and_short_ones_are_not():

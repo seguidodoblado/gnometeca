@@ -79,6 +79,22 @@ def main_tab_label(view: FichaView) -> str:
     return " ".join(part for part in (view.publisher, f"nº {number}") if part)
 
 
+def group_originals(originals: Sequence[tuple[str, str]]) -> list[tuple[str, list[tuple[str, str, str]]]]:
+    """Los originales (texto, ruta) agrupados por serie, en el orden en que aparece cada una: [(serie, [(«#16», texto
+    entero, ruta)])]. Los que no llevan número (una novela gráfica) van al final, en un grupo sin nombre, enteros."""
+    series: dict[str, list[tuple[str, str, str]]] = {}
+    loose: list[tuple[str, str, str]] = []
+    for text, page in originals:
+        name, mark, number = text.rpartition(" #")
+        if mark and name and number:
+            # «Cloak and Dagger» y «Cloak And Dagger» son la misma serie
+            same = next((known for known in series if known.casefold() == name.casefold()), name)
+            series.setdefault(same, []).append((f"#{number}", text, page))
+        else:
+            loose.append((text, text, page))
+    return [*series.items(), *([("", loose)] if loose else [])]
+
+
 def character_markup(names: Sequence[str], links: dict, index: list, escape) -> str:
     """Los nombres en marcado de Pango, todos pulsables: «pj:ruta|nombre» si tiene una sola ficha en Universo Marvel,
     «pj?:nombre» si hay varias donde elegir y «wiki:nombre» si no tiene ninguna (se busca en Wikipedia al pulsarlo)."""

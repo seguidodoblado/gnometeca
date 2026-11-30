@@ -693,3 +693,34 @@ def test_the_translation_model_has_its_own_selector(open_window, tmp_path):
     window.translate_list.set_selected(0)
     assert settings.Settings.load().translate_model == ""
     assert "session/prompt" not in (tmp_path / "acp.log").read_text()
+
+
+def test_many_originals_are_grouped_by_series_without_widening_the_panel(open_window, monkeypatch):
+    originals = [(f"Conan The Barbarian Vol.1 #{n}", f"usa/c{n}.html") for n in range(1, 28)]
+    originals += [("Chamber of Darkness vol.1 #4", "usa/d4.html"),
+                  ("Marvel Graphic Novel: Power Pack & Cloak And Dagger - Shelter From the Storm", "usa/g.html")]
+    asked = []
+    monkeypatch.setattr(window_module.Window, "_cat_load_ficha", lambda _self, page: asked.append(page))
+    window = open_window()
+    window._open_preview("Una ficha", "", "catalog")
+    window._cat_set_tabs([("Forum nº 1", "esp/a.html"), *originals])
+    settle()
+    shown = chat_texts(window.cat_tabs)
+    assert "🇺🇸 Originales (29)" in shown and shown.count("Conan The Barbarian Vol.1") == 1
+    assert {"#1", "#27", "#4", "Chamber of Darkness vol.1"} <= set(shown) and len(window._cat_tab_buttons) == 30
+    Orientation = window_module.Gtk.Orientation
+    assert window.cat_tabs.measure(Orientation.HORIZONTAL, -1)[0] <= 480   # no ensancha el panel
+    scroll = window.cat_originals
+    pump(lambda: scroll.get_height() > 0, what="que se dibujen")
+    settle()
+    bar = scroll.get_vadjustment()
+    assert scroll.get_height() <= 190 and bar.get_upper() >= scroll.get_child().get_child().get_height()
+    def left(widget) -> float:
+        return widget.compute_bounds(window)[1].get_x()
+    # dos columnas: la edición española y los números de cada serie empiezan en el mismo punto
+    starts = [left(window._cat_tab_buttons[page]) for page in ("esp/a.html", "usa/c1.html", "usa/d4.html")]
+    assert max(starts) - min(starts) <= 1, starts
+    button = window._cat_tab_buttons["usa/c16.html"]
+    assert button.get_tooltip_text() == "Conan The Barbarian Vol.1 #16" and not button.has_css_class("tab-seen")
+    button.emit("clicked")
+    assert asked == ["usa/c16.html"] and button.has_css_class("tab-seen")

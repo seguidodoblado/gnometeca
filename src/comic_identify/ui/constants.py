@@ -51,6 +51,8 @@ CSS = b"""
 .meta-cell { padding: 4px 9px; border-top: 1px solid alpha(currentColor, 0.14); }
 .meta-edit, .meta-edit text { background-color: alpha(currentColor, 0.06); }
 .meta-edit:focus-within { outline: 2px solid alpha(currentColor, 0.5); outline-offset: -2px; }
+.tab-seen:not(:checked) label { opacity: 0.55; text-decoration: underline; }
+.originals flowboxchild { padding: 0; }   /* sin el margen del tema, que los descuadraba */
 .meta-first { border-top-style: none; }
 .meta-heading { font-weight: bold; }
 .meta-head { background-color: alpha(currentColor, 0.12); }
