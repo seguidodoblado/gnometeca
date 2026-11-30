@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-11-30 02:57+0100\n"
+"POT-Creation-Date: 2026-11-30 09:02+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -1027,78 +1027,78 @@ msgstr "Previous issue"
 msgid "Número siguiente"
 msgstr "Next issue"
 
-#: src/comic_identify/ui/catalog.py:106
+#: src/comic_identify/ui/catalog.py:105
 msgid "Volver al cómic"
 msgstr "Back to the comic"
 
-#: src/comic_identify/ui/catalog.py:123
+#: src/comic_identify/ui/catalog.py:122
 msgid "Texto de"
 msgstr "Text from"
 
-#: src/comic_identify/ui/catalog.py:125
+#: src/comic_identify/ui/catalog.py:124
 #, python-brace-format
 msgid "Licencia {license}"
 msgstr "{license} license"
 
-#: src/comic_identify/ui/catalog.py:132
+#: src/comic_identify/ui/catalog.py:131
 msgid "Datos e imagen de"
 msgstr "Data and image from"
 
-#: src/comic_identify/ui/catalog.py:142
+#: src/comic_identify/ui/catalog.py:141
 #, python-brace-format
 msgid "Consultando {site}…"
 msgstr "Querying {site}…"
 
-#: src/comic_identify/ui/catalog.py:166
+#: src/comic_identify/ui/catalog.py:165
 msgid "Ver la web"
 msgstr "View the website"
 
-#: src/comic_identify/ui/catalog.py:167 src/comic_identify/ui/catalog.py:310
+#: src/comic_identify/ui/catalog.py:166 src/comic_identify/ui/catalog.py:309
 #, python-brace-format
 msgid "Ficha de {candidate_source}"
 msgstr "Record from {candidate_source}"
 
-#: src/comic_identify/ui/catalog.py:177
+#: src/comic_identify/ui/catalog.py:176
 #, python-brace-format
 msgid "{site} enlaza esta página, pero no existe en su web (todavía o ya)."
 msgstr ""
 "{site} links to this page, but it does not exist on its website (not yet, or "
 "not any more)."
 
-#: src/comic_identify/ui/catalog.py:179
+#: src/comic_identify/ui/catalog.py:178
 #, python-brace-format
 msgid "{site} no ha respondido a tiempo. Vuelve a intentarlo."
 msgstr "{site} did not respond in time. Try again."
 
-#: src/comic_identify/ui/catalog.py:180 src/comic_identify/ui/preview.py:154
+#: src/comic_identify/ui/catalog.py:179 src/comic_identify/ui/preview.py:154
 #, python-brace-format
 msgid "No se pudo consultar {site}: {error}"
 msgstr "Could not query {site}: {error}"
 
-#: src/comic_identify/ui/catalog.py:181
+#: src/comic_identify/ui/catalog.py:180
 msgid "Reintentar"
 msgstr "Retry"
 
-#: src/comic_identify/ui/catalog.py:275
+#: src/comic_identify/ui/catalog.py:274
 msgid "Elige un rango de números."
 msgstr "Choose an issue range."
 
-#: src/comic_identify/ui/catalog.py:278
+#: src/comic_identify/ui/catalog.py:277
 msgid "No hay números de esta colección: prueba a escribir uno en «Nº»."
 msgstr "There are no issues for this series: try typing one in “No.”."
 
-#: src/comic_identify/ui/catalog.py:472 src/comic_identify/ui/catalog.py:485
-#: src/comic_identify/ui/catalog.py:525 src/comic_identify/ui/catalog.py:607
-#: src/comic_identify/ui/catalog.py:637
+#: src/comic_identify/ui/catalog.py:482 src/comic_identify/ui/catalog.py:495
+#: src/comic_identify/ui/catalog.py:535 src/comic_identify/ui/catalog.py:617
+#: src/comic_identify/ui/catalog.py:647
 msgid "Ficha de personaje"
 msgstr "Character page"
 
-#: src/comic_identify/ui/catalog.py:479 src/comic_identify/ui/catalog.py:496
+#: src/comic_identify/ui/catalog.py:489 src/comic_identify/ui/catalog.py:506
 #, python-brace-format
 msgid "Hay varias fichas para «{name}». Elige una:"
 msgstr "There are several pages for “{name}”. Choose one:"
 
-#: src/comic_identify/ui/catalog.py:498
+#: src/comic_identify/ui/catalog.py:508
 #, python-brace-format
 msgid ""
 "Wikipedia no tiene un artículo que sea claramente «{name}». Quizá sea alguno "
@@ -1106,29 +1106,29 @@ msgid ""
 msgstr ""
 "Wikipedia has no article that is clearly “{name}”. It may be one of these:"
 
-#: src/comic_identify/ui/catalog.py:501
+#: src/comic_identify/ui/catalog.py:511
 #, python-brace-format
 msgid "No hay información de «{name}» en Universo Marvel ni en Wikipedia."
 msgstr ""
 "There is no information about “{name}” on Universo Marvel or Wikipedia."
 
-#: src/comic_identify/ui/catalog.py:534
+#: src/comic_identify/ui/catalog.py:544
 msgid "Autor y licencia ↗"
 msgstr "Author and license ↗"
 
-#: src/comic_identify/ui/catalog.py:555
+#: src/comic_identify/ui/catalog.py:565
 msgid "Ver el artículo en Wikipedia ↗"
 msgstr "View the article on Wikipedia ↗"
 
-#: src/comic_identify/ui/catalog.py:556
+#: src/comic_identify/ui/catalog.py:566
 msgid "Texto de Wikipedia adaptado: sin referencias ni tablas."
 msgstr "Adapted Wikipedia text: without references or tables."
 
-#: src/comic_identify/ui/catalog.py:663
+#: src/comic_identify/ui/catalog.py:673
 msgid "Más imágenes"
 msgstr "More images"
 
-#: src/comic_identify/ui/catalog.py:666
+#: src/comic_identify/ui/catalog.py:676
 #, python-brace-format
 msgid "Ver más imágenes ({count})"
 msgstr "Show more images ({count})"
@@ -3214,6 +3214,52 @@ msgstr "Querying the USA record \"{text}\" ({number}/{len})…"
 #: src/comic_identify/wikipedia.py:113 src/comic_identify/wikipedia.py:139
 msgid "La respuesta de Wikipedia no se entiende."
 msgstr "Wikipedia's answer cannot be read."
+
+#~ msgid "s/n"
+#~ msgstr "no number"
+
+#~ msgid "Ese número no está en tu índice de GCD."
+#~ msgstr "That issue is not in your GCD index."
+
+#~ msgid "A la venta"
+#~ msgstr "On sale"
+
+#~ msgid "Precio"
+#~ msgstr "Price"
+
+#~ msgid "País"
+#~ msgstr "Country"
+
+#~ msgid "Créditos de la historia original que reimprime."
+#~ msgstr "Credits from the original story it reprints."
+
+#~ msgid "Historias y créditos"
+#~ msgstr "Stories and credits"
+
+#~ msgid "GCD no tiene anotadas las historias ni los créditos de este número."
+#~ msgstr "GCD has no stories or credits recorded for this issue."
+
+#, python-brace-format
+#~ msgid "«{name}» ya está en tu colección de GCstar."
+#~ msgstr "“{name}” is already in your GCstar collection."
+
+#~ msgid "Datos de"
+#~ msgstr "Data from"
+
+#~ msgid "Ver las portadas en comics.org"
+#~ msgstr "View the covers on comics.org"
+
+#~ msgid "Ver la portada en comics.org"
+#~ msgstr "View the cover on comics.org"
+
+#~ msgid "✓ En GCstar"
+#~ msgstr "✓ In GCstar"
+
+#~ msgid "Este archivo ya está en tu colección de GCstar"
+#~ msgstr "This file is already in your GCstar collection"
+
+#~ msgid "Ya está en GCstar"
+#~ msgstr "Already in GCstar"
 
 #~ msgid ""
 #~ "Quita el ComicInfo.xml entero de este archivo (el propio archivo no se "

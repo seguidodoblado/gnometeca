@@ -18,7 +18,7 @@ from ..catalogview import (
     tebeosfera_issues,
     tebeosfera_view,
 )
-from ..i18n import _
+from ..i18n import _, ngettext
 from ..identify import (
     Candidate,
     alternative_candidate,
@@ -89,8 +89,7 @@ class CatalogPanelMixin:
         self.cat_bar.append(steps)
         self.cat_scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         self._cat_tab_buttons: dict[str, Gtk.ToggleButton] = {}   # ruta de la ficha -> su pestaña
-        self.cat_tabs = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, visible=False,
-                                           propagate_natural_height=True)   # con muchos originales, se desplazan
+        self.cat_tabs = Gtk.Grid(column_spacing=10, row_spacing=6, visible=False)   # una fila por procedencia
         view.append(self.cat_bar)
         view.append(self.cat_tabs)
         self._cat_character: tuple[str, list, list] = ("", [], [])   # nombre, índice y sus fichas de Universo Marvel
@@ -326,22 +325,33 @@ class CatalogPanelMixin:
 
     # ---- Pestañas de los originales -------------------------------------------------------
     def _cat_set_tabs(self, tabs: list[tuple[str, str]]):
-        """Las pestañas (texto, ruta): la primera, el número que se está viendo; las demás, sus originales. Cada una se
-        pide a la web solo al abrirla. Con una sola no hay nada que elegir y no se enseñan."""
+        """Las pestañas (texto, ruta): la primera, tu edición española; las demás, sus originales, en otra fila. Cada una
+        se pide a la web solo al abrirla. Sin originales no hay nada que elegir y no se enseñan."""
         self._cat_tab_buttons = {}
-        row = Gtk.Box(css_classes=["linked"])
+        while (child := self.cat_tabs.get_first_child()) is not None:
+            self.cat_tabs.remove(child)
+        self.cat_tabs.set_visible(len(tabs) > 1)
+        if len(tabs) < 2:
+            return
+        rows = ((f"🇪🇸 {_('Edición española')}", tabs[:1]),
+                (f"🇺🇸 {ngettext('Original', 'Originales', len(tabs) - 1)}", tabs[1:]))
         first = None
-        for text, page in tabs if len(tabs) > 1 else []:
-            button = Gtk.ToggleButton(label=text, active=first is None)
-            if first is None:
-                first = button
-            else:
-                button.set_group(first)
-            button.connect("clicked", lambda _b, p=page: self._cat_load_ficha(p))
-            self._cat_tab_buttons[page] = button
-            row.append(button)
-        self.cat_tabs.set_child(row)
-        self.cat_tabs.set_visible(bool(self._cat_tab_buttons))
+        for line, (caption, entries) in enumerate(rows):
+            buttons = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.START)
+            for text, page in entries:
+                button = Gtk.ToggleButton(label=text, active=first is None)
+                if first is None:
+                    first = button
+                else:
+                    button.set_group(first)
+                button.connect("clicked", lambda _b, p=page: self._cat_load_ficha(p))
+                self._cat_tab_buttons[page] = button
+                buttons.append(button)
+            scroll = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, hexpand=True,
+                                        propagate_natural_height=True)   # con muchos originales, se desplazan
+            scroll.set_child(buttons)
+            self.cat_tabs.attach(Gtk.Label(label=caption, xalign=0, css_classes=["meta-title"]), 0, line, 1, 1)
+            self.cat_tabs.attach(scroll, 1, line, 1, 1)
 
     def _cat_follow_link(self, url: str) -> bool:
         """Un enlace a un original que tiene pestaña la abre y uno a otra edición española se ve en el panel; los demás
