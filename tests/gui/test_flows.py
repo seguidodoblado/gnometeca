@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 import zipfile
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -724,3 +725,42 @@ def test_many_originals_are_grouped_by_series_without_widening_the_panel(open_wi
     assert button.get_tooltip_text() == "Conan The Barbarian Vol.1 #16" and not button.has_css_class("tab-seen")
     button.emit("clicked")
     assert asked == ["usa/c16.html"] and button.has_css_class("tab-seen")
+
+
+def test_assistant_presets_and_background_preview(open_window, tmp_path):
+    window = open_window(assistant="claude {prompt}", prompt="mi mensaje {image}")
+    marked = lambda: [c for c, b in window.preset_buttons.items() if b.has_css_class("suggested-action")]
+    assert marked() == ["claude {prompt}"]
+    window.notebook.set_current_page(2)
+    window.settings_stack.set_visible_child_name("assistant")
+    pump(lambda: window.assistant_entry.get_height() > 0, what="que se dibujen los ajustes")
+    settle()
+
+    def box(widget):
+        found = widget.compute_bounds(window)[1]
+        return found.get_x(), found.get_y(), found.get_width(), found.get_height()
+    placed = [box(button) for button in window.preset_buttons.values()]
+    # en una fila, uno detrás de otro, y todos por encima del campo del comando, sin pisarlo
+    assert len({y for _x, y, _w, _h in placed}) == 1, placed
+    assert all(a[0] + a[2] <= b[0] + 1 for a, b in pairwise(placed)), placed
+    assert max(y + h for _x, y, _w, h in placed) <= box(window.assistant_entry)[1], (placed, box(window.assistant_entry))
+    window.preset_buttons["copilot -i {prompt}"].emit("clicked")
+    saved = settings.Settings.load()
+    assert (saved.assistant, saved.prompt) == ("copilot -i {prompt}", "mi mensaje {image}")
+    assert marked() == ["copilot -i {prompt}"] and window.assistant_entry.get_text() == "copilot -i {prompt}"
+    window.assistant_entry.set_text("otro {prompt}")
+    assert marked() == []
+
+    assert not window.uatu_preview.get_visible()
+    art = tmp_path / "arte.txt"
+    art.write_text(" :ox:\n:MWWM:\n", encoding="utf-8")
+    window._set_uatu(assistant_background=str(art), assistant_opacity=70)
+    backdrop = window.uatu_preview.get_first_child()
+    assert window.uatu_preview.get_visible() and backdrop.layout is not None and backdrop.alpha == 0.7
+    assert backdrop.measure(window_module.Gtk.Orientation.VERTICAL, -1)[0] == 420
+    window._set_uatu(assistant_opacity=20)
+    assert window.uatu_preview.get_first_child().alpha == 0.2
+    window._set_uatu(assistant_background=str(tmp_path / "no-existe.png"))
+    assert any("No se pudo leer el fondo" in text for text in chat_texts(window.uatu_preview))
+    window._set_uatu(assistant_background="")
+    assert not window.uatu_preview.get_visible()

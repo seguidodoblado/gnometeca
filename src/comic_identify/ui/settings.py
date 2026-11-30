@@ -6,7 +6,7 @@ from pathlib import Path
 from threading import Thread
 
 from .. import __version__, translate
-from ..assistant import PROMPT
+from ..assistant import PRESETS, PROMPT
 from ..gcd import GcdIndex, build_index
 from ..i18n import _
 from ..settings import (
@@ -35,6 +35,7 @@ from .constants import (
     REPO_URL,
     RESTORE_VARIABLE,
 )
+from .uatu import Backdrop
 from .widgets import (
     Gio,
     GLib,
@@ -45,6 +46,8 @@ from .widgets import (
     pick_icon,
     theme_state,
 )
+
+PREVIEW_ART = (360, 420)   # la muestra del fondo, vertical como el panel
 
 
 class SettingsMixin:
@@ -268,8 +271,19 @@ class SettingsMixin:
                            details=_("Asistente de IA (botón «Preguntar a Uatu», o con el nombre que le pongas): comando que se abre en un terminal con tu propia "
             "sesión. {{prompt}} se sustituye por el mensaje. Ejemplos: «claude {{prompt}}», «codex {{prompt}}», "
             "«opencode --prompt {{prompt}}».").format())
+        # una fila fija: son cinco y caben de sobra (un FlowBox se quedaba en el ancho de uno y se montaban encima)
+        presets = Gtk.Box(spacing=6, halign=Gtk.Align.START)
+        self.preset_buttons: dict[str, Gtk.Button] = {}
+        for name, command in PRESETS:
+            button = Gtk.Button(label=name, tooltip_text=command)
+            button.connect("clicked", lambda _b, n=name, c=command: self._use_preset(n, c))
+            self.preset_buttons[command] = button
+            presets.append(button)
+        page.append(presets)
         self.assistant_entry = Gtk.Entry(text=self.settings.assistant)
+        self.assistant_entry.connect("changed", lambda _e: self._mark_preset())
         page.append(self.assistant_entry)
+        self._mark_preset()
         use = Gtk.CheckButton(label=_("Con OpenCode, usar el panel propio (sin marcar, el terminal)"),
                               active=self.settings.assistant_panel)
         use.connect("toggled", lambda b: self._set_uatu(assistant_panel=b.get_active()))
@@ -294,6 +308,19 @@ class SettingsMixin:
         self.assistant_info = Gtk.Label(xalign=0, wrap=True)
         for widget in (prompt_scroll, buttons, self.assistant_info):
             page.append(widget)
+
+    def _use_preset(self, name: str, command: str):
+        """Pone y guarda el comando de un asistente; el mensaje no se toca."""
+        self.assistant_entry.set_text(command)
+        self.settings.assistant = command
+        self.settings.save()
+        self.assistant_info.set_text(_("Comando de {name} guardado.").format(name=name))
+
+    def _mark_preset(self):
+        """El botón del comando que hay escrito, resaltado."""
+        written = self.assistant_entry.get_text().strip()
+        for command, button in self.preset_buttons.items():
+            (button.add_css_class if command == written else button.remove_css_class)("suggested-action")
 
     def _settings_translation(self, page):
         """Con qué modelo se traducen las fichas del Handbook."""
@@ -384,6 +411,9 @@ class SettingsMixin:
         spin.connect("value-changed", lambda b: self._set_uatu(assistant_opacity=b.get_value_as_int()))
         opacity.append(spin)
         page.append(opacity)
+        # el mismo componente que pinta el fondo del panel: lo que se ve aquí es lo que se verá allí
+        self.uatu_preview = Gtk.Box(css_classes=["uatu-preview"], halign=Gtk.Align.CENTER)
+        page.append(self.uatu_preview)
         self._show_uatu_background()
 
     def _settings_persona(self, page):
@@ -455,9 +485,26 @@ class SettingsMixin:
         self._show_assistant_name()
         self.persona_info.set_text(_("Nombre y personalidad guardados."))
 
+    def _show_uatu_preview(self):
+        while (child := self.uatu_preview.get_first_child()) is not None:
+            self.uatu_preview.remove(child)
+        path = self.settings.assistant_background
+        self.uatu_preview.set_visible(bool(path))
+        if not path:
+            return
+        backdrop = Backdrop(path, self.settings.assistant_opacity)
+        if backdrop.problem:
+            self.uatu_preview.append(Gtk.Label(label=_("No se pudo leer el fondo: {error}").format(
+                error=backdrop.problem), wrap=True, css_classes=["warning"], margin_top=8, margin_bottom=8,
+                margin_start=8, margin_end=8))
+            return
+        backdrop.set_size_request(*PREVIEW_ART)
+        self.uatu_preview.append(backdrop)
+
     def _show_uatu_background(self):
         self.uatu_background.set_text(self.settings.assistant_background or _("Sin fondo"))
         self.uatu_background.set_tooltip_text(self.settings.assistant_background or None)
+        self._show_uatu_preview()
 
     def _set_uatu(self, **values):
         for key, value in values.items():

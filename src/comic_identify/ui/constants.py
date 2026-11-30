@@ -52,6 +52,7 @@ CSS = b"""
 .meta-edit, .meta-edit text { background-color: alpha(currentColor, 0.06); }
 .meta-edit:focus-within { outline: 2px solid alpha(currentColor, 0.5); outline-offset: -2px; }
 .tab-seen:not(:checked) label { opacity: 0.55; text-decoration: underline; }
+.uatu-preview { border: 1px solid alpha(currentColor, 0.22); border-radius: 8px; }
 .originals flowboxchild { padding: 0; }   /* sin el margen del tema, que los descuadraba */
 .meta-first { border-top-style: none; }
 .meta-heading { font-weight: bold; }

@@ -10,6 +10,10 @@ from pathlib import Path
 from .i18n import _
 
 DEFAULT_COMMAND = "claude {prompt}"
+# los más comunes, cada uno como recibe el mensaje y sigue en conversación (comprobado con su ayuda; Gemini, por su
+# documentación)
+PRESETS = (("Claude Code", "claude {prompt}"), ("Codex", "codex {prompt}"), ("OpenCode", "opencode --prompt {prompt}"),
+           ("Copilot", "copilot -i {prompt}"), ("Gemini", "gemini -i {prompt}"))
 PROMPT = ("Identifica el cómic de la portada @{image} y dame título, número, editorial, año, edición "
           "(país e idioma) y autores si los conoces. Puedes buscar en la web y consultar mi índice local de "
           "Grand Comics Database con la orden `comic-identify buscar \"título\" número` "

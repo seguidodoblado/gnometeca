@@ -26,6 +26,7 @@ en este archivo.
 
 ### Cambiado
 
+- **Ajustes del asistente:** vista previa del fondo, tal como se verá en el panel y al momento al cambiar el archivo o la opacidad; y botones de Claude Code, Codex, OpenCode, Copilot y Gemini que ponen y guardan su comando sin tocar el mensaje.
 - **Originales agrupados por serie:** en las fichas de Universo Marvel, cada serie aparece una vez con un botón por número, para verlos todos de un vistazo sin que las pestañas se salgan del panel. Los que no llevan número van al final con su nombre, los ya abiertos quedan marcados y, si hay muchos, la lista se desplaza.
 - **Ajustes, por secciones:** un menú lateral con General (tema e idioma), Fuentes de datos, Asistente (aspecto y personalidad, y conexión), Colección (GCstar y deshacer), Copias de seguridad y Créditos. Cada apartado va en su recuadro, con una línea que dice para qué es y la explicación completa tras el botón ⓘ. Wikipedia figura ya en Fuentes de datos y en Créditos.
 - **Fichas del panel derecho en tablas:** en las de cómics (Universo Marvel, Tebeosfera y GCD), los datos junto a la portada, cada uno con su etiqueta, y una tabla por historia o apartado con sus créditos, enlaces y personajes. En Tebeosfera, que da muchos más datos, junto a la portada van solo los principales y el resto en «Datos de la edición». En las de personajes (Universo Marvel y Wikipedia) y en la de ComicVine, sus datos en la misma tabla; en las de personajes, la imagen va arriba y la tabla a todo el ancho. «Abrir en el navegador» pasa a ser un icono en la cabecera del panel.
