@@ -9,7 +9,7 @@ from . import tebeosfera as tb
 from .i18n import _
 from .identify import usa_refs
 from .metaform import LABELS
-from .personajes import match_character
+from .personajes import resolve_character
 from .tbficha import TbFicha, smart_title
 from .universomarvel import BASE, Ficha, SeriesIssue, Subpage, split_ficha_title
 
@@ -52,6 +52,7 @@ class Section:
     title: str
     lines: list[Line] = field(default_factory=list)
     characters: dict[str, list[str]] = field(default_factory=dict)   # grupo -> nombres: se enlazan los que tienen ficha
+    character_links: dict[str, list[str]] = field(default_factory=dict)   # los enlaces que pone la web
 
 
 @dataclass
@@ -75,14 +76,19 @@ def main_tab_label(view: FichaView) -> str:
     return " ".join(part for part in (view.publisher, f"nº {number}") if part)
 
 
-def character_markup(names: Sequence[str], index: list, escape) -> str:
-    """Los nombres en marcado de Pango, todos pulsables: «pj:ruta|nombre» si tiene una sola ficha en Universo Marvel, «pj?:nombre»
-    si hay varias donde elegir y «wiki:nombre» si no tiene ninguna (se busca en Wikipedia solo al pulsarlo)."""
+def character_markup(names: Sequence[str], links: dict, index: list, escape) -> str:
+    """Los nombres en marcado de Pango, todos pulsables: «pj:ruta|nombre» si tiene una sola ficha en Universo Marvel,
+    «pj?:nombre» si hay varias donde elegir y «wiki:nombre» si no tiene ninguna (se busca en Wikipedia al pulsarlo)."""
     shown = []
     for name in names:
-        hits = match_character(name, index)
-        target = f"wiki:{name}" if not hits else f"pj:{hits[0].page}|{name}" if len(hits) == 1 else f"pj?:{name}"
-        shown.append(f'<a href="{escape(target)}">{escape(name)}</a>')
+        target = resolve_character(name, links.get(name), index)
+        if not target.pages:
+            uri = f"wiki:{target.query}"
+        elif len(target.pages) == 1:
+            uri = f"pj:{target.pages[0].page}|{target.query}"
+        else:
+            uri = f"pj?:{target.query}"
+        shown.append(f'<a href="{escape(uri)}">{escape(name)}</a>')
     return " · ".join(shown)
 
 
@@ -168,7 +174,7 @@ def marvel_view(ficha: Ficha) -> FichaView:
                   for page, name in zip(story.spanish, story.spanish_names, strict=False)]
         if story.synopsis:
             lines.append(Line(story.synopsis, dim=True))
-        sections.append(Section(story_heading(story, position), lines, story.characters))
+        sections.append(Section(story_heading(story, position), lines, story.characters, story.character_links))
     if ficha.comments:
         sections.append(Section(_("Comentarios de la edición"), [Line(f"• {c}") for c in ficha.comments]))
     return FichaView(ficha.title, ficha.comic_title, ficha.publisher, facts,

@@ -93,6 +93,25 @@ _APPEARANCE = re.compile(r"\s*\((?:[^()]*\b(?:flashback|voz|escenas|foto(?:graf[
                          r"[^()]*)\)", re.IGNORECASE)
 
 
+@dataclass
+class Target:
+    """A qué se refiere un nombre de un cómic."""
+    query: str                    # con qué buscarlo fuera: sin tratamientos («Brigid O'Rielly», no «Detective…»)
+    pages: list[CharacterRef]     # sus fichas en Universo Marvel: ninguna, una o varias donde elegir
+
+
+def resolve_character(name: str, link: list[str] | None, index: list[CharacterRef]) -> Target:
+    """El enlace de la propia web manda: dice qué versión es. Los que acaban en un número son de la antigua enciclopedia
+    y ya no existen (dan 404): de ellos solo vale qué parte del texto es el nombre."""
+    label, page = link if link else ("", "")
+    if page.endswith(".html"):
+        return Target(label or name, [CharacterRef(label or name, page)])
+    pages = match_character(name, index)
+    if not pages and label:
+        pages = match_character(label, index)
+    return Target(label or name, pages)
+
+
 def match_character(name: str, index: list[CharacterRef]) -> list[CharacterRef]:
     """Las fichas a las que se puede referir `name`: ninguna, una (se enlaza) o varias (se deja elegir). Vale el nombre
     completo del índice y, si no, su parte de fuera o de dentro del paréntesis. Si el nombre del cómic trae su propio

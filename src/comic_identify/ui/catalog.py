@@ -27,7 +27,7 @@ from ..identify import (
     tebeosfera_entry,
     tebeosfera_page_candidate,
 )
-from ..personajes import INDEX_PAGE, match_character
+from ..personajes import INDEX_PAGE, CharacterRef, match_character
 from ..settings import TEBEOSFERA_DB, UNIVERSOMARVEL_DB
 from ..universomarvel import (
     BASE,
@@ -414,7 +414,8 @@ class CatalogPanelMixin:
             for role, names in section.characters.items():
                 box.append(self._cat_text(role, "dim-label"))
                 label = self._cat_text("")
-                label.set_markup(character_markup(names, view.character_index, GLib.markup_escape_text))
+                label.set_markup(character_markup(names, section.character_links, view.character_index,
+                                                  GLib.markup_escape_text))
                 label.connect("activate-link", lambda _l, uri, i=view.character_index: self._cat_character_link(uri, i))
                 box.append(label)
         self.cat_scroll.set_child(box)
@@ -426,7 +427,12 @@ class CatalogPanelMixin:
         if kind not in ("pj", "pj?", "wiki"):
             return False
         page, name = rest.split("|", 1) if kind == "pj" else ("", rest)
-        self._cat_character = (name, index, match_character(name, index))
+        hits = match_character(name, index)
+        if kind == "pj" and page not in {ref.page for ref in hits}:
+            hits = [CharacterRef(name, page)]   # la ficha que enlaza la propia web
+        elif kind == "pj":
+            hits = [ref for ref in hits if ref.page == page]   # ya se sabe qué versión es
+        self._cat_character = (name, index, hits)
         if kind == "pj":
             self._cat_show_character(page)
         else:

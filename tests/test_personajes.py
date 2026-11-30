@@ -4,6 +4,7 @@ from comic_identify.personajes import (
     match_character,
     parse_character,
     parse_character_index,
+    resolve_character,
 )
 from comic_identify.umficha import parse_ficha, split_characters
 from comic_identify.universomarvel import UniversoMarvelClient, UniversoMarvelIndex
@@ -60,7 +61,7 @@ def test_usa_stories_bring_their_characters_and_spanish_editions_to_the_panel():
     view = marvel_view(ficha)
     assert [(line.text, line.url) for line in view.sections[0].lines] == [
         ("Publicado en Espa\xf1a: A vol.1 #1", "https://fichas.universomarvel.com/esp/a1.html")]
-    markup = character_markup(["Aaron Stack", "Aala", "<Nadie>"], index(), lambda t: t.replace("<", "&lt;"))
+    markup = character_markup(["Aaron Stack", "Aala", "<Nadie>"], {}, index(), lambda t: t.replace("<", "&lt;"))
     assert markup == ('<a href="pj:personajes/aaron.html|Aaron Stack">Aaron Stack</a> · <a href="pj?:Aala">Aala</a> · '
                       '<a href="wiki:&lt;Nadie>">&lt;Nadie></a>')
 
@@ -76,3 +77,26 @@ def test_the_client_asks_for_each_character_page_only_once(tmp_path):
     for _again in range(2):
         assert len(client.characters()) == 5 and client.character("personajes/aaron.html").title == "Aaron Stack"
     assert asked == ["index.html", "aaron.html"]
+
+
+def test_a_single_protagonist_two_names_joined_by_y_and_the_links_of_the_web_are_read():
+    base = "https://fichas.universomarvel.com/personajes/"
+    html = f"""<table><tr><th>"Uno"</th></tr><tr><th>Equipo Creativo</th></tr>
+<TR><TH><SMALL>Protagonista</SMALL></TH><TD><I><SMALL><I>Capa</I> y <I>Puñal</I></SMALL></I></TD></TR>
+<TR><TH>Personajes Secundarios</TH><TD><I><I>Padre Delgado</I> - Detective <A HREF="{base}79">Brigid O'Rielly</A></I></TD></TR>
+<TR><TH>Enemigos</TH><TD><i>Ortega y Gasset - <A HREF="{base}steve_rogers.html">Capitán América</A></i></TD></TR></table>"""
+    story = parse_ficha(html, "https://fichas.universomarvel.com/usa/a1.html").stories[0]
+    assert story.characters == {"Protagonista": ["Capa", "Puñal"],
+                                "Personajes Secundarios": ["Padre Delgado", "Detective Brigid O'Rielly"],
+                                "Enemigos": ["Ortega y Gasset", "Capitán América"]}
+    assert story.character_links == {"Detective Brigid O'Rielly": ["Brigid O'Rielly", "personajes/79"],
+                                     "Capitán América": ["Capitán América", "personajes/steve_rogers.html"]}
+
+
+def test_the_link_of_the_web_decides_the_version_and_dead_numeric_links_only_name_the_character():
+    direct = resolve_character("Aala", ["Aala", "personajes/kyrie.html"], index())
+    assert [ref.page for ref in direct.pages] == ["personajes/kyrie.html"]
+    dead = resolve_character("Detective Brigid", ["Brigid", "personajes/79"], index())
+    assert (dead.query, dead.pages) == ("Brigid", [])
+    renamed = resolve_character("Doctor Aaron Stack", ["Aaron Stack", "personajes/5"], index())
+    assert [ref.page for ref in renamed.pages] == ["personajes/aaron.html"]

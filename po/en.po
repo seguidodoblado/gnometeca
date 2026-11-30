@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-11-30 02:36+0100\n"
+"POT-Creation-Date: 2026-11-30 02:57+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -97,76 +97,76 @@ msgstr "\"{name}\" is damaged in the backup (its SHA-256 does not match)."
 msgid "No se pudo restaurar: {error}"
 msgstr "Could not restore: {error}"
 
-#: src/comic_identify/catalogview.py:147
+#: src/comic_identify/catalogview.py:153
 #, python-brace-format
 msgid "Historia {position}"
 msgstr "Story {position}"
 
-#: src/comic_identify/catalogview.py:159 src/comic_identify/catalogview.py:185
+#: src/comic_identify/catalogview.py:165 src/comic_identify/catalogview.py:191
 #: src/comic_identify/identify.py:168 src/comic_identify/identify.py:218
 #, python-brace-format
 msgid "{pages} págs."
 msgstr "{pages} pp."
 
-#: src/comic_identify/catalogview.py:160 src/comic_identify/metaform.py:132
+#: src/comic_identify/catalogview.py:166 src/comic_identify/metaform.py:132
 #: src/comic_identify/ui/metadata.py:258
 msgid "Edición"
 msgstr "Editing"
 
-#: src/comic_identify/catalogview.py:161 src/comic_identify/catalogview.py:190
+#: src/comic_identify/catalogview.py:167 src/comic_identify/catalogview.py:196
 #: src/comic_identify/ui/identify.py:720
 #, python-brace-format
 msgid "Código de barras: {outcome_barcode}"
 msgstr "Barcode: {outcome_barcode}"
 
-#: src/comic_identify/catalogview.py:167
+#: src/comic_identify/catalogview.py:173
 #, python-brace-format
 msgid "Publicado en España: {name}"
 msgstr "Published in Spain: {name}"
 
-#: src/comic_identify/catalogview.py:173 src/comic_identify/catalogview.py:199
+#: src/comic_identify/catalogview.py:179 src/comic_identify/catalogview.py:205
 msgid "Comentarios de la edición"
 msgstr "Edition notes"
 
-#: src/comic_identify/catalogview.py:175
+#: src/comic_identify/catalogview.py:181
 #, python-brace-format
 msgid "Portada: {names}"
 msgstr "Cover: {names}"
 
-#: src/comic_identify/catalogview.py:183
+#: src/comic_identify/catalogview.py:189
 #, python-brace-format
 msgid "{title} (de {count})"
 msgstr "{title} (of {count})"
 
-#: src/comic_identify/catalogview.py:187
+#: src/comic_identify/catalogview.py:193
 msgid "Origen"
 msgstr "Source"
 
-#: src/comic_identify/catalogview.py:188
+#: src/comic_identify/catalogview.py:194
 msgid "Impresión"
 msgstr "Printing"
 
-#: src/comic_identify/catalogview.py:188
+#: src/comic_identify/catalogview.py:194
 msgid "Distribución"
 msgstr "Distribution"
 
-#: src/comic_identify/catalogview.py:192
+#: src/comic_identify/catalogview.py:198
 msgid "Depósito legal"
 msgstr "Legal deposit"
 
-#: src/comic_identify/catalogview.py:195
+#: src/comic_identify/catalogview.py:201
 msgid "Créditos"
 msgstr "Credits"
 
-#: src/comic_identify/catalogview.py:196
+#: src/comic_identify/catalogview.py:202
 msgid "Géneros"
 msgstr "Genres"
 
-#: src/comic_identify/catalogview.py:197
+#: src/comic_identify/catalogview.py:203
 msgid "Sagas"
 msgstr "Sagas"
 
-#: src/comic_identify/catalogview.py:198
+#: src/comic_identify/catalogview.py:204
 msgid "Ediciones relacionadas"
 msgstr "Related editions"
 
@@ -1087,18 +1087,18 @@ msgstr "Choose an issue range."
 msgid "No hay números de esta colección: prueba a escribir uno en «Nº»."
 msgstr "There are no issues for this series: try typing one in “No.”."
 
-#: src/comic_identify/ui/catalog.py:466 src/comic_identify/ui/catalog.py:479
-#: src/comic_identify/ui/catalog.py:519 src/comic_identify/ui/catalog.py:598
-#: src/comic_identify/ui/catalog.py:628
+#: src/comic_identify/ui/catalog.py:472 src/comic_identify/ui/catalog.py:485
+#: src/comic_identify/ui/catalog.py:525 src/comic_identify/ui/catalog.py:607
+#: src/comic_identify/ui/catalog.py:637
 msgid "Ficha de personaje"
 msgstr "Character page"
 
-#: src/comic_identify/ui/catalog.py:473 src/comic_identify/ui/catalog.py:490
+#: src/comic_identify/ui/catalog.py:479 src/comic_identify/ui/catalog.py:496
 #, python-brace-format
 msgid "Hay varias fichas para «{name}». Elige una:"
 msgstr "There are several pages for “{name}”. Choose one:"
 
-#: src/comic_identify/ui/catalog.py:492
+#: src/comic_identify/ui/catalog.py:498
 #, python-brace-format
 msgid ""
 "Wikipedia no tiene un artículo que sea claramente «{name}». Quizá sea alguno "
@@ -1106,29 +1106,29 @@ msgid ""
 msgstr ""
 "Wikipedia has no article that is clearly “{name}”. It may be one of these:"
 
-#: src/comic_identify/ui/catalog.py:495
+#: src/comic_identify/ui/catalog.py:501
 #, python-brace-format
 msgid "No hay información de «{name}» en Universo Marvel ni en Wikipedia."
 msgstr ""
 "There is no information about “{name}” on Universo Marvel or Wikipedia."
 
-#: src/comic_identify/ui/catalog.py:528
+#: src/comic_identify/ui/catalog.py:534
 msgid "Autor y licencia ↗"
 msgstr "Author and license ↗"
 
-#: src/comic_identify/ui/catalog.py:549
+#: src/comic_identify/ui/catalog.py:555
 msgid "Ver el artículo en Wikipedia ↗"
 msgstr "View the article on Wikipedia ↗"
 
-#: src/comic_identify/ui/catalog.py:550
+#: src/comic_identify/ui/catalog.py:556
 msgid "Texto de Wikipedia adaptado: sin referencias ni tablas."
 msgstr "Adapted Wikipedia text: without references or tables."
 
-#: src/comic_identify/ui/catalog.py:654
+#: src/comic_identify/ui/catalog.py:663
 msgid "Más imágenes"
 msgstr "More images"
 
-#: src/comic_identify/ui/catalog.py:657
+#: src/comic_identify/ui/catalog.py:666
 #, python-brace-format
 msgid "Ver más imágenes ({count})"
 msgstr "Show more images ({count})"
