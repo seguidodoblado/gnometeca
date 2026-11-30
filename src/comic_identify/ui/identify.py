@@ -192,13 +192,13 @@ class IdentifyMixin:
         click = Gtk.GestureClick()   # doble clic: la página a la vista, en una ventana grande
         click.connect("pressed", lambda _g, presses, _x, _y: presses == 2 and self._open_viewer())
         self.picture.add_controller(click)
-        self.meta_heading = Gtk.Label(label=_("ComicInfo.xml"), xalign=0)
-        self.meta_heading.add_css_class("heading")
-        self.delete_meta_button = icon_button(("edit-delete-symbolic", "user-trash-symbolic"), _("Eliminar datos"),
-                                              sensitive=False, tooltip_text=(
-            _("Quita el ComicInfo.xml entero de este archivo (el propio archivo no se toca); se puede deshacer con "
-            "«Deshacer» en Ajustes, como cualquier otra escritura de metadatos")))
-        self.delete_meta_button.connect("clicked", self._delete_meta)
+        self.meta_heading = Gtk.Label(label=_("ComicInfo.xml"), xalign=0, hexpand=True, css_classes=["meta-title"])
+        self.delete_meta_button = Gtk.Button(
+            icon_name=pick_icon("user-trash-symbolic", "edit-delete-symbolic"), has_frame=False, sensitive=False,
+            visible=False, tooltip_text=_("Eliminar el ComicInfo.xml de este archivo"))
+        # sin ComicInfo.xml no hay nada que borrar: la papelera no se enseña desactivada
+        self.delete_meta_button.connect("notify::sensitive", lambda b, _p: b.set_visible(b.get_sensitive()))
+        self.delete_meta_button.connect("clicked", self._confirm_delete_meta)
         meta_header = Gtk.Box(spacing=6)
         meta_header.append(self.meta_heading)
         meta_header.append(self.delete_meta_button)
@@ -207,6 +207,7 @@ class IdentifyMixin:
                                          propagate_natural_height=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         meta_scroll.set_child(self.meta_grid)
         self.meta_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, visible=False, margin_top=4)
+        self.meta_box.append(Gtk.Separator())
         self.meta_box.append(meta_header)
         self.meta_box.append(meta_scroll)
         # hexpand=False explícito: si no, hereda el de los textos del ComicInfo.xml y le quita ancho a los resultados
@@ -514,12 +515,28 @@ class IdentifyMixin:
         if self.source_file is not None:
             Thread(target=self._read_meta, args=(self.source_file, self._generation), daemon=True).start()
 
-    def _delete_meta(self, _button):
-        """Quita el ComicInfo.xml entero del archivo abierto (no campo a campo): para empezar de cero. Se puede
-        deshacer, como cualquier otra escritura de metadatos, con «Deshacer» en Ajustes."""
+    def _confirm_delete_meta(self, _button):
+        """Pregunta antes de borrar: un icono suelto se pulsa sin querer con facilidad."""
         target = self.source_file
         if target is None:
             return
+        dialog = Gtk.AlertDialog(
+            message=_("¿Eliminar el ComicInfo.xml de «{target_name}»?").format(target_name=target.name),
+            detail=_("Se quita entero; el cómic no se toca. Se puede recuperar con «Deshacer» en Ajustes."),
+            buttons=[_("Cancelar"), _("Eliminar")], cancel_button=0, default_button=0, modal=True)
+
+        def chosen(source, result):
+            try:
+                answer = source.choose_finish(result)
+            except GLib.Error:
+                return   # se cerró sin elegir
+            if answer == 1 and target == self.source_file:
+                self._delete_meta(target)
+        dialog.choose(self, None, chosen)
+
+    def _delete_meta(self, target: Path):
+        """Quita el ComicInfo.xml entero del archivo (no campo a campo): para empezar de cero. Se puede deshacer, como
+        cualquier otra escritura de metadatos, con «Deshacer» en Ajustes."""
         self.delete_meta_button.set_sensitive(False)
 
         def run():
@@ -711,7 +728,7 @@ class IdentifyMixin:
         self._set_summary(summary, hints, quiet=bool(outcome.candidates) and not outcome.notes)
 
     def _add_panel_hint(self, summary, candidates):
-        if any(c.source == "ComicVine" or (c.source in ("GCD", *CATALOG_SOURCES) and webkit_available())
+        if any(c.source in ("ComicVine", *CATALOG_SOURCES) or (c.source == "GCD" and webkit_available())
                for c in candidates):
             summary.append(_("Haz clic en una sugerencia para ver su ficha a la derecha."))
 

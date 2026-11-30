@@ -13,6 +13,7 @@ from ..settings import (
 from ..sources import SHOPS, SOURCES
 from .assistant import AssistantMixin
 from .backup import BackupMixin
+from .catalog import CatalogPanelMixin
 from .constants import (
     COMICVINE_HOST,
     CSS,
@@ -26,7 +27,6 @@ from .gcstar import GcstarMixin
 from .icons import ensure_icons, icon_file
 from .identify import IdentifyMixin
 from .library import LibraryMixin
-from .marvel import MarvelPanelMixin
 from .metadata import MetadataMixin
 from .normalizers import NormalizersMixin
 from .preview import PreviewMixin
@@ -45,7 +45,7 @@ from .widgets import (
 )
 
 
-class Window(AssistantMixin, BackupMixin, GcstarMixin, IdentifyMixin, LibraryMixin, MarvelPanelMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, SettingsMixin, ViewerMixin, Gtk.ApplicationWindow):
+class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, GcstarMixin, IdentifyMixin, LibraryMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, SettingsMixin, ViewerMixin, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Comic Identify")
         self.set_default_size(WINDOW_WIDTH, WINDOW_HEIGHT)

@@ -7,10 +7,11 @@ en este archivo.
 
 ### Añadido
 
-- **Panel propio de Universo Marvel:** al elegir una colección se ven sus números (por tablas y, en las series largas, por rangos) y, al pulsar uno, su ficha con portada, datos, historias, créditos, equivalencias USA y comentarios, sin navegar por la web. Permite volver a la colección, pasar al número anterior o siguiente y usar la ficha. Cada página se pide una sola vez; «Abrir en el navegador» sigue enseñando la web, y si el lector falla se puede reintentar o ver la web en el panel.
+- **Panel propio para Universo Marvel y Tebeosfera:** al elegir una colección se ven sus números (por tablas o por tramos si es larga) y, al pulsar uno, su ficha con la portada y sus datos, sin navegar por la web. Permite volver a la colección, pasar al número anterior o siguiente y usar la ficha. En Tebeosfera los números salen del índice local, sin pedir nada a la web; cada ficha se pide una sola vez. La fuente se reconoce con el icono de su web y su etiqueta de color, fijos al pie del panel y enlazados a ella (también en la ficha de ComicVine). «Abrir en el navegador» sigue enseñando la web, y si el lector falla se puede reintentar o ver la web en el panel.
 
 ### Cambiado
 
+- **Cabecera de los metadatos:** «ComicInfo.xml» pasa a ser un rótulo discreto con una línea encima, y «Eliminar datos» es un icono de papelera a la derecha, que solo aparece si el archivo tiene `ComicInfo.xml` y **ahora pide confirmación**.
 - **Universo Marvel sin publicidad en el panel:** se bloquean Google AdSense y su aviso de consentimiento, que tapaban la ficha, y la web se consulta sin cookies, como Tebeosfera. «Abrir en el navegador» la enseña tal cual.
 - **Logotipos de editorial con fondo claro**, para que los oscuros se lean en el tema oscuro.
 - **Línea de estado más corta:** tras una búsqueda muestra, atenuado, cuántos resultados da cada fuente; las indicaciones sobre ComicVine y la ficha salen al pasar el ratón. Los avisos y errores se ven como antes.

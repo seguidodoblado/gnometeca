@@ -1,0 +1,96 @@
+import sqlite3
+
+from comic_identify import tebeosfera as tb
+from comic_identify.catalogview import (
+    Collection,
+    chunks,
+    grouped,
+    marvel_view,
+    neighbours,
+    tebeosfera_issues,
+    tebeosfera_view,
+)
+from comic_identify.tbficha import TbFicha
+from comic_identify.universomarvel import (
+    _SCHEMA,
+    Entry,
+    Ficha,
+    SeriesIssue,
+    Story,
+    UniversoMarvelClient,
+    UniversoMarvelIndex,
+    UsaRef,
+)
+
+ISSUES = [SeriesIssue("A", "1", "esp/a1.html"), SeriesIssue("A", "2", "esp/a2.html"),
+          SeriesIssue("B", "1", "esp/b1.html")]
+
+
+def test_issues_are_grouped_by_their_table_in_page_order():
+    assert [(title, [i.page for i in found]) for title, found in grouped(ISSUES)] == [
+        ("A", ["esp/a1.html", "esp/a2.html"]), ("B", ["esp/b1.html"])]
+    assert grouped([]) == []
+
+
+def test_neighbours_stop_at_both_ends_and_ignore_a_page_outside_the_list():
+    assert neighbours(ISSUES, "esp/a1.html") == (None, ISSUES[1])
+    assert neighbours(ISSUES, "esp/a2.html") == (ISSUES[0], ISSUES[2])
+    assert neighbours(ISSUES, "esp/b1.html") == (ISSUES[1], None)
+    assert neighbours(ISSUES, "esp/otra.html") == (None, None)
+
+
+def test_the_marvel_view_only_shows_what_the_ficha_has():
+    assert marvel_view(Ficha()).facts == [] and marvel_view(Ficha()).sections == []
+    view = marvel_view(Ficha(title="Alf vol.1 nº 1", date_text="1988", pages=36, price_text="140 ptas.",
+                             stories=[Story("Uno", "22 págs.", {"Guión": "A"}, [UsaRef("Alf #1", "usa/a.html")]),
+                                      Story("")]))
+    assert view.facts == ["1988", "36 págs.", "140 ptas."]
+    assert [s.title for s in view.sections] == ["Uno (22 págs.)", "Historia 2"]
+    assert [(line.text, line.url) for line in view.sections[0].lines] == [
+        ("Guión: A", ""), ("Alf #1", "https://fichas.universomarvel.com/usa/a.html")]
+
+
+def test_the_tebeosfera_view_gathers_title_publisher_and_only_the_sections_with_data():
+    assert tebeosfera_view(TbFicha(series="Alf")).sections == []
+    view = tebeosfera_view(TbFicha(series="Alf", number="1", count=11, imprint="Forum", publisher="Planeta",
+                                   group="Planeta", year=1988, month=9, issue_title="Hola",
+                                   credits={"Writer": "A"}, other_credits={"Supervisor": "B"}, genres=["Humor", "TV"]))
+    assert (view.title, view.heading, view.publisher) == ("Alf #1 (de 11)", "Hola", "Forum · Planeta")
+    assert view.facts == ["septiembre de 1988"]
+    assert [(s.title, [line.text for line in s.lines]) for s in view.sections] == [
+        ("Créditos", ["Guion: A", "Supervisor: B"]), ("Géneros", ["Humor, TV"])]
+
+
+def test_long_collections_are_split_in_ranges_and_short_ones_are_not():
+    issues = tebeosfera_issues([tb.Issue(str(n), f"numeros/a_{n}.html") for n in range(1, 251)]
+                               + [tb.Issue("variante_2", "numeros/a_variante_2.html")])
+    assert issues[-1].label == "variante 2"
+    assert chunks(issues[:100]) == ([], {})
+    subpages, found = chunks(issues)
+    assert [s.label for s in subpages] == ["1 – 100", "101 – 200", "201 – variante 2"]
+    assert [issue for s in subpages for issue in found[s.page]] == issues
+
+
+def test_previous_and_next_cross_ranges_only_where_every_issue_is_known():
+    everything, part = ISSUES, ISSUES[:1]
+    for site, expected in (("Tebeosfera", everything), ("Universo Marvel", part)):
+        collection = Collection(site, None, everything, [], "tramo:0", part)
+        assert collection.listed == part and collection.walkable == expected
+
+
+def test_listing_reads_a_collection_page_once(tmp_path):
+    asked = []
+
+    def fetch(url):
+        asked.append(url)
+        return b'<table><caption>ALF</caption><tr><td><a href="esp/alff101.html">1</a></td></tr></table>'
+
+    index = UniversoMarvelIndex(tmp_path / "um.db")
+    client = UniversoMarvelClient(index, fetch)
+    with sqlite3.connect(index.path) as db:
+        db.executescript(_SCHEMA)
+    entry = Entry("Forum", "", "Alf vol.1", "alff_v1.html")
+    for _again in range(2):
+        issues, subpages = client.listing(entry)
+        assert [(i.group, i.label, i.page) for i in issues] == [("ALF", "1", "esp/alff101.html")] and subpages == []
+    assert len(asked) == 1
