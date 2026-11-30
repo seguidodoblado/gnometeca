@@ -747,6 +747,10 @@ def test_assistant_presets_and_background_preview(open_window, tmp_path):
     window = open_window(assistant="claude {prompt}", prompt="mi mensaje {image}")
     marked = lambda: [c for c, b in window.preset_buttons.items() if b.has_css_class("suggested-action")]
     assert marked() == ["claude {prompt}"]
+    shown = [label.get_text() for label in labels(window.settings_stack.get_child_by_name("assistant"))
+             if label.get_ancestor(window_module.Gtk.Popover) is None]
+    assert {"Fondo del panel", "Mensaje:"} <= set(shown)   # las explicaciones largas, tras su botón
+    assert not any(text.startswith(("Fondo del panel: un arte", "Mensaje que sustituye")) for text in shown)
     window.notebook.set_current_page(2)
     window.settings_stack.set_visible_child_name("assistant")
     pump(lambda: window.assistant_entry.get_height() > 0, what="que se dibujen los ajustes")
@@ -767,10 +771,11 @@ def test_assistant_presets_and_background_preview(open_window, tmp_path):
     window.assistant_entry.set_text("otro {prompt}")
     assert marked() == []
 
-    assert not window.uatu_preview.get_visible()
+    assert not window.uatu_preview.get_visible() and window.uatu_background.get_text() == "Sin fondo"
     art = tmp_path / "arte.txt"
     art.write_text(" :ox:\n:MWWM:\n", encoding="utf-8")
     window._set_uatu(assistant_background=str(art), assistant_opacity=70)
+    assert (window.uatu_background.get_text(), window.uatu_background.get_tooltip_text()) == ("arte.txt", str(art))
     backdrop = window.uatu_preview.get_first_child()
     assert window.uatu_preview.get_visible() and backdrop.layout is not None and backdrop.alpha == 0.7
     assert backdrop.measure(window_module.Gtk.Orientation.VERTICAL, -1)[0] == 420

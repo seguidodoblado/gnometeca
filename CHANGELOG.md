@@ -29,6 +29,7 @@ en este archivo.
 
 ### Cambiado
 
+- **Ajustes → Asistente, más limpio:** el fondo del panel tiene su propio recuadro y enseña solo el nombre del archivo (la ruta, al pasar el ratón), y las explicaciones del fondo y del mensaje pasan a su botón de información.
 - **Ajustes del asistente:** vista previa del fondo, tal como se verá en el panel y al momento al cambiar el archivo o la opacidad; y botones de Claude Code, Codex, OpenCode, Copilot y Gemini que ponen y guardan su comando sin tocar el mensaje.
 - **Originales agrupados por serie:** en las fichas de Universo Marvel, cada serie aparece una vez con un botón por número, para verlos todos de un vistazo sin que las pestañas se salgan del panel. Los que no llevan número van al final con su nombre, los ya abiertos quedan marcados y, si hay muchos, la lista se desplaza.
 - **Ajustes, por secciones:** un menú lateral con General (tema e idioma), Fuentes de datos, Asistente (aspecto y personalidad, y conexión), Colección (GCstar y deshacer), Copias de seguridad y Créditos. Cada apartado va en su recuadro, con una línea que dice para qué es y la explicación completa tras el botón ⓘ. Wikipedia figura ya en Fuentes de datos y en Créditos.

@@ -89,7 +89,8 @@ class SettingsMixin:
                 ("sources", _("Fuentes de datos"), (self._settings_comicvine, self._settings_gcd,
                                                     self._settings_marvel, self._settings_tebeosfera,
                                                     self._settings_wikipedia, self._settings_handbook)),
-                ("assistant", _("Asistente"), (self._settings_persona, self._settings_assistant,
+                ("assistant", _("Asistente"), (self._settings_persona, self._settings_background,
+                                          self._settings_assistant,
                                           self._settings_translation)),
                 ("collection", _("Colección"), (self._settings_gcstar, self._settings_undo)),
                 ("backup", _("Copias de seguridad"), (self._settings_backup,)),
@@ -116,15 +117,20 @@ class SettingsMixin:
             header.append(Gtk.Image(icon_name=pick_icon(*icons), pixel_size=24))
         header.append(Gtk.Label(label=title, xalign=0, hexpand=True, wrap=True, css_classes=["heading"]))
         if details:
-            text = Gtk.Label(label=details, xalign=0, wrap=True, max_width_chars=60, margin_top=8, margin_bottom=8,
-                             margin_start=8, margin_end=8)
-            header.append(Gtk.MenuButton(icon_name=pick_icon("dialog-information-symbolic"), has_frame=False,
-                                         popover=Gtk.Popover(child=text), tooltip_text=_("Más información")))
+            header.append(self._info_button(details))
         block.append(header)
         if hint:
             block.append(Gtk.Label(label=hint, xalign=0, wrap=True, css_classes=["dim-label"]))
         page.append(block)
         return block
+
+    @staticmethod
+    def _info_button(details: str):
+        """La explicación completa, tras un botón: así no ocupa la pantalla."""
+        text = Gtk.Label(label=details, xalign=0, wrap=True, max_width_chars=60, margin_top=8, margin_bottom=8,
+                         margin_start=8, margin_end=8)
+        return Gtk.MenuButton(icon_name=pick_icon("dialog-information-symbolic"), has_frame=False,
+                              popover=Gtk.Popover(child=text), tooltip_text=_("Más información"))
 
     def _settings_credits(self, page):
         """Cabecera de Ajustes: «Acerca de» y los créditos de las fuentes."""
@@ -297,13 +303,16 @@ class SettingsMixin:
         self.assistant_entry.connect("changed", lambda _e: self._mark_preset())
         page.append(self.assistant_entry)
         self._mark_preset()
-        use = Gtk.CheckButton(label=_("Con OpenCode, usar el panel propio (sin marcar, el terminal)"),
-                              active=self.settings.assistant_panel)
+        use = Gtk.CheckButton(label=_("Con OpenCode, usar el panel propio"), active=self.settings.assistant_panel,
+                              tooltip_text=_("Sin marcar, la conversación se abre en un terminal"))
         use.connect("toggled", lambda b: self._set_uatu(assistant_panel=b.get_active()))
         page.append(use)
-        page.append(Gtk.Label(xalign=0, wrap=True, label=(
+        message = Gtk.Box(spacing=4)
+        message.append(Gtk.Label(label=_("Mensaje:"), xalign=0))
+        message.append(self._info_button(
             _("Mensaje que sustituye a {{prompt}} ({{image}} es la portada que se le pasa). Se puede cambiar para "
-            "pedirle otras cosas o usar otras webs:").format())))
+            "pedirle otras cosas o usar otras webs.").format()))
+        page.append(message)
         self.prompt_view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD, top_margin=6, bottom_margin=6, left_margin=8,
                                         right_margin=8)
         self.prompt_view.get_buffer().set_text(self.settings.prompt)
@@ -405,9 +414,10 @@ class SettingsMixin:
 
     def _settings_background(self, page):
         """El fondo del panel de conversación."""
-        page.append(Gtk.Label(xalign=0, wrap=True, label=_(
+        page = self._block(page, _("Fondo del panel"), _("Un arte ASCII o una imagen detrás de la conversación."),
+                           details=_(
             "Fondo del panel: un arte ASCII (.txt) o una imagen de tu equipo. Solo se guarda la ruta; el archivo no se "
-            "copia ni entra en las copias de seguridad. Se aplica la próxima vez que preguntes.")))
+            "copia ni entra en las copias de seguridad. Se aplica la próxima vez que preguntes."))
         line = Gtk.Box(spacing=8)
         self.uatu_background = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.MIDDLE)
         choose = icon_button(("document-open-symbolic",), _("Elegir…"))
@@ -464,8 +474,6 @@ class SettingsMixin:
         for widget in (self.persona_name, Gtk.Label(xalign=0, label=_("Personalidad:")), scroll, self.persona_save,
                        self.persona_info):
             page.append(widget)
-        page.append(Gtk.Separator(margin_top=4, margin_bottom=4))
-        self._settings_background(page)
 
     def _choose_assistant_icon(self, _button):
         kinds = Gtk.FileFilter(name=_("Imagen"))
@@ -515,7 +523,8 @@ class SettingsMixin:
         self.uatu_preview.append(backdrop)
 
     def _show_uatu_background(self):
-        self.uatu_background.set_text(self.settings.assistant_background or _("Sin fondo"))
+        path = self.settings.assistant_background   # a la vista, el nombre; la ruta entera, al pasar el ratón
+        self.uatu_background.set_text(Path(path).name if path else _("Sin fondo"))
         self.uatu_background.set_tooltip_text(self.settings.assistant_background or None)
         self._show_uatu_preview()
 
