@@ -22,7 +22,9 @@ def test_window_resolves_every_self_method():
     called, assigned = {}, set()
     for path in UI.glob("*.py"):
         tree = ast.parse(path.read_text())
-        classes = [c for c in ast.walk(tree) if isinstance(c, ast.ClassDef) and c.name != "App"]
+        # la ventana y sus partes; otras clases auxiliares de la interfaz tienen sus propios métodos
+        classes = [c for c in ast.walk(tree) if isinstance(c, ast.ClassDef)
+                   and (c.name == "Window" or c.name.endswith("Mixin"))]
         for node in (n for c in classes for n in ast.walk(c)):
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "self":
                 if isinstance(node.ctx, ast.Store):

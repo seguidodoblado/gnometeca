@@ -353,8 +353,9 @@ class CatalogPanelMixin:
         self.cat_tabs.set_visible(len(tabs) > 1)
         if len(tabs) < 2:
             return
-        rows = ((f"🇪🇸 {_('Edición española')}", tabs[:1]),
-                (f"🇺🇸 {ngettext('Original', 'Originales', len(tabs) - 1)}", tabs[1:]))
+        spanish = _("Edición española")   # fuera de las f-strings: xgettext no lee dentro de ellas
+        originals = ngettext("Original", "Originales", len(tabs) - 1)
+        rows = ((f"🇪🇸 {spanish}", tabs[:1]), (f"🇺🇸 {originals}", tabs[1:]))
         first = None
         for line, (caption, entries) in enumerate(rows):
             buttons = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.START)

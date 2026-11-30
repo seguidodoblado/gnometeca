@@ -2,7 +2,9 @@ from types import SimpleNamespace
 
 from comic_identify.metaform import (
     SERIES_FIELDS,
+    FieldChange,
     describe_info,
+    field_change,
     file_changes,
     initial_category,
     initial_form,
@@ -164,3 +166,12 @@ def test_split_header_gathers_series_issue_and_publication():
     assert split_header(brands) == ("Alf", "", "Comics Forum (Marvel)", {})
     assert split_header({**brands, "Imprint": "MARVEL"})[2] == "MARVEL"
     assert split_header({"Series": "Alf", "Imprint": "Forum"})[2] == "Forum"
+
+
+def test_field_change_tells_new_values_from_replaced_ones_across_files():
+    files = [({"Year": "1990"}, {"Year": "1991", "Publisher": "Forum", "Writer": ""}),
+             ({"Year": "1991", "Writer": "Ana"}, {"Year": "1991", "Publisher": "Forum", "Writer": ""})]
+    assert field_change("Year", files) == FieldChange(0, 1, ("1990",))
+    assert field_change("Publisher", files) == FieldChange(2, 0, ())
+    assert field_change("Writer", files) == FieldChange(0, 1, ("Ana",))   # borrar también es cambiar
+    assert field_change("Genre", files) == FieldChange()

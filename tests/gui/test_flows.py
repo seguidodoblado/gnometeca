@@ -267,3 +267,74 @@ def test_about_dialog(open_window, app):
              if isinstance(w, window_module.Gtk.AboutDialog)]
     assert len(about) == 1
     about[0].destroy()
+
+
+def tag(comic: Path, **fields):
+    xml = "".join(f"<{key}>{value}</{key}>" for key, value in fields.items())
+    with zipfile.ZipFile(comic, "a") as archive:
+        archive.writestr("ComicInfo.xml", f"<ComicInfo>{xml}</ComicInfo>")
+
+
+def open_metadata_dialog(window, comic: Path):
+    load(window, comic)
+    window.metadata_button.emit("clicked")
+    pump(lambda: hasattr(window, "metadata_dialog"), what="el diálogo de metadatos")
+    return window.metadata_dialog
+
+
+def test_the_dialog_sends_exactly_the_edited_fields_and_keeps_the_rest(open_window, comic):
+    """Fija lo que se escribe: reorganizar la ventana no puede cambiarlo."""
+    tag(comic, Title="Viejo", Series="Serie", Number="1", Summary="Uno.\nDos.", Year="1990", Writer="Ana",
+        Tags="Favorito")
+    window = open_window()
+    dialog = open_metadata_dialog(window, comic)
+    row = dialog["rows"][0]
+    assert row["changes"] is None or set(row["changes"]) == {
+        "Title", "Series", "Number", "Summary", "Year", "Writer", "PageCount"}
+    dialog["entries"]["Year"].set_text("1991")
+    dialog["entries"]["Writer"].set_text("")
+    dialog["entries"]["Publisher"].set_text("Forum")
+    row["title"].set_text("Nuevo")
+    assert row["changes"] == {"Title": "Nuevo", "Series": "Serie", "Number": "1", "Summary": "Uno.\nDos.",
+                              "Year": "1991", "Writer": "", "Publisher": "Forum", "PageCount": "2"}
+    dialog["apply"].emit("clicked")
+    pump(lambda: not dialog["window"].get_visible(), what="que se escriban los metadatos")
+    settle()
+    written = read_info(comic)
+    assert (written["Title"], written["Year"], written["Publisher"], written["Tags"]) == (
+        "Nuevo", "1991", "Forum", "Favorito")
+    assert written["Summary"] == "Uno.\nDos." and "Writer" not in written
+
+
+def test_the_dialog_marks_new_and_replaced_values(open_window, comic):
+    tag(comic, Series="Serie", Year="1990")
+    window = open_window()
+    dialog = open_metadata_dialog(window, comic)
+    year, publisher = dialog["entries"]["Year"], dialog["entries"]["Publisher"]
+    assert not year.has_css_class("field-changed") and not publisher.has_css_class("field-new")
+    year.set_text("1991")
+    publisher.set_text("Forum")
+    assert year.has_css_class("field-changed") and year.get_tooltip_text() == "Ahora en el archivo: 1990"
+    assert publisher.has_css_class("field-new") and publisher.get_tooltip_text() == "El archivo no lo tenía."
+    year.set_text("1990")   # vuelve a lo que había: deja de estar marcado
+    assert not year.has_css_class("field-changed") and year.get_tooltip_text() is None
+    dialog["window"].close()
+
+
+def test_the_folder_dialog_writes_each_file_with_its_own_number(open_window, comic):
+    second = comic.with_name("Serie 002.cbz")
+    second.write_bytes(comic.read_bytes())
+    window = open_window()
+    window._start_metadata(comic.parent, [comic, second])
+    pump(lambda: hasattr(window, "metadata_dialog"), what="el diálogo de la carpeta")
+    dialog = window.metadata_dialog
+    dialog["entries"]["Publisher"].set_text("Forum")
+    dialog["rows"][1]["summary"].set_text("Del segundo")
+    assert [row["changes"]["Number"] for row in dialog["rows"]] == ["1", "2"]
+    assert dialog["entries"]["Publisher"].get_tooltip_text() == "Nuevo en 2 archivo(s)."
+    dialog["apply"].emit("clicked")
+    pump(lambda: not dialog["window"].get_visible(), what="que se escriba la carpeta")
+    settle()
+    assert [(read_info(path)["Publisher"], read_info(path)["Number"]) for path in (comic, second)] == [
+        ("Forum", "1"), ("Forum", "2")]
+    assert read_info(second)["Summary"] == "Del segundo" and "Summary" not in read_info(comic)

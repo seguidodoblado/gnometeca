@@ -132,7 +132,8 @@ def _run(command: list[str], cwd: Path | None = None) -> subprocess.CompletedPro
 
 def _tool_error(done: subprocess.CompletedProcess, what: str) -> MetadataError:
     detail = (done.stderr or done.stdout).decode(errors="replace").strip().splitlines()
-    return MetadataError(f"{what}: {detail[-1] if detail else _('código {code}').format(code=done.returncode)}")
+    code = _("código {code}").format(code=done.returncode)
+    return MetadataError(f"{what}: {detail[-1] if detail else code}")
 
 
 def _names_7z(path: Path) -> list[str]:

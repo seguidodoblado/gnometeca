@@ -49,6 +49,9 @@ CSS = b"""
 .char-text { line-height: 1.35; }
 .char-notice { font-size: 0.85em; padding: 8px 10px; border-radius: 6px; background-color: alpha(currentColor, 0.08); }
 .gcstar-chip { background-color: #00796b; }
+.field-caption { font-size: 0.85em; opacity: 0.75; }
+.field-new { outline: 2px solid #26a269; outline-offset: -1px; }
+.field-changed { outline: 2px solid #e5a50a; outline-offset: -1px; }
 .publisher-badge { background-color: alpha(currentColor, 0.12); border-radius: 9px; padding: 1px 9px; font-size: 0.85em; }
 """
 RESTORE_VARIABLE = "COMIC_IDENTIFY_RESTORE"   # estado que pasa el proceso que se reinicia por el tema

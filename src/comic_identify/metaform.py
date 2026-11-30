@@ -6,7 +6,7 @@ con el mismo valor en todos se muestra tal cual; si difieren, queda vacío y no 
 """
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from .comicinfo import CATEGORY_PREFIX as CATEGORY_LABEL
 from .comicinfo import FIELD_ORDER, category_of, with_category
@@ -104,6 +104,33 @@ def initial_category(infos: Sequence[Mapping[str, str]]) -> str:
     """La categoría que ya tienen todos los archivos (si coinciden); si no, «no cambiar»."""
     found = {category_of(info.get("Tags", "")) for info in infos}
     return found.pop() if len(found) == 1 else NO_CATEGORY
+
+
+@dataclass
+class FieldChange:
+    """Qué le pasaría a un campo en los archivos que se van a escribir."""
+    new: int = 0                    # archivos que no lo tenían y lo van a tener
+    modified: int = 0               # archivos en los que cambia (o se borra) lo que había
+    previous: tuple[str, ...] = ()  # los valores que se sustituyen, sin repetir
+
+
+def field_change(key: str, files: Sequence[tuple[Mapping[str, str], Mapping[str, str]]]) -> FieldChange:
+    """El efecto sobre `key` de escribir, en cada archivo, (lo que tiene, lo que se le va a poner). Solo informa: usa
+    el mismo criterio que decide si un archivo cambia (`metadata.differs`)."""
+    new = modified = 0
+    previous: dict[str, None] = {}
+    for current, changes in files:
+        if key not in changes:
+            continue
+        old, wanted = current.get(key, ""), (changes[key] or "").strip()
+        if old == wanted:
+            continue
+        if old:
+            modified += 1
+            previous[old] = None
+        else:
+            new += 1
+    return FieldChange(new, modified, tuple(previous))
 
 
 def file_changes(series: Mapping[str, str], category: str, number: str, title: str, summary: str,

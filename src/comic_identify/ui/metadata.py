@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from threading import Thread
+from typing import ClassVar
 
 from ..comicinfo import CATEGORIES, MetadataError, build_xml, read_info
 from ..covers import (
@@ -19,8 +20,10 @@ from ..library import Library
 from ..metadata import differs, write_batch
 from ..metadata import undo_last as undo_metadata
 from ..metaform import (
+    LABELS,
     append_block,
     common_value,
+    field_change,
     file_changes,
     initial_category,
     initial_form,
@@ -56,7 +59,88 @@ from .widgets import (
     Pango,
     icon_button,
     later,
+    pick_icon,
 )
+
+
+class _MetadataForm:
+    """Las rejillas del formulario, con el rótulo encima de cada campo, y las marcas de lo que va a cambiar."""
+
+    CAPTIONS: ClassVar[dict[str, str]] = {
+        "Series": _("Serie"), "Volume": _("Volumen"), "Publisher": _("Editorial"), "Imprint": _("Sello"),
+        "Year": _("Año"), "Month": _("Mes"), "Day": _("Día"), "Count": _("Total de números"),
+        "LanguageISO": _("Idioma"), "Format": _("Formato"), "Genre": _("Género"), "Characters": _("Personajes"),
+        "Web": "Web", "Notes": _("Notas"), "Writer": _("Guion"), "Penciller": _("Lápiz"), "Inker": _("Tinta"),
+        "Colorist": _("Color"), "Letterer": _("Rotulación"), "CoverArtist": _("Portada"),
+        "Translator": _("Traducción"), "Editor": _("Edición")}
+    HINTS: ClassVar[dict[str, str]] = {"Series": _("nombre de la serie"), "Volume": "8", "Publisher": _("Panini, Planeta…"),
+             "Imprint": _("el impreso en el ejemplar"), "Year": "2000", "Month": _("opcional, 01-12"),
+             "Day": _("opcional, 01-31"), "Count": _("los que tiene la serie"), "LanguageISO": _("es, en…"),
+             "Format": _("Tomo tapa blanda, Grapa…"), "Genre": _("crimen, superhéroes…"),
+             "Characters": _("Punisher, Micro…"), "Web": _("ficha de GCD u otra"),
+             "Notes": _("años del contenido original…"), "Writer": _("quien escribe"), "Penciller": _("quien dibuja"),
+             "Inker": _("quien entinta"), "Colorist": _("quien colorea"), "Letterer": _("quien rotula"),
+             "CoverArtist": _("quien dibuja la portada"), "Translator": _("quien traduce"),
+             "Editor": _("quien edita")}
+
+    def __init__(self, good: list, texts: dict, entries: dict, captions: dict):
+        self.good, self.texts, self.entries, self.captions = good, texts, entries, captions
+
+    @staticmethod
+    def grid() -> Gtk.Grid:
+        return Gtk.Grid(column_spacing=10, row_spacing=10, column_homogeneous=True, margin_top=6, margin_bottom=6,
+                        margin_start=2, margin_end=10, valign=Gtk.Align.START)
+
+    def own(self, grid, key: str, caption: str, control, column: int, row: int, width: int):
+        """Coloca un control ya creado bajo su rótulo y lo apunta para poder marcarlo."""
+        cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
+        label = Gtk.Label(label=caption, xalign=0, ellipsize=Pango.EllipsizeMode.END, css_classes=["field-caption"])
+        cell.append(label)
+        cell.append(control)
+        grid.attach(cell, column, row, width, 1)
+        self.captions[key] = (label, caption, control, control.get_tooltip_text() or "")
+
+    def place(self, grid, key: str, column: int, row: int, width: int):
+        """Un campo común a todos los archivos del lote."""
+        value, absent = common_value(self.good, key)
+        shown = _("(distinto en cada archivo: se deja como está)") if not value and not absent else self.HINTS[key]
+        if key == "Notes":   # varias líneas: contenido original, ejemplares USA y comentarios de la edición
+            entry = NotesBox(self.texts[key], shown)
+        else:
+            entry = Gtk.Entry(text=self.texts[key], hexpand=True, width_chars=4, placeholder_text=shown)
+        self.entries[key] = entry
+        self.own(grid, key, self.CAPTIONS[key], entry, column, row, width)
+
+    def mark(self, written: list, single: bool) -> tuple[int, int, list[str]]:
+        """Marca cada campo según lo que cambie en los archivos que se van a escribir. Devuelve (campos nuevos, campos
+        que cambian, nombres de los que cambian sin tener un campo a la vista)."""
+        new = modified = 0
+        for key, (label, caption, control, hint) in self.captions.items():
+            change = field_change(key, written)
+            for css in ("field-new", "field-changed"):
+                control.remove_css_class(css)
+            if not change.new and not change.modified:
+                label.set_text(caption)
+                control.set_tooltip_text(hint or None)
+                continue
+            kind = "field-changed" if change.modified else "field-new"
+            new, modified = new + (kind == "field-new"), modified + (kind == "field-changed")
+            control.add_css_class(kind)
+            word = _("cambia") if change.modified else _("nuevo")   # fuera de la f-string: xgettext no lee dentro
+            label.set_text(f"{caption} · {word}")   # que no dependa solo del color
+            if not change.modified:
+                tooltip = _("El archivo no lo tenía.") if single else _("Nuevo en {count} archivo(s).").format(
+                    count=change.new)
+            elif single:
+                tooltip = _("Ahora en el archivo: {value}").format(value=change.previous[0])
+            else:
+                tooltip = _("Cambia en {count} archivo(s). Ahora: {value}").format(
+                    count=change.modified, value="; ".join(change.previous[:3]) + ("…" if len(change.previous) > 3 else ""))
+            control.set_tooltip_text(tooltip)
+        touched = dict.fromkeys(key for _current, changes in written for key in changes if key not in self.captions)
+        hidden = [LABELS.get(key, key) for key in touched
+                  if (found := field_change(key, written)).new or found.modified]
+        return new, modified, hidden
 
 
 class MetadataMixin:
@@ -192,128 +276,88 @@ class MetadataMixin:
         texts, baseline = initial_form(good, suggested)
         if (per_issue or {}).get("NotesBlock"):   # ejemplares USA y comentarios de la ficha, bajo lo que ya haya
             texts["Notes"] = append_block(texts.get("Notes", ""), per_issue["NotesBlock"])
-        window = Gtk.Window(title=_("Metadatos"), transient_for=self, modal=True, default_width=960, default_height=780)
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=12, margin_bottom=12,
+        single = len(files) == 1 and not where.is_dir()   # un archivo: sus datos van en el formulario, no en una lista
+        window = Gtk.Window(title=_("Metadatos"), transient_for=self, modal=True, default_width=820, default_height=760)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=12, margin_bottom=12,
                         margin_start=14, margin_end=14)
         window.set_child(outer)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)   # todo lo que puede crecer va aquí dentro,
-        content = Gtk.ScrolledWindow(vexpand=True, margin_end=4)         # con desplazamiento propio: los botones de
-        content.set_child(box)                                          # abajo siempre quedan a la vista
-        outer.append(content)
-        head = Gtk.Label(xalign=0, wrap=True)
-        head.set_markup(_("<b>{kind}:</b> {path}  ({files})").format(
-            kind=_("Carpeta") if where.is_dir() else _("Archivo"), path=GLib.markup_escape_text(str(where)),
-            files=ngettext("{count} archivo", "{count} archivos", len(files)).format(count=len(files))))
-        box.append(head)
-        original = Gtk.Label(xalign=0, wrap=True, label=(
-            _("Los metadatos se escriben en los propios archivos, no en copias (antes se verifica una copia de cada "
-            "uno); cada lote se puede deshacer desde Ajustes.")))
-        original.add_css_class("dim-label")
-        box.append(original)
-        if notice:
+        outer.append(self._metadata_header(where, files, counts))
+        if notice:   # de dónde salen los datos o qué hay que revisar: siempre a la vista
             note_label = Gtk.Label(xalign=0, wrap=True, label=notice)
             note_label.add_css_class("warning" if notice_warning else "dim-label")
-            box.append(note_label)
+            outer.append(note_label)
 
-        labels = {"Series": (_("Serie"), _("nombre de la serie")), "Volume": (_("Volumen"), "8"),
-                  "Publisher": (_("Editorial"), _("Panini, Planeta…")), "Imprint": (_("Sello"), _("el impreso en el ejemplar")),
-                  "Year": (_("Año"), "2000"), "Month": (_("Mes"), _("opcional, 01-12")), "Day": (_("Día"), _("opcional, 01-31")),
-                  "Count": (_("Total de números"), _("los que tiene la serie")),
-                  "LanguageISO": (_("Idioma"), _("es, en…")), "Format": (_("Formato"), _("Tomo tapa blanda, Grapa…")),
-                  "Genre": (_("Género"), _("crimen, superhéroes…")), "Characters": (_("Personajes"), _("Punisher, Micro…")),
-                  "Web": ("Web", _("ficha de GCD u otra")),
-                  "Notes": (_("Notas"), _("años del contenido original…"))}
-        layout = (("Series", "Volume"), ("Publisher", "Imprint"), ("Year", "Month", "Day", "Count"),
-                  ("LanguageISO", "Format"), ("Genre", "Characters"), ("Web",), ("Notes",))
-        grid = Gtk.Grid(column_spacing=10, row_spacing=6)
         entries: dict[str, Gtk.Entry] = {}
-        for row, keys in enumerate(layout):
-            for index, key in enumerate(keys):
-                label, hint = labels[key]
-                value, absent = common_value(good, key)
-                varied = not value and not absent
-                narrow = key in ("Month", "Day")
-                shown = _("(distinto en cada archivo: se deja como está)") if varied else hint
-                if key == "Notes":   # varias líneas: contenido original, ejemplares USA y comentarios de la edición
-                    entry = NotesBox(texts[key], shown)
-                else:
-                    entry = Gtk.Entry(text=texts[key], hexpand=not narrow, width_chars=4 if narrow else -1,
-                                      placeholder_text=shown)
-                entries[key] = entry
-                grid.attach(Gtk.Label(label=label, xalign=0, yalign=0 if key == "Notes" else 0.5),
-                            index * 2, row, 1, 1)
-                span = 7 if key == "Notes" else 3 if len(keys) == 1 and key == "Web" else 1
-                grid.attach(entry, index * 2 + 1, row, span, 1)
-        box.append(grid)
-        note = Gtk.Label(xalign=0, wrap=True, label=(
-            _("Se rellena con lo que ya tienen los archivos y, en lo demás, con la serie de GCD y el nombre. Un campo "
-            "vacío no se toca; si quitas un valor que todos tenían, se borra. Revisa lo que viene de GCD.")))
-        note.add_css_class("dim-label")
-        box.append(note)
-
-        box.append(Gtk.Label(label=_("Créditos (se aplican a todos los archivos del lote):"), xalign=0))
-        credit_labels = {"Writer": (_("Guion"), _("quien escribe")), "Penciller": (_("Lápiz"), _("quien dibuja")),
-                         "Inker": (_("Tinta"), _("quien entinta")), "Colorist": (_("Color"), _("quien colorea")),
-                         "Letterer": (_("Rotulación"), _("quien rotula")), "CoverArtist": (_("Portada"), _("quien dibuja la portada")),
-                         "Translator": (_("Traducción"), _("quien traduce")), "Editor": (_("Edición"), _("quien edita"))}
-        credit_layout = (("Writer", "Penciller", "Inker"), ("Colorist", "Letterer", "CoverArtist"),
-                         ("Translator", "Editor"))
-        credit_grid = Gtk.Grid(column_spacing=10, row_spacing=6)
-        for row, keys in enumerate(credit_layout):
-            for index, key in enumerate(keys):
-                label, hint = credit_labels[key]
-                value, absent = common_value(good, key)
-                varied = not value and not absent
-                entry = Gtk.Entry(text=texts[key], hexpand=True, placeholder_text=(
-                    _("(distinto en cada archivo: se deja como está)") if varied else hint))
-                entries[key] = entry
-                credit_grid.attach(Gtk.Label(label=label, xalign=0), index * 2, row, 1, 1)
-                credit_grid.attach(entry, index * 2 + 1, row, 1, 1)
-        box.append(credit_grid)
-
-        box.append(Gtk.Label(label=_("Categoría (la eliges tú; se guarda en las etiquetas):"), xalign=0))
-        radios = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, column_spacing=12,
-                             row_spacing=4, homogeneous=False)
-        first, wanted = None, initial_category(good)
-        options = {}
-        for name in ("", *CATEGORIES):
-            radio = Gtk.CheckButton(label=name or _("(no cambiar)"), active=(name == wanted))
-            if first is None:
-                first = radio
-            else:
-                radio.set_group(first)
-            options[name] = radio
-            radios.append(radio)
-        box.append(radios)
+        captions: dict[str, tuple] = {}   # campo -> (su rótulo, el texto del rótulo, su control, su ayuda)
+        form = _MetadataForm(good, texts, entries, captions)
 
         listing = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         rows = []
         for path, (info, error) in zip(files, infos, strict=True):
             number = detect_number(path.stem)[0] or (info or {}).get("Number", "")
-            line = Gtk.Box(spacing=8, margin_top=3, margin_bottom=3, margin_start=6, margin_end=6)
             include = Gtk.CheckButton(active=info is not None, sensitive=info is not None,
                                       tooltip_text=_("Escribir los metadatos de este archivo"))
-            name = Gtk.Label(label=path.name, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE,
-                             width_chars=20, max_width_chars=28, tooltip_text=error or str(path))
             number_entry = Gtk.Entry(text=number, width_chars=5, placeholder_text=_("Nº"),
                                      tooltip_text=_("Número de ejemplar (se toma del nombre del archivo)"))
             title_entry = Gtk.Entry(text=(info or {}).get("Title", "") or (per_issue or {}).get("Title", ""),
                                     width_chars=16, hexpand=True,
                                     placeholder_text=_("Título del ejemplar (opcional)"))
-            summary_entry = Gtk.Entry(text=(info or {}).get("Summary", "") or (per_issue or {}).get("Summary", ""),
-                                      width_chars=16, hexpand=True,
-                                      placeholder_text=_("Resumen del ejemplar (opcional)"))
+            summary_text = (info or {}).get("Summary", "") or (per_issue or {}).get("Summary", "")
+            summary_entry = NotesBox(summary_text, _("Resumen del ejemplar (opcional)"))
             state_label = Gtk.Label(xalign=0, width_chars=14, ellipsize=Pango.EllipsizeMode.END, tooltip_text=error)
-            for widget in (include, name, number_entry, title_entry, summary_entry, state_label):
-                line.append(widget)
-            listing.append(line)
+            if not single:
+                listing.append(self._metadata_row(path, error, include, number_entry, title_entry, summary_entry,
+                                                  state_label))
             rows.append({"path": path, "info": info, "error": error, "include": include, "number": number_entry,
                          "title": title_entry, "summary": summary_entry, "state": state_label, "changes": None,
                          "pages": (counts or {}).get(path, 0)})
-        scroll = Gtk.ScrolledWindow(min_content_height=140, max_content_height=320, propagate_natural_height=True)
-        scroll.set_child(listing)
-        box.append(scroll)
+
+        general = form.grid()
+        form.place(general, "Series", 0, 0, 6 if not single else 4)
+        if single:
+            form.own(general, "Number", _("Nº"), rows[0]["number"], 4, 0, 2)
+        form.place(general, "Volume", 0 if single else 6, 1 if single else 0, 3 if single else 2)
+        if single:
+            form.place(general, "Count", 3, 1, 3)
+            form.own(general, "Title", _("Título"), rows[0]["title"], 0, 2, 6)
+        for line, keys in enumerate((("Publisher", "Imprint"), ("Year", "Month", "Day") if single else
+                                     ("Year", "Month", "Day", "Count"), ("LanguageISO", "Format")), 3):
+            width = (8 if not single else 6) // len(keys)
+            for index, key in enumerate(keys):
+                form.place(general, key, index * width, line, width)
+        wanted = initial_category(good)
+        names = ("", *CATEGORIES)
+        category = Gtk.DropDown.new_from_strings([name or _("(no cambiar)") for name in names])
+        category.set_selected(names.index(wanted))
+        form.own(general, "Tags", _("Categoría (se guarda en las etiquetas)"), category, 0, 6, 6)
+
+        credit_grid = form.grid()
+        for index, key in enumerate(("Writer", "Penciller", "Inker", "Colorist", "Letterer", "CoverArtist",
+                                     "Translator", "Editor")):
+            form.place(credit_grid, key, index % 2, index // 2, 1)
+
+        story = form.grid()
+        if single:
+            form.own(story, "Summary", _("Resumen"), rows[0]["summary"], 0, 0, 2)
+        form.place(story, "Notes", 0, 1, 2)
+        form.place(story, "Genre", 0, 2, 1)
+        form.place(story, "Characters", 1, 2, 1)
+        form.place(story, "Web", 0, 3, 2)
+
+        pages = [("general", _("General"), general), ("credits", _("Créditos"), credit_grid),
+                 ("content", _("Contenido"), story)]
+        if not single:
+            pages.append(("files", _("Archivos ({count})").format(count=len(files)), listing))
+        stack = Gtk.Stack(vexpand=True)
+        for name, title, widget in pages:
+            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+            scroll.set_child(widget)
+            stack.add_titled(scroll, name, title)
+        outer.append(Gtk.StackSwitcher(stack=stack, halign=Gtk.Align.CENTER))
+        outer.append(stack)
+
         summary = Gtk.Label(xalign=0, wrap=True)
+        also = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], visible=False)
         problem = Gtk.Label(xalign=0, wrap=True)
         problem.add_css_class("error")
         buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
@@ -322,12 +366,12 @@ class MetadataMixin:
         apply.add_css_class("suggested-action")
         for widget in (cancel, apply):
             buttons.append(widget)
-        for widget in (summary, problem, buttons):   # fuera del área que se desplaza: siempre a la vista
+        for widget in (Gtk.Separator(), summary, also, problem, buttons):
             outer.append(widget)
         state = {"busy": False}
 
         def chosen_category() -> str:
-            return next((name for name, radio in options.items() if radio.get_active()), "")
+            return names[category.get_selected()]
 
         def refresh(*_args):
             if state["busy"]:
@@ -360,7 +404,18 @@ class MetadataMixin:
                         r["state"].set_text(_("ya está igual"))
                         same += 1
             skipped = sum(1 for r in rows if not r["include"].get_active() or r["error"])
-            summary.set_text(_("{pending} archivo(s) se modifican · {same} ya están igual · {skipped} sin tocar").format(pending=pending, same=same, skipped=skipped))
+            written = [(r["info"] or {}, r["changes"]) for r in rows if r["changes"]]
+            new, modified, hidden = form.mark(written, single)
+            if single:
+                counted = [ngettext("{count} campo nuevo", "{count} campos nuevos", new).format(count=new) if new else "",
+                           ngettext("{count} campo cambia", "{count} campos cambian", modified).format(count=modified)
+                           if modified else ""]
+                summary.set_text(" · ".join(part for part in counted if part) or (
+                    _("no se puede leer") if rows[0]["error"] else _("No hay nada que cambiar.")))
+            else:
+                summary.set_text(_("{pending} archivo(s) se modifican · {same} ya están igual · {skipped} sin tocar").format(pending=pending, same=same, skipped=skipped))
+            also.set_visible(bool(hidden))
+            also.set_text(_("También se actualiza: {fields}.").format(fields=", ".join(hidden)))
             problem.set_text(blocking)
             apply.set_sensitive(bool(pending) and not blocking)
 
@@ -398,17 +453,68 @@ class MetadataMixin:
         for entry in (*entries.values(), *(r["number"] for r in rows), *(r["title"] for r in rows),
                      *(r["summary"] for r in rows)):
             entry.connect("changed", refresh)
-        for radio in options.values():
-            radio.connect("toggled", refresh)
+        category.connect("notify::selected", refresh)
         for r in rows:
             r["include"].connect("toggled", refresh)
         cancel.connect("clicked", lambda _b: window.close())
         apply.connect("clicked", do_apply)
-        self.metadata_dialog = {"window": window, "entries": entries, "options": options, "rows": rows,
+        self.metadata_dialog = {"window": window, "entries": entries, "category": category, "rows": rows,
                                 "summary": summary, "problem": problem, "apply": apply}   # para las pruebas
         refresh()
         window.present()
         entries["Series"].grab_focus()
+
+    def _metadata_header(self, where: Path, files: list[Path], counts) -> Gtk.Box:
+        """Qué se va a escribir: la portada (si es el cómic abierto), el nombre y, tras un botón, cómo funciona."""
+        header = Gtk.Box(spacing=12)
+        single = len(files) == 1 and not where.is_dir()
+        if single and where == self.source_file and self.image is not None:
+            picture = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, can_shrink=True)
+            picture.set_filename(str(self.image))
+            picture.set_size_request(54, 80)
+            frame = Gtk.Box(hexpand=False)
+            frame.append(picture)
+            header.append(frame)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
+        text.append(Gtk.Label(label=where.name, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE, tooltip_text=str(where),
+                              css_classes=["heading"]))
+        pages = (counts or {}).get(files[0], 0)
+        detail = (_("{page_count} páginas").format(page_count=pages) if single else
+                  ngettext("{count} archivo", "{count} archivos", len(files)).format(count=len(files)))
+        text.append(Gtk.Label(label=detail, xalign=0, css_classes=["dim-label"]))
+        header.append(text)
+        help_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=8, margin_bottom=8,
+                            margin_start=10, margin_end=10)
+        for explanation in (
+                _("Los metadatos se escriben en los propios archivos, no en copias (antes se verifica una copia de cada "
+                  "uno); cada lote se puede deshacer desde Ajustes."),
+                _("Se rellena con lo que ya tienen los archivos y, en lo demás, con la serie de GCD y el nombre. Un campo "
+                  "vacío no se toca; si quitas un valor que todos tenían, se borra. Revisa lo que viene de GCD."),
+                _("Los campos marcados en verde son nuevos y los marcados en ámbar cambian lo que había: al pasar el "
+                  "ratón se ve el valor anterior.")):
+            help_text.append(Gtk.Label(label=explanation, xalign=0, wrap=True, max_width_chars=52))
+        header.append(Gtk.MenuButton(popover=Gtk.Popover(child=help_text), valign=Gtk.Align.CENTER, has_frame=False,
+                                     icon_name=pick_icon("help-about-symbolic", "dialog-information-symbolic"),
+                                     tooltip_text=_("Cómo se escriben los metadatos")))
+        return header
+
+    @staticmethod
+    def _metadata_row(path: Path, error: str, include, number, title, summary, state_label) -> Gtk.Box:
+        """Un archivo de la carpeta: incluirlo, su número, título y estado; el resumen, al desplegarlo."""
+        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=4, margin_bottom=4,
+                      margin_start=6, margin_end=6)
+        line = Gtk.Box(spacing=8)
+        name = Gtk.Label(label=path.name, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE, width_chars=18,
+                         max_width_chars=26, tooltip_text=error or str(path))
+        unfold = Gtk.ToggleButton(icon_name=pick_icon("pan-down-symbolic"), has_frame=False,
+                                  tooltip_text=_("Resumen del ejemplar"))
+        for widget in (include, name, number, title, state_label, unfold):
+            line.append(widget)
+        revealer = Gtk.Revealer(child=summary)
+        unfold.bind_property("active", revealer, "reveal-child")
+        row.append(line)
+        row.append(revealer)
+        return row
 
     def _undo_metadata(self, _button):
         library = Library(LIBRARY_DB) if LIBRARY_DB.exists() else None
