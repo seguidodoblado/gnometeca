@@ -60,6 +60,8 @@ from .widgets import (
     pick_icon,
 )
 
+TEXT_FIELDS = ("Summary", "Notes")
+
 
 class IdentifyMixin:
     def _identify_page(self):
@@ -215,13 +217,27 @@ class IdentifyMixin:
         meta_header.append(self.meta_heading)
         meta_header.append(self.delete_meta_button)
         self.meta_grid = Gtk.Grid(margin_end=8, css_classes=["meta-table"], valign=Gtk.Align.START)
-        meta_scroll = Gtk.ScrolledWindow(min_content_height=160, vexpand=True, max_content_height=META_MAX_HEIGHT,
-                                         propagate_natural_height=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        meta_scroll.set_child(self.meta_grid)
+        # el resumen y las notas, largos, en su pestaña: no empujan fuera de la vista a los demás datos
+        self.meta_texts = Gtk.Grid(margin_end=8, css_classes=["meta-table"], valign=Gtk.Align.START)
+        self.meta_stack = Gtk.Stack(vhomogeneous=False, hhomogeneous=False, vexpand=True)
+        # cada pestaña con su desplazamiento
+        for name, title, grid in (("data", _("Datos"), self.meta_grid), ("texts", _("Resumen y notas"), self.meta_texts)):
+            scroll = Gtk.ScrolledWindow(min_content_height=160, max_content_height=META_MAX_HEIGHT,
+                                        propagate_natural_height=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+            scroll.set_overlay_scrolling(False)   # la barra, siempre a la vista: la flotante no se ve y parece que acaba ahí
+            scroll.set_child(grid)
+            # por defecto da al contenido su alto *mínimo*, y el de unos párrafos que se parten puede ser mucho menor que el
+            # que ocupan: cree que caben, no deja desplazarse y salen cortados
+            scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
+            self.meta_stack.add_titled(scroll, name, title)
+        self.meta_tabs = Gtk.StackSwitcher(stack=self.meta_stack, halign=Gtk.Align.CENTER, visible=False)
+        self.meta_stack.connect("notify::visible-child",
+                                lambda stack, _p: stack.get_visible_child().get_vadjustment().set_value(0))
         self.meta_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, visible=False, margin_top=4)
         self.meta_box.append(Gtk.Separator())
         self.meta_box.append(meta_header)
-        self.meta_box.append(meta_scroll)
+        self.meta_box.append(self.meta_tabs)
+        self.meta_box.append(self.meta_stack)
         # hexpand=False explícito: si no, hereda el de los textos del ComicInfo.xml y le quita ancho a los resultados
         cover = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=False)
         cover.set_size_request(COVER_WIDTH, -1)   # ancho fijo: una portada es vertical y solo gana con el alto
@@ -585,8 +601,10 @@ class IdentifyMixin:
     def _show_meta(self, source: Path, info: dict, error: str, generation: int):
         if generation != self._generation or source != self.source_file:
             return
-        while (child := self.meta_grid.get_first_child()) is not None:
-            self.meta_grid.remove(child)
+        for grid in (self.meta_grid, self.meta_texts):
+            while (child := grid.get_first_child()) is not None:
+                grid.remove(child)
+        self.meta_stack.set_visible_child_name("data")
         present = bool(describe_info(info))
         self.delete_meta_button.set_sensitive(present)
         table = MetaTable(self.meta_grid)
@@ -603,6 +621,13 @@ class IdentifyMixin:
             header = meta_cell("", selectable=True)
             header.set_markup(title)
             table.head(header)
+        long_texts = {key: rest.pop(key) for key in TEXT_FIELDS if str(rest.get(key, "")).strip()}
+        texts = MetaTable(self.meta_texts)
+        for label, value in describe_info(long_texts):
+            shown = meta_cell("", "meta-value", selectable=True, hexpand=True)
+            shown.set_markup(self._link_markup(value))
+            texts.stacked(label, shown)
+        self.meta_tabs.set_visible(bool(long_texts))   # sin textos no hay segunda pestaña
         for label, value in describe_info(rest):
             shown = meta_cell("", "meta-value", selectable=True, hexpand=True)
             shown.set_markup(self._link_markup(value))

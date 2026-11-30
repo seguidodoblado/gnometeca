@@ -368,6 +368,15 @@ def chat_texts(widget, found=None) -> list[str]:
     return found
 
 
+def labels(widget) -> list:
+    found = [widget] if isinstance(widget, window_module.Gtk.Label) else []
+    child = widget.get_first_child()
+    while child is not None:
+        found += labels(child)
+        child = child.get_next_sibling()
+    return found
+
+
 def pictures(widget) -> list:
     found = [widget] if isinstance(widget, window_module.Gtk.Picture) else []
     child = widget.get_first_child()
@@ -487,6 +496,42 @@ def test_asking_in_a_chat_app_prepares_message_and_cover_without_sending(open_wi
     assert window.get_clipboard().get_formats().contain_mime_type("image/png")
     window._reset(None)
     assert not window.chat_bar.get_visible()
+
+
+def test_summary_and_notes_have_their_own_tab(open_window, comic):
+    window = open_window()
+    load(window, comic)
+    window._show_meta(comic, {"Series": "Alf", "Writer": "A", "Summary": "Un resumen", "Notes": "Una nota"}, "",
+                      window._generation)
+    settle()
+    data, texts = chat_texts(window.meta_grid), chat_texts(window.meta_texts)
+    assert "A" in data and "Un resumen" not in data and {"Un resumen", "Una nota"} <= set(texts)
+    assert window.meta_tabs.get_visible() and window.meta_stack.get_visible_child_name() == "data"
+    # como un ComicInfo real: dos textos largos, con párrafos que se parten y líneas sueltas
+    paragraph = "«Sinners All!»: Tras desmantelar un local, Capa y Puñal vuelven a la iglesia donde les esperan. " * 12
+    long = f"{paragraph}\n{paragraph}\nContenido USA:\n- Cloak and Dagger: https://example.org/una/ficha"
+    window._show_meta(comic, {"Series": "Alf", "Writer": "A", "Summary": long, "Notes": long}, "", window._generation)
+    window.meta_stack.set_visible_child_name("texts")
+    scroll = window.meta_texts.get_ancestor(window_module.Gtk.ScrolledWindow)
+    bar = scroll.get_vadjustment()
+    pump(lambda: scroll.get_height() > 0 and bar.get_page_size() > 0, what="que se dibuje la pestaña")
+    settle()
+    assert bar.get_upper() >= window.meta_texts.get_height() > bar.get_page_size() + 100   # hay a dónde desplazarse
+    # con el alto mínimo (lo de serie), con un ComicInfo real creía que cabía y no dejaba desplazarse: en esta pantalla
+    # de pruebas no se reproduce, así que se comprueba el ajuste
+    assert scroll.get_child().get_vscroll_policy() == window_module.Gtk.ScrollablePolicy.NATURAL
+    last = labels(window.meta_texts)[-1]
+    bar.set_value(bar.get_upper())   # hasta abajo del todo
+
+    def bottom() -> float:
+        bounds = last.compute_bounds(scroll)[1]
+        return bounds.get_y() + bounds.get_height()
+    pump(lambda: bottom() <= scroll.get_height() + 2, what="que el final de las notas quede a la vista")
+    shown = scroll.compute_bounds(window)[1]
+    assert shown.get_y() + shown.get_height() <= window.get_height()   # y la zona no se sale de la ventana
+    window._show_meta(comic, {"Series": "Alf"}, "", window._generation)   # otro, sin textos
+    settle()
+    assert not window.meta_tabs.get_visible() and window.meta_stack.get_visible_child_name() == "data"
 
 
 def test_a_comic_ficha_is_drawn_as_tables(open_window):
