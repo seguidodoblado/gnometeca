@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from conftest import jpeg, make_cover
 
-from comic_identify import chatapps, gcstar, settings
+from comic_identify import chatapps, gcstar, handbook, settings
 from comic_identify.catalogview import marvel_view
 from comic_identify.comicinfo import read_info
 from comic_identify.identify import Candidate
@@ -587,3 +587,35 @@ def test_settings_are_split_in_sections_behind_a_sidebar(open_window):
     assert {"Comic Vine", "Grand Comics Database (GCD)", "Universo Marvel", "Tebeosfera",
             "Wikipedia"} <= {label.get_text() for label in labels(pages["credits"])}
     assert "Wikipedia" in {label.get_text() for label in labels(pages["sources"])}
+
+
+def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_window, tmp_path):
+    book = tmp_path / "handbook.cbz"
+    with zipfile.ZipFile(book, "w") as archive:
+        for number, size in enumerate([(600, 900), (900, 600)]):
+            data = io.BytesIO()
+            make_cover(number, size).save(data, "JPEG")
+            archive.writestr(f"p{number}.jpg", data.getvalue())
+    window = open_window()
+    window._cat_character, window._cat_titles = ("Estrella del Norte", [], []), []
+    window._cat_set_source("Wikipedia")
+    assert not window.cat_sources.get_visible()   # sin libro ni ficha en Universo Marvel no hay que elegir
+    status = book.stat()
+    window._handbook_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
+                                          [handbook.Entry("NORTHSTAR", [1], 0)]))
+    window._cat_set_source("Wikipedia")
+    assert window.cat_sources.get_visible() and window._cat_source_buttons["Handbook"].get_visible()
+    assert not window._cat_source_buttons["Universo Marvel"].get_visible()
+
+    window._cat_source_buttons["Handbook"].emit("clicked")   # en español no coincide: se elige a mano
+    window.handbook_search.set_text("north")
+    pump(lambda: bool(buttons(window.cat_scroll, "Northstar")), what="las sugerencias")
+    buttons(window.cat_scroll, "Northstar")[0].emit("clicked")
+    pump(lambda: len(pictures(window.cat_scroll)) == 2, what="las páginas del libro")
+    settle()
+    sizes = [(p.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0],
+              p.measure(window_module.Gtk.Orientation.VERTICAL, -1)[0]) for p in pictures(window.cat_scroll)]
+    assert sizes == [(440, 293), (440, 293)]   # la lámina, girada; las dos con alto
+    window._cat_show_handbook()   # la próxima vez ya sale sola
+    pump(lambda: len(pictures(window.cat_scroll)) == 2, what="la ficha recordada")
+    window._close_preview(None)

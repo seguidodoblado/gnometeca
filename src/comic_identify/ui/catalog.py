@@ -119,9 +119,10 @@ class CatalogPanelMixin:
         view.append(self.cat_bar)
         view.append(self.cat_tabs)
         self._cat_character: tuple[str, list, list] = ("", [], [])   # nombre, índice y sus fichas de Universo Marvel
+        self._cat_titles: list[str] = []
         self.cat_sources = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.END, hexpand=True, visible=False)
         self._cat_source_buttons: dict[str, Gtk.ToggleButton] = {}
-        for source in ("Universo Marvel", "Wikipedia"):   # un personaje puede tener datos en las dos
+        for source in ("Universo Marvel", "Wikipedia", "Handbook"):   # un personaje puede tener datos en varias
             button = Gtk.ToggleButton(label=source)
             if self._cat_source_buttons:
                 button.set_group(self._cat_source_buttons["Universo Marvel"])
@@ -140,6 +141,8 @@ class CatalogPanelMixin:
         self.cat_credits["GCD"] = self._licensed_credit("GCD", GCD_SITE, _("Datos de"), GCD_LICENSE_URL)
         self.cat_credits["Wikipedia"] = self._licensed_credit("Wikipedia", wikipedia.SITE, _("Texto de"),
                                                               wikipedia.LICENSE_URL)
+        self.cat_credits["Handbook"] = Gtk.Label(label=_("Páginas de tu ejemplar del Official Handbook · © Marvel"),
+                                                 wrap=True, justify=Gtk.Justification.CENTER, css_classes=["dim-label"])
         for credit in self.cat_credits.values():   # fija al pie: la fuente se ve siempre, sin desplazarse
             view.append(credit)
         return view
@@ -498,6 +501,7 @@ class CatalogPanelMixin:
         elif kind == "pj":
             hits = [ref for ref in hits if ref.page == page]   # ya se sabe qué versión es
         self._cat_character = (name, index, hits)
+        self._cat_titles = []   # los títulos que vayan saliendo (a menudo traen el nombre en inglés)
         if kind == "pj":
             self._cat_show_character(page)
         else:
@@ -506,7 +510,9 @@ class CatalogPanelMixin:
 
     def _cat_show_source(self, source: str):
         name, _index, hits = self._cat_character
-        if source == "Wikipedia":
+        if source == "Handbook":
+            self._cat_show_handbook()
+        elif source == "Wikipedia":
             self._cat_search_wikipedia(name)
         elif len(hits) == 1:
             self._cat_show_character(hits[0].page)
@@ -514,9 +520,13 @@ class CatalogPanelMixin:
             self._cat_choose_character()
 
     def _cat_set_source(self, source: str):
-        """Las dos pestañas del personaje; sin ficha en Universo Marvel solo queda Wikipedia y no hay que elegir."""
+        """Las pestañas del personaje: Universo Marvel si tiene ficha allí, Wikipedia y tu Handbook si lo has
+        añadido; con una sola no hay que elegir."""
         self._cat_source_buttons[source].set_active(True)
-        self.cat_sources.set_visible(bool(self._cat_character[2]))
+        marvel, book = bool(self._cat_character[2]), bool(self._handbook().volumes)
+        self._cat_source_buttons["Universo Marvel"].set_visible(marvel)
+        self._cat_source_buttons["Handbook"].set_visible(book)
+        self.cat_sources.set_visible(marvel or book)
         self.cat_character_bar.set_visible(True)
 
     def _cat_leave_ficha(self):
@@ -589,6 +599,7 @@ class CatalogPanelMixin:
         """Como la ficha de un personaje: nombre, imagen y datos; la introducción y las secciones, plegadas."""
         self.preview_title.set_text(_("Ficha de personaje"))
         url = article.url or wikipedia.SITE
+        self._cat_titles.append(page.title)
         box = self._cat_character_box()
         self._cat_character_name(box, page.title)
         if image and (picture := self._cat_portrait(image)) is not None:
@@ -703,6 +714,7 @@ class CatalogPanelMixin:
     def _cat_draw_character(self, page: str, character, images: list[tuple[bytes, str]]):
         """Nombre; la imagen y, debajo, sus datos; el aviso de la web; las secciones y, al final, las demás imágenes."""
         self.preview_title.set_text(_("Ficha de personaje"))
+        self._cat_titles.append(character.title)
         box = self._cat_character_box()
         self._cat_character_name(box, character.title)
         if images and (picture := self._cat_portrait(images[0][0])) is not None:

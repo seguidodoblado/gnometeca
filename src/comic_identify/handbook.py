@@ -1,0 +1,262 @@
+"""El Official Handbook of the Marvel Universe que tengas tú, como fuente de fichas de personajes (sin interfaz).
+
+La aplicación no trae nada del libro: eliges tus archivos (CBZ/CBR) y en tu equipo se crea un índice «nombre → páginas»
+leyendo con `tesseract` la franja negra con el nombre que encabeza cada página de datos. La página anterior, sin esa
+franja, es la lámina del personaje. Las páginas se enseñan tal cual, desde tu archivo."""
+import difflib
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from PIL import Image, ImageOps
+
+from .covers import list_pages, read_page
+from .gcd import fold
+from .i18n import _
+
+OCR_THREADS = 6
+TIMEOUT = 60
+_ROMAN = re.compile(r"(?<=\s)[Il1|!U]{2,3}$")            # «BLACK KNIGHT Il»: el OCR confunde el número romano
+_TRAILING = re.compile(r"(\s+([\[\]._—~=:-]+|oO))+$")   # restos del borde de la franja
+_LEADING = re.compile(r"^([|!\[\]._—~=:-]+\s+)+")
+_AFTER_ROMAN = re.compile(r"(?<=\s)([Il1|!U]{2,3})(\s+[|!]+)+$")   # tras un número, otro trazo es el borde
+_ONE = re.compile(r"(?<=\s)[1|!l]$")                      # un «I» suelto, que distingue a «Black Knight I»
+_ALLOWED = re.compile(r"[A-Za-z0-9 ,.'’()&:!/-]+")
+_SUFFIX = re.compile(r"\s+(?:I{1,3}|IV|V)$")
+
+
+class HandbookError(Exception):
+    """No se pudo leer el libro."""
+
+
+@dataclass
+class Entry:
+    name: str                    # como lo escribe el libro: «BLACK KNIGHT II»
+    pages: list[int]             # sus páginas de datos (posición en el archivo, desde 0)
+    figure: int | None = None    # la lámina, si la tiene
+
+
+@dataclass
+class Volume:
+    path: str
+    size: int
+    mtime: float
+    entries: list[Entry] = field(default_factory=list)
+
+    @property
+    def current(self) -> bool:
+        """Si el archivo sigue siendo el que se leyó."""
+        try:
+            status = Path(self.path).stat()
+        except OSError:
+            return False
+        return (status.st_size, status.st_mtime) == (self.size, self.mtime)
+
+
+# ---- Lectura de las páginas ---------------------------------------------------------------
+def header_band(data: bytes) -> Image.Image | None:
+    """La franja negra con el nombre, en negro sobre blanco y lista para leer; None si la página no la tiene (una
+    lámina, una portada, un índice)."""
+    try:
+        image = Image.open(io.BytesIO(data))
+        image.draft("L", (image.width // 2, image.height // 2))   # a la mitad se lee igual y cuesta mucho menos
+        image = image.convert("L")
+    except (OSError, ValueError):
+        return None
+    width, height = image.size
+    if width < height:   # las páginas de datos son apaisadas
+        return None
+    top = image.crop((0, 0, width, int(height * 0.14)))
+    # la mitad derecha de la franja no lleva letras: ahí se ve dónde empieza y acaba
+    right = top.crop((width // 2, 0, width, top.height)).resize((1, top.height), Image.Resampling.BOX)
+    start, best = None, (0, 0)
+    for y in range(top.height + 1):
+        dark = y < top.height and right.getpixel((0, y)) < 70
+        if dark and start is None:
+            start = y
+        elif not dark and start is not None:
+            if y - start > best[1] - best[0]:
+                best = (start, y)
+            start = None
+    first, last = best
+    if not height * 0.018 < last - first < height * 0.07:
+        return None
+    band = ImageOps.invert(top.crop((0, first + 2, width // 2, last - 2))).point(lambda p: 255 if p > 150 else 0)
+    return ImageOps.expand(band, 20, 255)
+
+
+def ocr_available() -> bool:
+    return shutil.which("tesseract") is not None
+
+
+def ocr(image: Image.Image) -> str:
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    try:
+        done = subprocess.run(["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "7"], input=buffer.getvalue(),
+                              capture_output=True, timeout=TIMEOUT, check=True,
+                              env={**os.environ, "OMP_THREAD_LIMIT": "1"})   # ya se leen varias a la vez
+    except (OSError, subprocess.SubprocessError) as error:
+        raise HandbookError(_("No se pudo usar tesseract: {error}").format(error=error)) from error
+    return done.stdout.decode("utf-8", "replace")
+
+
+def clean_header(text: str) -> str:
+    """El nombre leído, sin restos; vacío si aquello no es un nombre."""
+    name = _LEADING.sub("", _TRAILING.sub("", " ".join(text.split())))
+    name = _AFTER_ROMAN.sub(r"\1", name)
+    name = _ONE.sub("I", _ROMAN.sub(lambda found: "I" * len(found.group()), name))
+    letters = [c for c in name if c.isalpha()]
+    if (not _ALLOWED.fullmatch(name) or len(letters) < 3 or sum(c.isupper() for c in letters) < 0.75 * len(letters)
+            or max(len(word) for word in name.split()) < 3):
+        return ""
+    return name.upper()
+
+
+def entries_from(headers: Sequence[str]) -> list[Entry]:
+    """De la cabecera de cada página (vacía si no tiene) a las fichas: las páginas seguidas con el mismo nombre son una
+    sola, y la anterior sin cabecera es su lámina."""
+    found: list[Entry] = []
+    for page, name in enumerate(headers):
+        if not name:
+            continue
+        if found and found[-1].name == name and page - found[-1].pages[-1] <= 2:
+            found[-1].pages.append(page)
+        else:
+            found.append(Entry(name, [page], page - 1 if page and not headers[page - 1] else None))
+    return found
+
+
+def read_volume(path: Path, progress: Callable[[int, int], None] | None = None,
+                reader: Callable[[Image.Image], str] | None = None) -> Volume:
+    names = list_pages(path)
+    if not names:
+        raise HandbookError(_("No se pudieron leer las páginas de «{name}».").format(name=path.name))
+    reader = reader or ocr
+
+    def header(name: str) -> str:
+        data = read_page(path, name)
+        band = header_band(data) if data else None
+        return clean_header(reader(band)) if band is not None else ""
+
+    headers = []
+    with ThreadPoolExecutor(OCR_THREADS) as pool:
+        for done, found in enumerate(pool.map(header, names), 1):
+            headers.append(found)
+            if progress is not None:
+                progress(done, len(names))
+    entries = entries_from(headers)
+    if not entries:
+        raise HandbookError(_("En «{name}» no se ha reconocido ninguna ficha: ¿es el Official Handbook?").format(
+            name=path.name))
+    status = path.stat()
+    return Volume(str(path), status.st_size, status.st_mtime, entries)
+
+
+def page_image(path: str, page: int, upright: bool = False) -> Image.Image | None:
+    """Una página de tu archivo. `upright`: las láminas de algunos volúmenes vienen tumbadas, con la cabeza a la
+    izquierda, y se giran."""
+    names = list_pages(Path(path))
+    data = read_page(Path(path), names[page]) if 0 <= page < len(names) else None
+    if data is None:
+        return None
+    try:
+        image = Image.open(io.BytesIO(data)).convert("RGB")
+    except (OSError, ValueError):
+        return None
+    return image.transpose(Image.Transpose.ROTATE_270) if upright and image.height > image.width else image
+
+
+# ---- Nombres ---------------------------------------------------------------------------------
+def key(name: str) -> str:
+    """Para comparar: sin mayúsculas, tildes ni signos; «DRAKE, FRANK» es «Frank Drake» y el «The» inicial no cuenta."""
+    name = re.sub(r"\([^()]*\)", " ", name)
+    if name.count(",") == 1:
+        last, first = name.split(",")
+        name = f"{first} {last}"
+    plain = re.sub(r"[^a-z0-9]+", " ", fold(name)).split()
+    if plain[:1] == ["the"]:
+        plain = plain[1:]
+    return "".join(plain)
+
+
+def query_names(*titles: str) -> list[str]:
+    """Los nombres por los que buscar a partir de títulos como «Aaron Stack / Hombre Máquina» o «Ant-Man (Henry Pym)»:
+    cada parte y lo que va entre paréntesis, sin repetir y en ese orden."""
+    found: dict[str, str] = {}
+    for title in titles:
+        for part in title.split(" / "):
+            for text in (re.sub(r"\([^()]*\)", " ", part), *re.findall(r"\(([^()]*)\)", part)):
+                if len(key(text)) > 2:
+                    found.setdefault(key(text), " ".join(text.split()))
+    return list(found.values())
+
+
+class Handbook:
+    """El índice, guardado en tu equipo: los volúmenes leídos y las elecciones que hayas hecho a mano."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.volumes: list[Volume] = []
+        self.chosen: dict[str, list[str]] = {}   # nombre buscado -> fichas que elegiste para él
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            self.volumes = [Volume(v["path"], v["size"], v["mtime"], [Entry(**e) for e in v["entries"]])
+                            for v in data["volumes"]]
+            self.chosen = {str(k): [str(n) for n in v] for k, v in data.get("chosen", {}).items()}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+
+    def save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        draft = self.path.with_suffix(".tmp")
+        draft.write_text(json.dumps({"volumes": [asdict(v) for v in self.volumes], "chosen": self.chosen},
+                                    ensure_ascii=False), encoding="utf-8")
+        draft.replace(self.path)
+
+    def add(self, volume: Volume) -> None:
+        self.volumes = sorted([v for v in self.volumes if v.path != volume.path] + [volume],
+                              key=lambda v: v.entries[0].name)
+
+    def entries(self) -> list[tuple[Volume, Entry]]:
+        return [(volume, entry) for volume in self.volumes for entry in volume.entries]
+
+    def named(self, names: Sequence[str]) -> list[tuple[Volume, Entry]]:
+        wanted = set(names)
+        return [(volume, entry) for volume, entry in self.entries() if entry.name in wanted]
+
+    def find(self, queries: Sequence[str]) -> list[tuple[Volume, Entry]]:
+        """Las fichas de un personaje: lo que elegiste para ese nombre; si no, las que se llaman así, con o sin número
+        romano detrás («Black Knight I», «II»…). Nunca por parecido."""
+        for query in queries:
+            if (names := self.chosen.get(key(query))) and (found := self.named(names)):
+                return found
+        for query in queries:
+            wanted = key(query)
+            found = [(volume, entry) for volume, entry in self.entries()
+                     if wanted in (key(entry.name), key(_SUFFIX.sub("", re.sub(r"\s*\([^()]*\)", "", entry.name))))]
+            if found:
+                return found
+        return []
+
+    def suggest(self, text: str, limit: int = 12) -> list[str]:
+        """Nombres del libro que contienen `text` o se le parecen, para elegir a mano."""
+        wanted = key(text)
+        if not wanted:
+            return []
+        keys = {entry.name: key(entry.name) for _volume, entry in self.entries()}
+        containing = [name for name, found in keys.items() if wanted in found]
+        close = difflib.get_close_matches(wanted, keys.values(), n=limit, cutoff=0.7)
+        similar = [name for match in close for name, found in keys.items() if found == match]
+        return list(dict.fromkeys([*containing, *similar]))[:limit]
+
+    def choose(self, query: str, name: str) -> None:
+        self.chosen[key(query)] = [name]
+        self.save()

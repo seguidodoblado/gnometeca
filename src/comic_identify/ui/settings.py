@@ -85,7 +85,7 @@ class SettingsMixin:
                 ("general", _("General"), (self._settings_theme, self._settings_language)),
                 ("sources", _("Fuentes de datos"), (self._settings_comicvine, self._settings_gcd,
                                                     self._settings_marvel, self._settings_tebeosfera,
-                                                    self._settings_wikipedia)),
+                                                    self._settings_wikipedia, self._settings_handbook)),
                 ("assistant", _("Asistente"), (self._settings_persona, self._settings_assistant)),
                 ("collection", _("Colección"), (self._settings_gcstar, self._settings_undo)),
                 ("backup", _("Copias de seguridad"), (self._settings_backup,)),

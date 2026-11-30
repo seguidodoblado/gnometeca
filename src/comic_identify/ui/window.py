@@ -26,6 +26,7 @@ from .constants import (
     WINDOW_WIDTH,
 )
 from .gcstar import GcstarMixin
+from .handbook import HandbookMixin
 from .icons import ensure_icons, icon_file
 from .identify import IdentifyMixin
 from .library import LibraryMixin
@@ -51,7 +52,7 @@ from .widgets import (
 ICONS = Path(__file__).resolve().parent.parent / "assets" / "icons"
 
 
-class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, ChatAppsMixin, GcstarMixin, IdentifyMixin, LibraryMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, SettingsMixin, ViewerMixin, Gtk.ApplicationWindow):
+class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, ChatAppsMixin, GcstarMixin, HandbookMixin, IdentifyMixin, LibraryMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, SettingsMixin, ViewerMixin, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Comic Identify")
         self.set_default_size(WINDOW_WIDTH, WINDOW_HEIGHT)
@@ -87,6 +88,7 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, ChatAppsMixin, Gcst
         self._marvel_request = 0   # descarta la respuesta de una ficha si ya se eligió otra cosa
         self._gcd_api_request = 0  # igual, para la consulta a la API pública de GCD (último recurso)
         self._generation = 0   # sube al limpiar: descarta los resultados de una búsqueda ya en marcha
+        self._handbook_index = None   # tu Official Handbook, si lo has añadido
         self.assistant_box = None   # página del panel con el terminal, mientras hay sesión
         self.assistant_terminal = None
         self._panel_width = PREVIEW_WIDTH

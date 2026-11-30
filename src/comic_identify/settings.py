@@ -19,6 +19,7 @@ TEBEOSFERA_DB = _xdg("XDG_DATA_HOME", ".local/share") / "tebeosfera.db"
 RENAME_LOG = _xdg("XDG_DATA_HOME", ".local/share") / "renames.log"
 METADATA_LOG = _xdg("XDG_DATA_HOME", ".local/share") / "metadata.log"
 GCSTAR_LOG = _xdg("XDG_DATA_HOME", ".local/share") / "gcstar.log"
+HANDBOOK_INDEX = _xdg("XDG_DATA_HOME", ".local/share") / "handbook.json"   # índice de tu Official Handbook
 LOGO_DIR = _xdg("XDG_DATA_HOME", ".local/share") / "logos"   # logotipos que pone el propio usuario (ver logos.py)
 
 

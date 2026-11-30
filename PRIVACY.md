@@ -44,6 +44,8 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
 - **«Preguntar en Claude» o «en ChatGPT» solo si lo pulsas.** La portada y el mensaje (los campos rellenos y los
   primeros candidatos, sin rutas; de «Mi colección» va el nombre del archivo) se copian al portapapeles. El mensaje se entrega
   además a la aplicación elegida en el enlace que la abre, antes de que lo envíes. Pegar y enviar lo haces tú.
+- **Tu Official Handbook**, si lo añades, se lee y se enseña solo en tu equipo: el índice (nombres y números de
+  página, con la ruta de tus archivos) se guarda en tu carpeta de datos. No se envía nada.
 - **El nombre y la personalidad** que pongas al asistente se guardan en tus ajustes y viajan con el primer mensaje al
   modelo que uses.
 - **El asistente de IA («Preguntar a Uatu») es opcional y usa tu propia sesión.** Si lo activas, la aplicación ejecuta el comando
@@ -113,6 +115,8 @@ used when you ask for it, and requests go from your computer to:
 - **"Ask in Claude" or "in ChatGPT" only when you press it.** The cover and the message (the filled-in fields and the
   first candidates, no paths; from your collection, the file name) are copied to the clipboard. The message is also handed to the chosen
   application in the link that opens it, before you send it. You do the pasting and sending.
+- **Your Official Handbook**, if you add it, is read and shown only on your computer: the index (names and page
+  numbers, with your files' paths) is stored in your data folder. Nothing is sent.
 - **The name and personality** you give the assistant are stored in your settings and travel with the first message to
   the model you use.
 - **The AI assistant ("Ask Uatu") is optional and uses your own session.** If you enable it, the application runs the
