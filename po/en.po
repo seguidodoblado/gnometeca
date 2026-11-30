@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-11-25 15:46+0100\n"
+"POT-Creation-Date: 2026-11-30 01:22+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -490,6 +490,7 @@ msgid "Título"
 msgstr "Title"
 
 #: src/comic_identify/metaform.py:129 src/comic_identify/ui/metadata.py:218
+#: src/comic_identify/ui/results.py:127
 msgid "Serie"
 msgstr "Series"
 
@@ -499,7 +500,7 @@ msgstr "Series"
 msgid "Volumen"
 msgstr "Volume"
 
-#: src/comic_identify/metaform.py:129 src/comic_identify/ui/identify.py:209
+#: src/comic_identify/metaform.py:129 src/comic_identify/ui/identify.py:237
 #: src/comic_identify/ui/metadata.py:298
 #: src/comic_identify/ui/normalizers.py:92
 #: src/comic_identify/ui/normalizers.py:399
@@ -647,19 +648,29 @@ msgstr "Main character"
 msgid "Reseña"
 msgstr "Review"
 
-#: src/comic_identify/metaform.py:138
+#: src/comic_identify/metaform.py:138 src/comic_identify/ui/results.py:129
 msgid "Código de barras"
 msgstr "Barcode"
 
-#: src/comic_identify/metaform.py:151
+#: src/comic_identify/metaform.py:181
+#, python-brace-format
+msgid "#{number} de {count}"
+msgstr "#{number} of {count}"
+
+#: src/comic_identify/metaform.py:186
+#, python-brace-format
+msgid "Vol. {volume}"
+msgstr "Vol. {volume}"
+
+#: src/comic_identify/metaform.py:208
 msgid "Fecha"
 msgstr "Date"
 
-#: src/comic_identify/metaform.py:156
+#: src/comic_identify/metaform.py:213
 msgid "Categoría"
 msgstr "Category"
 
-#: src/comic_identify/metaform.py:158
+#: src/comic_identify/metaform.py:215
 msgid "Etiquetas"
 msgstr "Tags"
 
@@ -939,8 +950,8 @@ msgstr "no backup (there was no data)"
 msgid "Incompletas"
 msgstr "Incomplete"
 
-#: src/comic_identify/ui/constants.py:11 src/comic_identify/ui/identify.py:258
-#: src/comic_identify/ui/identify.py:294
+#: src/comic_identify/ui/constants.py:11 src/comic_identify/ui/identify.py:303
+#: src/comic_identify/ui/identify.py:344
 msgid "Todas"
 msgstr "All"
 
@@ -1076,22 +1087,22 @@ msgstr ""
 msgid "GTK 4/PyGObject no está instalado."
 msgstr "GTK 4/PyGObject is not installed."
 
-#: src/comic_identify/ui/identify.py:84
+#: src/comic_identify/ui/identify.py:87
 msgid "Abrir…"
 msgstr "Open…"
 
-#: src/comic_identify/ui/identify.py:85
+#: src/comic_identify/ui/identify.py:88
 msgid ""
 "Abre un cómic (CBR, CBZ, CB7) o una imagen de portada; también puedes "
 "pegarla o arrastrarla"
 msgstr ""
 "Opens a comic (CBR, CBZ, CB7) or a cover image; you can also paste or drag it"
 
-#: src/comic_identify/ui/identify.py:86
+#: src/comic_identify/ui/identify.py:89
 msgid "Pegar"
 msgstr "Paste"
 
-#: src/comic_identify/ui/identify.py:87
+#: src/comic_identify/ui/identify.py:90
 msgid ""
 "Pega una imagen copiada, o un cómic (CBR, CBZ, CB7) o imagen copiados en el "
 "gestor de archivos (Ctrl+V)"
@@ -1099,11 +1110,11 @@ msgstr ""
 "Pastes a copied image, or a comic (CBR, CBZ, CB7) or image copied in the "
 "file manager (Ctrl+V)"
 
-#: src/comic_identify/ui/identify.py:91
+#: src/comic_identify/ui/identify.py:94
 msgid "Preguntar a la IA"
 msgstr "Ask the AI"
 
-#: src/comic_identify/ui/identify.py:92
+#: src/comic_identify/ui/identify.py:95
 msgid ""
 "Abre un terminal con tu propia sesión (Claude Code, OpenCode…) para que "
 "identifique la portada"
@@ -1111,11 +1122,11 @@ msgstr ""
 "Opens a terminal with your own session (Claude Code, OpenCode…) to identify "
 "the cover"
 
-#: src/comic_identify/ui/identify.py:94
+#: src/comic_identify/ui/identify.py:97
 msgid "Normalizar nombre…"
 msgstr "Normalize name…"
 
-#: src/comic_identify/ui/identify.py:96
+#: src/comic_identify/ui/identify.py:99
 msgid ""
 "Renombra el CBR/CBZ con el patrón de Estructura.md (abre un cómic o elige "
 "una coincidencia de «Mi colección» para activarlo). Actúa sobre el archivo "
@@ -1125,11 +1136,11 @@ msgstr ""
 "choose a \"My collection\" match to enable it). It acts on the original "
 "file, not on a copy."
 
-#: src/comic_identify/ui/identify.py:99
+#: src/comic_identify/ui/identify.py:102
 msgid "Normalizar carpeta…"
 msgstr "Normalize folder…"
 
-#: src/comic_identify/ui/identify.py:100
+#: src/comic_identify/ui/identify.py:103
 msgid ""
 "Renombra una carpeta-serie y numera los archivos de dentro (elige antes una "
 "serie de GCD para rellenar sus datos)"
@@ -1137,11 +1148,11 @@ msgstr ""
 "Renames a series folder and numbers the files inside (first choose a GCD "
 "series to fill in its data)"
 
-#: src/comic_identify/ui/identify.py:103
+#: src/comic_identify/ui/identify.py:106
 msgid "Metadatos carpeta…"
 msgstr "Folder metadata…"
 
-#: src/comic_identify/ui/identify.py:104
+#: src/comic_identify/ui/identify.py:107
 msgid ""
 "Escribe el ComicInfo.xml (serie, editorial, categoría…) en todos los cómics "
 "de una carpeta"
@@ -1149,11 +1160,11 @@ msgstr ""
 "Writes the ComicInfo.xml (series, publisher, category…) into every comic in "
 "a folder"
 
-#: src/comic_identify/ui/identify.py:108
+#: src/comic_identify/ui/identify.py:111
 msgid "Metadatos archivo…"
 msgstr "File metadata…"
 
-#: src/comic_identify/ui/identify.py:109
+#: src/comic_identify/ui/identify.py:112
 msgid ""
 "Escribe el ComicInfo.xml del cómic abierto o de la coincidencia de «Mi "
 "colección» elegida, en el archivo original"
@@ -1161,45 +1172,19 @@ msgstr ""
 "Writes the ComicInfo.xml of the open comic, or of the chosen \"My "
 "collection\" match, into the original file"
 
-#: src/comic_identify/ui/identify.py:129
-msgid "Ningún cómic abierto"
-msgstr "No comic open"
+#: src/comic_identify/ui/identify.py:115
+msgid "Limpiar"
+msgstr "Clear"
 
-#: src/comic_identify/ui/identify.py:138
-msgid "Primera página (la portada)"
-msgstr "First page (the cover)"
+#: src/comic_identify/ui/identify.py:116
+msgid "Quita todos los datos: campos, resultados, portada y panel"
+msgstr "Removes all data: fields, results, cover and panel"
 
-#: src/comic_identify/ui/identify.py:139 src/comic_identify/ui/viewer.py:50
-msgid "Página anterior"
-msgstr "Previous page"
-
-#: src/comic_identify/ui/identify.py:140 src/comic_identify/ui/viewer.py:51
-msgid "Página siguiente"
-msgstr "Next page"
-
-#: src/comic_identify/ui/identify.py:141
-msgid "Última página (la contraportada)"
-msgstr "Last page (the back cover)"
-
-#: src/comic_identify/ui/identify.py:150
-msgid "Extraer portada…"
-msgstr "Extract cover…"
-
-#: src/comic_identify/ui/identify.py:152
-msgid ""
-"Guarda la portada como imagen junto al archivo, con su mismo nombre (para "
-"usarla, por ejemplo, de portada en GCstar); no la recodifica, así que "
-"conserva su calidad original"
-msgstr ""
-"Saves the cover as an image next to the file, with the same name (to use it, "
-"for example, as the cover in GCstar); it does not re-encode it, so it keeps "
-"its original quality"
-
-#: src/comic_identify/ui/identify.py:155
+#: src/comic_identify/ui/identify.py:127
 msgid "Transferir a GCstar…"
 msgstr "Transfer to GCstar…"
 
-#: src/comic_identify/ui/identify.py:157
+#: src/comic_identify/ui/identify.py:129
 msgid ""
 "Añade el cómic a tu colección de GCstar (créditos, editorial, año, páginas, "
 "portada y contraportada) sin tocar el resto de su archivo .gcs; configúralo "
@@ -1209,15 +1194,57 @@ msgstr ""
 "cover and back cover) without touching the rest of its .gcs file; set it up "
 "in Settings"
 
-#: src/comic_identify/ui/identify.py:166
+#: src/comic_identify/ui/identify.py:147
+msgid "Catalogar"
+msgstr "Catalog"
+
+#: src/comic_identify/ui/identify.py:150
+msgid "Normalizar nombres, escribir metadatos y transferir a GCstar"
+msgstr "Normalize names, write metadata and transfer to GCstar"
+
+#: src/comic_identify/ui/identify.py:164
+msgid "Ningún cómic abierto"
+msgstr "No comic open"
+
+#: src/comic_identify/ui/identify.py:173
+msgid "Primera página (la portada)"
+msgstr "First page (the cover)"
+
+#: src/comic_identify/ui/identify.py:174 src/comic_identify/ui/viewer.py:50
+msgid "Página anterior"
+msgstr "Previous page"
+
+#: src/comic_identify/ui/identify.py:175 src/comic_identify/ui/viewer.py:51
+msgid "Página siguiente"
+msgstr "Next page"
+
+#: src/comic_identify/ui/identify.py:176
+msgid "Última página (la contraportada)"
+msgstr "Last page (the back cover)"
+
+#: src/comic_identify/ui/identify.py:185
+msgid "Extraer portada…"
+msgstr "Extract cover…"
+
+#: src/comic_identify/ui/identify.py:187
+msgid ""
+"Guarda la portada como imagen junto al archivo, con su mismo nombre (para "
+"usarla, por ejemplo, de portada en GCstar); no la recodifica, así que "
+"conserva su calidad original"
+msgstr ""
+"Saves the cover as an image next to the file, with the same name (to use it, "
+"for example, as the cover in GCstar); it does not re-encode it, so it keeps "
+"its original quality"
+
+#: src/comic_identify/ui/identify.py:195
 msgid "ComicInfo.xml"
 msgstr "ComicInfo.xml"
 
-#: src/comic_identify/ui/identify.py:168
+#: src/comic_identify/ui/identify.py:197
 msgid "Eliminar datos"
 msgstr "Delete data"
 
-#: src/comic_identify/ui/identify.py:170
+#: src/comic_identify/ui/identify.py:199
 msgid ""
 "Quita el ComicInfo.xml entero de este archivo (el propio archivo no se "
 "toca); se puede deshacer con «Deshacer» en Ajustes, como cualquier otra "
@@ -1227,40 +1254,45 @@ msgstr ""
 "touched); it can be undone with \"Undo\" in Settings, like any other "
 "metadata write"
 
-#: src/comic_identify/ui/identify.py:208
+#: src/comic_identify/ui/identify.py:236
 msgid "Título a buscar"
 msgstr "Title to search"
 
-#: src/comic_identify/ui/identify.py:210
+#: src/comic_identify/ui/identify.py:238
 msgid "Editorial / distribuidor (Panini, Planeta, Forum…)"
 msgstr "Publisher / distributor (Panini, Planeta, Forum…)"
 
-#: src/comic_identify/ui/identify.py:212 src/comic_identify/ui/metadata.py:220
+#: src/comic_identify/ui/identify.py:240 src/comic_identify/ui/metadata.py:220
 msgid "Año"
 msgstr "Year"
 
-#: src/comic_identify/ui/identify.py:215
+#: src/comic_identify/ui/identify.py:243
 msgid "Buscar en ComicVine"
 msgstr "Search ComicVine"
 
-#: src/comic_identify/ui/identify.py:217
+#: src/comic_identify/ui/identify.py:245
 msgid ""
 "Busca en ComicVine con estos datos (necesita su clave gratuita, en Ajustes)"
 msgstr "Searches ComicVine with this data (needs your free key, in Settings)"
 
-#: src/comic_identify/ui/identify.py:224
-msgid "Limpiar"
-msgstr "Clear"
+#: src/comic_identify/ui/identify.py:255 src/comic_identify/ui/identify.py:275
+msgid "Filtros"
+msgstr "Filters"
 
-#: src/comic_identify/ui/identify.py:225
-msgid "Quita todos los datos: campos, resultados, portada y panel"
-msgstr "Removes all data: fields, results, cover and panel"
+#: src/comic_identify/ui/identify.py:259
+msgid "Acotar por editorial y año"
+msgstr "Narrow down by publisher and year"
 
-#: src/comic_identify/ui/identify.py:245
+#: src/comic_identify/ui/identify.py:275
+#, python-brace-format
+msgid "Filtros ({count})"
+msgstr "Filters ({count})"
+
+#: src/comic_identify/ui/identify.py:289
 msgid "Incluir también la editorial y el año"
 msgstr "Also include the publisher and the year"
 
-#: src/comic_identify/ui/identify.py:246
+#: src/comic_identify/ui/identify.py:290
 msgid ""
 "Añade la editorial y el año a la búsqueda de las webs y de las tiendas; si "
 "no salen resultados, desmárcalo"
@@ -1268,47 +1300,47 @@ msgstr ""
 "Adds the publisher and the year to the search on the websites and stores; "
 "untick it if no results come up"
 
-#: src/comic_identify/ui/identify.py:249
+#: src/comic_identify/ui/identify.py:293
 msgid "Buscar en otras webs"
 msgstr "Search other websites"
 
-#: src/comic_identify/ui/identify.py:254
+#: src/comic_identify/ui/identify.py:299
 msgid "Se abre en tu navegador"
 msgstr "Opens in your browser"
 
-#: src/comic_identify/ui/identify.py:260
+#: src/comic_identify/ui/identify.py:305
 #, python-brace-format
 msgid "Busca en las {SOURCES_count} webs, cada una en su pestaña"
 msgstr "Searches all {SOURCES_count} websites, each in its own tab"
 
-#: src/comic_identify/ui/identify.py:271
+#: src/comic_identify/ui/identify.py:316
 #, python-brace-format
 msgid "Busca en {source_host}"
 msgstr "Search on {source_host}"
 
-#: src/comic_identify/ui/identify.py:276
+#: src/comic_identify/ui/identify.py:321
 msgid "Abre en tu navegador la búsqueda del título en la web que elijas"
 msgstr "Opens the title search in your browser on the website you choose"
 
-#: src/comic_identify/ui/identify.py:285
+#: src/comic_identify/ui/identify.py:330
 msgid "Comprar"
 msgstr "Buy"
 
-#: src/comic_identify/ui/identify.py:290
+#: src/comic_identify/ui/identify.py:340
 msgid "Busca el ejemplar en tu navegador"
 msgstr "Search for the issue in your browser"
 
-#: src/comic_identify/ui/identify.py:296
+#: src/comic_identify/ui/identify.py:346
 #, python-brace-format
 msgid "Busca en las {SHOPS_count} tiendas, cada una en su pestaña"
 msgstr "Searches all {SHOPS_count} stores, each in its own tab"
 
-#: src/comic_identify/ui/identify.py:307
+#: src/comic_identify/ui/identify.py:357
 #, python-brace-format
 msgid "Busca en {shop_host}"
 msgstr "Search on {shop_host}"
 
-#: src/comic_identify/ui/identify.py:312
+#: src/comic_identify/ui/identify.py:362
 msgid ""
 "Abre en tu navegador la búsqueda del ejemplar en una tienda o en una web de "
 "segunda mano (Forum y Vértice ya no publican: solo se encuentran de segunda "
@@ -1317,119 +1349,119 @@ msgstr ""
 "Opens the issue search in your browser on a store or a second-hand website "
 "(Forum and Vértice no longer publish: they can only be found second-hand)"
 
-#: src/comic_identify/ui/identify.py:324
+#: src/comic_identify/ui/identify.py:374
 #, python-brace-format
 msgid "Escribe un título para buscarlo en {name}."
 msgstr "Type a title to search for it on {name}."
 
-#: src/comic_identify/ui/identify.py:344
+#: src/comic_identify/ui/identify.py:394
 #, python-brace-format
 msgid "Escribe un título (o elige un resultado) para buscarlo en {name}."
 msgstr "Type a title (or choose a result) to search for it on {name}."
 
-#: src/comic_identify/ui/identify.py:352
+#: src/comic_identify/ui/identify.py:402
 msgid "Escribe un título (o elige un resultado) para buscarlo en las tiendas."
 msgstr "Type a title (or choose a result) to search for it in the stores."
 
-#: src/comic_identify/ui/identify.py:356
+#: src/comic_identify/ui/identify.py:406
 #, python-brace-format
 msgid "Abriendo la búsqueda en {SHOPS_count} tiendas, cada una en su pestaña…"
 msgstr "Opening the search in {SHOPS_count} stores, each in its own tab…"
 
-#: src/comic_identify/ui/identify.py:361
+#: src/comic_identify/ui/identify.py:411
 msgid "Escribe un título para buscarlo."
 msgstr "Type a title to search for it."
 
-#: src/comic_identify/ui/identify.py:368
+#: src/comic_identify/ui/identify.py:418
 #, python-brace-format
 msgid "Abriendo la búsqueda en {SOURCES_count} webs, cada una en su pestaña…"
 msgstr "Opening the search on {SOURCES_count} websites, each in its own tab…"
 
-#: src/comic_identify/ui/identify.py:371
+#: src/comic_identify/ui/identify.py:421
 msgid "Cómics (CBR/CBZ/CB7) e imágenes"
 msgstr "Comics (CBR/CBZ/CB7) and images"
 
-#: src/comic_identify/ui/identify.py:375
+#: src/comic_identify/ui/identify.py:425
 msgid "Abrir cómic o imagen de portada"
 msgstr "Open a comic or cover image"
 
-#: src/comic_identify/ui/identify.py:389
+#: src/comic_identify/ui/identify.py:439
 #, python-brace-format
 msgid "«{path_name}» no es un cómic (CBR, CBZ, CB7) ni una imagen."
 msgstr "\"{path_name}\" is not a comic (CBR, CBZ, CB7) or an image."
 
-#: src/comic_identify/ui/identify.py:414
+#: src/comic_identify/ui/identify.py:464
 msgid "El portapapeles no contiene un archivo que se pueda abrir."
 msgstr "The clipboard does not contain a file that can be opened."
 
-#: src/comic_identify/ui/identify.py:422
+#: src/comic_identify/ui/identify.py:472
 msgid "El portapapeles no contiene una imagen ni un cómic copiado."
 msgstr "The clipboard does not contain an image or a copied comic."
 
-#: src/comic_identify/ui/identify.py:437
+#: src/comic_identify/ui/identify.py:487
 #, python-brace-format
 msgid "Leyendo la portada de {path_name}…"
 msgstr "Reading the cover of {path_name}…"
 
-#: src/comic_identify/ui/identify.py:452
+#: src/comic_identify/ui/identify.py:502
 #, python-brace-format
 msgid "No se pudo leer la portada de {comic_name}: {error}"
 msgstr "Could not read the cover of {comic_name}: {error}"
 
-#: src/comic_identify/ui/identify.py:469
+#: src/comic_identify/ui/identify.py:519
 msgid "Doble clic para verla más grande"
 msgstr "Double-click to see it larger"
 
-#: src/comic_identify/ui/identify.py:522
+#: src/comic_identify/ui/identify.py:572
 #, python-brace-format
 msgid "No se pudo eliminar el ComicInfo.xml de {target_name}: {error}"
 msgstr "Could not delete the ComicInfo.xml of {target_name}: {error}"
 
-#: src/comic_identify/ui/identify.py:524
+#: src/comic_identify/ui/identify.py:574
 #, python-brace-format
 msgid ""
 "ComicInfo.xml de {target_name} eliminado. «Deshacer» en Ajustes lo recupera."
 msgstr ""
 "ComicInfo.xml of {target_name} deleted. \"Undo\" in Settings restores it."
 
-#: src/comic_identify/ui/identify.py:526
+#: src/comic_identify/ui/identify.py:576
 #, python-brace-format
 msgid "{target_name} ya no tenía ComicInfo.xml."
 msgstr "{target_name} no longer had a ComicInfo.xml."
 
-#: src/comic_identify/ui/identify.py:539
+#: src/comic_identify/ui/identify.py:598
 #, python-brace-format
 msgid "No se pudo leer: {error}"
 msgstr "Could not read: {error}"
 
-#: src/comic_identify/ui/identify.py:539
+#: src/comic_identify/ui/identify.py:598
 msgid "Este archivo no tiene ComicInfo.xml."
 msgstr "This file has no ComicInfo.xml."
 
-#: src/comic_identify/ui/identify.py:638
+#: src/comic_identify/ui/identify.py:713
 #, python-brace-format
 msgid "No se pudo procesar la imagen: {error}"
 msgstr "Could not process the image: {error}"
 
-#: src/comic_identify/ui/identify.py:649
+#: src/comic_identify/ui/identify.py:724
 #, python-brace-format
 msgid "Código de barras: {outcome_barcode}"
 msgstr "Barcode: {outcome_barcode}"
 
-#: src/comic_identify/ui/identify.py:652
+#: src/comic_identify/ui/identify.py:727
 msgid "Sin resultados; prueba a corregir el título o el número."
 msgstr "No results; try correcting the title or the number."
 
-#: src/comic_identify/ui/identify.py:654
+#: src/comic_identify/ui/identify.py:729
 #, python-brace-format
 msgid "{outcome_candidates_count} candidato(s), de más a menos parecido."
 msgstr "{outcome_candidates_count} candidate(s), from most to least similar."
 
-#: src/comic_identify/ui/identify.py:661
+#: src/comic_identify/ui/identify.py:736
 msgid "Haz clic en una sugerencia para ver su ficha a la derecha."
 msgstr "Click a suggestion to see its record on the right."
 
-#: src/comic_identify/ui/identify.py:707
+#: src/comic_identify/ui/identify.py:782
 msgid ""
 "Importa el volcado de GCD o descarga el índice de Universo Marvel o de "
 "Tebeosfera (pestaña Ajustes) para buscar mientras escribes; «Buscar en "
@@ -1438,46 +1470,46 @@ msgstr ""
 "Import the GCD dump or download the Universo Marvel or Tebeosfera index "
 "(Settings tab) to search as you type; \"Search ComicVine\" queries ComicVine."
 
-#: src/comic_identify/ui/identify.py:717
+#: src/comic_identify/ui/identify.py:792
 #, python-brace-format
 msgid "{hits_count} de GCD"
 msgstr "{hits_count} from GCD"
 
-#: src/comic_identify/ui/identify.py:718
+#: src/comic_identify/ui/identify.py:793
 #, python-brace-format
 msgid "{marvel_hits_count} de Universo Marvel"
 msgstr "{marvel_hits_count} from Universo Marvel"
 
-#: src/comic_identify/ui/identify.py:719
+#: src/comic_identify/ui/identify.py:794
 #, python-brace-format
 msgid "{tebeosfera_hits_count} de Tebeosfera"
 msgstr "{tebeosfera_hits_count} from Tebeosfera"
 
-#: src/comic_identify/ui/identify.py:720
+#: src/comic_identify/ui/identify.py:795
 #, python-brace-format
 msgid "Sugerencias para «{query}»: {found}"
 msgstr "Suggestions for \"{query}\": {found}"
 
-#: src/comic_identify/ui/identify.py:721
+#: src/comic_identify/ui/identify.py:796
 #, python-brace-format
 msgid "Sin resultados para «{query}»"
 msgstr "No results for \"{query}\""
 
-#: src/comic_identify/ui/identify.py:722
+#: src/comic_identify/ui/identify.py:797
 msgid "«Buscar en ComicVine» lo consulta también."
 msgstr "\"Search ComicVine\" queries it as well."
 
-#: src/comic_identify/ui/identify.py:732
+#: src/comic_identify/ui/identify.py:807
 #, python-brace-format
 msgid "Extrayendo la portada de {target_name}…"
 msgstr "Extracting the cover of {target_name}…"
 
-#: src/comic_identify/ui/identify.py:744
+#: src/comic_identify/ui/identify.py:819
 #, python-brace-format
 msgid "Portada guardada como «{saved_name}», junto al archivo."
 msgstr "Cover saved as \"{saved_name}\", next to the file."
 
-#: src/comic_identify/ui/identify.py:747
+#: src/comic_identify/ui/identify.py:822
 #, python-brace-format
 msgid "No se pudo extraer la portada: {error}"
 msgstr "Could not extract the cover: {error}"
@@ -1559,7 +1591,7 @@ msgstr "{report_other} without an integer number"
 msgid "metadatos {report_tagged}/{report_files}"
 msgstr "metadata {report_tagged}/{report_files}"
 
-#: src/comic_identify/ui/library.py:106 src/comic_identify/ui/results.py:148
+#: src/comic_identify/ui/library.py:106 src/comic_identify/ui/results.py:172
 msgid "Abrir carpeta"
 msgstr "Open folder"
 
@@ -2453,7 +2485,7 @@ msgstr "GCD record: {candidate_title} · {candidate_subtitle}"
 msgid "Ficha de ComicVine"
 msgstr "ComicVine record"
 
-#: src/comic_identify/ui/results.py:85
+#: src/comic_identify/ui/results.py:93
 #, python-brace-format
 msgid ""
 "{name}\n"
@@ -2462,37 +2494,36 @@ msgstr ""
 "{name}\n"
 "To set its logo, save \"{slug}.png\" in {LOGO_DIR}"
 
-#: src/comic_identify/ui/results.py:124
+#: src/comic_identify/ui/results.py:118
 msgid "Coincidencia probable"
 msgstr "Probable match"
 
-#: src/comic_identify/ui/results.py:124
+#: src/comic_identify/ui/results.py:118
 msgid "Poco parecida"
 msgstr "Not very similar"
 
-#: src/comic_identify/ui/results.py:125
+#: src/comic_identify/ui/results.py:119
 #, python-brace-format
 msgid "{verdict} · {candidate_similarity:.0%} de parecido"
 msgstr "{verdict} · {candidate_similarity:.0%} similar"
 
-#: src/comic_identify/ui/results.py:130
-#, python-brace-format
-msgid "Datos de la ficha de {candidate_source}"
-msgstr "Data from the {candidate_source} record"
+#: src/comic_identify/ui/results.py:125
+msgid "Número suelto"
+msgstr "One-shot"
 
-#: src/comic_identify/ui/results.py:132
+#: src/comic_identify/ui/results.py:125
 msgid "Número suelto del catálogo: elígelo para ver su ficha"
 msgstr "Single issue from the catalog: choose it to see its record"
 
-#: src/comic_identify/ui/results.py:134
+#: src/comic_identify/ui/results.py:127
 msgid "Serie del catálogo: escribe el número y elígela para consultar su ficha"
 msgstr "Catalog series: type the number and choose it to look up its record"
 
-#: src/comic_identify/ui/results.py:139
+#: src/comic_identify/ui/results.py:129
 msgid "Coincide el código de barras"
 msgstr "The barcode matches"
 
-#: src/comic_identify/ui/results.py:139
+#: src/comic_identify/ui/results.py:161
 msgid "Por título; portada sin comparar"
 msgstr "By title; cover not compared"
 
@@ -3011,3 +3042,7 @@ msgstr "\"{page}\" does not look like a record: has the website changed?"
 #, python-brace-format
 msgid "Consultando la ficha USA «{text}» ({number}/{len})…"
 msgstr "Querying the USA record \"{text}\" ({number}/{len})…"
+
+#, python-brace-format
+#~ msgid "Datos de la ficha de {candidate_source}"
+#~ msgstr "Data from the {candidate_source} record"

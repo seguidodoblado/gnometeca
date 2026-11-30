@@ -24,6 +24,9 @@ from ..library import Library
 from ..metadata import delete_info
 from ..metaform import (
     describe_info,
+    is_long_value,
+    link_segments,
+    split_header,
 )
 from ..settings import (
     GCD_DB,
@@ -48,6 +51,7 @@ from .constants import (
 from .widgets import (
     Gdk,
     GLib,
+    GObject,
     Gtk,
     Pango,
     icon_button,
@@ -78,9 +82,8 @@ class IdentifyMixin:
         return page
 
     def _identify_controls(self):
-        """Barra de botones de arriba: abrir, pegar, IA, normalizar y metadatos."""
-        controls = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=7, column_spacing=8,
-                               row_spacing=6, homogeneous=False)   # los botones pasan a otra línea si no caben
+        """Barra de arriba: abrir, pegar y limpiar a la izquierda; «Catalogar» y la IA a la derecha."""
+        controls = Gtk.Box(spacing=8)
         open_button = icon_button(("document-open-symbolic", "folder-open-symbolic"), _("Abrir…"), tooltip_text=(
             _("Abre un cómic (CBR, CBZ, CB7) o una imagen de portada; también puedes pegarla o arrastrarla")))
         paste_button = icon_button(("edit-paste-symbolic",), _("Pegar"), tooltip_text=(
@@ -109,10 +112,42 @@ class IdentifyMixin:
             _("Escribe el ComicInfo.xml del cómic abierto o de la coincidencia de «Mi colección» elegida, en el archivo "
             "original")))
         self.metadata_button.connect("clicked", self._metadata_file)
-        for widget in (open_button, paste_button, self.ask_button, self.normalize_button, folder_button,
-                       self.metadata_button, meta_folder):
+        clear = icon_button(("edit-clear-all-symbolic", "edit-clear-symbolic"), _("Limpiar"),
+                            tooltip_text=_("Quita todos los datos: campos, resultados, portada y panel"))
+        clear.connect("clicked", self._reset)
+        catalog = self._identify_catalog_menu(folder_button, meta_folder)
+        catalog.set_hexpand(True)
+        catalog.set_halign(Gtk.Align.END)
+        for widget in (open_button, paste_button, clear, catalog, self.ask_button):
             controls.append(widget)
         return controls
+
+    def _identify_catalog_menu(self, folder_button, meta_folder):
+        """Menú «Catalogar»: todo lo que escribe o exporta (nombres, metadatos y GCstar)."""
+        self.gcstar_button = icon_button(("send-to-symbolic", "document-send-symbolic"), _("Transferir a GCstar…"),
+                                         sensitive=False, tooltip_text=(
+            _("Añade el cómic a tu colección de GCstar (créditos, editorial, año, páginas, portada y "
+            "contraportada) sin tocar el resto de su archivo .gcs; configúralo en Ajustes")))
+        self.gcstar_button.connect("clicked", self._open_gcstar_transfer)
+        popover = Gtk.Popover()
+        entries = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6,
+                          margin_start=6, margin_end=6)
+        for group in ((self.normalize_button, folder_button), (self.metadata_button, meta_folder),
+                      (self.gcstar_button,)):
+            if entries.get_first_child() is not None:
+                entries.append(Gtk.Separator(margin_top=2, margin_bottom=2))
+            for button in group:
+                button.set_has_frame(False)
+                button.get_child().set_halign(Gtk.Align.START)
+                button.connect("clicked", lambda _b: popover.popdown())
+                entries.append(button)
+        popover.set_child(entries)
+        content = Gtk.Box(spacing=6)
+        content.append(Gtk.Image(icon_name=pick_icon("document-edit-symbolic", FALLBACK_ICON)))
+        content.append(Gtk.Label(label=_("Catalogar")))
+        content.append(Gtk.Image(icon_name=pick_icon("pan-down-symbolic")))
+        return Gtk.MenuButton(child=content, popover=popover, tooltip_text=_(
+            "Normalizar nombres, escribir metadatos y transferir a GCstar"))
 
     def _identify_cover_column(self):
         """Columna izquierda: portada, sus acciones, navegación de páginas y panel del ComicInfo.xml."""
@@ -152,14 +187,8 @@ class IdentifyMixin:
             _("Guarda la portada como imagen junto al archivo, con su mismo nombre (para usarla, por ejemplo, "
             "de portada en GCstar); no la recodifica, así que conserva su calidad original")))
         self.export_cover_button.connect("clicked", self._export_cover)
-        self.gcstar_button = icon_button(("send-to-symbolic", "document-send-symbolic"), _("Transferir a GCstar…"),
-                                         sensitive=False, halign=Gtk.Align.CENTER, tooltip_text=(
-            _("Añade el cómic a tu colección de GCstar (créditos, editorial, año, páginas, portada y "
-            "contraportada) sin tocar el resto de su archivo .gcs; configúralo en Ajustes")))
-        self.gcstar_button.connect("clicked", self._open_gcstar_transfer)
         cover_actions = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
         cover_actions.append(self.export_cover_button)
-        cover_actions.append(self.gcstar_button)
         click = Gtk.GestureClick()   # doble clic: la página a la vista, en una ventana grande
         click.connect("pressed", lambda _g, presses, _x, _y: presses == 2 and self._open_viewer())
         self.picture.add_controller(click)
@@ -169,7 +198,6 @@ class IdentifyMixin:
                                               sensitive=False, tooltip_text=(
             _("Quita el ComicInfo.xml entero de este archivo (el propio archivo no se toca); se puede deshacer con "
             "«Deshacer» en Ajustes, como cualquier otra escritura de metadatos")))
-        self.delete_meta_button.add_css_class("destructive-action")
         self.delete_meta_button.connect("clicked", self._delete_meta)
         meta_header = Gtk.Box(spacing=6)
         meta_header.append(self.meta_heading)
@@ -181,7 +209,8 @@ class IdentifyMixin:
         self.meta_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, visible=False, margin_top=4)
         self.meta_box.append(meta_header)
         self.meta_box.append(meta_scroll)
-        cover = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        # hexpand=False explícito: si no, hereda el de los textos del ComicInfo.xml y le quita ancho a los resultados
+        cover = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=False)
         cover.set_size_request(COVER_WIDTH, -1)   # ancho fijo: una portada es vertical y solo gana con el alto
         for widget in (self.cover_overlay, cover_actions, self.page_nav, self.meta_box):   # la portada se queda con el alto que sobra
             cover.append(widget)
@@ -196,7 +225,6 @@ class IdentifyMixin:
         sources = Gtk.Box(spacing=12)
         sources.append(web_menu)
         sources.append(buy_menu)
-        sources.append(self.web_extra)
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         side.append(refine)
         side.append(sources)
@@ -220,17 +248,33 @@ class IdentifyMixin:
             entry.connect("activate", lambda _e: search.emit("clicked"))
         for entry in (self.query, self.number, self.publisher, self.year):
             entry.connect("changed", self._typed)
-        refine = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        clear = icon_button(("edit-clear-all-symbolic", "edit-clear-symbolic"), _("Limpiar"),
-                            tooltip_text=_("Quita todos los datos: campos, resultados, portada y panel"))
-        clear.add_css_class("suggested-action")   # verde en este tema
-        clear.connect("clicked", self._reset)
-        for widgets in ((self.query, self.number, search), (self.publisher, self.year, clear)):
-            line = Gtk.Box(spacing=8)
-            for widget in widgets:
-                line.append(widget)
-            refine.append(line)
+        filters_line = Gtk.Box(spacing=8)
+        filters_line.append(self.publisher)
+        filters_line.append(self.year)
+        revealer = Gtk.Revealer(child=filters_line)
+        self.filters_label = Gtk.Label(label=_("Filtros"))
+        content = Gtk.Box(spacing=6)
+        content.append(Gtk.Image(icon_name=pick_icon("view-more-symbolic", FALLBACK_ICON)))
+        content.append(self.filters_label)
+        self.filters_button = Gtk.ToggleButton(child=content, tooltip_text=_("Acotar por editorial y año"))
+        self.filters_button.bind_property("active", revealer, "reveal-child")
+        for entry in (self.publisher, self.year):
+            entry.connect("changed", self._filters_changed)
+        line = Gtk.Box(spacing=8)
+        for widget in (self.query, self.number, self.filters_button, search):
+            line.append(widget)
+        refine = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        refine.append(line)
+        filters_line.set_margin_top(6)
+        refine.append(revealer)
         return refine
+
+    def _filters_changed(self, entry):
+        """El botón «Filtros» cuenta los que están en uso y se abre cuando se rellena uno desde fuera."""
+        used = sum(bool(field.get_text().strip()) for field in (self.publisher, self.year))
+        self.filters_label.set_text(_("Filtros ({count})").format(count=used) if used else _("Filtros"))
+        if entry.get_text() and self._quiet:
+            self.filters_button.set_active(True)
 
     def _identify_results(self):
         """Lista de resultados con su desplazamiento."""
@@ -241,7 +285,7 @@ class IdentifyMixin:
         return scroll
 
     def _identify_web_menu(self):
-        """Menú «Buscar en otras webs» y la casilla de editorial y año."""
+        """Menú «Buscar en otras webs», con la casilla de editorial y año."""
         self.web_extra = Gtk.CheckButton(label=_("Incluir también la editorial y el año"), active=True, tooltip_text=(
             _("Añade la editorial y el año a la búsqueda de las webs y de las tiendas; si no salen resultados, desmárcalo")))
         menu_content = Gtk.Box(spacing=6)
@@ -251,6 +295,7 @@ class IdentifyMixin:
         popover = Gtk.Popover()
         entries = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6,
                           margin_start=6, margin_end=6)
+        entries.append(self.web_extra)
         entries.append(Gtk.Label(label=_("Se abre en tu navegador"), xalign=0, margin_start=6, margin_bottom=4,
                                  css_classes=["dim-label"]))
         all_content = Gtk.Box(spacing=8)
@@ -272,7 +317,7 @@ class IdentifyMixin:
                 entry.connect("clicked", lambda _b, n=source.name: (popover.popdown(), self._open_source(n)))
                 entries.append(entry)
         popover.set_child(entries)
-        web_menu = Gtk.MenuButton(child=menu_content, popover=popover, tooltip_text=(
+        web_menu = Gtk.MenuButton(child=menu_content, popover=popover, has_frame=False, tooltip_text=(
             _("Abre en tu navegador la búsqueda del título en la web que elijas")))
         self.web_menu = web_menu
         return web_menu
@@ -287,6 +332,11 @@ class IdentifyMixin:
         buy_popover = Gtk.Popover()
         buy_entries = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6,
                               margin_start=6, margin_end=6)
+        buy_extra = Gtk.CheckButton(label=self.web_extra.get_label(),
+                                    tooltip_text=self.web_extra.get_tooltip_text())
+        self.web_extra.bind_property("active", buy_extra, "active",
+                                     GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
+        buy_entries.append(buy_extra)
         buy_entries.append(Gtk.Label(label=_("Busca el ejemplar en tu navegador"), xalign=0, margin_start=6,
                                      margin_bottom=4, css_classes=["dim-label"]))
         all_shops = Gtk.Box(spacing=8)
@@ -308,7 +358,7 @@ class IdentifyMixin:
                 shop_button.connect("clicked", lambda _b, n=shop.name: (buy_popover.popdown(), self._open_shop(n)))
                 buy_entries.append(shop_button)
         buy_popover.set_child(buy_entries)
-        buy_menu = Gtk.MenuButton(child=buy_content, popover=buy_popover, tooltip_text=(
+        buy_menu = Gtk.MenuButton(child=buy_content, popover=buy_popover, has_frame=False, tooltip_text=(
             _("Abre en tu navegador la búsqueda del ejemplar en una tienda o en una web de segunda mano "
             "(Forum y Vértice ya no publican: solo se encuentran de segunda mano)")))
         self.buy_menu = buy_menu
@@ -528,27 +578,52 @@ class IdentifyMixin:
         if target == self.source_file:
             self._refresh_meta()
 
+    @staticmethod
+    def _link_markup(value: str) -> str:
+        """El valor en marcado de Pango, con los enlaces acortados y su dirección completa al pasar el ratón."""
+        escape = GLib.markup_escape_text
+        return "\n".join(
+            "".join(f'<a href="{escape(url)}" title="{escape(url)}">{escape(text)}</a>' if url else escape(text)
+                    for text, url in link_segments(line))
+            for line in value.splitlines())
+
     def _show_meta(self, source: Path, info: dict, error: str, generation: int):
         if generation != self._generation or source != self.source_file:
             return
         while (child := self.meta_grid.get_first_child()) is not None:
             self.meta_grid.remove(child)
-        rows = describe_info(info)
-        self.delete_meta_button.set_sensitive(bool(rows))
-        if error or not rows:
+        present = bool(describe_info(info))
+        self.delete_meta_button.set_sensitive(present)
+        if error or not present:
             text = _("No se pudo leer: {error}").format(error=error) if error else _("Este archivo no tiene ComicInfo.xml.")
             self.meta_grid.attach(Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["dim-label"]), 0, 0, 2, 1)
-        for row, (label, value) in enumerate(rows):
+        series, issue, published, rest = split_header({} if error else info)
+        line = 0
+        if series:
+            title = f"<b>{GLib.markup_escape_text(series)}</b>"
+            if issue:
+                title += f"  {GLib.markup_escape_text(issue)}"
+            for markup in (title, GLib.markup_escape_text(published)):
+                if markup:
+                    header = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True,
+                                       width_chars=18, max_width_chars=40)
+                    header.set_markup(markup)
+                    self.meta_grid.attach(header, 0, line, 2, 1)
+                    line += 1
+        for label, value in describe_info(rest):
             key = Gtk.Label(label=label, xalign=0, yalign=0, css_classes=["dim-label"])
-            shown = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True,
+            long = is_long_value(value)
+            shown = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True, hexpand=True,
                               width_chars=18, max_width_chars=40)
-            if value.startswith(("http://", "https://")):
-                escaped = GLib.markup_escape_text(value)
-                shown.set_markup(f'<a href="{escaped}">{escaped}</a>')
+            shown.set_markup(self._link_markup(value))
+            self.meta_grid.attach(key, 0, line, 1, 1)
+            if long:   # etiqueta arriba y el texto debajo, a todo el ancho
+                key.set_margin_top(4)
+                line += 1
+                self.meta_grid.attach(shown, 0, line, 2, 1)
             else:
-                shown.set_text(value)
-            self.meta_grid.attach(key, 0, row, 1, 1)
-            self.meta_grid.attach(shown, 1, row, 1, 1)
+                self.meta_grid.attach(shown, 1, line, 1, 1)
+            line += 1
         self.meta_box.set_visible(True)
 
     def _reset(self, _button=None):

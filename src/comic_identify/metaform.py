@@ -138,6 +138,63 @@ LABELS = {"Title": _("Título"), "Series": _("Serie"), "Volume": _("Volumen"), "
           "Review": _("Reseña"), "GTIN": _("Código de barras")}
 
 
+_URL = re.compile(r"https?://[^\s<>\"]+")
+_TITLED_URL = re.compile(r"^(?P<bullet>\s*(?:- )?)(?P<text>\S.*?):\s+(?P<url>https?://[^\s<>\"]+?)(?P<end>[.,;)]*)\s*$")
+LONG_VALUE = 40   # a partir de aquí, o con varias líneas, el valor va debajo de su etiqueta y a todo el ancho
+
+
+def link_segments(line: str) -> list[tuple[str, str]]:
+    """Una línea partida en trozos (texto, enlace; «» si es texto normal) para enseñarla sin direcciones largas:
+    en «Título: URL» el enlace es el título; una URL suelta se queda en su dominio."""
+    titled = _TITLED_URL.match(line)
+    if titled and not _URL.search(titled["text"]):
+        parts = [(titled["bullet"], ""), (f"{titled['text']} ↗", titled["url"]), (titled["end"], "")]
+    else:
+        parts, last = [], 0
+        for found in _URL.finditer(line):
+            url = found.group().rstrip(".,;)")
+            domain = url.split("/")[2].removeprefix("www.")
+            parts += [(line[last:found.start()], ""), (f"{domain} ↗", url)]
+            last = found.start() + len(url)
+        parts.append((line[last:], ""))
+    return [part for part in parts if part[0]]
+
+
+def is_long_value(value: str) -> bool:
+    """Si el valor, tal como se enseña (con los enlaces acortados), pide todo el ancho del panel."""
+    shown = ["".join(text for text, _url in link_segments(line)) for line in value.splitlines()]
+    return len(shown) > 1 or any(len(line) > LONG_VALUE for line in shown)
+
+
+HEADER_KEYS = ("Series", "Number", "Count", "Volume", "Publisher", "Imprint", "Year", "Month", "Day")
+
+
+def split_header(info: Mapping[str, str]) -> tuple[str, str, str, dict[str, str]]:
+    """(serie, «#1 de 11 · Vol. 1», «sello (editorial) · fecha», resto de campos): la cabecera compacta del panel. Sin serie
+    no hay cabecera y todos los campos quedan en el resto; el total sin número también se queda en él."""
+    values = {key: info.get(key, "").strip() for key in HEADER_KEYS}
+    if not values["Series"]:
+        return "", "", "", dict(info)
+    used = set(HEADER_KEYS)
+    issue = []
+    if values["Number"]:
+        issue.append(_("#{number} de {count}").format(number=values["Number"], count=values["Count"])
+                     if values["Count"] else f"#{values['Number']}")
+    else:
+        used.discard("Count")
+    if values["Volume"]:
+        issue.append(_("Vol. {volume}").format(volume=values["Volume"]))
+    dated = describe_info({key: values[key] for key in ("Year", "Month", "Day")})
+    imprint, publisher = values["Imprint"], values["Publisher"]   # en una edición española, el sello es lo que la distingue
+    if imprint and publisher and imprint.casefold() != publisher.casefold():
+        brand = f"{imprint} ({publisher})"
+    else:
+        brand = imprint or publisher
+    published = [part for part in (brand, dated[0][1] if dated else "") if part]
+    rest = {key: value for key, value in info.items() if key not in used}
+    return values["Series"], " · ".join(issue), " · ".join(published), rest
+
+
 def describe_info(info: Mapping[str, str]) -> list[tuple[str, str]]:
     """Filas (etiqueta, valor) para mostrar un ComicInfo.xml: en el orden del esquema, con la fecha en una sola fila y
     la categoría aparte del resto de etiquetas. Los campos vacíos no salen."""

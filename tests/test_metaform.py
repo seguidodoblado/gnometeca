@@ -6,8 +6,11 @@ from comic_identify.metaform import (
     file_changes,
     initial_category,
     initial_form,
+    is_long_value,
+    link_segments,
     merge_values,
     series_changes,
+    split_header,
     suggest_fields,
 )
 from comic_identify.naming import DEFAULT_PATTERN, Values, detect_number, parse_name, render
@@ -136,3 +139,28 @@ def test_format_is_a_series_field_and_is_kept_or_cleared_like_the_others():
     texts["Format"] = ""
     assert series_changes(texts, baseline)["Format"] == ""               # vaciarlo lo borra
     assert initial_form([{}], {"Format": "Tomo tapa blanda"})[0]["Format"] == "Tomo tapa blanda"
+
+
+def test_link_segments_shorten_urls_keeping_the_text():
+    url = "https://fichas.universomarvel.com/usa/alf101.html"
+    assert link_segments(f"- Alf Vol.1 #1: {url}") == [("- ", ""), ("Alf Vol.1 #1 ↗", url)]
+    assert link_segments("https://www.comics.org/series/1/") == [("comics.org ↗", "https://www.comics.org/series/1/")]
+    assert link_segments(f"Ver {url}.") == [("Ver ", ""), ("fichas.universomarvel.com ↗", url), (".", "")]
+    assert link_segments("Contenido original: 1986-1990") == [("Contenido original: 1986-1990", "")]
+
+
+def test_is_long_value_looks_at_the_shortened_text():
+    assert not is_long_value("https://www.comics.org/series/123456789012345678901234567890/")
+    assert is_long_value("uno\ndos") and is_long_value("x" * 41) and not is_long_value("Alf")
+
+
+def test_split_header_gathers_series_issue_and_publication():
+    info = {"Series": "Alf", "Number": "1", "Count": "11", "Volume": "1", "Publisher": "Forum", "Year": "1988",
+            "Month": "3", "Notes": "x"}
+    assert split_header(info) == ("Alf", "#1 de 11 · Vol. 1", "Forum · 1988-03", {"Notes": "x"})
+    assert split_header({"Series": "Alf", "Count": "11"}) == ("Alf", "", "", {"Count": "11"})
+    assert split_header({"Number": "1"}) == ("", "", "", {"Number": "1"})
+    brands = {"Series": "Alf", "Publisher": "Marvel", "Imprint": "Comics Forum"}
+    assert split_header(brands) == ("Alf", "", "Comics Forum (Marvel)", {})
+    assert split_header({**brands, "Imprint": "MARVEL"})[2] == "MARVEL"
+    assert split_header({"Series": "Alf", "Imprint": "Forum"})[2] == "Forum"

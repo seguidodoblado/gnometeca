@@ -5,6 +5,13 @@ en este archivo.
 
 ## [Unreleased]
 
+### Cambiado
+
+- **Panel del `ComicInfo.xml` más legible:** las direcciones se muestran como enlaces cortos sobre el texto que las precede (o sobre el dominio), con la dirección completa al pasar el ratón; los valores largos o de varias líneas van debajo de su etiqueta, a todo el ancho. El archivo no cambia.
+- **Cabecera compacta en ese panel:** la serie, el número (con el total) y el volumen van en una línea, y el sello (con la editorial entre paréntesis) y la fecha en otra.
+- **Pestaña «Identificar» menos recargada:** las dos opciones de normalizar, las dos de metadatos y «Transferir a GCstar…» pasan a un menú «Catalogar»; editorial y año se despliegan con el botón «Filtros», que cuenta los que están en uso; «Limpiar» sube a la barra superior y pierde el color verde; «Eliminar datos» pierde el rojo; «Buscar en otras webs» y «Comprar» quedan sin marco, con la casilla de editorial y año dentro de cada menú.
+- **Resultados en dos líneas:** el parecido (o la marca «Serie», «Número suelto» o «Código de barras») va junto al título, con la explicación al pasar el ratón; la segunda línea se recorta si no cabe; en «Mi colección» muestra solo la carpeta (la ruta entera, al pasar el ratón) y «Abrir carpeta» queda como botón de icono.
+
 ## [0.45.0] - 2026-11-25
 
 ### Corregido
