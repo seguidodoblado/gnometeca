@@ -95,8 +95,7 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, ChatAppsMixin, Gcst
         self._handbook_view = None          # la ficha del Handbook que se dibujó la última
         self._handbook_editing = None       # la que se está editando
         self._handbook_ids: dict = {}       # texto leído -> qué ficha del libro es
-        self.assistant_box = None   # página del panel con el terminal, mientras hay sesión
-        self.assistant_terminal = None
+        self.assistant_box = None   # la conversación del panel, mientras hay sesión
         self._panel_width = PREVIEW_WIDTH
         notebook = self.notebook = Gtk.Notebook()
         for page, icons, title in ((self._identify_page(), ("edit-find", "system-search"), _("Identificar")),

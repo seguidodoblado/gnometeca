@@ -17,10 +17,6 @@ def webkit_available() -> bool:
     """WebKitGTK 6.0 instalado (se comprueba sin cargarlo; solo se importa al abrir una ficha)."""
     return "6.0" in gi.Repository.get_default().enumerate_versions("WebKit")
 
-def vte_available() -> bool:
-    """Terminal embebible para GTK4 (gir1.2-vte-3.91), comprobado sin cargarlo."""
-    return "3.91" in gi.Repository.get_default().enumerate_versions("Vte")
-
 theme_state = {"dark": False, "system": ""}   # modo elegido y tema GTK que tenía el sistema al arrancar
 
 def pick_icon(*names: str) -> str:

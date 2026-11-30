@@ -96,8 +96,7 @@ class IdentifyMixin:
         self.ask_button = icon_button(ASSISTANT_ICONS,
                                       _("Preguntar a {name}").format(name=self.settings.shown_name),
                                       sensitive=False, tooltip_text=(
-            _("Pregunta a tu asistente de IA: abre un terminal con tu propia sesión (Claude Code, OpenCode…) para que "
-              "identifique la portada")))
+            _("Pregunta a tu asistente de IA (necesita OpenCode) para que identifique la portada")))
         self.ask_button.connect("clicked", self._ask_ai)
         self._show_assistant_icon(self.ask_button.icon_widget)
         self.normalize_button = icon_button(("document-edit-symbolic",), _("Normalizar nombre…"), sensitive=False,

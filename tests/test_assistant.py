@@ -1,7 +1,7 @@
 import pytest
 
 from comic_identify import __version__, cli
-from comic_identify.assistant import build_argv, build_prompt, prepare_workspace
+from comic_identify.assistant import build_prompt, prepare_workspace
 from comic_identify.settings import Settings
 
 
@@ -10,17 +10,6 @@ def test_prompt_mentions_the_image_and_the_local_search():
     assert "@portada.png" in prompt and "comic-identify buscar" in prompt and "{" not in prompt
     for site in ("Tebeosfera", "Whakoom", "Panini.es", "Norma", "fichas.universomarvel.com", "Zona Negativa"):
         assert site in prompt
-
-
-def test_build_argv_substitutes_the_prompt_as_a_single_argument():
-    assert build_argv("claude {prompt}", "hola mundo: `x`") == ["claude", "hola mundo: `x`"]
-    assert build_argv("opencode --prompt {prompt}", "p") == ["opencode", "--prompt", "p"]
-    assert build_argv("codex", "p") == ["codex"]          # sin {prompt}: se lanza tal cual
-    assert build_argv('mi-cli --modelo "sonnet 5" {prompt}', "p") == ["mi-cli", "--modelo", "sonnet 5", "p"]
-    with pytest.raises(ValueError):
-        build_argv("   ", "p")
-    with pytest.raises(ValueError):
-        build_argv('claude "sin cerrar', "p")
 
 
 def test_workspace_holds_only_the_current_cover(tmp_path):
@@ -32,13 +21,6 @@ def test_workspace_holds_only_the_current_cover(tmp_path):
     assert [p.name for p in work.iterdir()] == ["portada.png"]
     prepare_workspace(second, work)
     assert [p.name for p in work.iterdir()] == ["portada.jpg"] and (work / "portada.jpg").read_bytes() == b"dos"
-
-
-def test_settings_keep_the_assistant_command(tmp_path):
-    file = tmp_path / "config.json"
-    assert Settings.load(file).assistant == "claude {prompt}"
-    Settings("k", [], "opencode --prompt {prompt}").save(file)
-    assert Settings.load(file).assistant == "opencode --prompt {prompt}"
 
 
 def test_buscar_command(index, tmp_path, monkeypatch, capsys):
@@ -83,7 +65,7 @@ def test_dispatch_never_opens_the_gui_for_unknown_commands(tmp_path, capsys):
 def test_settings_keep_the_naming_pattern(tmp_path):
     file = tmp_path / "config.json"
     assert Settings.load(file).pattern == "{nombre} {volumen} {bandera} [{contenido}] ({edicion}) - {sello} - {editorial}"
-    Settings("k", [], "claude {prompt}", "{nombre} {numero}").save(file)
+    Settings("k", [], "{nombre} {numero}").save(file)
     assert Settings.load(file).pattern == "{nombre} {numero}"
 
 
@@ -91,7 +73,7 @@ def test_settings_keep_the_gcstar_path(tmp_path):
     from comic_identify.assistant import PROMPT
     file = tmp_path / "config.json"
     assert Settings.load(file).gcstar_path == ""
-    Settings("k", [], "claude {prompt}", "{nombre}", PROMPT, "/media/x/comics.gcs").save(file)
+    Settings("k", [], "{nombre}", PROMPT, "/media/x/comics.gcs").save(file)
     assert Settings.load(file).gcstar_path == "/media/x/comics.gcs"
 
 
@@ -108,18 +90,18 @@ def test_settings_store_a_custom_prompt_but_not_the_default(tmp_path):
     from comic_identify.assistant import PROMPT
     file = tmp_path / "config.json"
     assert Settings.load(file).prompt == PROMPT
-    Settings("k", [], "claude {prompt}", "{nombre}", PROMPT).save(file)
+    Settings("k", [], "{nombre}", PROMPT).save(file)
     assert json.loads(file.read_text(encoding="utf-8"))["prompt"] == ""            # el de serie no se congela
-    Settings("k", [], "claude {prompt}", "{nombre}", "Solo dime la editorial de @{image}").save(file)
+    Settings("k", [], "{nombre}", "Solo dime la editorial de @{image}").save(file)
     assert Settings.load(file).prompt == "Solo dime la editorial de @{image}"
 
 
 def test_assistant_command_is_found_through_the_users_shell(tmp_path, monkeypatch):
-    """Una CLI que solo está en el PATH del ~/.bashrc (opencode, codex bajo nvm) no la ve una app lanzada desde el
+    """Una CLI que solo está en el PATH del ~/.bashrc (como opencode) no la ve una app lanzada desde el
     menú; pasando por la shell interactiva sí, y el mensaje llega intacto (comillas, $, saltos de línea)."""
     import subprocess
 
-    from comic_identify.assistant import build_argv, shell_argv
+    from comic_identify.assistant import shell_argv
     home = tmp_path / "home"
     (home / "bin").mkdir(parents=True)
     fake = home / "bin" / "fakecli"
@@ -130,7 +112,7 @@ def test_assistant_command_is_found_through_the_users_shell(tmp_path, monkeypatc
     env = {"HOME": str(home), "PATH": "/usr/local/bin:/usr/bin:/bin", "SHELL": "/bin/bash"}
     monkeypatch.setenv("SHELL", "/bin/bash")
     prompt = "Dime qué es 'esto' $HOME `x`\nsegunda línea"
-    argv = build_argv("fakecli --prompt {prompt}", prompt)
+    argv = ["fakecli", "--prompt", prompt]
     with pytest.raises(FileNotFoundError):
         subprocess.run(argv, env=env, capture_output=True, check=False)                # sin la shell: no la encuentra
     done = subprocess.run(shell_argv(argv), env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False)

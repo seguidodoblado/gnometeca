@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from comic_identify.acp import AcpClient, panel_command, prompt_content, select_options
+from comic_identify.acp import AcpClient, prompt_content, select_options
 from comic_identify.chatmarkup import Table, Text, blocks, markup
 
 FAKE = Path(__file__).with_name("fake_acp.py")
@@ -86,10 +86,7 @@ def test_a_dead_agent_fails_the_pending_request_with_what_it_said(agent):
     assert "fallo simulado" in agent.next("exit")[1]
 
 
-def test_only_opencode_has_a_panel_and_the_cover_travels_with_the_first_message(tmp_path):
-    assert panel_command(["opencode", "--prompt", "x"]) == ["opencode", "acp"]
-    assert panel_command(["/home/u/.opencode/bin/opencode"]) == ["/home/u/.opencode/bin/opencode", "acp"]
-    assert panel_command(["claude", "x"]) is None and panel_command([]) is None
+def test_the_cover_travels_with_the_first_message(tmp_path):
     cover = tmp_path / "portada.jpg"
     cover.write_bytes(b"img")
     assert [b["type"] for b in prompt_content("t", cover, True)] == ["text", "resource_link", "image"]

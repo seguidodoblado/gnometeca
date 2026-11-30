@@ -4,9 +4,7 @@ import time
 from pathlib import Path
 from threading import Thread
 
-from .. import glossary, handbook, translate
-from ..acp import panel_command
-from ..assistant import build_argv
+from .. import assistant, glossary, handbook, translate
 from ..i18n import _, ngettext, spanish_interface
 from ..settings import HANDBOOK_INDEX, HANDBOOK_TRANSLATIONS
 from .constants import GCD_SITE, HANDBOOK_ICONS
@@ -218,8 +216,8 @@ class HandbookMixin:
             holder.append(self._handbook_language(load, holder, sections, original))
             if not original:
                 actions = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
-                if not complete and (command := self._translation_command()) is not None:
-                    actions.append(self._handbook_translate_button(load, holder, sections, command))
+                if not complete:
+                    actions.append(self._handbook_translate_button(load, holder, sections))
                 edit = Gtk.Button(label=_("Editar"), tooltip_text=_(
                     "Corrige a mano la traducción o lo que se haya leído mal"))
                 edit.connect("clicked", lambda _b: self._handbook_record(load, holder, sections, editing=True))
@@ -301,14 +299,7 @@ class HandbookMixin:
             box.append(button)
         return box
 
-    def _translation_command(self) -> list[str] | None:
-        """La orden del agente al que se puede pedir la traducción (hoy, OpenCode)."""
-        try:
-            return panel_command(build_argv(self.settings.assistant, "x"))
-        except ValueError:
-            return None
-
-    def _handbook_translate_button(self, load: int, holder, sections: list, command: list[str]):
+    def _handbook_translate_button(self, load: int, holder, sections: list):
         name = self.settings.shown_name
         model = self.settings.translate_model or self.settings.assistant_model or PREFERRED_MODEL
         record = translate.Translations.key(sections)
@@ -329,7 +320,7 @@ class HandbookMixin:
 
             def run():
                 try:
-                    found = translate.translate(command, work, sections, model)
+                    found = translate.translate(list(assistant.AGENT_COMMAND), work, sections, model)
                 except translate.TranslationError as error:
                     later(self._handbook_translated, sections, None, str(error))
                 else:

@@ -1,5 +1,4 @@
-from comic_identify.acp import panel_command
-from comic_identify.assistant import PRESETS, build_argv, in_character
+from comic_identify.assistant import in_character
 from comic_identify.settings import Settings
 
 
@@ -21,10 +20,3 @@ def test_name_and_personality_are_saved(tmp_path):
     assert (loaded.shown_name, loaded.assistant_personality) == ("Punisher", "seco\nbreve")
     assert loaded.assistant_icon == "/x/calavera.svg"
     assert Settings().shown_name == "Uatu"
-
-
-def test_every_preset_is_a_valid_command_that_carries_the_message():
-    for _name, command in PRESETS:
-        argv = build_argv(command, "hola mundo")
-        assert argv.count("hola mundo") == 1 and "{prompt}" not in argv
-    assert [name for name, command in PRESETS if panel_command(build_argv(command, "x"))] == ["OpenCode"]

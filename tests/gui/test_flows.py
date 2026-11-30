@@ -8,13 +8,12 @@ import sys
 import threading
 import time
 import zipfile
-from itertools import pairwise
 from pathlib import Path
 
 import pytest
 from conftest import jpeg, make_cover
 
-from comic_identify import chatapps, gcstar, handbook, settings, translate
+from comic_identify import assistant, chatapps, gcstar, handbook, settings, translate
 from comic_identify.catalogview import marvel_view
 from comic_identify.comicinfo import read_info
 from comic_identify.identify import Candidate
@@ -350,14 +349,14 @@ def test_the_folder_dialog_writes_each_file_with_its_own_number(open_window, com
     assert read_info(second)["Summary"] == "Del segundo" and "Summary" not in read_info(comic)
 
 
-def uatu_command(tmp_path) -> str:
-    """Un «opencode» de mentira: el agente de las pruebas, con ese nombre para que la aplicación use el panel."""
+def fake_opencode(tmp_path, monkeypatch) -> None:
+    """Un «opencode» de mentira: el agente de las pruebas, en lugar del de la aplicación."""
     fake = Path(__file__).resolve().parent.parent / "fake_acp.py"
     script = tmp_path / "bin" / "opencode"
     script.parent.mkdir(exist_ok=True)
     script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{fake}" --log "{tmp_path / "acp.log"}"\n')
     script.chmod(0o755)
-    return f"{script} --prompt {{prompt}}"
+    monkeypatch.setattr(assistant, "AGENT_COMMAND", (str(script), "acp"))
 
 
 def chat_texts(widget, found=None) -> list[str]:
@@ -409,10 +408,11 @@ def buttons(widget, label: str) -> list:
     return found
 
 
-def test_the_uatu_panel_sends_the_cover_with_the_chosen_model_and_asks_every_permission(open_window, comic, tmp_path):
+def test_the_uatu_panel_sends_the_cover_with_the_chosen_model_and_asks_every_permission(open_window, comic, tmp_path, monkeypatch):
+    fake_opencode(tmp_path, monkeypatch)
     art = tmp_path / "fondo.txt"
     art.write_text("  :ox:\n :MWWM:\n  :ox:\n", encoding="utf-8")
-    window = open_window(assistant=uatu_command(tmp_path), prompt="identifica {image}",
+    window = open_window(prompt="identifica {image}",
                          assistant_background=str(art), assistant_opacity=12)
     load(window, comic)
     window.ask_button.emit("clicked")
@@ -446,8 +446,9 @@ def test_the_uatu_panel_sends_the_cover_with_the_chosen_model_and_asks_every_per
     assert window.assistant_box is None
 
 
-def test_the_assistant_takes_the_chosen_name_and_personality(open_window, comic, tmp_path):
-    window = open_window(assistant=uatu_command(tmp_path), prompt="identifica {image}")
+def test_the_assistant_takes_the_chosen_name_and_personality(open_window, comic, tmp_path, monkeypatch):
+    fake_opencode(tmp_path, monkeypatch)
+    window = open_window(prompt="identifica {image}")
     window.persona_name.set_text("Punisher")
     window.persona_view.get_buffer().set_text("antiheroe atormentado")
     window.persona_save.emit("clicked")
@@ -476,8 +477,9 @@ def test_the_assistant_takes_the_chosen_name_and_personality(open_window, comic,
     window._close_preview(None)
 
 
-def test_the_uatu_panel_waits_if_the_chosen_model_is_gone(open_window, comic, tmp_path):
-    window = open_window(assistant=uatu_command(tmp_path), assistant_model="ya/no-existe")
+def test_the_uatu_panel_waits_if_the_chosen_model_is_gone(open_window, comic, tmp_path, monkeypatch):
+    fake_opencode(tmp_path, monkeypatch)
+    window = open_window(assistant_model="ya/no-existe")
     load(window, comic)
     window.ask_button.emit("clicked")
     chat = window.assistant_box
@@ -593,8 +595,7 @@ def test_settings_are_split_in_sections_behind_a_sidebar(open_window):
     assert all(pages.values()) and stack.get_visible_child_name() == "general"
     for name, widgets in (("general", [window.theme_info, window.language_info]),
                           ("sources", [window.key, window.gcd_info, window.marvel_info, window.tebeosfera_info]),
-                          ("assistant", [window.persona_name, window.uatu_background, window.assistant_entry,
-                                         window.prompt_view]),
+                          ("assistant", [window.persona_name, window.uatu_background, window.prompt_view]),
                           ("collection", [window.gcstar_entry, window.undo_info, window.metadata_undo_info]),
                           ("backup", [window.backup_entry, window.backup_keep])):
         assert all(widget.is_ancestor(pages[name]) for widget in widgets), name
@@ -644,7 +645,8 @@ def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_windo
     assert shown.index("Datos biográficos") < shown.index("Nombre real") < shown.index("Habilidades de combate")
     assert "Ninguno" in shown and "Jean-Paul" in shown
     assert window.cat_scroll.get_child().get_vscroll_policy() == window_module.Gtk.ScrollablePolicy.NATURAL
-    window.settings.assistant, window.settings.assistant_model = uatu_command(tmp_path), "fake/default"
+    fake_opencode(tmp_path, monkeypatch)
+    window.settings.assistant_model = "fake/default"
     window._cat_show_handbook(["NORTHSTAR"])
     pump(lambda: bool(buttons(window.cat_scroll, "Traducir con Uatu")), what="que se pueda traducir")
     assert not (tmp_path / "acp.log").exists()   # nada se envía sin pulsarlo
@@ -698,8 +700,9 @@ def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_windo
     window._close_preview(None)
 
 
-def test_the_translation_model_has_its_own_selector(open_window, tmp_path):
-    window = open_window(assistant=uatu_command(tmp_path), translate_model="ya/guardado")
+def test_the_translation_model_has_its_own_selector(open_window, tmp_path, monkeypatch):
+    fake_opencode(tmp_path, monkeypatch)
+    window = open_window(translate_model="ya/guardado")
     shown = lambda: [window.translate_list.get_model().get_string(i)
                      for i in range(window.translate_list.get_model().get_n_items())]
     assert shown() == ["El mismo del panel", "ya/guardado"] and window.translate_list.get_selected() == 1
@@ -745,33 +748,36 @@ def test_many_originals_are_grouped_by_series_without_widening_the_panel(open_wi
     assert asked == ["usa/c16.html"] and button.has_css_class("tab-seen")
 
 
-def test_assistant_presets_and_background_preview(open_window, tmp_path):
-    window = open_window(assistant="claude {prompt}", prompt="mi mensaje {image}")
-    marked = lambda: [c for c, b in window.preset_buttons.items() if b.has_css_class("suggested-action")]
-    assert marked() == ["claude {prompt}"]
-    shown = [label.get_text() for label in labels(window.settings_stack.get_child_by_name("assistant"))
-             if label.get_ancestor(window_module.Gtk.Popover) is None]
-    assert {"Fondo del panel", "Mensaje:"} <= set(shown)   # las explicaciones largas, tras su botón
-    assert not any(text.startswith(("Fondo del panel: un arte", "Mensaje que sustituye")) for text in shown)
-    window.notebook.set_current_page(2)
-    window.settings_stack.set_visible_child_name("assistant")
-    pump(lambda: window.assistant_entry.get_height() > 0, what="que se dibujen los ajustes")
+def test_the_probe_tells_whether_opencode_answers(open_window, tmp_path, monkeypatch):
+    window = open_window()
+    assert not window.opencode_info.get_visible()
+    fake_opencode(tmp_path, monkeypatch)
+    window.opencode_probe.emit("clicked")
+    pump(lambda: window.opencode_probe.get_sensitive(), what="la prueba")
     settle()
+    assert window.opencode_info.get_text() == "OpenCode responde y ofrece 2 modelos."
+    assert window.opencode_info.has_css_class("success") and window.translate_models[0] == "fake/default"
+    assert "session/prompt" not in (tmp_path / "acp.log").read_text()
 
-    def box(widget):
-        found = widget.compute_bounds(window)[1]
-        return found.get_x(), found.get_y(), found.get_width(), found.get_height()
-    placed = [box(button) for button in window.preset_buttons.values()]
-    # en una fila, uno detrás de otro, y todos por encima del campo del comando, sin pisarlo
-    assert len({y for _x, y, _w, _h in placed}) == 1, placed
-    assert all(a[0] + a[2] <= b[0] + 1 for a, b in pairwise(placed)), placed
-    assert max(y + h for _x, y, _w, h in placed) <= box(window.assistant_entry)[1], (placed, box(window.assistant_entry))
-    window.preset_buttons["codex {prompt}"].emit("clicked")
-    saved = settings.Settings.load()
-    assert (saved.assistant, saved.prompt) == ("codex {prompt}", "mi mensaje {image}")
-    assert marked() == ["codex {prompt}"] and window.assistant_entry.get_text() == "codex {prompt}"
-    window.assistant_entry.set_text("otro {prompt}")
-    assert marked() == []
+    monkeypatch.setattr(assistant, "AGENT_COMMAND", ("orden-que-no-existe", "acp"))
+    window.opencode_probe.emit("clicked")
+    pump(lambda: window.opencode_probe.get_sensitive(), what="la prueba fallida")
+    settle()
+    assert "No se encuentra OpenCode" in window.opencode_info.get_text()
+    assert window.opencode_info.has_css_class("error") and not window.opencode_info.has_css_class("success")
+
+
+def test_assistant_requirements_and_background_preview(open_window, tmp_path):
+    window = open_window(prompt="mi mensaje {image}")
+    page = window.settings_stack.get_child_by_name("assistant")
+    shown = [label.get_text() for label in labels(page)
+             if label.get_ancestor(window_module.Gtk.Popover) is None]
+    assert {"Qué necesita el asistente", "Mensaje", "Fondo del panel"} <= set(shown)
+    assert [text[:2] for text in shown if text[:3] in ("1. ", "2. ", "3. ")] == ["1.", "2.", "3."]
+    assert not any(text.startswith(("Fondo del panel: un arte", "Lo primero que se envía")) for text in shown)
+    window.prompt_view.get_buffer().set_text("otro {image}")
+    window._save_assistant(None)
+    assert settings.Settings.load().prompt == "otro {image}"
 
     assert not window.uatu_preview.get_visible() and window.uatu_background.get_text() == "Sin fondo"
     art = tmp_path / "arte.txt"

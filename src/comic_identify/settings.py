@@ -35,15 +35,13 @@ def _positive(value, default: int) -> int:
 class Settings:
     api_key: str = ""
     folders: list[str] = field(default_factory=list)
-    assistant: str = "claude {prompt}"   # comando del asistente de IA; {prompt} se sustituye por el mensaje
     pattern: str = "{nombre} {volumen} {bandera} [{contenido}] ({edicion}) - {sello} - {editorial}"   # ver naming.py
-    prompt: str = PROMPT   # mensaje que sustituye a {prompt} en el comando del asistente; {image} es la portada
+    prompt: str = PROMPT   # primer mensaje al asistente; {image} es la portada
     gcstar_path: str = ""   # archivo .gcs de GCstar al que transferir cómics ya catalogados
     backup_dir: str = ""    # carpeta de las copias de seguridad; vacía: sin copias automáticas ni manuales
     backup_keep: int = 10   # cuántas copias automáticas se conservan (las manuales no se borran solas)
     dark_mode: bool | None = None   # tema elegido (True oscuro, False claro); None: el que tenga el sistema
     language: str | None = None     # idioma elegido ("es", "en"); None: el del sistema o $LANGUAGE
-    assistant_panel: bool = True    # con OpenCode, el panel propio en vez del terminal
     assistant_model: str = ""       # el último modelo elegido en el panel
     assistant_background: str = ""  # arte ASCII (.txt) o imagen de fondo del panel; el archivo no se copia
     assistant_opacity: int = 40     # opacidad del fondo, en %: un arte ASCII, con letras diminutas, pide bastante
@@ -63,12 +61,12 @@ class Settings:
         except (OSError, ValueError):
             return cls()
         return cls(str(data.get("api_key", "")), [str(f) for f in data.get("folders", [])],
-                   str(data.get("assistant") or cls.assistant), str(data.get("pattern") or cls.pattern),
+                   str(data.get("pattern") or cls.pattern),
                    str(data.get("prompt") or cls.prompt), str(data.get("gcstar_path", "")),
                    str(data.get("backup_dir", "")), _positive(data.get("backup_keep"), cls.backup_keep),
                    data["dark_mode"] if isinstance(data.get("dark_mode"), bool) else None,
                    data["language"] if data.get("language") in LANGUAGES else None,
-                   data.get("assistant_panel") is not False, str(data.get("assistant_model", "")),
+                   str(data.get("assistant_model", "")),
                    str(data.get("assistant_background", "")),
                    min(_positive(data.get("assistant_opacity"), cls.assistant_opacity), 100),
                    str(data.get("assistant_name", "")), str(data.get("assistant_personality", "")),
@@ -79,13 +77,11 @@ class Settings:
         # La clave se guarda en claro; el archivo queda legible solo por el usuario.
         descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            json.dump({"api_key": self.api_key, "folders": self.folders, "assistant": self.assistant,
-                       "pattern": self.pattern,
+            json.dump({"api_key": self.api_key, "folders": self.folders, "pattern": self.pattern,
                        "prompt": "" if self.prompt.strip() == PROMPT else self.prompt,   # el de serie no se congela
                        "gcstar_path": self.gcstar_path, "backup_dir": self.backup_dir,
                        "backup_keep": self.backup_keep, "dark_mode": self.dark_mode,
-                       "language": self.language, "assistant_panel": self.assistant_panel,
-                       "assistant_model": self.assistant_model,
+                       "language": self.language, "assistant_model": self.assistant_model,
                        "assistant_background": self.assistant_background,
                        "assistant_opacity": self.assistant_opacity, "assistant_name": self.assistant_name,
                        "assistant_personality": self.assistant_personality,

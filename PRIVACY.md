@@ -12,7 +12,7 @@ autor no recibe ningún dato de quien la usa.
 - **Tu colección de cómics:** las rutas de las carpetas que eliges, los nombres de los archivos, las portadas
   (para calcular su huella visual y leer el código de barras) y los metadatos `ComicInfo.xml` que la aplicación
   escribe en tus archivos.
-- **Tus ajustes:** carpetas, patrón de nombres, comando del asistente de IA, carpeta de las copias de seguridad
+- **Tus ajustes:** carpetas, patrón de nombres, mensaje, modelos y personalidad del asistente de IA, carpeta de las copias de seguridad
   y, si la pones, tu clave de la API de ComicVine.
 - **Registros de deshacer** de renombrados, metadatos y transferencias a GCstar.
 
@@ -50,10 +50,9 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
   carpeta de datos.
 - **El nombre y la personalidad** que pongas al asistente se guardan en tus ajustes y viajan con el primer mensaje al
   modelo que uses.
-- **El asistente de IA («Preguntar a Uatu») es opcional y usa tu propia sesión.** Si lo activas, la aplicación ejecuta el comando
-  que tú configuras (por defecto, `claude`) con un mensaje y la ruta de la portada. Lo que ese programa envíe
-  a su servicio se rige por su propia política, no por esta.
-  Con OpenCode y el panel de la aplicación, la imagen de la portada va incluida en el mensaje. Qué puede hacer
+- **El asistente de IA («Preguntar a Uatu») es opcional y usa tu propia sesión.** Si lo usas, la aplicación ejecuta tu
+  OpenCode y le entrega un mensaje y la portada (su ruta y, si lo admite, la imagen). Lo que OpenCode envíe
+  al proveedor del modelo se rige por sus políticas, no por esta. Qué puede hacer
   el asistente y qué te pregunta antes lo decide su propia configuración, no Comic Identify.
 
 Las portadas de tus archivos no se envían a ningún servidor de la aplicación, que no existe.
@@ -85,7 +84,7 @@ author does not receive any data from the people who use it.
 
 - **Your comic collection:** the paths of the folders you choose, file names, covers (to compute their visual
   fingerprint and read the barcode) and the `ComicInfo.xml` metadata that the application writes into your files.
-- **Your settings:** folders, naming pattern, AI assistant command, backup folder and, if you set it, your
+- **Your settings:** folders, naming pattern, AI assistant message, models and personality, backup folder and, if you set it, your
   ComicVine API key.
 - **Undo logs** for renames, metadata and GCstar transfers.
 
@@ -123,10 +122,9 @@ used when you ask for it, and requests go from your computer to:
   data folder.
 - **The name and personality** you give the assistant are stored in your settings and travel with the first message to
   the model you use.
-- **The AI assistant ("Ask Uatu") is optional and uses your own session.** If you enable it, the application runs the
-  command you configure (by default, `claude`) with a message and the path of the cover. What that program
-  sends to its own service is governed by its own policy, not this one.
-  With OpenCode and the application's panel, the cover image is included in the message. What the assistant may do
+- **The AI assistant ("Ask Uatu") is optional and uses your own session.** If you use it, the application runs your
+  OpenCode and hands it a message and the cover (its path and, if supported, the image). What OpenCode sends
+  to the model provider is governed by their policies, not this one. What the assistant may do
   and what it asks you first is decided by its own configuration, not by Comic Identify.
 
 The covers of your files are not sent to any server of the application, which does not exist.

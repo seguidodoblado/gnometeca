@@ -36,7 +36,7 @@ Section: graphics
 Priority: optional
 Architecture: all
 Depends: python3, python3-gi, gir1.2-gtk-4.0, python3-pil, python3-numpy, zbar-tools
-Recommends: unrar | p7zip-full, gir1.2-webkit-6.0, gir1.2-vte-3.91, tesseract-ocr
+Recommends: unrar | p7zip-full, gir1.2-webkit-6.0, tesseract-ocr
 Suggests: rar, p7zip-full
 Maintainer: Jose Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>
 Homepage: https://github.com/seguidodoblado/comic-identify
@@ -45,8 +45,8 @@ Description: Identifica un cómic a partir de su portada
  identifica por portada o título (Grand Comics Database, Universo Marvel,
  Tebeosfera, código de barras, ComicVine y comparación visual de portadas),
  normaliza nombres, escribe metadatos ComicInfo.xml, transfiere a GCstar,
- hace copias de seguridad y ofrece un asistente de IA opcional con tu
- propia sesión.
+ hace copias de seguridad y ofrece un asistente de IA opcional, con
+ OpenCode (que se instala aparte).
 EOT
 chmod 644 "$stage/DEBIAN/control"
 chmod 755 "$stage/usr/bin/comic-identify"

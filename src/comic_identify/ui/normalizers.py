@@ -543,4 +543,3 @@ class NormalizersMixin:
                                 _("Deshecho un lote de {pairs_count} renombrado(s), el último: {name} → {name_2}").format(pairs_count=len(pairs), name=last[0].name, name_2=last[1].name))
         self._update_normalize()
 
-    # ---- Asistente de IA: terminal embebido con la CLI del usuario, en el panel --------------

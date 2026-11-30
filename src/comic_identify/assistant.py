@@ -1,6 +1,6 @@
-"""Asistente de IA en un terminal embebido: lanza la CLI oficial del usuario (Claude Code, OpenCode, Codex…).
+"""Asistente de IA: la CLI de OpenCode del usuario, en el panel de la aplicación (ver acp.py).
 
-La aplicación no toca credenciales ni llama a ninguna API: el usuario usa su propia sesión en el terminal.
+La aplicación no toca credenciales ni llama a ninguna API: el modelo y su cuenta son los que haya en OpenCode.
 """
 import os
 import shlex
@@ -9,9 +9,8 @@ from pathlib import Path
 
 from .i18n import _
 
-DEFAULT_COMMAND = "claude {prompt}"
-# los más comunes, cada uno como recibe el mensaje y sigue en conversación (comprobado con la ayuda de cada uno)
-PRESETS = (("Claude Code", "claude {prompt}"), ("Codex", "codex {prompt}"), ("OpenCode", "opencode --prompt {prompt}"))
+# la orden que arranca el agente; siempre OpenCode, por Agent Client Protocol
+AGENT_COMMAND = ("opencode", "acp")
 PROMPT = ("Identifica el cómic de la portada @{image} y dame título, número, editorial, año, edición "
           "(país e idioma) y autores si los conoces. Puedes buscar en la web y consultar mi índice local de "
           "Grand Comics Database con la orden `comic-identify buscar \"título\" número` "
@@ -46,17 +45,9 @@ def in_character(prompt: str, name: str, personality: str) -> str:
     return "\n\n".join(parts)
 
 
-def build_argv(template: str, prompt: str) -> list[str]:
-    """Trocea la plantilla del comando y sustituye `{prompt}`; lanza ValueError si está vacía o mal formada."""
-    tokens = shlex.split(template)
-    if not tokens:
-        raise ValueError(_("El comando del asistente está vacío."))
-    return [prompt if token == "{prompt}" else token for token in tokens]
-
-
 def shell_argv(argv: list[str]) -> list[str]:
     """Lanza `argv` desde tu shell interactiva: así encuentra las CLIs que solo están en el PATH de tu ~/.bashrc
-    (opencode en ~/.opencode/bin, codex bajo nvm…), que una app lanzada desde el menú no ve."""
+    (opencode en ~/.opencode/bin, por ejemplo), que una app lanzada desde el menú no ve."""
     shell = os.environ.get("SHELL") or "/bin/bash"
     return [shell, "-ic", "exec " + shlex.join(argv)]
 

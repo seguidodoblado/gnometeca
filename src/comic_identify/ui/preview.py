@@ -87,7 +87,7 @@ class PreviewMixin:
                        self.ficha_back, close):
             header.append(widget)
         # hhomogeneous=False: solo la página visible cuenta para el ancho (por defecto un Stack reserva el de la más ancha,
-        # aunque esté oculta, y tras usar el terminal el panel de WebKit seguía ocupando su ancho)
+        # aunque esté oculta, y tras usar el asistente el panel de WebKit seguía ocupando su ancho)
         self.preview_stack = Gtk.Stack(vexpand=True, hhomogeneous=False)
         self.preview_stack.add_named(self._native_view(), "native")
         self.preview_stack.add_named(self._catalog_view(), "catalog")

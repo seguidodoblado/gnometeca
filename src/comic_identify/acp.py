@@ -17,16 +17,8 @@ from .assistant import shell_argv
 from .i18n import _
 
 PROTOCOL_VERSION = 1
-PANEL_PROGRAM = "opencode"      # el único asistente con panel propio por ahora; los demás van en el terminal
 IMAGE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
                ".gif": "image/gif"}
-
-
-def panel_command(argv: list[str]) -> list[str] | None:
-    """La orden que arranca el agente para el panel a partir del comando de Ajustes; None si no sabe usar ACP."""
-    if argv and Path(argv[0]).name == PANEL_PROGRAM:
-        return [argv[0], "acp"]
-    return None
 
 
 def prompt_content(text: str, image: Path | None = None, image_capable: bool = False) -> list[dict]:
@@ -74,7 +66,7 @@ class AcpClient:
         self._lock = Lock()
         self._closed = False
         self._errors: list[str] = []
-        # con tu shell, como el terminal: así encuentra una CLI que solo esté en el PATH de tu ~/.bashrc. Sesión de
+        # con tu shell: así encuentra una CLI que solo esté en el PATH de tu ~/.bashrc. Sesión de
         # proceso aparte: una shell interactiva no toca el terminal desde el que se lanzó la app, y se cierra con todo
         self.process = subprocess.Popen(
             shell_argv(command) if login_shell else command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -191,6 +183,8 @@ class AcpClient:
         self._errors_reader.join(timeout=1)
         detail = "\n".join(line for line in self._errors if line)[-600:] or _("código {code}").format(
             code=self.process.returncode)
+        if self.process.returncode == 127:   # la shell no encuentra la orden
+            detail = _("No se encuentra OpenCode. En Ajustes → Asistente se explica qué se necesita.") + "\n" + detail
         with self._lock:
             waiting, self._pending = list(self._pending.values()), {}
         if not self._closed:

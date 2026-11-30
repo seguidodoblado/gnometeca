@@ -5,10 +5,10 @@ import sys
 from pathlib import Path
 from threading import Thread
 
-from .. import __version__, translate
-from ..assistant import PRESETS, PROMPT
+from .. import __version__, assistant, translate
+from ..assistant import PROMPT
 from ..gcd import GcdIndex, build_index
-from ..i18n import _
+from ..i18n import _, ngettext
 from ..settings import (
     GCD_DB,
     TEBEOSFERA_DB,
@@ -32,6 +32,7 @@ from .constants import (
     GCD_HOST,
     GCD_SITE,
     HANDBOOK_ICONS,
+    OPENCODE_SITE,
     REPO_URL,
     RESTORE_VARIABLE,
 )
@@ -285,41 +286,37 @@ class SettingsMixin:
         page.append(Gtk.LinkButton(uri=WIKIPEDIA_SITE, label="es.wikipedia.org", halign=Gtk.Align.START))
 
     def _settings_assistant(self, page):
-        """Comando y mensaje del asistente de IA."""
-        page = self._block(page, _("Conexión"), _("Con qué programa se pregunta y qué se le pide."),
-                           details=_("Asistente de IA (botón «Preguntar a Uatu», o con el nombre que le pongas): comando que se abre en un terminal con tu propia "
-            "sesión. {{prompt}} se sustituye por el mensaje. Ejemplos: «claude {{prompt}}», «codex {{prompt}}», "
-            "«opencode --prompt {{prompt}}».").format())
-        # una fila fija: son cinco y caben de sobra (un FlowBox se quedaba en el ancho de uno y se montaban encima)
-        presets = Gtk.Box(spacing=6, halign=Gtk.Align.START)
-        self.preset_buttons: dict[str, Gtk.Button] = {}
-        for name, command in PRESETS:
-            button = Gtk.Button(label=name, tooltip_text=command)
-            button.connect("clicked", lambda _b, n=name, c=command: self._use_preset(n, c))
-            self.preset_buttons[command] = button
-            presets.append(button)
-        page.append(presets)
-        self.assistant_entry = Gtk.Entry(text=self.settings.assistant)
-        self.assistant_entry.connect("changed", lambda _e: self._mark_preset())
-        page.append(self.assistant_entry)
-        self._mark_preset()
-        use = Gtk.CheckButton(label=_("Usar panel nativo"), active=self.settings.assistant_panel, tooltip_text=_(
-            "Disponible con OpenCode. Sin marcar, la conversación se abre en un terminal"))
-        use.connect("toggled", lambda b: self._set_uatu(assistant_panel=b.get_active()))
-        page.append(use)
-        message = Gtk.Box(spacing=4)
-        message.append(Gtk.Label(label=_("Mensaje:"), xalign=0))
-        message.append(self._info_button(
-            _("Mensaje que sustituye a {{prompt}} ({{image}} es la portada que se le pasa). Se puede cambiar para "
-            "pedirle otras cosas o usar otras webs.").format()))
-        page.append(message)
+        """Qué hace falta para tener asistente, y el mensaje que se le manda."""
+        needs = self._block(page, _("Qué necesita el asistente"),
+                            _("Comic Identify no trae ningún modelo: usa OpenCode, un programa libre aparte."),
+                            details=_(
+            "La conversación se abre en el panel de la aplicación (por Agent Client Protocol). La aplicación no ve tus "
+            "claves ni tus cuentas. Qué puede hacer el asistente, qué te pregunta antes y si busca en la web lo decide "
+            "la configuración de OpenCode, no Comic Identify. Sin OpenCode, el resto de la aplicación funciona igual."))
+        for text in (_("1. Tener OpenCode instalado, de modo que la orden «opencode» funcione en tu terminal."),
+                     _("2. Tener en OpenCode un modelo disponible, con la cuenta o la clave que pida su proveedor. "
+                       "El coste y los límites de uso dependen de ese proveedor."),
+                     _("3. Para identificar portadas, elegir en el panel un modelo que admita imágenes.")):
+            needs.append(Gtk.Label(label=text, xalign=0, wrap=True))
+        line = Gtk.Box(spacing=8)
+        self.opencode_probe = icon_button(("emblem-system-symbolic",), _("Probar"), tooltip_text=_(
+            "Comprueba que OpenCode responde y cuántos modelos ofrece, sin enviar ningún mensaje al modelo"))
+        self.opencode_probe.connect("clicked", self._probe_opencode)
+        line.append(self.opencode_probe)
+        line.append(Gtk.LinkButton(uri=OPENCODE_SITE, label="opencode.ai"))
+        needs.append(line)
+        self.opencode_info = Gtk.Label(xalign=0, wrap=True, selectable=True, visible=False)
+        needs.append(self.opencode_info)
+        page = self._block(page, _("Mensaje"), _("Qué se le pide al preguntar."), details=_(
+            "Lo primero que se envía al asistente ({{image}} es la portada que se le pasa). Se puede cambiar para "
+            "pedirle otras cosas o usar otras webs.").format())
         self.prompt_view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD, top_margin=6, bottom_margin=6, left_margin=8,
                                         right_margin=8)
         self.prompt_view.get_buffer().set_text(self.settings.prompt)
         prompt_scroll = Gtk.ScrolledWindow(min_content_height=130, max_content_height=220,
                                            propagate_natural_height=True, has_frame=True)
         prompt_scroll.set_child(self.prompt_view)
-        save_command = icon_button(("document-save-symbolic",), _("Guardar comando y mensaje"))
+        save_command = icon_button(("document-save-symbolic",), _("Guardar el mensaje"))
         save_command.connect("clicked", self._save_assistant)
         reset_prompt = icon_button(("edit-undo-symbolic", "view-refresh-symbolic"), _("Restablecer el mensaje"),
                                    tooltip_text=_("Vuelve al mensaje que trae la aplicación"))
@@ -331,18 +328,40 @@ class SettingsMixin:
         for widget in (prompt_scroll, buttons, self.assistant_info):
             page.append(widget)
 
-    def _use_preset(self, name: str, command: str):
-        """Pone y guarda el comando de un asistente; el mensaje no se toca."""
-        self.assistant_entry.set_text(command)
-        self.settings.assistant = command
-        self.settings.save()
-        self.assistant_info.set_text(_("Comando de {name} guardado.").format(name=name))
+    def _probe_opencode(self, _button):
+        """Abre una sesión como la del panel y la cierra: dice si OpenCode está y responde."""
+        self.opencode_probe.set_sensitive(False)
+        self._show_probe(_("Probando OpenCode…"))
+        work = Path(GLib.get_user_cache_dir()) / "comic-identify" / "translate"
 
-    def _mark_preset(self):
-        """El botón del comando que hay escrito, resaltado."""
-        written = self.assistant_entry.get_text().strip()
-        for command, button in self.preset_buttons.items():
-            (button.add_css_class if command == written else button.remove_css_class)("suggested-action")
+        def run():
+            try:
+                found = translate.list_models(list(assistant.AGENT_COMMAND), work)
+            except translate.TranslationError as error:
+                later(self._opencode_probed, [], str(error))
+            else:
+                later(self._opencode_probed, found, "")
+        Thread(target=run, daemon=True).start()
+
+    def _opencode_probed(self, found: list[str], problem: str):
+        self.opencode_probe.set_sensitive(True)
+        if problem:
+            return self._show_probe(_("La prueba ha fallado: {problem}").format(problem=problem), "error")
+        if not found:
+            return self._show_probe(_("OpenCode responde, pero no ha dado ninguna lista de modelos."), "warning")
+        self.translate_models = found   # ya que se han pedido, también sirven para «Modelo para traducir»
+        self._show_translate_models()
+        self._show_probe(ngettext("OpenCode responde y ofrece {count} modelo.",
+                                  "OpenCode responde y ofrece {count} modelos.", len(found)).format(count=len(found)),
+                         "success")
+
+    def _show_probe(self, text: str, style: str = ""):
+        for old in ("error", "warning", "success"):
+            self.opencode_info.remove_css_class(old)
+        if style:
+            self.opencode_info.add_css_class(style)
+        self.opencode_info.set_text(text)
+        self.opencode_info.set_visible(True)
 
     def _settings_translation(self, page):
         """Con qué modelo se traducen las fichas del Handbook."""
@@ -387,17 +406,13 @@ class SettingsMixin:
             self.settings.save()
 
     def _load_translate_models(self, _button):
-        command = self._translation_command()
-        if command is None:
-            self.translate_info.set_text(_("Solo con OpenCode como asistente: revisa el comando de «Conexión»."))
-            return
         self.translate_load.set_sensitive(False)
         self.translate_info.set_text(_("Pidiendo la lista a OpenCode…"))
         work = Path(GLib.get_user_cache_dir()) / "comic-identify" / "translate"
 
         def run():
             try:
-                found = translate.list_models(command, work)
+                found = translate.list_models(list(assistant.AGENT_COMMAND), work)
             except translate.TranslationError as error:
                 later(self._translate_models_loaded, [], str(error))
             else:
@@ -444,7 +459,7 @@ class SettingsMixin:
         page = self._block(page, _("Aspecto y personalidad"), _("Cómo se llama, qué aspecto tiene y cómo responde."),
                            details=_(
             "Nombre y personalidad de tu asistente. El nombre sale en los botones y en el panel; con la personalidad "
-            "responde haciendo guiños a ese personaje (se envía con el primer mensaje, en el panel y en el terminal). Vacíos: Uatu, sin "
+            "responde haciendo guiños a ese personaje (se envía con el primer mensaje). Vacíos: Uatu, sin "
             "personalidad. Se aplica la próxima vez que preguntes."))
         self.persona_name = Gtk.Entry(text=self.settings.assistant_name, max_length=30,
                                       placeholder_text=_("Nombre (por ejemplo, Punisher)"))
@@ -638,7 +653,6 @@ class SettingsMixin:
         el siguiente «Guardar» escribiría encima lo que había antes de restaurar)."""
         self.settings = Settings.load()
         self.key.set_text(self.settings.api_key)
-        self.assistant_entry.set_text(self.settings.assistant)
         self.prompt_view.get_buffer().set_text(self.settings.prompt)
         self.gcstar_entry.set_text(self.settings.gcstar_path)
         self.backup_entry.set_text(self.settings.backup_dir)
