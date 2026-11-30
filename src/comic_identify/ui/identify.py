@@ -157,7 +157,7 @@ class IdentifyMixin:
         self._search_pulse_id = 0
         self._progress_jobs: set[str] = set()   # quién la mantiene encendida: ComicVine, Universo Marvel…                                              # ComicVine: tarda varios segundos
         self.picture = Gtk.Picture(can_shrink=True, content_fit=Gtk.ContentFit.CONTAIN, vexpand=True)
-        self.picture.set_size_request(300, 190)   # se encoge sola si falta altura: debajo van los botones, las flechas y los metadatos
+        self.picture.set_size_request(300, 260)   # se encoge sola si falta altura: debajo van las páginas y los metadatos
         self.cover_placeholder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                                          halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         self.cover_placeholder.add_css_class("dim-label")
@@ -171,30 +171,32 @@ class IdentifyMixin:
         self.page_index = self._page_request = 0
         self._page_cache: dict[int, bytes] = {}
         self.page_buttons = []
-        for icon, tip, target in (("go-first-symbolic", _("Primera página (la portada)"), lambda: 0),
-                                  ("go-previous-symbolic", _("Página anterior"), lambda: self.page_index - 1),
-                                  ("go-next-symbolic", _("Página siguiente"), lambda: self.page_index + 1),
-                                  ("go-last-symbolic", _("Última página (la contraportada)"), lambda: len(self.pages) - 1)):
-            button = Gtk.Button(icon_name=pick_icon(icon), tooltip_text=tip)
+        for icon, tip, target in (("go-previous-symbolic", _("Página anterior"), lambda: self.page_index - 1),
+                                  ("go-next-symbolic", _("Página siguiente"), lambda: self.page_index + 1)):
+            button = Gtk.Button(icon_name=pick_icon(icon), tooltip_text=tip, has_frame=False)
             button.connect("clicked", lambda _b, t=target: self._go_page(t()))
             self.page_buttons.append(button)
-        self.page_label = Gtk.Label(width_chars=17)
-        self.page_nav = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER, visible=False)
-        for widget in (*self.page_buttons[:2], self.page_label, *self.page_buttons[2:]):
+        self.page_label = Gtk.Label(width_chars=8, css_classes=["dim-label"])
+        self.page_nav = Gtk.Box(spacing=2, visible=False)
+        for widget in (self.page_buttons[0], self.page_label, self.page_buttons[1]):
             self.page_nav.append(widget)
-        self.export_cover_button = icon_button(("image-x-generic-symbolic", "insert-image-symbolic"),
-                                                _("Extraer portada…"), sensitive=False, halign=Gtk.Align.CENTER,
-                                                tooltip_text=(
-            _("Guarda la portada como imagen junto al archivo, con su mismo nombre (para usarla, por ejemplo, "
+        # poco usado: un icono discreto, que solo sale cuando hay un archivo del que extraerla
+        self.export_cover_button = Gtk.Button(
+            icon_name=pick_icon("document-save-symbolic", "image-x-generic-symbolic"), has_frame=False,
+            sensitive=False, visible=False, css_classes=["dim-label"], tooltip_text=(
+            _("Extraer portada: la guarda como imagen junto al archivo, con su mismo nombre (para usarla, por ejemplo, "
             "de portada en GCstar); no la recodifica, así que conserva su calidad original")))
+        self.export_cover_button.connect("notify::sensitive", lambda b, _p: b.set_visible(b.get_sensitive()))
         self.export_cover_button.connect("clicked", self._export_cover)
-        cover_actions = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
-        cover_actions.append(self.export_cover_button)
         # a la vista nada más abrir el cómic, sin desplegar «Catalogar»
         self.gcstar_cover_mark = Gtk.Label(label=_("✓ En GCstar"), valign=Gtk.Align.CENTER, visible=False,
                                            css_classes=["source-chip", "gcstar-chip"],
                                            tooltip_text=_("Este archivo ya está en tu colección de GCstar"))
-        cover_actions.append(self.gcstar_cover_mark)
+        # una sola línea fina bajo la portada, sin taparla: la marca, las páginas y la extracción
+        cover_actions = Gtk.CenterBox()
+        cover_actions.set_start_widget(self.gcstar_cover_mark)
+        cover_actions.set_center_widget(self.page_nav)
+        cover_actions.set_end_widget(self.export_cover_button)
         click = Gtk.GestureClick()   # doble clic: la página a la vista, en una ventana grande
         click.connect("pressed", lambda _g, presses, _x, _y: presses == 2 and self._open_viewer())
         self.picture.add_controller(click)
@@ -208,8 +210,8 @@ class IdentifyMixin:
         meta_header = Gtk.Box(spacing=6)
         meta_header.append(self.meta_heading)
         meta_header.append(self.delete_meta_button)
-        self.meta_grid = Gtk.Grid(column_spacing=10, row_spacing=2, margin_end=8)
-        meta_scroll = Gtk.ScrolledWindow(min_content_height=70, max_content_height=META_MAX_HEIGHT,
+        self.meta_grid = Gtk.Grid(margin_end=8, css_classes=["meta-table"], valign=Gtk.Align.START)
+        meta_scroll = Gtk.ScrolledWindow(min_content_height=160, vexpand=True, max_content_height=META_MAX_HEIGHT,
                                          propagate_natural_height=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         meta_scroll.set_child(self.meta_grid)
         self.meta_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, visible=False, margin_top=4)
@@ -219,7 +221,7 @@ class IdentifyMixin:
         # hexpand=False explícito: si no, hereda el de los textos del ComicInfo.xml y le quita ancho a los resultados
         cover = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=False)
         cover.set_size_request(COVER_WIDTH, -1)   # ancho fijo: una portada es vertical y solo gana con el alto
-        for widget in (self.cover_overlay, cover_actions, self.page_nav, self.meta_box):   # la portada se queda con el alto que sobra
+        for widget in (self.cover_overlay, cover_actions, self.meta_box):   # la portada se queda con el alto que sobra
             cover.append(widget)
         return cover
 
@@ -585,35 +587,40 @@ class IdentifyMixin:
         self.delete_meta_button.set_sensitive(present)
         if error or not present:
             text = _("No se pudo leer: {error}").format(error=error) if error else _("Este archivo no tiene ComicInfo.xml.")
-            self.meta_grid.attach(Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["dim-label"]), 0, 0, 2, 1)
+            self.meta_grid.attach(self._meta_cell(text, "dim-label"), 0, 0, 2, 1)
         series, issue, published, rest = split_header({} if error else info)
         line = 0
         if series:
             title = f"<b>{GLib.markup_escape_text(series)}</b>"
             if issue:
                 title += f"  {GLib.markup_escape_text(issue)}"
-            for markup in (title, GLib.markup_escape_text(published)):
-                if markup:
-                    header = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True,
-                                       width_chars=18, max_width_chars=40)
-                    header.set_markup(markup)
-                    self.meta_grid.attach(header, 0, line, 2, 1)
-                    line += 1
+            if published:
+                title += f"\n{GLib.markup_escape_text(published)}"
+            header = self._meta_cell("", "meta-head", selectable=True)
+            header.set_markup(title)
+            self.meta_grid.attach(header, 0, line, 2, 1)
+            line += 1
         for label, value in describe_info(rest):
-            key = Gtk.Label(label=label, xalign=0, yalign=0, css_classes=["dim-label"])
             long = is_long_value(value)
-            shown = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True, hexpand=True,
-                              width_chars=18, max_width_chars=40)
+            key = self._meta_cell(label, "meta-key")
+            shown = self._meta_cell("", "meta-value", selectable=True, hexpand=True)
             shown.set_markup(self._link_markup(value))
-            self.meta_grid.attach(key, 0, line, 1, 1)
-            if long:   # etiqueta arriba y el texto debajo, a todo el ancho
-                key.set_margin_top(4)
+            if long:   # la etiqueta encabeza su fila y el texto va debajo, a todo el ancho
+                self.meta_grid.attach(key, 0, line, 2, 1)
                 line += 1
                 self.meta_grid.attach(shown, 0, line, 2, 1)
             else:
+                key.set_wrap(False)
+                self.meta_grid.attach(key, 0, line, 1, 1)
                 self.meta_grid.attach(shown, 1, line, 1, 1)
             line += 1
         self.meta_box.set_visible(True)
+
+    @staticmethod
+    def _meta_cell(text: str, style: str, **properties):
+        """Una celda de la ficha: las rayas y los fondos los pone la hoja de estilo."""
+        return Gtk.Label(label=text, xalign=0, yalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
+                         width_chars=10, max_width_chars=36, css_classes=["meta-cell", style], **properties)
 
     def _reset(self, _button=None):
         """Vuelve al estado inicial: sin campos, resultados, portada, ficha ni sesión de IA."""

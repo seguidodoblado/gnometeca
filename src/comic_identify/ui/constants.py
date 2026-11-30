@@ -24,7 +24,7 @@ STOP_ICON = ("process-stop-symbolic", "window-close-symbolic")
 DEFAULT_PATTERN = Settings.pattern
 WINDOW_HEIGHT = 820
 COVER_WIDTH = 440
-META_MAX_HEIGHT = 260   # alto máximo del panel del ComicInfo.xml; si hay más campos, se desplaza
+META_MAX_HEIGHT = 520   # alto máximo del panel del ComicInfo.xml; si hay más campos, se desplaza
 WINDOW_WIDTH = 1500   # ancho por defecto: los siete botones de arriba caben en una línea
 PREVIEW_WIDTH = 520
 ASSISTANT_WIDTH = 760   # el terminal necesita ~80 columnas
@@ -45,6 +45,11 @@ CSS = b"""
 /* fondo claro: un logotipo negro no se ve en el tema oscuro */
 .publisher-logo { background-color: rgba(255, 255, 255, 0.85); border-radius: 4px; padding: 2px 4px; }
 .meta-title { font-size: 0.8em; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; opacity: 0.6; }
+.meta-table { border: 1px solid alpha(currentColor, 0.22); border-radius: 8px; }
+.meta-cell { padding: 4px 9px; border-bottom: 1px solid alpha(currentColor, 0.14); }
+.meta-table > :last-child { border-bottom-style: none; }
+.meta-head { background-color: alpha(currentColor, 0.12); }
+.meta-key { background-color: alpha(currentColor, 0.06); font-size: 0.9em; font-weight: bold; }
 .char-name { font-size: 1.45em; font-weight: bold; }
 .char-text { line-height: 1.35; }
 .char-notice { font-size: 0.85em; padding: 8px 10px; border-radius: 6px; background-color: alpha(currentColor, 0.08); }

@@ -132,11 +132,11 @@ class ViewerMixin:
     def _update_pages(self, loading: bool = False):
         count = len(self.pages)
         self.page_nav.set_visible(count > 1)
-        self.page_label.set_text(_("Página {page_index} de {count}").format(page_index=self.page_index + 1, count=count) + ("…" if loading else ""))
-        for button in self.page_buttons[:2]:
-            button.set_sensitive(self.page_index > 0)
-        for button in self.page_buttons[2:]:
-            button.set_sensitive(self.page_index < count - 1)
+        self.page_label.set_text(f"{self.page_index + 1} / {count}" + ("…" if loading else ""))
+        self.page_label.set_tooltip_text(_("Página {page_index} de {count}").format(page_index=self.page_index + 1, count=count))
+        previous, following = self.page_buttons
+        previous.set_sensitive(self.page_index > 0)
+        following.set_sensitive(self.page_index < count - 1)
 
     def _go_page(self, index: int):
         """Muestra otra página bajo la portada. Solo cambia lo que se ve: la búsqueda sigue usando la portada."""
