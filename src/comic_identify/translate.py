@@ -1,0 +1,237 @@
+"""Traducir una ficha del Handbook con tu asistente (sin interfaz): una sesión ACP aparte, solo para esto, sin la
+personalidad ni la conversación del panel. Solo viaja el texto leído de la ficha.
+
+No se aprueba ni se rechaza ningún permiso: si el agente pide usar una herramienta, la sesión se cierra sin contestar."""
+import hashlib
+import json
+import re
+from collections.abc import Sequence
+from dataclasses import asdict
+from pathlib import Path
+from threading import Event
+
+from .acp import AcpClient, prompt_content, select_options
+from .glossary import localize, pending, resolved
+from .handbook import Section
+from .i18n import _
+
+TIMEOUT = 420       # los modelos gratuitos que «razonan» pasan de tres minutos con una ficha entera
+_ISSUE = re.compile(r"#\d+")
+PROMPT = (
+    "Traduce al español de España los valores de una ficha de un personaje de cómic. Es un encargo de traducción: no "
+    "uses herramientas ni busques nada. Recibes una lista JSON de pares [etiqueta, valor]; la etiqueta solo da "
+    "contexto. No traduzcas los nombres propios (personajes, lugares) ni los títulos de cómics, y deja los números de "
+    "ejemplar tal cual. No añadas, quites, resumas ni corrijas datos, aunque te parezcan erróneos. Responde solo con "
+    "una lista JSON con la traducción de cada valor, como texto, en el mismo orden y sin las etiquetas.\n\n")
+
+
+class TranslationError(Exception):
+    """No se pudo traducir."""
+
+
+def to_json(items) -> str:
+    return json.dumps(items, ensure_ascii=False)
+
+
+def _unwrap(found, wanted: Sequence[tuple[str, str]]):
+    """La lista de textos aunque venga con corchetes de más, como contestan algunos modelos: toda ella dentro de otra,
+    cada valor en la suya o en pares [etiqueta, valor] como los que se le enviaron."""
+    if isinstance(found, list) and len(found) == 1 and isinstance(found[0], list) and len(found[0]) == len(wanted):
+        found = found[0]
+    if isinstance(found, list) and found and all(isinstance(item, list) and len(item) in (1, 2) for item in found):
+        found = [item[-1] for item in found]
+    return found
+
+
+def from_json(text: str, wanted: Sequence[tuple[str, str]]) -> list[str]:
+    """Los valores traducidos que contiene `text`, solo si hay uno por cada pedido y conserva sus números de ejemplar.
+    Eso no garantiza que sea fiel, pero descarta una respuesta que se haya dejado o inventado cosas."""
+    problem = _("La respuesta no tiene la misma estructura que la ficha: se deja en inglés.")
+    start, end = text.find("["), text.rfind("]")
+    try:
+        found = _unwrap(json.loads(text[start:end + 1]), wanted)
+    except ValueError as error:
+        raise TranslationError(problem) from error
+    if not isinstance(found, list) or len(found) != len(wanted) or not all(isinstance(v, str) for v in found):
+        raise TranslationError(problem)
+    for (_label, value), translated in zip(wanted, found, strict=True):
+        if not translated.strip() or sorted(_ISSUE.findall(value)) != sorted(_ISSUE.findall(translated)):
+            raise TranslationError(problem)
+    return [value.strip() for value in found]
+
+
+def translate(command: list[str], work: Path, sections: Sequence[Section], model: str, login_shell: bool = True,
+              timeout: float = TIMEOUT) -> list[Section]:
+    """La ficha en español: lo que se repite sale del glosario y al agente solo se le piden los demás valores. Bloquea
+    hasta que conteste: se llama desde un hilo. Solo se envía si se puede poner el modelo pedido."""
+    wanted = pending(list(sections))
+    if not wanted:
+        return localize(list(sections))
+    finished = Event()
+    answer: list[str] = []
+    problems: list[str] = []
+    client: AcpClient | None = None
+
+    def end(problem: str = ""):
+        if problem:
+            problems.append(problem)
+        finished.set()
+
+    def update(data: dict):
+        content = data.get("content")
+        if data.get("sessionUpdate") == "agent_message_chunk" and isinstance(content, dict):
+            answer.append(content.get("text", ""))
+
+    def permission(_ident, _params):
+        end(_("El agente ha pedido permiso para usar una herramienta y la traducción se ha detenido, sin concederlo "
+              "ni denegarlo."))
+
+    def turned(stop: str, problem: str):
+        end(problem or ("" if stop in ("", "end_turn") else _("La respuesta se ha cortado ({stop}).").format(stop=stop)))
+
+    def send():
+        client.prompt(prompt_content(PROMPT + to_json(wanted)), turned)
+
+    def ready(problem: str):
+        if problem:
+            return end(problem)
+        models = dict(select_options(client.config.get("model") or {}))
+        if not models:
+            return send()
+        if model not in models:
+            return end(_("El modelo «{model}» no está disponible: elige otro en Ajustes → Asistente.").format(
+                model=model))
+        client.set_option("model", model, lambda problem: end(problem) if problem else send())
+
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        client = AcpClient(command, work, update, permission, end, login_shell=login_shell)
+    except OSError as error:
+        raise TranslationError(str(error)) from error
+    try:
+        client.start(ready)
+        if not finished.wait(timeout):
+            raise TranslationError(_("El asistente tarda demasiado: prueba con otro modelo."))
+    finally:
+        client.close()
+    if problems:
+        raise TranslationError(problems[0])
+    return localize(list(sections), from_json("".join(answer), wanted))
+
+
+def list_models(command: list[str], work: Path, login_shell: bool = True, timeout: float = 60) -> list[str]:
+    """Los modelos que ofrece el agente. Abre una sesión y la cierra sin enviar ningún mensaje: no gasta cuota."""
+    finished = Event()
+    problems: list[str] = []
+
+    def end(problem: str = ""):
+        if problem:
+            problems.append(problem)
+        finished.set()
+
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        client = AcpClient(command, work, lambda _u: None, lambda _i, _p: None, end, login_shell=login_shell)
+    except OSError as error:
+        raise TranslationError(str(error)) from error
+    try:
+        client.start(end)
+        if not finished.wait(timeout):
+            raise TranslationError(_("El asistente tarda demasiado en responder."))
+        if problems:
+            raise TranslationError(problems[0])
+        return [value for value, _name in select_options(client.config.get("model") or {})]
+    finally:
+        client.close()
+
+
+def flat(sections: Sequence[Section]) -> list[tuple[str, str]]:
+    return [pair for section in sections for pair in section.fields]
+
+
+def fields(original: Sequence[Section]) -> list[str]:
+    """Un nombre estable para cada dato de la ficha: su apartado y su etiqueta en el libro (numerada si se repite)."""
+    found: dict[str, int] = {}
+    names = []
+    for section in original:
+        for label, _value in section.fields:
+            name = f"{section.title}/{label}"
+            found[name] = found.get(name, 0) + 1
+            names.append(name if found[name] == 1 else f"{name}/{found[name]}")
+    return names
+
+
+def with_edits(original: Sequence[Section], shown: Sequence[Section], edits: dict[str, str]) -> list[Section]:
+    """La ficha como se enseña, con tus correcciones por encima."""
+    names = iter(fields(original))
+    result = []
+    for section in shown:
+        result.append(Section(section.title, [(label, edits.get(next(names), value))
+                                              for label, value in section.fields]))
+    return result
+
+
+class Translations:
+    """Lo que tu asistente ya tradujo, guardado en tu equipo. Cada ficha se reconoce por su texto en inglés; solo se
+    guardan los valores, y los apartados y etiquetas salen siempre del glosario."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        try:
+            self.known: dict = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.known = {}
+
+    @staticmethod
+    def key(original: Sequence[Section]) -> str:
+        return hashlib.sha256(to_json([asdict(section) for section in original]).encode()).hexdigest()
+
+    def get(self, original: Sequence[Section]) -> list[Section] | None:
+        try:
+            values = from_json(self.known[self.key(original)], pending(list(original)))
+        except (KeyError, TypeError, AttributeError, TranslationError):
+            return None
+        return localize(list(original), values)
+
+    # ---- Tus correcciones --------------------------------------------------------------
+    # Van aparte de la traducción y ligadas a la ficha del libro y a cada dato, no al texto leído: mandan sobre lo
+    # automático, y no se pierden al volver a traducir ni si algún día la página se lee de otra forma.
+    def edits(self, record: str) -> dict[str, str]:
+        found = self.known.get("edits", {}).get(record, {})
+        return dict(found) if isinstance(found, dict) else {}
+
+    def edit(self, record: str, original: Sequence[Section], shown: Sequence[Section], typed: dict[str, str]) -> None:
+        """Guarda lo que difiere de `shown` (lo que se enseñaba antes de editar, sin tus cambios) y olvida lo que
+        has vuelto a dejar igual."""
+        edits = self.edits(record)
+        automatic = {key: value for key, (_label, value) in zip(fields(original), flat(shown), strict=True)}
+        for key, value in typed.items():
+            if value == automatic.get(key):
+                edits.pop(key, None)
+            else:
+                edits[key] = value
+        self._set_edits(record, edits)
+
+    def forget_edits(self, record: str) -> None:
+        self._set_edits(record, {})
+
+    def _set_edits(self, record: str, edits: dict[str, str]) -> None:
+        every = self.known.setdefault("edits", {})
+        if edits:
+            every[record] = edits
+        else:
+            every.pop(record, None)
+        self._save()
+
+    def store(self, original: Sequence[Section], translated: Sequence[Section]) -> None:
+        values = [shown for ours, theirs in zip(original, translated, strict=True)
+                  for (label, value), (_name, shown) in zip(ours.fields, theirs.fields, strict=True)
+                  if value and not resolved(label, value)]
+        self.known[self.key(original)] = to_json(values)
+        self._save()
+
+    def _save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        draft = self.path.with_suffix(".tmp")
+        draft.write_text(json.dumps(self.known, ensure_ascii=False), encoding="utf-8")
+        draft.replace(self.path)

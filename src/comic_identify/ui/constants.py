@@ -49,6 +49,8 @@ CSS = b"""
 .meta-title { font-size: 0.8em; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; opacity: 0.6; }
 .meta-table { border: 1px solid alpha(currentColor, 0.22); border-radius: 8px; }
 .meta-cell { padding: 4px 9px; border-top: 1px solid alpha(currentColor, 0.14); }
+.meta-edit, .meta-edit text { background-color: alpha(currentColor, 0.06); }
+.meta-edit:focus-within { outline: 2px solid alpha(currentColor, 0.5); outline-offset: -2px; }
 .meta-first { border-top-style: none; }
 .meta-heading { font-weight: bold; }
 .meta-head { background-color: alpha(currentColor, 0.12); }

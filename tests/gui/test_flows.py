@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from conftest import jpeg, make_cover
 
-from comic_identify import chatapps, gcstar, handbook, settings
+from comic_identify import chatapps, gcstar, handbook, settings, translate
 from comic_identify.catalogview import marvel_view
 from comic_identify.comicinfo import read_info
 from comic_identify.identify import Candidate
@@ -589,7 +589,10 @@ def test_settings_are_split_in_sections_behind_a_sidebar(open_window):
     assert "Wikipedia" in {label.get_text() for label in labels(pages["sources"])}
 
 
-def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_window, tmp_path):
+def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_window, tmp_path, monkeypatch):
+    long = "Mastery of all forms of combat, " * 12
+    monkeypatch.setattr(handbook, "read_record", lambda *_args: [handbook.Section(
+        "Biographical data", [("Real name", "Jean-Paul"), ("Dual identity", "None"), ("Fighting skills", long)])])
     book = tmp_path / "handbook.cbz"
     with zipfile.ZipFile(book, "w") as archive:
         for number, size in enumerate([(600, 900), (900, 600)]):
@@ -616,6 +619,77 @@ def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_windo
     sizes = [(p.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0],
               p.measure(window_module.Gtk.Orientation.VERTICAL, -1)[0]) for p in pictures(window.cat_scroll)]
     assert sizes == [(440, 293), (440, 293)]   # la lámina, girada; las dos con alto
-    window._cat_show_handbook()   # la próxima vez ya sale sola
+    pump(lambda: "Jean-Paul" in chat_texts(window.cat_scroll), what="la ficha leída")
+    shown = chat_texts(window.cat_scroll)
+    # sin consultar a nadie: apartado, etiquetas y valores comunes, ya en español
+    assert shown.index("Datos biográficos") < shown.index("Nombre real") < shown.index("Habilidades de combate")
+    assert "Ninguno" in shown and "Jean-Paul" in shown
+    assert window.cat_scroll.get_child().get_vscroll_policy() == window_module.Gtk.ScrollablePolicy.NATURAL
+    window.settings.assistant, window.settings.assistant_model = uatu_command(tmp_path), "fake/default"
+    window._cat_show_handbook(["NORTHSTAR"])
+    pump(lambda: bool(buttons(window.cat_scroll, "Traducir con Uatu")), what="que se pueda traducir")
+    assert not (tmp_path / "acp.log").exists()   # nada se envía sin pulsarlo
+    real, release, asked = translate.translate, threading.Event(), []
+
+    def slow(*args, **kwargs):
+        asked.append(1)
+        release.wait(20)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(translate, "translate", slow)
+    buttons(window.cat_scroll, "Traducir con Uatu")[0].emit("clicked")
+
+    def waiting():
+        return [t for t in chat_texts(window.cat_scroll) if t.startswith("Uatu está traduciendo… 0:")]
+    pump(lambda: bool(waiting()), what="el contador")
+    window._cat_show_handbook()   # salir y volver: sigue en marcha y no se puede pedir otra vez
+    pump(lambda: bool(waiting()), what="la traducción en marcha al volver")
+    assert not buttons(window.cat_scroll, "Traducir con Uatu") and asked == [1]
+    release.set()
+    pump(lambda: "JEAN-PAUL" in chat_texts(window.cat_scroll), what="la traducción, en la ficha a la vista")
+    toggles = {t: b for t in ("En español", "Original") for b in buttons(window.cat_scroll, t)}
+    toggles["Original"].emit("clicked")
+    settle()
+    assert {"Biographical data", "Real name", "None", "Jean-Paul"} <= set(chat_texts(window.cat_scroll))
+    assert not buttons(window.cat_scroll, "Editar")   # el original no se edita
+    buttons(window.cat_scroll, "En español")[0].emit("clicked")
+    settle()
+    # corregir a mano: mandan tus cambios, se guardan y el original no se toca
+    buttons(window.cat_scroll, "Editar")[0].emit("clicked")
+    settle()
+    field = window.handbook_entries["Biographical data/Real name"]
+    field.get_buffer().set_text("Corregido a mano")
+    buttons(window.cat_scroll, "Guardar cambios")[0].emit("clicked")
+    settle()
+    assert "Corregido a mano" in chat_texts(window.cat_scroll) and "JEAN-PAUL" not in chat_texts(window.cat_scroll)
+    buttons(window.cat_scroll, "Editar")[0].emit("clicked")
+    settle()
+    window.handbook_entries["Biographical data/Real name"].get_buffer().set_text("sin guardar")
+    buttons(window.cat_scroll, "Cancelar")[0].emit("clicked")
+    settle()
+    assert "Corregido a mano" in chat_texts(window.cat_scroll)
+    window._cat_show_handbook()
+    pump(lambda: "Corregido a mano" in chat_texts(window.cat_scroll), what="la corrección guardada")
+    buttons(window.cat_scroll, "Editar")[0].emit("clicked")
+    settle()
+    buttons(window.cat_scroll, "Quitar mis correcciones")[0].emit("clicked")
+    settle()
+    window._cat_show_handbook()   # la próxima vez ya sale sola, traducida y sin volver a preguntar
+    pump(lambda: "JEAN-PAUL" in chat_texts(window.cat_scroll), what="la traducción guardada")
     pump(lambda: len(pictures(window.cat_scroll)) == 2, what="la ficha recordada")
     window._close_preview(None)
+
+
+def test_the_translation_model_has_its_own_selector(open_window, tmp_path):
+    window = open_window(assistant=uatu_command(tmp_path), translate_model="ya/guardado")
+    shown = lambda: [window.translate_list.get_model().get_string(i)
+                     for i in range(window.translate_list.get_model().get_n_items())]
+    assert shown() == ["El mismo del panel", "ya/guardado"] and window.translate_list.get_selected() == 1
+    window.translate_load.emit("clicked")
+    pump(lambda: window.translate_load.get_sensitive(), what="la lista de modelos")
+    settle()
+    assert shown() == ["El mismo del panel", "ya/guardado", "fake/default", "opencode/deepseek-v4.1-flash-free"]
+    window.translate_list.set_selected(2)
+    assert settings.Settings.load().translate_model == "fake/default"
+    window.translate_list.set_selected(0)
+    assert settings.Settings.load().translate_model == ""
+    assert "session/prompt" not in (tmp_path / "acp.log").read_text()

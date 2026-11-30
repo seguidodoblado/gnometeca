@@ -1,16 +1,21 @@
 """Tu Official Handbook: elegirlo en Ajustes y su pestaña en las fichas de personaje, con las páginas tal cual."""
 import io
+import time
 from pathlib import Path
 from threading import Thread
 
-from .. import handbook
-from ..i18n import _, ngettext
-from ..settings import HANDBOOK_INDEX
+from .. import glossary, handbook, translate
+from ..acp import panel_command
+from ..assistant import build_argv
+from ..i18n import _, ngettext, spanish_interface
+from ..settings import HANDBOOK_INDEX, HANDBOOK_TRANSLATIONS
 from .constants import GCD_SITE
+from .uatu import PREFERRED_MODEL
 from .widgets import Gdk, Gio, GLib, Gtk, Pango, icon_button, later, pick_icon
 
 PANEL_SIDE = 440     # ancho de las páginas en el panel; en grande se ven en su ventana
 LARGE_SIDE = 3200
+STACKED = 90         # un dato más largo que esto va bajo su etiqueta
 
 
 def _texture(image, side: int):
@@ -141,29 +146,231 @@ class HandbookMixin:
             holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             holder.append(Gtk.Label(label=_("Cargando las páginas…"), xalign=0, css_classes=["dim-label"]))
             box.append(holder)
-            pages.append((holder, volume, entry))
+            record = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            record.append(Gtk.Label(label=_("Leyendo la ficha…"), xalign=0, css_classes=["dim-label"]))
+            box.append(record)
+            originals = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            box.append(originals)
+            pages.append((holder, record, originals, volume, entry))
         other = Gtk.Button(label=_("No es este personaje: buscar otro"), halign=Gtk.Align.START)
         other.connect("clicked", lambda _b: self._handbook_other(character, queries))
         box.append(other)
         self.cat_scroll.set_child(box)
+        # con el alto mínimo, el de serie, los párrafos largos salen cortados (como pasó con el resumen del ComicInfo)
+        self.cat_scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
         load = self._cat_load
 
         def run():
-            for holder, volume, entry in pages:
-                wanted = [(entry.figure, True)] if entry.figure is not None else []
-                images = []
-                for page, upright in (*wanted, *((page, False) for page in entry.pages)):
-                    image = handbook.page_image(volume.path, page, upright)
-                    if image is not None:
-                        images.append((_texture(image, PANEL_SIDE), page, upright))
-                later(self._handbook_pages, load, holder, volume.path, entry.name, images)
+            for holder, record, originals, volume, entry in pages:
+                def load_pages(wanted, target, path=volume.path, name=entry.name):
+                    images = []
+                    for page, upright in wanted:
+                        image = handbook.page_image(path, page, upright)
+                        if image is not None:
+                            images.append((_texture(image, PANEL_SIDE), page, upright))
+                    later(self._handbook_pages, load, target, path, name, images)
+                # la lámina primero; las páginas de datos, debajo de la ficha, para poder comprobarla
+                if entry.figure is not None:
+                    load_pages([(entry.figure, True)], holder)
+                else:
+                    later(self._handbook_pages, load, holder, volume.path, entry.name, None)
+                load_pages([(page, False) for page in entry.pages], originals)
+            for _holder, record, _originals, volume, entry in pages:   # leer el texto tarda unos segundos
+                if load != self._cat_load:
+                    return
+                known = self._handbook_records.get((volume.path, tuple(entry.pages)))
+                if known is None:
+                    try:
+                        known = handbook.read_record(volume.path, entry.pages)
+                    except handbook.HandbookError:
+                        known = []
+                    self._handbook_records[(volume.path, tuple(entry.pages))] = known
+                # la ficha del libro, para tus correcciones: su nombre y sus páginas
+                self._handbook_ids[translate.Translations.key(known)] = f"{entry.name}:{','.join(map(str, entry.pages))}"
+                later(self._handbook_record, load, record, known)
         Thread(target=run, daemon=True).start()
 
-    def _handbook_pages(self, load: int, holder, path: str, name: str, images: list):
+    def _handbook_record(self, load: int, holder, sections: list, original: bool = False, problem: str = "",
+                         editing: bool = False):
+        """La ficha con nuestro diseño: una tabla por apartado. Con la aplicación en español, los apartados, las
+        etiquetas y los valores comunes salen ya traducidos; el resto, cuando se lo pides a tu asistente."""
+        if load != self._cat_load:
+            return
+        self._handbook_view = (load, holder, sections)   # la ficha a la vista: ahí se pinta una traducción al llegar
+        self._handbook_editing = holder if editing else None
+        while (child := holder.get_first_child()) is not None:
+            holder.remove(child)
+        if not sections:
+            holder.append(self._cat_text(_("No se ha podido leer el texto de esta ficha: abajo tienes sus páginas."),
+                                         "dim-label"))
+            return
+        spanish, complete, automatic, edits = None, False, None, {}
+        ident = self._handbook_ids.get(translate.Translations.key(sections), "")
+        if spanish_interface():
+            saved = translate.Translations(HANDBOOK_TRANSLATIONS)
+            automatic = saved.get(sections)
+            complete = automatic is not None or not glossary.pending(sections)
+            automatic = automatic or glossary.localize(sections)
+            edits = saved.edits(ident)
+            spanish = translate.with_edits(sections, automatic, edits)
+        shown = sections if original or spanish is None else spanish
+        if spanish is not None and not editing:
+            holder.append(self._handbook_language(load, holder, sections, original))
+            if not original:
+                actions = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+                if not complete and (command := self._translation_command()) is not None:
+                    actions.append(self._handbook_translate_button(load, holder, sections, command))
+                edit = Gtk.Button(label=_("Editar"), tooltip_text=_(
+                    "Corrige a mano la traducción o lo que se haya leído mal"))
+                edit.connect("clicked", lambda _b: self._handbook_record(load, holder, sections, editing=True))
+                actions.append(edit)
+                holder.append(actions)
+        problem = problem or self._handbook_problems.get(translate.Translations.key(sections), "")
+        if problem and not editing:
+            holder.append(self._cat_text(_("No se ha podido traducir: {problem}").format(problem=problem), "warning"))
+        entries: dict[str, Gtk.TextView] = {}
+        names = iter(translate.fields(sections))
+        buttons = self._handbook_edit_buttons(load, holder, sections, ident, automatic, entries) if editing else None
+        if buttons is not None:
+            holder.append(buttons)
+        for section in shown:
+            table = self._cat_table(section.title)
+            for label, value in section.fields:
+                if editing:
+                    cell = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, hexpand=True, top_margin=4,
+                                        bottom_margin=4, left_margin=8, right_margin=8, accepts_tab=False,
+                                        css_classes=["meta-cell", "meta-edit"])
+                    cell.get_buffer().set_text(value)
+                    entries[next(names)] = cell
+                else:
+                    cell = self._cat_value(value)
+                if len(value) > STACKED:   # un texto largo, a todo el ancho
+                    table.stacked(label, cell)
+                else:
+                    table.row(label, cell, wrap_label=True)
+            holder.append(table.grid)
+        self.handbook_entries = entries
+        if editing:   # al final también, para no tener que subir en una ficha larga
+            holder.append(self._handbook_edit_buttons(load, holder, sections, ident, automatic, entries))
+            return
+        note = _("Texto leído automáticamente de la página: puede tener errores. La original está debajo.")
+        if shown is spanish and not complete:
+            note += " " + _("Lo que sigue en inglés es lo que no se repite de una ficha a otra.")
+        elif shown is spanish and glossary.pending(sections):
+            note += " " + _("La traducción la ha hecho tu asistente y puede no ser fiel.")
+        if shown is spanish and edits:
+            note += " " + ngettext("Con {count} dato corregido por ti.", "Con {count} datos corregidos por ti.",
+                                   len(edits)).format(count=len(edits))
+        holder.append(self._cat_text(note, "dim-label"))
+
+    def _handbook_edit_buttons(self, load: int, holder, sections: list, ident: str, automatic: list, entries: dict):
+        def close():
+            self._handbook_record(load, holder, sections)
+
+        def save(_button):
+            typed = {}
+            for name, view in entries.items():
+                buffer = view.get_buffer()
+                typed[name] = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False).strip()
+            translate.Translations(HANDBOOK_TRANSLATIONS).edit(ident, sections, automatic, typed)
+            close()
+
+        def restore(_button):
+            translate.Translations(HANDBOOK_TRANSLATIONS).forget_edits(ident)
+            close()
+        box = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+        keep = Gtk.Button(label=_("Guardar cambios"), css_classes=["suggested-action"])
+        keep.connect("clicked", save)
+        cancel = Gtk.Button(label=_("Cancelar"))
+        cancel.connect("clicked", lambda _b: close())
+        box.append(keep)
+        box.append(cancel)
+        if translate.Translations(HANDBOOK_TRANSLATIONS).edits(ident):
+            undo = Gtk.Button(label=_("Quitar mis correcciones"), tooltip_text=_(
+                "Vuelve a lo leído y traducido automáticamente"))
+            undo.connect("clicked", restore)
+            box.append(undo)
+        return box
+
+    def _handbook_language(self, load: int, holder, sections: list, original: bool):
+        box = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.CENTER)
+        first = Gtk.ToggleButton(label=_("En español"), active=not original)
+        second = Gtk.ToggleButton(label=_("Original"), active=original, group=first)
+        for button, wanted in ((first, False), (second, True)):
+            button.connect("clicked", lambda _b, w=wanted: self._handbook_record(load, holder, sections, w))
+            box.append(button)
+        return box
+
+    def _translation_command(self) -> list[str] | None:
+        """La orden del agente al que se puede pedir la traducción (hoy, OpenCode)."""
+        try:
+            return panel_command(build_argv(self.settings.assistant, "x"))
+        except ValueError:
+            return None
+
+    def _handbook_translate_button(self, load: int, holder, sections: list, command: list[str]):
+        name = self.settings.shown_name
+        model = self.settings.translate_model or self.settings.assistant_model or PREFERRED_MODEL
+        record = translate.Translations.key(sections)
+        button = Gtk.Button(label=_("Traducir con {name}").format(name=name), halign=Gtk.Align.CENTER, tooltip_text=_(
+            "Envía al modelo «{model}» de tu asistente los datos de esta ficha que siguen en inglés (no las páginas). "
+            "La traducción se guarda en tu equipo").format(model=model))
+        if record in self._handbook_jobs:   # ya está en marcha, aunque hayas salido y vuelto: no se pide dos veces
+            self._handbook_waiting(button, record, name)
+            return button
+
+        def go(_button):
+            if record in self._handbook_jobs:
+                return
+            self._handbook_jobs[record] = time.monotonic()
+            self._handbook_problems.pop(record, None)
+            self._handbook_record(load, holder, sections)
+            work = Path(GLib.get_user_cache_dir()) / "comic-identify" / "translate"
+
+            def run():
+                try:
+                    found = translate.translate(command, work, sections, model)
+                except translate.TranslationError as error:
+                    later(self._handbook_translated, sections, None, str(error))
+                else:
+                    later(self._handbook_translated, sections, found, "")
+            Thread(target=run, daemon=True).start()
+        button.connect("clicked", go)
+        return button
+
+    def _handbook_waiting(self, button, record: str, name: str):
+        """El botón, apagado y con el tiempo que lleva: tarda, y así se ve que sigue en marcha."""
+        def show() -> bool:
+            if record not in self._handbook_jobs:
+                return False
+            minutes, seconds = divmod(int(time.monotonic() - self._handbook_jobs[record]), 60)
+            button.set_label(_("{name} está traduciendo… {time}").format(name=name, time=f"{minutes}:{seconds:02}"))
+            return button.get_parent() is not None
+        button.set_sensitive(False)
+        button.set_tooltip_text(_("Puede tardar varios minutos, según el modelo. Puedes seguir usando la aplicación: la "
+                                  "traducción se guardará aunque salgas de la ficha."))
+        show()
+        GLib.timeout_add_seconds(1, show)
+
+    def _handbook_translated(self, sections: list, found: list | None, problem: str):
+        record = translate.Translations.key(sections)
+        self._handbook_jobs.pop(record, None)
+        if found is None:
+            self._handbook_problems[record] = problem
+        else:
+            translate.Translations(HANDBOOK_TRANSLATIONS).store(sections, found)   # aunque ya mires otra cosa
+        view = self._handbook_view
+        # mientras editas no se redibuja: se perdería lo que estés escribiendo
+        if view is not None and view[1] is not self._handbook_editing and translate.Translations.key(view[2]) == record:
+            self._handbook_record(*view)
+
+    def _handbook_pages(self, load: int, holder, path: str, name: str, images: list | None):
         if load != self._cat_load:
             return   # el panel ya enseña otra cosa
         while (child := holder.get_first_child()) is not None:
             holder.remove(child)
+        if images is None:   # una ficha sin lámina
+            return
         if not images:
             holder.append(Gtk.Label(label=_("No se pudieron leer sus páginas: ¿se ha movido el archivo?"), xalign=0,
                                     wrap=True))

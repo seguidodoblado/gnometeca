@@ -13,6 +13,7 @@ import subprocess
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
+from itertools import pairwise
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -96,16 +97,20 @@ def ocr_available() -> bool:
     return shutil.which("tesseract") is not None
 
 
-def ocr(image: Image.Image) -> str:
+def _tesseract(image: Image.Image, *options: str) -> str:
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     try:
-        done = subprocess.run(["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "7"], input=buffer.getvalue(),
+        done = subprocess.run(["tesseract", "stdin", "stdout", "-l", "eng", *options], input=buffer.getvalue(),
                               capture_output=True, timeout=TIMEOUT, check=True,
                               env={**os.environ, "OMP_THREAD_LIMIT": "1"})   # ya se leen varias a la vez
     except (OSError, subprocess.SubprocessError) as error:
         raise HandbookError(_("No se pudo usar tesseract: {error}").format(error=error)) from error
     return done.stdout.decode("utf-8", "replace")
+
+
+def ocr(image: Image.Image) -> str:
+    return _tesseract(image, "--psm", "7")
 
 
 def clean_header(text: str) -> str:
@@ -172,6 +177,130 @@ def page_image(path: str, page: int, upright: bool = False) -> Image.Image | Non
     except (OSError, ValueError):
         return None
     return image.transpose(Image.Transpose.ROTATE_270) if upright and image.height > image.width else image
+
+
+# ---- La ficha: el texto de las páginas de datos -------------------------------------------
+# apartados del libro, y la etiqueta con la que empieza cada uno
+SECTIONS = (("Biographical data", ("Real name",)), ("Physical description", ("Height",)),
+            ("Powers and abilities", ("Intelligence",)),
+            ("Paraphernalia", ("Costume specifications", "Personal weaponry")), ("Bibliography", ("First appearance",)))
+# toda etiqueta: mayúscula inicial y el resto en minúsculas («Base of operations at time of death:»)
+_LABEL = re.compile(r"[A-Z][a-z]+(?: [a-z()]+){0,7} ?:")
+MIN_WORD, MIN_LINE = 40, 65   # confianza de tesseract: por debajo suele ser el dibujo, no texto
+GOOD_LINE = 80                # en una línea así de segura, una palabra dudosa es texto («“Nega-bands”»): se queda
+
+
+@dataclass
+class Section:
+    title: str
+    fields: list[tuple[str, str]] = field(default_factory=list)
+
+
+def text_columns(image: Image.Image) -> list[Image.Image]:
+    """Las columnas de una página de datos, de izquierda a derecha: lo que hay entre las dos franjas negras, partido por
+    los huecos verticales en blanco."""
+    gray = image.convert("L")
+    width, height = gray.size
+    rows = gray.resize((1, height), Image.Resampling.BOX)
+    bars, start = [], None
+    for y in range(height + 1):
+        dark = y < height and rows.getpixel((0, y)) < 90
+        if dark and start is None:
+            start = y
+        elif not dark and start is not None:
+            if y - start > height * 0.015:
+                bars.append((start, y))
+            start = None
+    if not bars:
+        return []
+    body = gray.crop((0, bars[0][1] + 6, width, bars[-1][0] - 6 if len(bars) > 1 else height))
+    ink = body.point(lambda p: 255 if p < 128 else 0).resize((width, 1), Image.Resampling.BOX)
+    gaps, start = [], None
+    for x in range(width + 1):
+        blank = x < width and ink.getpixel((x, 0)) <= 1
+        if blank and start is None:
+            start = x
+        elif not blank and start is not None:
+            if x - start > width * 0.008:
+                gaps.append((start, x))
+            start = None
+    spans = [(left[1], right[0]) for left, right in pairwise(gaps)]
+    return [ImageOps.expand(body.crop((a - 8, 0, b + 8, body.height)), 20, 255)
+            for a, b in spans if b - a > width * 0.1]
+
+
+def ocr_lines(image: Image.Image) -> str:
+    """La salida detallada de tesseract (TSV) de una columna."""
+    return _tesseract(image, "--psm", "6", "tsv")
+
+
+def lines_from(tsv: str) -> list[str]:
+    """Las líneas de texto, sin las palabras ni las líneas de las que tesseract no se fía (el dibujo de la página)."""
+    lines: dict[tuple, list] = {}
+    for row in tsv.splitlines()[1:]:
+        cells = row.split("\t")
+        if len(cells) >= 12 and cells[0] == "5" and cells[11].strip():
+            lines.setdefault(tuple(cells[1:5]), []).append((float(cells[10]), cells[11]))
+    found = []
+    for words in lines.values():
+        average = sum(confidence for confidence, _word in words) / len(words)
+        floor = 0 if average >= GOOD_LINE else MIN_WORD
+        if average >= MIN_LINE and (text := " ".join(word for confidence, word in words if confidence >= floor)):
+            found.append(text)
+    return found
+
+
+def _join(lines: Sequence[str]) -> tuple[str, set[int]]:
+    """El texto seguido, deshaciendo los cortes de palabra, y dónde empezaba cada línea. En minúsculas («train-» +
+    «ing») el guion se quita salvo que el texto escriba así la palabra en otro sitio («nega-bands»); en mayúsculas
+    («SUPER-» + «HEROES») se queda salvo que la palabra salga entera en otro sitio («CAP-» + «TAIN»)."""
+    whole = " ".join(lines).lower()
+
+    def written(word: str) -> bool:
+        return re.search(rf"(?<![\w-]){re.escape(word.lower())}(?![\w-])", whole) is not None
+
+    text, starts = "", set()
+    for line in lines:
+        left = re.search(r"([A-Za-z]+)-$", text)
+        right = re.match(r"[A-Za-z]+", line)
+        if text.endswith("-") and left and right:
+            joined, hyphenated = left[1] + right[0], f"{left[1]}-{right[0]}"
+            if written(joined) if joined.isupper() else not written(hyphenated):
+                text = text[:-1]
+            starts.add(len(text))
+        else:
+            text += " " if text else ""
+            starts.add(len(text))
+        text += line
+    return text, starts
+
+
+def parse_record(lines: Sequence[str]) -> list[Section]:
+    """De las líneas leídas (columna tras columna, página tras página) a los apartados con sus datos. Vacío si no se
+    reconoce una ficha."""
+    headings = {key(title) for title, _first in SECTIONS}
+    text, starts = _join([line for line in lines if key(line) not in headings])
+    labels = [found for found in _LABEL.finditer(text) if found.start() in starts]
+    sections: list[Section] = []
+    for position, found in enumerate(labels):
+        label = found.group().rstrip(": ")
+        end = labels[position + 1].start() if position + 1 < len(labels) else len(text)
+        title = next((title for title, first in SECTIONS if label in first), "")
+        if title and all(section.title != title for section in sections):
+            sections.append(Section(title))
+        if sections:
+            sections[-1].fields.append((label, text[found.end():end].strip()))
+    return sections if sum(len(section.fields) for section in sections) >= 5 else []
+
+
+def read_record(path: str, pages: Sequence[int], reader: Callable[[Image.Image], str] | None = None) -> list[Section]:
+    columns = []
+    for page in pages:
+        if (image := page_image(path, page)) is not None:
+            columns += text_columns(image)
+    with ThreadPoolExecutor(OCR_THREADS) as pool:
+        read = list(pool.map(reader or ocr_lines, columns))
+    return parse_record([line for tsv in read for line in lines_from(tsv)])
 
 
 # ---- Nombres ---------------------------------------------------------------------------------

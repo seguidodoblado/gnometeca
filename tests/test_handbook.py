@@ -10,9 +10,12 @@ from comic_identify.handbook import (
     clean_header,
     header_band,
     key,
+    lines_from,
     page_image,
+    parse_record,
     query_names,
     read_volume,
+    text_columns,
 )
 
 
@@ -113,3 +116,51 @@ def test_queries_come_from_every_part_of_a_title():
     assert query_names("Aaron Stack / Hombre Máquina") == ["Aaron Stack", "Hombre Máquina"]
     assert query_names("Ant-Man (Henry Pym)", "ant man") == ["Ant-Man", "Henry Pym"]
     assert key("The Thing") == key("Thing") and key("DRAKE, FRANK") == key("Frank Drake")
+
+
+def tsv(*lines) -> str:
+    """Como la salida de tesseract: (confianza, texto) por línea."""
+    rows = ["level\tpage\tblock\tpar\tline\tword\tl\tt\tw\th\tconf\ttext"]
+    for number, (confidence, text) in enumerate(lines):
+        rows += [f"5\t1\t1\t1\t{number}\t{n}\t0\t0\t1\t1\t{confidence}\t{word}" for n, word in enumerate(text.split())]
+    return "\n".join(rows)
+
+
+def test_the_drawing_is_left_out_of_the_read_lines():
+    assert lines_from(tsv((95, "Eyes: Blue"), (30, "we \\ N W ="))) == ["Eyes: Blue"]
+
+
+def test_titles_keep_their_hyphen_unless_the_word_is_written_whole_elsewhere():
+    record = parse_record(["Real name: Mar-Vell", "Height: 6", "Weight: 1", "Eyes: x", "First appearance: SUPER-",
+                           "HEROES #18; CAPTAIN MARVEL #1; CAP-", "TAIN MAR-", "VEL #2"])
+    assert dict(record[-1].fields)["First appearance"] == "SUPER-HEROES #18; CAPTAIN MARVEL #1; CAPTAIN MARVEL #2"
+
+
+def test_the_record_is_split_into_sections_and_fields():
+    record = parse_record([
+        "BIOGRAPHICAL DATA", "Real name: Alf", "Place of birth: City on the", "planet Melmac: south",
+        "Extent of education: military train-", "ing", "Height: 3'", "Intelligence: Above normal",
+        "Strength: (without nega-bands) human,", "(with nega-", "bands) more", "Design and manufacture of parapher-",
+        "nalia: Melmac", "First appearance: ALF SUPER-", "HEROES #18"])
+    assert [(s.title, [label for label, _v in s.fields]) for s in record] == [
+        ("Biographical data", ["Real name", "Place of birth", "Extent of education"]),
+        ("Physical description", ["Height"]),
+        ("Powers and abilities", ["Intelligence", "Strength", "Design and manufacture of paraphernalia"]),
+        ("Bibliography", ["First appearance"])]
+    values = {label: value for s in record for label, value in s.fields}
+    assert values["Place of birth"] == "City on the planet Melmac: south"   # dos puntos a media línea no cortan
+    assert values["Extent of education"] == "military training"
+    assert values["Strength"].endswith("(with nega-bands) more")
+    assert parse_record(["Un apéndice", "sin datos"]) == []
+
+
+def test_a_data_page_is_split_in_its_columns():
+    image = Image.new("RGB", (3000, 2000), "white")
+    draw = ImageDraw.Draw(image)
+    for top in (150, 1750):
+        draw.rectangle((0, top, 3000, top + 70), fill="black")
+    for left in (150, 850, 1550, 2250):
+        for line in range(300, 1600, 40):
+            draw.rectangle((left, line, left + 620, line + 20), fill="black")
+    assert [column.width for column in text_columns(image)] == [677] * 4
+    assert text_columns(Image.new("RGB", (3000, 2000), "white")) == []

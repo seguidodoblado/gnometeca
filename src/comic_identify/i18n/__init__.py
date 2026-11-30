@@ -31,3 +31,8 @@ def _(message: str) -> str:
 
 def ngettext(singular: str, plural: str, count: int) -> str:
     return gettext.dngettext(DOMAIN, singular, plural, count)
+
+
+def spanish_interface() -> bool:
+    """Si la aplicación se ve en español, el idioma fuente: es lo que pasa cuando no hay traducción que aplicar."""
+    return gettext.find(DOMAIN, str(LOCALE_DIR)) is None

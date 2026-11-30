@@ -20,6 +20,7 @@ RENAME_LOG = _xdg("XDG_DATA_HOME", ".local/share") / "renames.log"
 METADATA_LOG = _xdg("XDG_DATA_HOME", ".local/share") / "metadata.log"
 GCSTAR_LOG = _xdg("XDG_DATA_HOME", ".local/share") / "gcstar.log"
 HANDBOOK_INDEX = _xdg("XDG_DATA_HOME", ".local/share") / "handbook.json"   # índice de tu Official Handbook
+HANDBOOK_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "handbook-es.json"   # fichas ya traducidas
 LOGO_DIR = _xdg("XDG_DATA_HOME", ".local/share") / "logos"   # logotipos que pone el propio usuario (ver logos.py)
 
 
@@ -49,6 +50,7 @@ class Settings:
     assistant_name: str = ""        # cómo se llama el asistente en la aplicación; vacío: Uatu
     assistant_personality: str = ""  # con qué personalidad responde; se añade al primer mensaje
     assistant_icon: str = ""        # imagen elegida para sus botones; el archivo no se copia. Vacío: el icono de Uatu
+    translate_model: str = ""       # modelo para traducir las fichas del Handbook; vacío: el mismo del panel
 
     @property
     def shown_name(self) -> str:
@@ -70,7 +72,7 @@ class Settings:
                    str(data.get("assistant_background", "")),
                    min(_positive(data.get("assistant_opacity"), cls.assistant_opacity), 100),
                    str(data.get("assistant_name", "")), str(data.get("assistant_personality", "")),
-                   str(data.get("assistant_icon", "")))
+                   str(data.get("assistant_icon", "")), str(data.get("translate_model", "")))
 
     def save(self, path: Path = CONFIG_FILE) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -87,5 +89,5 @@ class Settings:
                        "assistant_background": self.assistant_background,
                        "assistant_opacity": self.assistant_opacity, "assistant_name": self.assistant_name,
                        "assistant_personality": self.assistant_personality,
-                       "assistant_icon": self.assistant_icon},
+                       "assistant_icon": self.assistant_icon, "translate_model": self.translate_model},
                       handle, indent=2)

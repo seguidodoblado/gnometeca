@@ -89,6 +89,12 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, ChatAppsMixin, Gcst
         self._gcd_api_request = 0  # igual, para la consulta a la API pública de GCD (último recurso)
         self._generation = 0   # sube al limpiar: descarta los resultados de una búsqueda ya en marcha
         self._handbook_index = None   # tu Official Handbook, si lo has añadido
+        self._handbook_records: dict = {}   # fichas ya leídas en esta sesión
+        self._handbook_jobs: dict = {}      # traducciones en marcha: ficha -> cuándo empezó
+        self._handbook_problems: dict = {}  # y el último fallo de cada una
+        self._handbook_view = None          # la ficha del Handbook que se dibujó la última
+        self._handbook_editing = None       # la que se está editando
+        self._handbook_ids: dict = {}       # texto leído -> qué ficha del libro es
         self.assistant_box = None   # página del panel con el terminal, mientras hay sesión
         self.assistant_terminal = None
         self._panel_width = PREVIEW_WIDTH

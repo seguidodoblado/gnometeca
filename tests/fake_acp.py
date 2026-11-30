@@ -50,7 +50,13 @@ while True:
             sys.exit(3)
         update(sessionUpdate="agent_thought_chunk", content={"type": "text", "text": "pienso"})
         stop = "end_turn"
-        if "permiso" in text:
+        if text.startswith("Traduce al español") and "permiso" not in text.split("\n\n", 1)[1]:
+            record = json.loads(text.split("\n\n", 1)[1])   # «traduce» a mayúsculas
+            record = [value.upper() for _label, value in record]
+            update(sessionUpdate="agent_message_chunk", content={"type": "text", "text": json.dumps(record)})
+            send({"id": ident, "result": {"stopReason": stop}})
+            continue
+        if "permiso" in (text.split("\n\n", 1)[1] if text.startswith("Traduce") else text):
             call = {"toolCallId": "t1", "kind": "execute", "title": "touch x", "rawInput": {"command": "touch x"}}
             update(sessionUpdate="tool_call", status="pending", **call)
             send({"id": 900, "method": "session/request_permission", "params": {"sessionId": "s1", "toolCall": call,

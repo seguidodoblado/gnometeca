@@ -45,7 +45,9 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
   primeros candidatos, sin rutas; de «Mi colección» va el nombre del archivo) se copian al portapapeles. El mensaje se entrega
   además a la aplicación elegida en el enlace que la abre, antes de que lo envíes. Pegar y enviar lo haces tú.
 - **Tu Official Handbook**, si lo añades, se lee y se enseña solo en tu equipo: el índice (nombres y números de
-  página, con la ruta de tus archivos) se guarda en tu carpeta de datos. No se envía nada.
+  página, con la ruta de tus archivos) se guarda en tu carpeta de datos. No se envía nada, salvo que pulses «Traducir»:
+  entonces los datos de esa ficha que sigan en inglés (no sus páginas) van al modelo de tu asistente, y la traducción se guarda en tu
+  carpeta de datos.
 - **El nombre y la personalidad** que pongas al asistente se guardan en tus ajustes y viajan con el primer mensaje al
   modelo que uses.
 - **El asistente de IA («Preguntar a Uatu») es opcional y usa tu propia sesión.** Si lo activas, la aplicación ejecuta el comando
@@ -116,7 +118,9 @@ used when you ask for it, and requests go from your computer to:
   first candidates, no paths; from your collection, the file name) are copied to the clipboard. The message is also handed to the chosen
   application in the link that opens it, before you send it. You do the pasting and sending.
 - **Your Official Handbook**, if you add it, is read and shown only on your computer: the index (names and page
-  numbers, with your files' paths) is stored in your data folder. Nothing is sent.
+  numbers, with your files' paths) is stored in your data folder. Nothing is sent unless you press "Translate": then
+  the data of that record still in English (not its pages) goes to your assistant's model, and the translation is stored in your
+  data folder.
 - **The name and personality** you give the assistant are stored in your settings and travel with the first message to
   the model you use.
 - **The AI assistant ("Ask Uatu") is optional and uses your own session.** If you enable it, the application runs the

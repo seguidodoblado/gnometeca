@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from threading import Thread
 
-from .. import __version__
+from .. import __version__, translate
 from ..assistant import PROMPT
 from ..gcd import GcdIndex, build_index
 from ..i18n import _
@@ -86,7 +86,8 @@ class SettingsMixin:
                 ("sources", _("Fuentes de datos"), (self._settings_comicvine, self._settings_gcd,
                                                     self._settings_marvel, self._settings_tebeosfera,
                                                     self._settings_wikipedia, self._settings_handbook)),
-                ("assistant", _("Asistente"), (self._settings_persona, self._settings_assistant)),
+                ("assistant", _("Asistente"), (self._settings_persona, self._settings_assistant,
+                                          self._settings_translation)),
                 ("collection", _("Colección"), (self._settings_gcstar, self._settings_undo)),
                 ("backup", _("Copias de seguridad"), (self._settings_backup,)),
                 ("credits", _("Créditos"), (self._settings_credits,))):
@@ -293,6 +294,74 @@ class SettingsMixin:
         self.assistant_info = Gtk.Label(xalign=0, wrap=True)
         for widget in (prompt_scroll, buttons, self.assistant_info):
             page.append(widget)
+
+    def _settings_translation(self, page):
+        """Con qué modelo se traducen las fichas del Handbook."""
+        page = self._block(page, _("Modelo para traducir"), _("El de «Traducir», en las fichas del Handbook."),
+                           details=_(
+            "Para identificar portadas hace falta un modelo que vea imágenes; para traducir basta con texto, y puede "
+            "convenir otro más rápido o más barato. «El mismo del panel» usa el que tengas elegido allí. La lista se "
+            "pide a OpenCode sin enviar ningún mensaje al modelo."))
+        line = Gtk.Box(spacing=8)
+        self.translate_models: list[str] = []
+        self._setting_translate = False
+        self.translate_list = Gtk.DropDown(hexpand=True, enable_search=True,
+                                           expression=Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
+        if hasattr(self.translate_list, "set_search_match_mode"):
+            self.translate_list.set_search_match_mode(Gtk.StringFilterMatchMode.SUBSTRING)
+        self.translate_list.connect("notify::selected", self._translate_model_picked)
+        self.translate_load = icon_button(("view-refresh-symbolic",), _("Cargar los modelos"))
+        self.translate_load.connect("clicked", self._load_translate_models)
+        line.append(self.translate_list)
+        line.append(self.translate_load)
+        self.translate_info = Gtk.Label(xalign=0, wrap=True)
+        page.append(line)
+        page.append(self.translate_info)
+        self._show_translate_models()
+
+    def _show_translate_models(self):
+        """La primera entrada es «el mismo del panel»; el elegido está siempre, aunque la lista no se haya cargado."""
+        chosen = self.settings.translate_model
+        values = list(self.translate_models)
+        if chosen and chosen not in values:
+            values.insert(0, chosen)
+        self._setting_translate = True
+        self._translate_values = ["", *values]
+        self.translate_list.set_model(Gtk.StringList.new([_("El mismo del panel"), *values]))
+        self.translate_list.set_selected(self._translate_values.index(chosen))
+        self._setting_translate = False
+
+    def _translate_model_picked(self, *_args):
+        index = self.translate_list.get_selected()
+        if not self._setting_translate and 0 <= index < len(self._translate_values):
+            self.settings.translate_model = self._translate_values[index]
+            self.settings.save()
+
+    def _load_translate_models(self, _button):
+        command = self._translation_command()
+        if command is None:
+            self.translate_info.set_text(_("Solo con OpenCode como asistente: revisa el comando de «Conexión»."))
+            return
+        self.translate_load.set_sensitive(False)
+        self.translate_info.set_text(_("Pidiendo la lista a OpenCode…"))
+        work = Path(GLib.get_user_cache_dir()) / "comic-identify" / "translate"
+
+        def run():
+            try:
+                found = translate.list_models(command, work)
+            except translate.TranslationError as error:
+                later(self._translate_models_loaded, [], str(error))
+            else:
+                later(self._translate_models_loaded, found, "")
+        Thread(target=run, daemon=True).start()
+
+    def _translate_models_loaded(self, found: list[str], problem: str):
+        self.translate_load.set_sensitive(True)
+        self.translate_models = found or self.translate_models
+        self._show_translate_models()
+        self.translate_info.set_text(
+            _("No se pudo pedir la lista: {problem}").format(problem=problem) if problem
+            else _("{count} modelos: escribe en el desplegable para buscar.").format(count=len(found)))
 
     def _settings_background(self, page):
         """El fondo del panel de conversación."""
@@ -504,6 +573,7 @@ class SettingsMixin:
         self.gcstar_entry.set_text(self.settings.gcstar_path)
         self.backup_entry.set_text(self.settings.backup_dir)
         self.backup_keep.set_value(self.settings.backup_keep)
+        self._show_translate_models()
         self._update_normalize()
 
     def _refresh_gcd(self):
