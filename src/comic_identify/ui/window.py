@@ -99,6 +99,7 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, GcstarMixin, Identi
             tab.append(Gtk.Label(label=title))
             notebook.append_page(page, tab)
         self.set_child(notebook)
+        self.connect("close-request", lambda _w: self._drop_assistant() or False)   # no dejar el agente en marcha
         self.connect("close-request", self._auto_backup)
         GLib.idle_add(lambda: (self._restore_session(), GLib.SOURCE_REMOVE)[1])
         self._refresh_library()

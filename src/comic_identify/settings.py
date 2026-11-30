@@ -41,6 +41,10 @@ class Settings:
     backup_keep: int = 10   # cuántas copias automáticas se conservan (las manuales no se borran solas)
     dark_mode: bool | None = None   # tema elegido (True oscuro, False claro); None: el que tenga el sistema
     language: str | None = None     # idioma elegido ("es", "en"); None: el del sistema o $LANGUAGE
+    assistant_panel: bool = True    # con OpenCode, el panel propio en vez del terminal
+    assistant_model: str = ""       # el último modelo elegido en el panel
+    assistant_background: str = ""  # arte ASCII (.txt) o imagen de fondo del panel; el archivo no se copia
+    assistant_opacity: int = 40     # opacidad del fondo, en %: un arte ASCII, con letras diminutas, pide bastante
 
     @classmethod
     def load(cls, path: Path = CONFIG_FILE) -> "Settings":
@@ -53,7 +57,10 @@ class Settings:
                    str(data.get("prompt") or cls.prompt), str(data.get("gcstar_path", "")),
                    str(data.get("backup_dir", "")), _positive(data.get("backup_keep"), cls.backup_keep),
                    data["dark_mode"] if isinstance(data.get("dark_mode"), bool) else None,
-                   data["language"] if data.get("language") in LANGUAGES else None)
+                   data["language"] if data.get("language") in LANGUAGES else None,
+                   data.get("assistant_panel") is not False, str(data.get("assistant_model", "")),
+                   str(data.get("assistant_background", "")),
+                   min(_positive(data.get("assistant_opacity"), cls.assistant_opacity), 100))
 
     def save(self, path: Path = CONFIG_FILE) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -65,5 +72,8 @@ class Settings:
                        "prompt": "" if self.prompt.strip() == PROMPT else self.prompt,   # el de serie no se congela
                        "gcstar_path": self.gcstar_path, "backup_dir": self.backup_dir,
                        "backup_keep": self.backup_keep, "dark_mode": self.dark_mode,
-                       "language": self.language},
+                       "language": self.language, "assistant_panel": self.assistant_panel,
+                       "assistant_model": self.assistant_model,
+                       "assistant_background": self.assistant_background,
+                       "assistant_opacity": self.assistant_opacity},
                       handle, indent=2)

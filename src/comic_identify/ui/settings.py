@@ -34,8 +34,10 @@ from .constants import (
     RESTORE_VARIABLE,
 )
 from .widgets import (
+    Gio,
     GLib,
     Gtk,
+    Pango,
     icon_button,
     later,
     theme_state,
@@ -249,6 +251,60 @@ class SettingsMixin:
         self.assistant_info = Gtk.Label(xalign=0, wrap=True)
         for widget in (prompt_scroll, buttons, self.assistant_info):
             page.append(widget)
+        self._settings_uatu_panel(page)
+
+    def _settings_uatu_panel(self, page):
+        """El panel de Uatu (con OpenCode): si se usa y qué fondo lleva."""
+        use = Gtk.CheckButton(label=_("Con OpenCode, usar el panel de Uatu (sin marcar, el terminal)"),
+                              active=self.settings.assistant_panel)
+        use.connect("toggled", lambda b: self._set_uatu(assistant_panel=b.get_active()))
+        page.append(use)
+        page.append(Gtk.Label(xalign=0, wrap=True, label=_(
+            "Fondo del panel: un arte ASCII (.txt) o una imagen de tu equipo. Solo se guarda la ruta; el archivo no se "
+            "copia ni entra en las copias de seguridad. Se aplica la próxima vez que preguntes.")))
+        line = Gtk.Box(spacing=8)
+        self.uatu_background = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.MIDDLE)
+        choose = icon_button(("document-open-symbolic",), _("Elegir…"))
+        choose.connect("clicked", self._choose_uatu_background)
+        clear = icon_button(("edit-clear-symbolic",), _("Quitar"))
+        clear.connect("clicked", lambda _b: self._set_uatu(assistant_background=""))
+        for widget in (self.uatu_background, choose, clear):
+            line.append(widget)
+        page.append(line)
+        opacity = Gtk.Box(spacing=8)
+        opacity.append(Gtk.Label(label=_("Opacidad del fondo (%):")))
+        spin = Gtk.SpinButton.new_with_range(2, 100, 1)
+        spin.set_value(self.settings.assistant_opacity)
+        spin.connect("value-changed", lambda b: self._set_uatu(assistant_opacity=b.get_value_as_int()))
+        opacity.append(spin)
+        page.append(opacity)
+        self._show_uatu_background()
+
+    def _show_uatu_background(self):
+        self.uatu_background.set_text(self.settings.assistant_background or _("Sin fondo"))
+        self.uatu_background.set_tooltip_text(self.settings.assistant_background or None)
+
+    def _set_uatu(self, **values):
+        for key, value in values.items():
+            setattr(self.settings, key, value)
+        self.settings.save()
+        self._show_uatu_background()
+
+    def _choose_uatu_background(self, _button):
+        kinds = Gtk.FileFilter(name=_("Arte ASCII o imagen"))
+        for pattern in ("*.txt", "*.png", "*.jpg", "*.jpeg", "*.webp"):
+            kinds.add_pattern(pattern)
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(kinds)
+
+        def chosen(dialog, result):
+            try:
+                path = dialog.open_finish(result).get_path()
+            except GLib.Error:
+                return
+            if path:
+                self._set_uatu(assistant_background=path)
+        Gtk.FileDialog(title=_("Fondo del panel de Uatu"), filters=filters).open(self, None, chosen)
 
     def _settings_undo(self, page):
         """Deshacer renombrados y metadatos."""

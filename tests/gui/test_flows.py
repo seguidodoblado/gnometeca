@@ -338,3 +338,81 @@ def test_the_folder_dialog_writes_each_file_with_its_own_number(open_window, com
     assert [(read_info(path)["Publisher"], read_info(path)["Number"]) for path in (comic, second)] == [
         ("Forum", "1"), ("Forum", "2")]
     assert read_info(second)["Summary"] == "Del segundo" and "Summary" not in read_info(comic)
+
+
+def uatu_command(tmp_path) -> str:
+    """Un «opencode» de mentira: el agente de las pruebas, con ese nombre para que la aplicación use el panel."""
+    fake = Path(__file__).resolve().parent.parent / "fake_acp.py"
+    script = tmp_path / "bin" / "opencode"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{fake}" --log "{tmp_path / "acp.log"}"\n')
+    script.chmod(0o755)
+    return f"{script} --prompt {{prompt}}"
+
+
+def chat_texts(widget, found=None) -> list[str]:
+    found = [] if found is None else found
+    if isinstance(widget, window_module.Gtk.Label):
+        found.append(widget.get_text())
+    child = widget.get_first_child()
+    while child is not None:
+        chat_texts(child, found)
+        child = child.get_next_sibling()
+    return found
+
+
+def buttons(widget, label: str) -> list:
+    found = []
+    if isinstance(widget, window_module.Gtk.Button) and widget.get_label() == label:
+        found.append(widget)
+    child = widget.get_first_child()
+    while child is not None:
+        found += buttons(child, label)
+        child = child.get_next_sibling()
+    return found
+
+
+def test_the_uatu_panel_sends_the_cover_with_the_chosen_model_and_asks_every_permission(open_window, comic, tmp_path):
+    art = tmp_path / "fondo.txt"
+    art.write_text("  :ox:\n :MWWM:\n  :ox:\n", encoding="utf-8")
+    window = open_window(assistant=uatu_command(tmp_path), prompt="identifica {image}",
+                         assistant_background=str(art), assistant_opacity=12)
+    load(window, comic)
+    window.ask_button.emit("clicked")
+    chat = window.assistant_box
+    pump(lambda: chat.entry.get_sensitive(), what="la primera respuesta")
+    assert chat.backdrop.layout is not None and not chat.backdrop.problem
+    assert "Alf nº 1 <de> Forum" in chat_texts(chat)          # el formato, aplicado y escapado
+    shown = chat_texts(chat)   # la tabla, en celdas con su formato y sin barras ni asteriscos
+    assert {"Dato", "Valor", "Editorial", "Forum / Planeta DeAgostini, edición en español de 1997"} <= set(shown)
+    assert not any("|---" in text or "**" in text for text in shown)
+    log = (tmp_path / "acp.log").read_text()
+    assert log.index("session/set_config_option") < log.index("session/prompt")   # el modelo, antes que la portada
+    assert "deepseek-v4.1-flash-free" in log and '"type": "image"' in log
+
+    chat.entry.set_text("pide permiso")
+    chat.send_button.emit("clicked")
+    pump(lambda: bool(chat.permissions), what="la petición de permiso")
+    assert "touch x" in chat_texts(chat) and chat.stop_button.get_visible()
+    assert '"outcome"' not in (tmp_path / "acp.log").read_text()   # nada se contesta solo
+    buttons(chat, "Rechazar")[0].emit("clicked")
+    pump(lambda: chat.entry.get_sensitive(), what="que acabe el turno")
+    assert "La respuesta se ha detenido. Escribe para continuar." in chat_texts(chat)
+
+    process = chat.client.process
+    window._close_preview(None)
+    pump(lambda: process.poll() is not None, what="que se cierre el agente")
+    assert window.assistant_box is None
+
+
+def test_the_uatu_panel_waits_if_the_chosen_model_is_gone(open_window, comic, tmp_path):
+    window = open_window(assistant=uatu_command(tmp_path), assistant_model="ya/no-existe")
+    load(window, comic)
+    window.ask_button.emit("clicked")
+    chat = window.assistant_box
+    pump(lambda: bool(buttons(chat, "Identificar con este modelo")), what="que pida elegir modelo")
+    assert "session/prompt" not in (tmp_path / "acp.log").read_text()   # la portada no sale sin tu visto bueno
+    buttons(chat, "Identificar con este modelo")[0].emit("clicked")
+    pump(lambda: chat.entry.get_sensitive(), what="la respuesta")
+    assert window.settings.assistant_model == "fake/default"
+    window._close_preview(None)

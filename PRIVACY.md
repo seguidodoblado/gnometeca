@@ -44,6 +44,8 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
 - **El asistente de IA («Preguntar a Uatu») es opcional y usa tu propia sesión.** Si lo activas, la aplicación ejecuta el comando
   que tú configuras (por defecto, `claude`) con un mensaje y la ruta de la portada. Lo que ese programa envíe
   a su servicio se rige por su propia política, no por esta.
+  Con OpenCode y el panel de la aplicación, la imagen de la portada va incluida en el mensaje. Qué puede hacer
+  el asistente y qué te pregunta antes lo decide su propia configuración, no Comic Identify.
 
 Las portadas de tus archivos no se envían a ningún servidor de la aplicación, que no existe.
 
@@ -106,6 +108,8 @@ used when you ask for it, and requests go from your computer to:
 - **The AI assistant ("Ask Uatu") is optional and uses your own session.** If you enable it, the application runs the
   command you configure (by default, `claude`) with a message and the path of the cover. What that program
   sends to its own service is governed by its own policy, not this one.
+  With OpenCode and the application's panel, the cover image is included in the message. What the assistant may do
+  and what it asks you first is decided by its own configuration, not by Comic Identify.
 
 The covers of your files are not sent to any server of the application, which does not exist.
 

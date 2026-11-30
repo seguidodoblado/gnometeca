@@ -52,6 +52,14 @@ CSS = b"""
 .field-caption { font-size: 0.85em; opacity: 0.75; }
 .field-new { outline: 2px solid #26a269; outline-offset: -1px; }
 .field-changed { outline: 2px solid #e5a50a; outline-offset: -1px; }
+.uatu-chat, .uatu-chat > viewport { background: transparent; }
+.uatu-mine { background-color: alpha(currentColor, 0.12); border-radius: 10px; padding: 6px 10px; }
+.uatu-tool { font-size: 0.85em; opacity: 0.7; }
+.uatu-permission { border: 1px solid alpha(currentColor, 0.35); border-radius: 8px; padding: 10px; }
+.uatu-table { border-top: 1px solid alpha(currentColor, 0.3); }
+.uatu-cell { padding: 4px 10px; border-bottom: 1px solid alpha(currentColor, 0.18); }
+.uatu-head { font-weight: bold; background-color: alpha(currentColor, 0.1); }
+.uatu-command { font-family: monospace; font-size: 0.9em; }
 .publisher-badge { background-color: alpha(currentColor, 0.12); border-radius: 9px; padding: 1px 9px; font-size: 0.85em; }
 """
 RESTORE_VARIABLE = "COMIC_IDENTIFY_RESTORE"   # estado que pasa el proceso que se reinicia por el tema

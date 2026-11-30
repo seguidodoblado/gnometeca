@@ -1,6 +1,7 @@
 """Asistente de IA (terminal embebido)."""
 from pathlib import Path
 
+from ..acp import panel_command
 from ..assistant import PROMPT, build_argv, build_prompt, prepare_workspace, shell_argv
 from ..i18n import _
 from .constants import (
@@ -8,6 +9,7 @@ from .constants import (
     TERMINAL_FONT,
     TERMINAL_FONT_SIZE,
 )
+from .uatu import UatuChat
 from .widgets import (
     GLib,
     Gtk,
@@ -21,9 +23,6 @@ class AssistantMixin:
     def _ask_ai(self, _button):
         if self.image is None:
             return
-        if not vte_available():
-            self.status.set_text(_("Falta el terminal embebido: instala el paquete gir1.2-vte-3.91."))
-            return
         work = Path(GLib.get_user_cache_dir()) / "comic-identify" / "ai"
         try:
             prepare_workspace(self.image, work)
@@ -32,7 +31,27 @@ class AssistantMixin:
         except (OSError, ValueError) as error:
             self.status.set_text(_("No se pudo preparar el asistente: {error}").format(error=error))
             return
-        self._open_assistant(work, argv)
+        panel = panel_command(argv) if self.settings.assistant_panel else None
+        if panel is not None:
+            self._open_chat(work, panel, build_prompt(image_name, self.settings.prompt), work / image_name)
+        elif not vte_available():
+            self.status.set_text(_("Falta el terminal embebido: instala el paquete gir1.2-vte-3.91."))
+        else:
+            self._open_assistant(work, argv)
+
+    def _open_chat(self, work: Path, command: list[str], prompt: str, image: Path):
+        """El panel propio: la conversación por ACP, sin terminal. Los permisos los pide el agente según su
+        configuración."""
+        self._drop_assistant()
+
+        def remember(model: str):
+            self.settings.assistant_model = model
+            self.settings.save()
+        chat = UatuChat(command, work, prompt, image, self.settings.assistant_model,
+                        self.settings.assistant_background, self.settings.assistant_opacity, remember)
+        self.preview_stack.add_named(chat, "assistant")
+        self.assistant_box = chat
+        self._open_preview(_("Uatu (asistente de IA)"), "", "assistant", ASSISTANT_WIDTH)
 
     def _open_assistant(self, work: Path, argv: list[str]):
         gi.require_version("Vte", "3.91")
@@ -68,6 +87,8 @@ class AssistantMixin:
     def _drop_assistant(self):
         """Cierra la sesión (al destruir el terminal, el proceso recibe SIGHUP)."""
         if self.assistant_box is not None:
+            if isinstance(self.assistant_box, UatuChat):
+                self.assistant_box.shutdown()
             self.preview_stack.remove(self.assistant_box)
             self.assistant_box = self.assistant_terminal = None
         self.assistant_back.set_visible(False)
