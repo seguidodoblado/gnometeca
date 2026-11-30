@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.45.0\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-11-30 01:53+0100\n"
+"POT-Creation-Date: 2026-11-30 01:59+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -97,66 +97,71 @@ msgstr ""
 msgid "No se pudo restaurar: {error}"
 msgstr ""
 
-#: src/comic_identify/catalogview.py:113
+#: src/comic_identify/catalogview.py:124
 #, python-brace-format
 msgid "Historia {position}"
 msgstr ""
 
-#: src/comic_identify/catalogview.py:118 src/comic_identify/catalogview.py:141
+#: src/comic_identify/catalogview.py:136 src/comic_identify/catalogview.py:160
 #: src/comic_identify/identify.py:168 src/comic_identify/identify.py:218
 #, python-brace-format
 msgid "{pages} págs."
 msgstr ""
 
-#: src/comic_identify/catalogview.py:120 src/comic_identify/catalogview.py:146
+#: src/comic_identify/catalogview.py:137 src/comic_identify/metaform.py:132
+#: src/comic_identify/ui/metadata.py:258
+msgid "Edición"
+msgstr ""
+
+#: src/comic_identify/catalogview.py:138 src/comic_identify/catalogview.py:165
 #: src/comic_identify/ui/identify.py:720
 #, python-brace-format
 msgid "Código de barras: {outcome_barcode}"
 msgstr ""
 
-#: src/comic_identify/catalogview.py:130 src/comic_identify/catalogview.py:155
+#: src/comic_identify/catalogview.py:148 src/comic_identify/catalogview.py:174
 msgid "Comentarios de la edición"
 msgstr ""
 
-#: src/comic_identify/catalogview.py:132
+#: src/comic_identify/catalogview.py:150
 #, python-brace-format
 msgid "Portada: {names}"
 msgstr ""
 
-#: src/comic_identify/catalogview.py:139
+#: src/comic_identify/catalogview.py:158
 #, python-brace-format
 msgid "{title} (de {count})"
 msgstr ""
 
-#: src/comic_identify/catalogview.py:143
+#: src/comic_identify/catalogview.py:162
 msgid "Origen"
 msgstr ""
 
-#: src/comic_identify/catalogview.py:144
+#: src/comic_identify/catalogview.py:163
 msgid "Impresión"
 msgstr ""
 
-#: src/comic_identify/catalogview.py:144
+#: src/comic_identify/catalogview.py:163
 msgid "Distribución"
 msgstr ""
 
-#: src/comic_identify/catalogview.py:148
+#: src/comic_identify/catalogview.py:167
 msgid "Depósito legal"
 msgstr ""
 
-#: src/comic_identify/catalogview.py:151
+#: src/comic_identify/catalogview.py:170
 msgid "Créditos"
 msgstr ""
 
-#: src/comic_identify/catalogview.py:152
+#: src/comic_identify/catalogview.py:171
 msgid "Géneros"
 msgstr ""
 
-#: src/comic_identify/catalogview.py:153
+#: src/comic_identify/catalogview.py:172
 msgid "Sagas"
 msgstr ""
 
-#: src/comic_identify/catalogview.py:154
+#: src/comic_identify/catalogview.py:173
 msgid "Ediciones relacionadas"
 msgstr ""
 
@@ -598,10 +603,6 @@ msgstr ""
 msgid "Portada"
 msgstr ""
 
-#: src/comic_identify/metaform.py:132 src/comic_identify/ui/metadata.py:258
-msgid "Edición"
-msgstr ""
-
 #: src/comic_identify/metaform.py:133 src/comic_identify/ui/metadata.py:258
 msgid "Traducción"
 msgstr ""
@@ -982,54 +983,54 @@ msgstr ""
 msgid "ninguna copia (no había datos)"
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:70
+#: src/comic_identify/ui/catalog.py:71
 msgid "Colección"
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:70
+#: src/comic_identify/ui/catalog.py:71
 msgid "Volver a los números"
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:72
+#: src/comic_identify/ui/catalog.py:73
 msgid "Número anterior"
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:73
+#: src/comic_identify/ui/catalog.py:74
 msgid "Número siguiente"
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:95
+#: src/comic_identify/ui/catalog.py:100
 msgid "Datos e imagen de"
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:105
+#: src/comic_identify/ui/catalog.py:110
 #, python-brace-format
 msgid "Consultando {site}…"
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:129
+#: src/comic_identify/ui/catalog.py:134
 msgid "Ver la web"
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:130 src/comic_identify/ui/catalog.py:254
+#: src/comic_identify/ui/catalog.py:135 src/comic_identify/ui/catalog.py:268
 #, python-brace-format
 msgid "Ficha de {candidate_source}"
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:137
+#: src/comic_identify/ui/catalog.py:142
 msgid "Reintentar"
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:142 src/comic_identify/ui/preview.py:154
+#: src/comic_identify/ui/catalog.py:147 src/comic_identify/ui/preview.py:154
 #, python-brace-format
 msgid "No se pudo consultar {site}: {error}"
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:227
+#: src/comic_identify/ui/catalog.py:234
 msgid "Elige un rango de números."
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:230
+#: src/comic_identify/ui/catalog.py:237
 msgid "No hay números de esta colección: prueba a escribir uno en «Nº»."
 msgstr ""
 

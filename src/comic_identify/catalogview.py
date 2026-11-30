@@ -1,14 +1,16 @@
 """Lógica del panel propio de los catálogos (sin interfaz): qué se enseña de una colección y de una ficha de Universo
 Marvel o de Tebeosfera."""
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from urllib.parse import urljoin
 
 from . import tebeosfera as tb
 from .i18n import _
+from .identify import usa_refs
 from .metaform import LABELS
 from .tbficha import TbFicha, smart_title
-from .universomarvel import BASE, Ficha, SeriesIssue, Subpage
+from .universomarvel import BASE, Ficha, SeriesIssue, Subpage, split_ficha_title
 
 CHUNK = 100   # una colección de Tebeosfera más larga que esto se reparte en tramos: miles de botones no se manejan
 
@@ -59,6 +61,15 @@ class FichaView:
     facts: list[str] = field(default_factory=list)
     cover_credit: str = ""
     sections: list[Section] = field(default_factory=list)
+    originals: list[tuple[str, str]] = field(default_factory=list)   # (texto, ruta) de las fichas USA: una pestaña cada una
+
+
+def main_tab_label(view: FichaView) -> str:
+    """La pestaña del ejemplar: «Forum nº 1»; sin número (un especial), su editorial o, en último caso, su título."""
+    number = split_ficha_title(view.title)[1]
+    if not number:
+        return view.publisher or view.title
+    return " ".join(part for part in (view.publisher, f"nº {number}") if part)
 
 
 def tebeosfera_issues(issues: Sequence[tb.Issue]) -> list[SeriesIssue]:
@@ -114,9 +125,16 @@ def story_heading(story, position: int) -> str:
     return f"{title} ({story.pages})" if story.pages else title
 
 
+# en las fichas USA el lector deja el precio y el editor pegados al formato: «Grapa, 1.00 $, Editor, Sid Jacobson»
+_USA_FORMAT = re.compile(r"^(?P<format>.*?),\s*(?P<price>[\d.,]+\s*[$¢])(?:,\s*Editor,\s*(?P<editor>.+))?$")
+
+
 def marvel_view(ficha: Ficha) -> FichaView:
+    mixed = _USA_FORMAT.match(ficha.format)
+    kind, price, editor = (mixed["format"], mixed["price"], mixed["editor"] or "") if mixed else (
+        ficha.format, ficha.price_text, "")
     facts = _present([ficha.date_text, _("{pages} págs.").format(pages=ficha.pages) if ficha.pages else "",
-                      ficha.price_text, ficha.color, ficha.format, ficha.size, f"ISBN {ficha.isbn}" if ficha.isbn else "",
+                      price, ficha.color, kind, ficha.size, _labelled(_("Edición"), editor), f"ISBN {ficha.isbn}" if ficha.isbn else "",
                       _("Código de barras: {outcome_barcode}").format(outcome_barcode=ficha.barcode)
                       if ficha.barcode else ""])
     sections = []
@@ -129,7 +147,8 @@ def marvel_view(ficha: Ficha) -> FichaView:
     if ficha.comments:
         sections.append(Section(_("Comentarios de la edición"), [Line(f"• {c}") for c in ficha.comments]))
     return FichaView(ficha.title, ficha.comic_title, ficha.publisher, facts,
-                     _("Portada: {names}").format(names=ficha.cover_credits) if ficha.cover_credits else "", sections)
+                     _("Portada: {names}").format(names=ficha.cover_credits) if ficha.cover_credits else "", sections,
+                     [(text, page) for page, text in usa_refs(ficha)])
 
 
 def tebeosfera_view(ficha: TbFicha) -> FichaView:

@@ -5,6 +5,7 @@ from comic_identify.catalogview import (
     Collection,
     chunks,
     grouped,
+    main_tab_label,
     marvel_view,
     neighbours,
     tebeosfera_issues,
@@ -48,6 +49,17 @@ def test_the_marvel_view_only_shows_what_the_ficha_has():
     assert [s.title for s in view.sections] == ["Uno (22 págs.)", "Historia 2"]
     assert [(line.text, line.url) for line in view.sections[0].lines] == [
         ("Guión: A", ""), ("Alf #1", "https://fichas.universomarvel.com/usa/a.html")]
+
+
+def test_each_original_gets_one_tab_and_the_mixed_usa_format_is_split():
+    refs = [UsaRef("Alf #1", "usa/a.html"), UsaRef("Alf #2", "usa/b.html")]
+    view = marvel_view(Ficha(stories=[Story("A", usa=refs), Story("B", usa=refs[:1])]))
+    assert view.originals == [("Alf #1", "usa/a.html"), ("Alf #2", "usa/b.html")]
+    assert main_tab_label(marvel_view(Ficha(title="Alf vol.1 nº 1", publisher="Forum"))) == "Forum nº 1"
+    assert main_tab_label(marvel_view(Ficha(title="Un especial", publisher="Panini"))) == "Panini"
+    mixed = marvel_view(Ficha(format="Grapa, 1.00 $, Editor, Sid Jacobson"))
+    assert mixed.facts == ["1.00 $", "Grapa", "Edición: Sid Jacobson"]
+    assert marvel_view(Ficha(format="Tomo tapa blanda")).facts == ["Tomo tapa blanda"]
 
 
 def test_the_tebeosfera_view_gathers_title_publisher_and_only_the_sections_with_data():

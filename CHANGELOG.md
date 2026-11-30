@@ -7,7 +7,7 @@ en este archivo.
 
 ### Añadido
 
-- **Panel propio para Universo Marvel y Tebeosfera:** al elegir una colección se ven sus números (por tablas o por tramos si es larga) y, al pulsar uno, su ficha con la portada y sus datos, sin navegar por la web. Permite volver a la colección, pasar al número anterior o siguiente y usar la ficha. En Tebeosfera los números salen del índice local, sin pedir nada a la web; cada ficha se pide una sola vez. La fuente se reconoce con el icono de su web y su etiqueta de color, fijos al pie del panel y enlazados a ella (también en la ficha de ComicVine). «Abrir en el navegador» sigue enseñando la web, y si el lector falla se puede reintentar o ver la web en el panel.
+- **Panel propio para Universo Marvel y Tebeosfera:** al elegir una colección se ven sus números (por tablas o por tramos si es larga) y, al pulsar uno, su ficha con la portada y sus datos, sin navegar por la web. Permite volver a la colección, pasar al número anterior o siguiente y usar la ficha. En Tebeosfera los números salen del índice local, sin pedir nada a la web; cada ficha se pide una sola vez. En las fichas de Universo Marvel, cada original USA tiene su pestaña, que se descarga solo al abrirla. La fuente se reconoce con el icono de su web y su etiqueta de color, fijos al pie del panel y enlazados a ella (también en la ficha de ComicVine). «Abrir en el navegador» sigue enseñando la web, y si el lector falla se puede reintentar o ver la web en el panel.
 
 ### Cambiado
 

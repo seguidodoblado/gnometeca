@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-11-30 01:53+0100\n"
+"POT-Creation-Date: 2026-11-30 01:59+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -97,66 +97,71 @@ msgstr "\"{name}\" is damaged in the backup (its SHA-256 does not match)."
 msgid "No se pudo restaurar: {error}"
 msgstr "Could not restore: {error}"
 
-#: src/comic_identify/catalogview.py:113
+#: src/comic_identify/catalogview.py:124
 #, python-brace-format
 msgid "Historia {position}"
 msgstr "Story {position}"
 
-#: src/comic_identify/catalogview.py:118 src/comic_identify/catalogview.py:141
+#: src/comic_identify/catalogview.py:136 src/comic_identify/catalogview.py:160
 #: src/comic_identify/identify.py:168 src/comic_identify/identify.py:218
 #, python-brace-format
 msgid "{pages} págs."
 msgstr "{pages} pp."
 
-#: src/comic_identify/catalogview.py:120 src/comic_identify/catalogview.py:146
+#: src/comic_identify/catalogview.py:137 src/comic_identify/metaform.py:132
+#: src/comic_identify/ui/metadata.py:258
+msgid "Edición"
+msgstr "Editing"
+
+#: src/comic_identify/catalogview.py:138 src/comic_identify/catalogview.py:165
 #: src/comic_identify/ui/identify.py:720
 #, python-brace-format
 msgid "Código de barras: {outcome_barcode}"
 msgstr "Barcode: {outcome_barcode}"
 
-#: src/comic_identify/catalogview.py:130 src/comic_identify/catalogview.py:155
+#: src/comic_identify/catalogview.py:148 src/comic_identify/catalogview.py:174
 msgid "Comentarios de la edición"
 msgstr "Edition notes"
 
-#: src/comic_identify/catalogview.py:132
+#: src/comic_identify/catalogview.py:150
 #, python-brace-format
 msgid "Portada: {names}"
 msgstr "Cover: {names}"
 
-#: src/comic_identify/catalogview.py:139
+#: src/comic_identify/catalogview.py:158
 #, python-brace-format
 msgid "{title} (de {count})"
 msgstr "{title} (of {count})"
 
-#: src/comic_identify/catalogview.py:143
+#: src/comic_identify/catalogview.py:162
 msgid "Origen"
 msgstr "Source"
 
-#: src/comic_identify/catalogview.py:144
+#: src/comic_identify/catalogview.py:163
 msgid "Impresión"
 msgstr "Printing"
 
-#: src/comic_identify/catalogview.py:144
+#: src/comic_identify/catalogview.py:163
 msgid "Distribución"
 msgstr "Distribution"
 
-#: src/comic_identify/catalogview.py:148
+#: src/comic_identify/catalogview.py:167
 msgid "Depósito legal"
 msgstr "Legal deposit"
 
-#: src/comic_identify/catalogview.py:151
+#: src/comic_identify/catalogview.py:170
 msgid "Créditos"
 msgstr "Credits"
 
-#: src/comic_identify/catalogview.py:152
+#: src/comic_identify/catalogview.py:171
 msgid "Géneros"
 msgstr "Genres"
 
-#: src/comic_identify/catalogview.py:153
+#: src/comic_identify/catalogview.py:172
 msgid "Sagas"
 msgstr "Sagas"
 
-#: src/comic_identify/catalogview.py:154
+#: src/comic_identify/catalogview.py:173
 msgid "Ediciones relacionadas"
 msgstr "Related editions"
 
@@ -613,10 +618,6 @@ msgstr "Lettering"
 msgid "Portada"
 msgstr "Cover"
 
-#: src/comic_identify/metaform.py:132 src/comic_identify/ui/metadata.py:258
-msgid "Edición"
-msgstr "Editing"
-
 #: src/comic_identify/metaform.py:133 src/comic_identify/ui/metadata.py:258
 msgid "Traducción"
 msgstr "Translation"
@@ -1005,54 +1006,54 @@ msgstr "Restored: {result_restored}. Previous state saved in \"{name}\"."
 msgid "ninguna copia (no había datos)"
 msgstr "no backup (there was no data)"
 
-#: src/comic_identify/ui/catalog.py:70
+#: src/comic_identify/ui/catalog.py:71
 msgid "Colección"
 msgstr "Series"
 
-#: src/comic_identify/ui/catalog.py:70
+#: src/comic_identify/ui/catalog.py:71
 msgid "Volver a los números"
 msgstr "Back to the issue list"
 
-#: src/comic_identify/ui/catalog.py:72
+#: src/comic_identify/ui/catalog.py:73
 msgid "Número anterior"
 msgstr "Previous issue"
 
-#: src/comic_identify/ui/catalog.py:73
+#: src/comic_identify/ui/catalog.py:74
 msgid "Número siguiente"
 msgstr "Next issue"
 
-#: src/comic_identify/ui/catalog.py:95
+#: src/comic_identify/ui/catalog.py:100
 msgid "Datos e imagen de"
 msgstr "Data and image from"
 
-#: src/comic_identify/ui/catalog.py:105
+#: src/comic_identify/ui/catalog.py:110
 #, python-brace-format
 msgid "Consultando {site}…"
 msgstr "Querying {site}…"
 
-#: src/comic_identify/ui/catalog.py:129
+#: src/comic_identify/ui/catalog.py:134
 msgid "Ver la web"
 msgstr "View the website"
 
-#: src/comic_identify/ui/catalog.py:130 src/comic_identify/ui/catalog.py:254
+#: src/comic_identify/ui/catalog.py:135 src/comic_identify/ui/catalog.py:268
 #, python-brace-format
 msgid "Ficha de {candidate_source}"
 msgstr "Record from {candidate_source}"
 
-#: src/comic_identify/ui/catalog.py:137
+#: src/comic_identify/ui/catalog.py:142
 msgid "Reintentar"
 msgstr "Retry"
 
-#: src/comic_identify/ui/catalog.py:142 src/comic_identify/ui/preview.py:154
+#: src/comic_identify/ui/catalog.py:147 src/comic_identify/ui/preview.py:154
 #, python-brace-format
 msgid "No se pudo consultar {site}: {error}"
 msgstr "Could not query {site}: {error}"
 
-#: src/comic_identify/ui/catalog.py:227
+#: src/comic_identify/ui/catalog.py:234
 msgid "Elige un rango de números."
 msgstr "Choose an issue range."
 
-#: src/comic_identify/ui/catalog.py:230
+#: src/comic_identify/ui/catalog.py:237
 msgid "No hay números de esta colección: prueba a escribir uno en «Nº»."
 msgstr "There are no issues for this series: try typing one in “No.”."
 
@@ -1516,7 +1517,9 @@ msgstr "Delete the ComicInfo.xml of “{target_name}”?"
 msgid ""
 "Se quita entero; el cómic no se toca. Se puede recuperar con «Deshacer» en "
 "Ajustes."
-msgstr "It is removed entirely; the comic is not touched. You can recover it with “Undo” in Settings."
+msgstr ""
+"It is removed entirely; the comic is not touched. You can recover it with "
+"“Undo” in Settings."
 
 #: src/comic_identify/ui/identify.py:526
 msgid "Eliminar"
