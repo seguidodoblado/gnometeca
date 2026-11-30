@@ -188,6 +188,11 @@ class IdentifyMixin:
         self.export_cover_button.connect("clicked", self._export_cover)
         cover_actions = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
         cover_actions.append(self.export_cover_button)
+        # a la vista nada más abrir el cómic, sin desplegar «Catalogar»
+        self.gcstar_cover_mark = Gtk.Label(label=_("✓ En GCstar"), valign=Gtk.Align.CENTER, visible=False,
+                                           css_classes=["source-chip", "gcstar-chip"],
+                                           tooltip_text=_("Este archivo ya está en tu colección de GCstar"))
+        cover_actions.append(self.gcstar_cover_mark)
         click = Gtk.GestureClick()   # doble clic: la página a la vista, en una ventana grande
         click.connect("pressed", lambda _g, presses, _x, _y: presses == 2 and self._open_viewer())
         self.picture.add_controller(click)
@@ -735,6 +740,7 @@ class IdentifyMixin:
         self.results.unselect_all()
         while (row := self.results.get_first_child()) is not None:
             self.results.remove(row)
+        self._gcstar_marks = []
         self.candidates = list(candidates)
         for candidate in self.candidates:
             self.results.append(self._row(candidate))

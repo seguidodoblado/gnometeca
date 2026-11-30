@@ -110,6 +110,30 @@ def vocabulary(text: str, field_name: str) -> list[str]:
     return list(seen)
 
 
+def transferred_files(text: str, gcs_dir: Path) -> set[str]:
+    """Las rutas de los cómics que ya están en la colección (el campo `file` de cada elemento)."""
+    return {os.path.normpath(os.path.join(gcs_dir, item["file"])) for item in _items(text) if item.get("file")}
+
+
+def _tail(path: str) -> str:
+    """«carpeta/archivo»: lo que no cambia si el disco se monta en otro sitio. El nombre solo no basta: muchas series
+    tienen un «#01.cbr»."""
+    return "/".join(Path(path).parts[-2:])
+
+
+class Transferred:
+    """Qué cómics están ya en una colección de GCstar. Un archivo cuenta si su ruta coincide o, si la ruta guardada ya
+    no existe (disco movido), si coinciden su carpeta y su nombre."""
+
+    def __init__(self, files: set[str]):
+        self.files = files
+        self.moved = {_tail(f) for f in files if not os.path.exists(f)}
+
+    def __contains__(self, comic) -> bool:
+        path = os.path.normpath(os.path.abspath(comic))
+        return path in self.files or _tail(path) in self.moved
+
+
 # ---- Componer los campos del <item> ------------------------------------------------------------------------------
 
 def format_name(series: str, number: str, title: str) -> str:
@@ -291,6 +315,8 @@ def transfer(comic: Path, fields: Mapping[str, str], gcstar_fields: Mapping[str,
     if not gcs_path.is_file():
         raise GCstarError(_("No existe el archivo «{gcs_path}».").format(gcs_path=gcs_path))
     text = _read_text(gcs_path)
+    if comic in Transferred(transferred_files(text, gcs_path.resolve().parent)):
+        raise GCstarError(_("«{name}» ya está en tu colección de GCstar.").format(name=comic.name))
     item_id = next_id(text)
     pages = list_pages(comic)
     image = backpic = None

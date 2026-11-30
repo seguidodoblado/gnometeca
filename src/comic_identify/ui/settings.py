@@ -520,6 +520,6 @@ class SettingsMixin:
     def _save_gcstar_path(self, _button):
         self.settings.gcstar_path = self.gcstar_entry.get_text().strip()
         self.settings.save()
-        self._update_normalize()
+        self._refresh_gcstar_marks()
         self.gcstar_info.set_text(_("Ruta guardada.") if self.settings.gcstar_path else
                                   _("Ruta guardada (vacía): el botón «Transferir a GCstar…» queda desactivado."))

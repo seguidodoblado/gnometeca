@@ -1,4 +1,5 @@
 """Transferencia de fichas a GCstar."""
+import os
 from pathlib import Path
 from threading import Thread
 
@@ -9,9 +10,11 @@ from ..covers import (
 from ..gcstar import (
     VOCABULARY_FIELDS,
     GCstarError,
+    Transferred,
     format_name,
     series_text,
     suggest_type,
+    transferred_files,
     vocabulary,
 )
 from ..gcstar import transfer as gcstar_transfer
@@ -35,6 +38,39 @@ from .widgets import (
 
 
 class GcstarMixin:
+    def _gcstar_transferred(self) -> Transferred:
+        """Lo que ya está en tu .gcs; solo se vuelve a leer si el archivo (o la ruta de Ajustes) ha cambiado."""
+        path = self.settings.gcstar_path.strip()
+        try:
+            stat = os.stat(path) if path else None
+        except OSError:
+            stat = None
+        key = (path, stat.st_mtime_ns, stat.st_size) if stat else None
+        if key != self._gcstar_cache[0]:
+            files: set[str] = set()
+            if key is not None:
+                try:
+                    files = transferred_files(Path(path).read_text(encoding="utf-8"), Path(path).resolve().parent)
+                except (OSError, UnicodeDecodeError):
+                    pass   # sin poder leerlo no se marca nada; al transferir se dirá el porqué
+            self._gcstar_cache = (key, Transferred(files))
+        return self._gcstar_cache[1]
+
+    def _gcstar_mark(self, path: Path):
+        """La marca de un resultado de «Mi colección» que ya está en GCstar (oculta si no lo está)."""
+        mark = Gtk.Label(label=_("✓ En GCstar"), valign=Gtk.Align.CENTER, css_classes=["source-chip", "gcstar-chip"],
+                         tooltip_text=_("Este archivo ya está en tu colección de GCstar"),
+                         visible=path in self._gcstar_transferred())
+        self._gcstar_marks.append((path, mark))
+        return mark
+
+    def _refresh_gcstar_marks(self):
+        """Tras transferir, deshacer o cambiar el .gcs: pone al día las marcas y el botón."""
+        known = self._gcstar_transferred()
+        for path, mark in self._gcstar_marks:
+            mark.set_visible(path in known)
+        self._update_normalize()
+
     def _open_gcstar_transfer(self, _button):
         target = self._normalize_target()
         gcs_path = Path(self.settings.gcstar_path.strip()) if self.settings.gcstar_path.strip() else None
@@ -157,6 +193,7 @@ class GcstarMixin:
 
     def _gcstar_transfer_done(self, window, result):
         window.close()
+        self._refresh_gcstar_marks()
         where = (_(" Portada en «{name}»").format(name=result.image.name) + (_(" y contraportada en «{name}».").format(name=result.backpic.name)
                 if result.backpic else ".") if result.image else _(" Sin portada (el archivo no está bajo "
                 "ninguna carpeta de «Mi colección»)."))
@@ -175,6 +212,7 @@ class GcstarMixin:
 
     def _gcstar_undone(self, result, error):
         self.gcstar_undo_button.set_sensitive(True)
+        self._refresh_gcstar_marks()
         if error is not None:
             self.gcstar_info.set_text(_("No se pudo deshacer: {error}").format(error=error))
             return

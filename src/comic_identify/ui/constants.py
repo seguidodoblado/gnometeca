@@ -48,6 +48,7 @@ CSS = b"""
 .char-name { font-size: 1.45em; font-weight: bold; }
 .char-text { line-height: 1.35; }
 .char-notice { font-size: 0.85em; padding: 8px 10px; border-radius: 6px; background-color: alpha(currentColor, 0.08); }
+.gcstar-chip { background-color: #00796b; }
 .publisher-badge { background-color: alpha(currentColor, 0.12); border-radius: 9px; padding: 1px 9px; font-size: 0.85em; }
 """
 RESTORE_VARIABLE = "COMIC_IDENTIFY_RESTORE"   # estado que pasa el proceso que se reinicia por el tema

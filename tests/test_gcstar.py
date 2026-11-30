@@ -8,6 +8,7 @@ from conftest import jpeg, make_cover
 import comic_identify.gcstar as gcstar_module
 from comic_identify.gcstar import (
     GCstarError,
+    Transferred,
     TransferResult,
     build_attrs,
     build_item,
@@ -25,6 +26,7 @@ from comic_identify.gcstar import (
     series_text,
     suggest_type,
     transfer,
+    transferred_files,
     undo_last,
     vocabulary,
 )
@@ -356,3 +358,16 @@ def test_black_and_white_becomes_a_colour_tag_written_as_gcstar_writes_its_lists
     item = ET.fromstring(build_item(attrs(BlackAndWhite="Yes"), 7))
     assert "tags" not in item.attrib                                        # es un elemento hijo, no un atributo
     assert [[col.text for col in line] for line in item.find("tags")] == [["B&N"]]   # <tags><line><col>B&N</col></line>
+
+
+def test_a_comic_already_in_the_collection_is_recognised_even_after_moving_the_disk(tmp_path):
+    here = tmp_path / "Serie" / "#01.cbr"
+    here.parent.mkdir()
+    here.write_bytes(b"x")
+    text = (f'<collection><item id="1" file="{here}"/><item id="2" file="/viejo/disco/Otra/#01.cbr"/>'
+            '<item id="3" file="rel/a.cbz"/><item id="4"/></collection>')
+    known = Transferred(transferred_files(text, tmp_path))
+    assert here in known and tmp_path / "rel" / "a.cbz" in known
+    assert Path("/nuevo/sitio/Otra/#01.cbr") in known          # la ruta guardada ya no existe: carpeta y nombre
+    assert tmp_path / "Tercera" / "#01.cbr" not in known       # el nombre solo no basta
+    assert Path("/copia/Serie/#01.cbr") not in known           # el guardado sigue ahí: es otro archivo
