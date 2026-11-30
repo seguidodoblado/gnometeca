@@ -79,6 +79,7 @@ class PreviewMixin:
         # aunque esté oculta, y tras usar el terminal el panel de WebKit seguía ocupando su ancho)
         self.preview_stack = Gtk.Stack(vexpand=True, hhomogeneous=False)
         self.preview_stack.add_named(self._native_view(), "native")
+        self.preview_stack.add_named(self._marvel_view(), "marvel")
         self.preview.append(header)
         self.preview.append(self.preview_stack)
         return self.preview
@@ -115,6 +116,11 @@ class PreviewMixin:
         elif candidate.source in CATALOG_SOURCES and candidate.extra.get("level") == "series" and (
                 self._is_single_issue(candidate) or self.number.get_text().strip()):
             self._resolve_catalog(candidate)
+        elif candidate.source == "Universo Marvel":   # panel propio: la colección o la ficha, sin la web
+            if candidate.extra.get("level") == "series" and not self._is_single_issue(candidate):
+                self._show_marvel_series(candidate)
+            elif candidate.extra.get("page"):
+                self._show_marvel_ficha(candidate)
         elif (candidate.source == "GCD" and candidate.url.startswith(GCD_SITE)) or (
                 candidate.source in CATALOG_SOURCES and candidate.url):
             if webkit_available():
@@ -140,7 +146,7 @@ class PreviewMixin:
         request = self._marvel_request
         self._start_search_progress("marvel")
         image = self.image   # la portada abierta, para compararla con la de la ficha
-        if webkit_available() and not (self.webview and self.webview.get_uri() == series.url):
+        if site == "Tebeosfera" and webkit_available() and not (self.webview and self.webview.get_uri() == series.url):
             self._show_web(series.url, _("Serie en {site}").format(site=site))   # mientras tanto, la propia web
         self.status.set_text(_("Consultando la ficha en {site}…").format(site=site) if single else
                              _("Buscando el nº {number} de «{series_title}» en {site}…").format(number=number, series_title=series.title, site=site))
@@ -205,6 +211,8 @@ class PreviewMixin:
             if alternatives:   # las fichas de esa serie, para elegir una (la serie deja de estar elegida)
                 rest = [c for c in self.candidates if c is not series]
                 self._show_candidates([*alternatives, *rest])
+            elif series.source == "Universo Marvel" and not self._is_single_issue(series):
+                self._show_marvel_series(series)   # sus números, para elegir con un clic
             self.status.set_text(problem)
             return
         rest = [c for c in self.candidates if c is not series]
@@ -249,6 +257,10 @@ class PreviewMixin:
         self.preview_link.set_uri(url or GCD_SITE)
         self.preview_link.set_visible(bool(url))
         self.preview_stack.set_visible_child_name(page)
+        if page != "web":
+            self.use_ficha.set_visible(False)
+        if page != "marvel":
+            self._um_load += 1   # lo que aún llegue del panel propio ya no se enseña
         self.assistant_back.set_visible(self.assistant_box is not None and page != "assistant")
 
     def _show_web(self, url: str, title: str = _("Ficha de Grand Comics Database")):
@@ -301,6 +313,8 @@ class PreviewMixin:
 
     def _web_uri_changed(self, webview, _param):
         """Al navegar hasta la ficha de un ejemplar, se ofrece usarla (si no es ya la elegida)."""
+        if self.preview_stack.get_visible_child_name() != "web":
+            return   # la web se quedó cargando por detrás de otra página del panel
         site, page = self._catalog_page(webview.get_uri())
         key = "issue_id" if site == "GCD" else "SpanishPage"
         chosen = self.selected is not None and str(self.selected.extra.get(key, "")) == page
@@ -308,6 +322,9 @@ class PreviewMixin:
 
     def _use_web_ficha(self, _button):
         """La ficha que se ve en el panel pasa a ser el resultado elegido, con todos sus datos."""
+        if self.preview_stack.get_visible_child_name() == "marvel":
+            self._use_marvel_ficha()
+            return
         site, page = self._catalog_page(self.webview.get_uri())
         if not page:
             return
@@ -412,6 +429,7 @@ class PreviewMixin:
             self.native_picture.set_paintable(None)
 
     def _close_preview(self, _button):
+        self._um_load += 1
         if self.preview.get_visible():
             self._resize_for_panel(-self._panel_width)
             self.preview.set_visible(False)

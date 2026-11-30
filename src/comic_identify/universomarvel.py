@@ -399,6 +399,12 @@ class UniversoMarvelClient:
             return [SeriesIssue(entry.title, "", entry.page)]
         return self._load(entry.page, entry.url, entry.title, refresh)[0]
 
+    def listing(self, entry: Entry, sub: Subpage | None = None) -> tuple[list[SeriesIssue], list[Subpage]]:
+        """Lo que enseña la página de una colección, o la de uno de sus rangos (que puede no listar ningún número)."""
+        if sub is not None:
+            return self._load(sub.page, urljoin(BASE, sub.page), entry.title, allow_empty=True)
+        return self._load(entry.page, entry.url, entry.title)
+
     def find_issue(self, entry: Entry, number: str) -> SeriesIssue | None:
         """El número `number` de la serie («07» y «7» son el mismo); en un especial suelto, el único que hay. Si la
         serie reparte sus números por rangos, solo se descarga la subpágina cuyo rango lo contiene."""

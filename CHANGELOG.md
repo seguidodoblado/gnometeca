@@ -5,6 +5,10 @@ en este archivo.
 
 ## [Unreleased]
 
+### Añadido
+
+- **Panel propio de Universo Marvel:** al elegir una colección se ven sus números (por tablas y, en las series largas, por rangos) y, al pulsar uno, su ficha con portada, datos, historias, créditos, equivalencias USA y comentarios, sin navegar por la web. Permite volver a la colección, pasar al número anterior o siguiente y usar la ficha. Cada página se pide una sola vez; «Abrir en el navegador» sigue enseñando la web, y si el lector falla se puede reintentar o ver la web en el panel.
+
 ### Cambiado
 
 - **Universo Marvel sin publicidad en el panel:** se bloquean Google AdSense y su aviso de consentimiento, que tapaban la ficha, y la web se consulta sin cookies, como Tebeosfera. «Abrir en el navegador» la enseña tal cual.
