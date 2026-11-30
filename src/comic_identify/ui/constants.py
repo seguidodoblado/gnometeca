@@ -39,6 +39,8 @@ CSS = b"""
 .source-marvel { background-color: #d32f2f; }
 .source-tebeosfera { background-color: #ef6c00; }
 .source-comicvine { background-color: #2e7d32; }
+/* fondo claro: un logotipo negro no se ve en el tema oscuro */
+.publisher-logo { background-color: rgba(255, 255, 255, 0.85); border-radius: 4px; padding: 2px 4px; }
 .publisher-badge { background-color: alpha(currentColor, 0.12); border-radius: 9px; padding: 1px 9px; font-size: 0.85em; }
 """
 RESTORE_VARIABLE = "COMIC_IDENTIFY_RESTORE"   # estado que pasa el proceso que se reinicia por el tema

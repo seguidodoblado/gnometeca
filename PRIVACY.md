@@ -36,7 +36,8 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
   o la dirección de la ficha.
 - Las webs de búsqueda y de compra que abres desde la aplicación, en el panel web integrado o en tu navegador.
   Esas webs tienen sus propias políticas; la aplicación bloquea en el panel la medición y la publicidad de
-  Tebeosfera, y no guarda cookies en disco salvo la de acceso de comics.org, solo en memoria.
+  Tebeosfera y de Universo Marvel, y consulta esas dos sin cookies. No guarda ninguna cookie en disco: la de
+  acceso de comics.org vive solo en memoria.
 - **El asistente de IA es opcional y usa tu propia sesión.** Si lo activas, la aplicación ejecuta el comando
   que tú configuras (por defecto, `claude`) con un mensaje y la ruta de la portada. Lo que ese programa envíe
   a su servicio se rige por su propia política, no por esta.
@@ -93,8 +94,9 @@ used when you ask for it, and requests go from your computer to:
   download records. ComicVine receives your API key and the search text. The others receive the query or the
   record's address.
 - The search and shopping websites you open from the application, in the built-in web panel or in your
-  browser. Those sites have their own policies; the application blocks Tebeosfera's measurement and
-  advertising in the panel, and does not store cookies on disk except comics.org's access cookie, only in memory.
+  browser. Those sites have their own policies; the application blocks the measurement and advertising of
+  Tebeosfera and Universo Marvel in the panel, and browses those two without cookies. It stores no cookie on disk:
+  comics.org's access cookie lives only in memory.
 - **The AI assistant is optional and uses your own session.** If you enable it, the application runs the
   command you configure (by default, `claude`) with a message and the path of the cover. What that program
   sends to its own service is governed by its own policy, not this one.

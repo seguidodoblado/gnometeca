@@ -51,7 +51,6 @@ from .constants import (
 from .widgets import (
     Gdk,
     GLib,
-    GObject,
     Gtk,
     Pango,
     icon_button,
@@ -152,6 +151,7 @@ class IdentifyMixin:
     def _identify_cover_column(self):
         """Columna izquierda: portada, sus acciones, navegación de páginas y panel del ComicInfo.xml."""
         self.status = Gtk.Label(label=INITIAL_STATUS, xalign=0, wrap=True)   # sin ajuste, un estado largo obliga a ensanchar la ventana
+        self.status.connect("notify::label", self._plain_status)
         self.search_progress = Gtk.ProgressBar(show_text=False, visible=False)   # solo mientras se consulta a
         self._search_pulse_id = 0
         self._progress_jobs: set[str] = set()   # quién la mantiene encendida: ComicVine, Universo Marvel…                                              # ComicVine: tarda varios segundos
@@ -217,21 +217,15 @@ class IdentifyMixin:
         return cover
 
     def _identify_search_side(self):
-        """Columna central: búsqueda, menús de webs y tiendas, y resultados."""
-        refine = self._identify_search_fields()
+        """Columna central: búsqueda y resultados."""
+        refine = self._identify_search_fields(self._identify_external_menu())
         scroll = self._identify_results()
-        web_menu = self._identify_web_menu()
-        buy_menu = self._identify_buy_menu()
-        sources = Gtk.Box(spacing=12)
-        sources.append(web_menu)
-        sources.append(buy_menu)
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         side.append(refine)
-        side.append(sources)
         side.append(scroll)
         return side
 
-    def _identify_search_fields(self):
+    def _identify_search_fields(self, external_menu):
         """Campos de búsqueda (título, número, editorial, año) y sus botones."""
         self.query = Gtk.Entry(placeholder_text=_("Título a buscar"), hexpand=True)
         self.number = Gtk.Entry(placeholder_text=_("Nº"), width_chars=6)
@@ -261,7 +255,7 @@ class IdentifyMixin:
         for entry in (self.publisher, self.year):
             entry.connect("changed", self._filters_changed)
         line = Gtk.Box(spacing=8)
-        for widget in (self.query, self.number, self.filters_button, search):
+        for widget in (self.query, self.number, self.filters_button, search, external_menu):
             line.append(widget)
         refine = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         refine.append(line)
@@ -284,85 +278,56 @@ class IdentifyMixin:
         scroll.set_child(self.results)
         return scroll
 
-    def _identify_web_menu(self):
-        """Menú «Buscar en otras webs», con la casilla de editorial y año."""
+    def _identify_external_menu(self):
+        """Menú «Buscar fuera»: las webs de información y las tiendas, en dos pestañas, con una casilla común."""
+        popover = Gtk.Popover()
+        pages = Gtk.Stack()
+        pages.add_titled(self._external_page(
+            popover, _("Se abre en tu navegador"), GROUPS, SOURCES, self._open_all_sources, self._open_source,
+            _("Busca en las {SOURCES_count} webs, cada una en su pestaña").format(SOURCES_count=len(SOURCES))),
+            "info", _("Información"))
+        pages.add_titled(self._external_page(
+            popover, _("Busca el ejemplar en tu navegador"), SHOP_GROUPS, SHOPS, self._open_all_shops,
+            self._open_shop,
+            _("Busca en las {SHOPS_count} tiendas, cada una en su pestaña").format(SHOPS_count=len(SHOPS))),
+            "shops", _("Comprar"))
         self.web_extra = Gtk.CheckButton(label=_("Incluir también la editorial y el año"), active=True, tooltip_text=(
             _("Añade la editorial y el año a la búsqueda de las webs y de las tiendas; si no salen resultados, desmárcalo")))
-        menu_content = Gtk.Box(spacing=6)
-        menu_content.append(Gtk.Image(icon_name=pick_icon("web-browser-symbolic", FALLBACK_ICON)))
-        menu_content.append(Gtk.Label(label=_("Buscar en otras webs")))
-        menu_content.append(Gtk.Image(icon_name=pick_icon("pan-down-symbolic")))
-        popover = Gtk.Popover()
-        entries = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6,
-                          margin_start=6, margin_end=6)
-        entries.append(self.web_extra)
-        entries.append(Gtk.Label(label=_("Se abre en tu navegador"), xalign=0, margin_start=6, margin_bottom=4,
-                                 css_classes=["dim-label"]))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6, margin_bottom=6,
+                      margin_start=6, margin_end=6)
+        for widget in (Gtk.StackSwitcher(stack=pages, halign=Gtk.Align.CENTER), self.web_extra, pages):
+            box.append(widget)
+        popover.set_child(box)
+        content = Gtk.Box(spacing=6)
+        content.append(Gtk.Image(icon_name=pick_icon("web-browser-symbolic", FALLBACK_ICON)))
+        content.append(Gtk.Label(label=_("Buscar fuera")))
+        content.append(Gtk.Image(icon_name=pick_icon("pan-down-symbolic")))
+        return Gtk.MenuButton(child=content, popover=popover, tooltip_text=(
+            _("Abre en tu navegador la búsqueda en otras webs, en tiendas o en webs de segunda mano "
+            "(Forum y Vértice ya no publican: solo se encuentran de segunda mano)")))
+
+    def _external_page(self, popover, caption: str, groups, sites, open_all, open_one, all_tooltip: str):
+        """Una pestaña del menú: «Todas» (solo las de esta pestaña) y cada web, por grupos."""
+        entries = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        entries.append(Gtk.Label(label=caption, xalign=0, margin_start=6, margin_bottom=4, css_classes=["dim-label"]))
         all_content = Gtk.Box(spacing=8)
         all_content.append(Gtk.Image(icon_name=pick_icon("edit-select-all-symbolic", FALLBACK_ICON), pixel_size=16))
         all_content.append(Gtk.Label(label=_("Todas"), xalign=0))
-        all_button = Gtk.Button(child=all_content, has_frame=False,
-                                tooltip_text=_("Busca en las {SOURCES_count} webs, cada una en su pestaña").format(SOURCES_count=len(SOURCES)))
-        all_button.connect("clicked", lambda _b: (popover.popdown(), self._open_all_sources()))
+        all_button = Gtk.Button(child=all_content, has_frame=False, tooltip_text=all_tooltip)
+        all_button.connect("clicked", lambda _b: (popover.popdown(), open_all()))
         entries.append(all_button)
         entries.append(Gtk.Separator(margin_top=2, margin_bottom=2))
-        for category in GROUPS:
-            entries.append(Gtk.Label(label=category, xalign=0, margin_start=6, margin_top=6,
-                                     css_classes=["heading"]))
-            for source in (s for s in SOURCES if s.category == category):
-                content = Gtk.Box(spacing=8)
-                content.append(self._icon(source.host, 16))
-                content.append(Gtk.Label(label=source.name, xalign=0))
-                entry = Gtk.Button(child=content, has_frame=False, tooltip_text=_("Busca en {source_host}").format(source_host=source.host))
-                entry.connect("clicked", lambda _b, n=source.name: (popover.popdown(), self._open_source(n)))
-                entries.append(entry)
-        popover.set_child(entries)
-        web_menu = Gtk.MenuButton(child=menu_content, popover=popover, has_frame=False, tooltip_text=(
-            _("Abre en tu navegador la búsqueda del título en la web que elijas")))
-        self.web_menu = web_menu
-        return web_menu
-
-    def _identify_buy_menu(self):
-        """Menú «Comprar»."""
-        buy_content = Gtk.Box(spacing=6)
-        buy_content.append(Gtk.Image(icon_name=pick_icon("shopping-cart-symbolic", "package-x-generic-symbolic",
-                                                         "emblem-shared-symbolic", FALLBACK_ICON)))
-        buy_content.append(Gtk.Label(label=_("Comprar")))
-        buy_content.append(Gtk.Image(icon_name=pick_icon("pan-down-symbolic")))
-        buy_popover = Gtk.Popover()
-        buy_entries = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6,
-                              margin_start=6, margin_end=6)
-        buy_extra = Gtk.CheckButton(label=self.web_extra.get_label(),
-                                    tooltip_text=self.web_extra.get_tooltip_text())
-        self.web_extra.bind_property("active", buy_extra, "active",
-                                     GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
-        buy_entries.append(buy_extra)
-        buy_entries.append(Gtk.Label(label=_("Busca el ejemplar en tu navegador"), xalign=0, margin_start=6,
-                                     margin_bottom=4, css_classes=["dim-label"]))
-        all_shops = Gtk.Box(spacing=8)
-        all_shops.append(Gtk.Image(icon_name=pick_icon("edit-select-all-symbolic", FALLBACK_ICON), pixel_size=16))
-        all_shops.append(Gtk.Label(label=_("Todas"), xalign=0))
-        all_shops_button = Gtk.Button(child=all_shops, has_frame=False,
-                                      tooltip_text=_("Busca en las {SHOPS_count} tiendas, cada una en su pestaña").format(SHOPS_count=len(SHOPS)))
-        all_shops_button.connect("clicked", lambda _b: (buy_popover.popdown(), self._open_all_shops()))
-        buy_entries.append(all_shops_button)
-        buy_entries.append(Gtk.Separator(margin_top=2, margin_bottom=2))
-        for group in SHOP_GROUPS:
-            buy_entries.append(Gtk.Label(label=group, xalign=0, margin_start=6, margin_top=6,
-                                         css_classes=["heading"]))
-            for shop in (s for s in SHOPS if s.category == group):
-                shop_line = Gtk.Box(spacing=8)
-                shop_line.append(self._icon(shop.host, 16))
-                shop_line.append(Gtk.Label(label=shop.name, xalign=0))
-                shop_button = Gtk.Button(child=shop_line, has_frame=False, tooltip_text=_("Busca en {shop_host}").format(shop_host=shop.host))
-                shop_button.connect("clicked", lambda _b, n=shop.name: (buy_popover.popdown(), self._open_shop(n)))
-                buy_entries.append(shop_button)
-        buy_popover.set_child(buy_entries)
-        buy_menu = Gtk.MenuButton(child=buy_content, popover=buy_popover, has_frame=False, tooltip_text=(
-            _("Abre en tu navegador la búsqueda del ejemplar en una tienda o en una web de segunda mano "
-            "(Forum y Vértice ya no publican: solo se encuentran de segunda mano)")))
-        self.buy_menu = buy_menu
-        return buy_menu
+        for group in groups:
+            entries.append(Gtk.Label(label=group, xalign=0, margin_start=6, margin_top=6, css_classes=["heading"]))
+            for site in (s for s in sites if s.category == group):
+                line = Gtk.Box(spacing=8)
+                line.append(self._icon(site.host, 16))
+                line.append(Gtk.Label(label=site.name, xalign=0))
+                button = Gtk.Button(child=line, has_frame=False,
+                                    tooltip_text=_("Busca en {source_host}").format(source_host=site.host))
+                button.connect("clicked", lambda _b, n=site.name: (popover.popdown(), open_one(n)))
+                entries.append(button)
+        return entries
 
     def _open_source(self, name: str):
         title, number, publisher, year = self._fields()
@@ -701,6 +666,20 @@ class IdentifyMixin:
         else:
             later(self._show, outcome, generation)
 
+    def _plain_status(self, label, _property):
+        """Un mensaje nuevo (aviso, error, progreso…) se ve normal y sin las ayudas del resumen anterior."""
+        label.remove_css_class("dim-label")
+        label.set_tooltip_text(None)
+
+    def _set_summary(self, parts: list[str], hints: list[str], quiet: bool = True):
+        """El resumen de una búsqueda: las indicaciones salen al pasar el ratón; atenuado si no avisa de nada."""
+        self.status.set_text(" · ".join(parts))
+        self.status.set_tooltip_text("\n".join(hints) or None)
+        if quiet:
+            self.status.add_css_class("dim-label")
+        else:
+            self.status.remove_css_class("dim-label")
+
     def _progress(self, message: str, generation: int):
         if generation == self._generation:
             self.status.set_text(message)
@@ -727,8 +706,9 @@ class IdentifyMixin:
             summary.append(_("Sin resultados; prueba a corregir el título o el número."))
         if outcome.candidates:
             summary.append(_("{outcome_candidates_count} candidato(s), de más a menos parecido.").format(outcome_candidates_count=len(outcome.candidates)))
-        self._add_panel_hint(summary, outcome.candidates)
-        self.status.set_text(" · ".join(summary))
+        hints: list[str] = []
+        self._add_panel_hint(hints, outcome.candidates)
+        self._set_summary(summary, hints, quiet=bool(outcome.candidates) and not outcome.notes)
 
     def _add_panel_hint(self, summary, candidates):
         if any(c.source == "ComicVine" or (c.source in ("GCD", *CATALOG_SOURCES) and webkit_available())
@@ -792,11 +772,13 @@ class IdentifyMixin:
             found = ([_("{hits_count} de GCD").format(hits_count=len(hits))] if gcd is not None else []) + (
                 [_("{marvel_hits_count} de Universo Marvel").format(marvel_hits_count=len(marvel_hits))] if marvel is not None else []) + (
                 [_("{tebeosfera_hits_count} de Tebeosfera").format(tebeosfera_hits_count=len(tebeosfera_hits))] if tebeosfera is not None else [])
-            summary = [_("Sugerencias para «{query}»: {found}").format(query=query, found=', '.join(found)) if hits or catalog_hits
-                       else _("Sin resultados para «{query}»").format(query=query)]
-            summary.append(_("«Buscar en ComicVine» lo consulta también."))
-            self._add_panel_hint(summary, hits + catalog_hits)
-            self.status.set_text(" · ".join(summary))
+            comicvine = _("«Buscar en ComicVine» lo consulta también.")
+            if hits or catalog_hits:
+                hints = [comicvine]
+                self._add_panel_hint(hints, hits + catalog_hits)
+                self._set_summary(found, hints)
+            else:   # sin resultados, qué hacer sigue a la vista
+                self._set_summary([_("Sin resultados para «{query}»").format(query=query), comicvine], [], quiet=False)
         return GLib.SOURCE_REMOVE
 
     # ---- Normalizar el nombre del archivo ---------------------------------------------------

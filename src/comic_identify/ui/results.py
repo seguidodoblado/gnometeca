@@ -33,6 +33,7 @@ class ResultsMixin:
     def _logo_ready(self, key: str, path: Path):
         for picture in self.logo_widgets.pop(key, []):
             picture.set_filename(str(path))
+            picture.set_visible(True)
 
     def _request_logo(self, key: str):
         """Descarga (una sola vez; luego, caché) el logotipo de esa editorial, en segundo plano."""
@@ -83,7 +84,7 @@ class ResultsMixin:
         if texture is not None:   # el del usuario manda sobre el descargado
             slot.set_tooltip_text(LOGO_NAMES.get(key, name))
             slot.add_overlay(Gtk.Picture(paintable=texture, can_shrink=False, hexpand=True, halign=Gtk.Align.END,
-                                    valign=Gtk.Align.CENTER))
+                                    valign=Gtk.Align.CENTER, css_classes=["publisher-logo"]))
             return slot
         path = logo_file(key, self.logo_dir) if key is not None else None
         if key is None:   # editorial sin logotipo: su nombre, para que ninguna fila quede sin marca
@@ -94,7 +95,8 @@ class ResultsMixin:
             return slot
         slot.set_tooltip_text(LOGO_NAMES[key])
         # los descargados van ya reducidos: sin can_shrink se ven del tamaño exacto (GTK no los reescala a su gusto)
-        logo = Gtk.Picture(can_shrink=False, hexpand=True, halign=Gtk.Align.END, valign=Gtk.Align.CENTER)
+        logo = Gtk.Picture(can_shrink=False, hexpand=True, halign=Gtk.Align.END, valign=Gtk.Align.CENTER,
+                           visible=path is not None, css_classes=["publisher-logo"])   # sin imagen no se pinta el fondo
         slot.add_overlay(logo)
         if path is not None:
             logo.set_filename(str(path))

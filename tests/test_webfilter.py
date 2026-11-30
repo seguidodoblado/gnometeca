@@ -28,25 +28,32 @@ def test_the_third_party_trackers_of_a_ficha_are_blocked_and_the_site_itself_is_
         assert not blocked(url), url
 
 
-def test_trackers_and_the_cookie_notice_only_concern_tebeosfera_and_gcd_only_loses_its_cloudflare_beacon():
-    rules = webfilter.rules()
-    others = [rule for rule in rules if rule["action"]["type"] in ("block", "css-display-none")
-              and rule["trigger"]["if-domain"] != ["*tebeosfera.com"]]
-    assert [(r["trigger"]["if-domain"], r["trigger"]["url-filter"]) for r in others] == [
-        (["*comics.org"], "cloudflareinsights\\.com")]
-    hide = [rule for rule in rules if rule["action"]["type"] == "css-display-none"]
-    assert [rule["action"]["selector"] for rule in hide] == [".cc-cookies"]
-    assert {rule["action"]["type"] for rule in rules} == {"block", "css-display-none", "block-cookies"}
+def _rules_for(domain: str, kind: str) -> list[dict]:
+    return [rule for rule in webfilter.rules()
+            if rule["action"]["type"] == kind and rule["trigger"]["if-domain"] == [domain]]
 
 
-def test_only_tebeosfera_is_consulted_without_cookies():
+def test_universo_marvel_loses_adsense_and_its_consent_notice_but_not_its_own_files():
+    patterns = [rule["trigger"]["url-filter"] for rule in _rules_for("*universomarvel.com", "block")]
+    for url in ("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1",
+                "https://googleads.g.doubleclick.net/pagead/ads", "https://fundingchoicesmessages.google.com/i/pub-1"):
+        assert any(re.search(pattern, url) for pattern in patterns), url
+    for url in ("https://fichas.universomarvel.com/menu.js", "http://www.universomarvel.com/fichas/portada.jpg"):
+        assert not any(re.search(pattern, url) for pattern in patterns), url
+
+
+def test_each_site_hides_only_its_notice_or_ad_slot_and_gcd_only_loses_its_cloudflare_beacon():
+    assert [r["trigger"]["url-filter"] for r in _rules_for("*comics.org", "block")] == ["cloudflareinsights\\.com"]
+    hide = [rule for rule in webfilter.rules() if rule["action"]["type"] == "css-display-none"]
+    assert [(r["trigger"]["if-domain"][0], r["action"]["selector"]) for r in hide] == [
+        ("*tebeosfera.com", ".cc-cookies"), ("*universomarvel.com", "ins.adsbygoogle")]
+    assert {rule["action"]["type"] for rule in webfilter.rules()} == {"block", "css-display-none", "block-cookies"}
+
+
+def test_only_gcd_keeps_its_cookies():
     cookies = [rule for rule in webfilter.rules() if rule["action"]["type"] == "block-cookies"]
-    assert sorted(rule["trigger"]["if-domain"][0] for rule in cookies) == ["*tebeosfera.com"]
+    assert sorted(rule["trigger"]["if-domain"][0] for rule in cookies) == ["*tebeosfera.com", "*universomarvel.com"]
     assert all(rule["trigger"]["url-filter"] == ".*" for rule in cookies)   # todas las peticiones de esa web
-    # GCD necesita `cf_clearance` (su comprobación anti-robots) y Universo Marvel, la suya de consentimiento: a
-    # ninguna de las dos se le bloquean las cookies
-    assert not any(domain in ("*comics.org", "*universomarvel.com") for rule in cookies
-                   for domain in rule["trigger"]["if-domain"])
 
 
 def test_the_rules_are_valid_json_for_webkit():

@@ -7,9 +7,12 @@ en este archivo.
 
 ### Cambiado
 
+- **Universo Marvel sin publicidad en el panel:** se bloquean Google AdSense y su aviso de consentimiento, que tapaban la ficha, y la web se consulta sin cookies, como Tebeosfera. «Abrir en el navegador» la enseña tal cual.
+- **Logotipos de editorial con fondo claro**, para que los oscuros se lean en el tema oscuro.
+- **Línea de estado más corta:** tras una búsqueda muestra, atenuado, cuántos resultados da cada fuente; las indicaciones sobre ComicVine y la ficha salen al pasar el ratón. Los avisos y errores se ven como antes.
 - **Panel del `ComicInfo.xml` más legible:** las direcciones se muestran como enlaces cortos sobre el texto que las precede (o sobre el dominio), con la dirección completa al pasar el ratón; los valores largos o de varias líneas van debajo de su etiqueta, a todo el ancho. El archivo no cambia.
 - **Cabecera compacta en ese panel:** la serie, el número (con el total) y el volumen van en una línea, y el sello (con la editorial entre paréntesis) y la fecha en otra.
-- **Pestaña «Identificar» menos recargada:** las dos opciones de normalizar, las dos de metadatos y «Transferir a GCstar…» pasan a un menú «Catalogar»; editorial y año se despliegan con el botón «Filtros», que cuenta los que están en uso; «Limpiar» sube a la barra superior y pierde el color verde; «Eliminar datos» pierde el rojo; «Buscar en otras webs» y «Comprar» quedan sin marco, con la casilla de editorial y año dentro de cada menú.
+- **Pestaña «Identificar» menos recargada:** las dos opciones de normalizar, las dos de metadatos y «Transferir a GCstar…» pasan a un menú «Catalogar»; editorial y año se despliegan con el botón «Filtros», que cuenta los que están en uso; «Limpiar» sube a la barra superior y pierde el color verde; «Eliminar datos» pierde el rojo; «Buscar en otras webs» y «Comprar» se unen en un solo menú, «Buscar fuera», con las pestañas «Información» y «Comprar» y la casilla de editorial y año común, junto al botón de ComicVine.
 - **Resultados en dos líneas:** el parecido (o la marca «Serie», «Número suelto» o «Código de barras») va junto al título, con la explicación al pasar el ratón; la segunda línea se recorta si no cabe; en «Mi colección» muestra solo la carpeta (la ruta entera, al pasar el ratón) y «Abrir carpeta» queda como botón de icono.
 
 ## [0.45.0] - 2026-11-25
