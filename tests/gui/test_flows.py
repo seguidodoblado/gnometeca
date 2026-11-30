@@ -399,7 +399,8 @@ def pictures(widget) -> list:
 
 def buttons(widget, label: str) -> list:
     found = []
-    if isinstance(widget, window_module.Gtk.Button) and widget.get_label() == label:
+    inner = getattr(widget, "label_widget", None)   # los de icono y texto
+    if isinstance(widget, window_module.Gtk.Button) and label in (widget.get_label(), inner and inner.get_text()):
         found.append(widget)
     child = widget.get_first_child()
     while child is not None:
@@ -565,6 +566,81 @@ def test_a_comic_ficha_is_drawn_as_tables(open_window):
             "Historia 2", "Un comentario"} <= set(shown)
 
 
+def test_the_chosen_ficha_is_marked_and_can_be_used_again(open_window, comic, monkeypatch):
+    view = marvel_view(Ficha(title="Alf vol.1 nº 1", publisher="Forum"))
+    marvel = Candidate("Alf #1", "Universo Marvel", extra={"level": "issue", "SpanishPage": "esp/a.html",
+                                                          "page": "esp/a.html"})
+    other = Candidate("Alf #1", "Tebeosfera", extra={"level": "issue", "SpanishPage": "numeros/a",
+                                                     "page": "numeros/a"})
+    window = open_window()
+    shown = []
+
+    def draw(candidate):   # el panel de ese resultado, sin consultar la web
+        shown.append(candidate.source)
+        window._open_preview("Ficha", "", "catalog")
+        window._cat_site = candidate.source
+        window._cat_page, window._cat_tab_buttons = candidate.extra["page"], {}
+        window._cat_draw_ficha(candidate.extra["page"], view, None)
+    monkeypatch.setattr(window, "_show_catalog_ficha", draw)
+    window._show_candidates([marvel, other])
+    window.results.select_row(window.results.get_row_at_index(0))
+    settle()
+    assert window.ficha_used.get_visible() and not window.use_ficha.get_visible()
+    assert not window.ficha_metadata.get_sensitive()   # sin cómic abierto no hay dónde escribirlos
+
+    load(window, comic)
+    window._show_candidates([marvel, other])   # al abrir el cómic la lista se vacía
+    window.results.select_row(window.results.get_row_at_index(1))
+    window.results.select_row(window.results.get_row_at_index(0))
+    settle()
+    assert window.ficha_used.get_visible() and window.ficha_metadata.get_sensitive()
+    # se ve la de la otra fuente sin haberla elegido: se ofrece usarla
+    window._cat_page = "esp/b.html"
+    window._cat_draw_ficha("esp/b.html", view, None)
+    assert window.use_ficha.get_visible() and not window.ficha_used.get_visible()
+    # volver a pulsar la fila marcada recupera su ficha; el aviso de activación del primer clic no la carga dos veces
+    shown.clear()
+    window.results.emit("row-activated", window.results.get_row_at_index(0))
+    settle()
+    assert shown == ["Universo Marvel"] and window.ficha_used.get_visible()
+    shown.clear()
+    window._row_selected(window.results, window.results.get_row_at_index(0))
+    window.results.emit("row-activated", window.results.get_row_at_index(0))
+    assert shown == ["Universo Marvel"]
+    settle()
+
+    # consultarla otra vez (desde su serie) la actualiza y la elige, sin repetirla
+    series = Candidate("Alf", "Universo Marvel", extra={"level": "series", "page": "series/alf.html"})
+    window._show_candidates([marvel, other, series])
+    window.selected, window._marvel_request = series, 7
+    fresh = Candidate("Alf #1", "Universo Marvel", extra=dict(marvel.extra))
+    window._marvel_resolved(7, series, fresh, "")
+    settle()
+    assert [c is fresh or c is other for c in window.candidates] == [True, True]
+
+    # con un resultado de tu colección, la ficha que sigue a la vista no ofrece nada; otra que se abra, sí
+    mine = Candidate("Alf 001", "Mi colección", path=Path("/no/existe/Alf 001.cbz"))
+    window._show_candidates([fresh, mine])
+    window.results.select_row(window.results.get_row_at_index(0))
+    window.results.select_row(window.results.get_row_at_index(1))
+    settle()
+    assert window.preview.get_visible()
+    assert not window.use_ficha.get_visible() and not window.ficha_used.get_visible()
+    window._cat_page = "esp/c.html"
+    window._cat_draw_ficha("esp/c.html", view, None)
+    assert window.use_ficha.get_visible()
+    window.results.select_row(window.results.get_row_at_index(0))
+    settle()
+    assert window.ficha_used.get_visible()
+
+    asked = []
+    monkeypatch.setattr(window, "_start_metadata", lambda where, files: asked.append((where, window.selected)))
+    window.ficha_metadata.emit("clicked")
+    assert asked == [(window.source_file, fresh)]
+    window._close_preview(None)
+    assert not window.ficha_used.get_visible() and not window.use_ficha.get_visible()
+
+
 def test_character_wikipedia_and_comicvine_data_are_drawn_as_tables(open_window):
     window = open_window()
     portrait = io.BytesIO()
@@ -585,6 +661,29 @@ def test_character_wikipedia_and_comicvine_data_are_drawn_as_tables(open_window)
     window._show_native(Candidate("Alf", "ComicVine", number="3", year="1988"))
     assert [window.native_values[key].get_text() for key in ("name", "year", "issue")] == ["Alf", "1988", "#3"]
     window._close_preview(None)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.25, 1.5])
+def test_the_character_bar_never_widens_the_panel(open_window, scale):
+    gtk = window_module.Gtk.Settings.get_default()
+    before = gtk.get_property("gtk-xft-dpi")
+    gtk.set_property("gtk-xft-dpi", int(96 * 1024 * scale))   # el tamaño de letra del escritorio
+    try:
+        window = open_window()
+        window._open_preview("Ficha de personaje", "", "catalog")
+        window.cat_character_bar.set_visible(True)
+        window.cat_sources.set_visible(True)
+        for button in window._cat_source_buttons.values():
+            button.set_visible(True)   # las tres: Universo Marvel, Wikipedia y Handbook
+        settle()
+        needed = window.preview.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0]
+        assert needed <= window.preview.get_size_request()[0], needed
+        sources = window._cat_source_buttons   # cada una con su icono; el nombre, al pasar el ratón
+        assert [button.get_tooltip_text() for button in sources.values()] == ["Universo Marvel", "Wikipedia", "Handbook"]
+        assert all(isinstance(button.get_child(), window_module.Gtk.Image) for button in sources.values())
+        window._close_preview(None)
+    finally:
+        gtk.set_property("gtk-xft-dpi", before)
 
 
 def test_settings_are_split_in_sections_behind_a_sidebar(open_window):
@@ -667,12 +766,16 @@ def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_windo
     assert not buttons(window.cat_scroll, "Traducir con Uatu") and asked == [1]
     release.set()
     pump(lambda: "JEAN-PAUL" in chat_texts(window.cat_scroll), what="la traducción, en la ficha a la vista")
-    toggles = {t: b for t in ("En español", "Original") for b in buttons(window.cat_scroll, t)}
-    toggles["Original"].emit("clicked")
+    def flag(name: str):   # las banderas: se reconocen por el nombre que sale al pasar el ratón
+        found = [b for f in ("🇪🇸", "🇺🇸") for b in buttons(window.cat_scroll, f) if b.get_tooltip_text() == name]
+        assert len(found) == 1, name
+        return found[0]
+    assert flag("En español").get_label() == "🇪🇸" and flag("Original").get_label() == "🇺🇸"
+    flag("Original").emit("clicked")
     settle()
     assert {"Biographical data", "Real name", "None", "Jean-Paul"} <= set(chat_texts(window.cat_scroll))
     assert not buttons(window.cat_scroll, "Editar")   # el original no se edita
-    buttons(window.cat_scroll, "En español")[0].emit("clicked")
+    flag("En español").emit("clicked")
     settle()
     # corregir a mano: mandan tus cambios, se guardan y el original no se toca
     buttons(window.cat_scroll, "Editar")[0].emit("clicked")

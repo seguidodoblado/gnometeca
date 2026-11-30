@@ -8,6 +8,7 @@ from comic_identify.handbook import (
     Handbook,
     HandbookError,
     clean_header,
+    display_name,
     header_band,
     key,
     lines_from,
@@ -164,3 +165,13 @@ def test_a_data_page_is_split_in_its_columns():
             draw.rectangle((left, line, left + 620, line + 20), fill="black")
     assert [column.width for column in text_columns(image)] == [677] * 4
     assert text_columns(Image.new("RGB", (3000, 2000), "white")) == []
+
+
+@pytest.mark.parametrize("name, shown", [
+    ("CAPTAIN MARVEL II", "Captain Marvel II"), ("THOR II", "Thor II"), ("UNION JACK III", "Union Jack III"),
+    ("PHANTOM RIDER IV", "Phantom Rider IV"), ("CAPTAIN MARVEL I", "Captain Marvel I"), ("THOR", "Thor"),
+    ("SPIDER-WOMAN II", "Spider-Woman II"), ("MS. MARVEL II", "Ms. Marvel II"), ("DIAMOND LIL", "Diamond Lil"),
+    ("JACK O' LANTERN II", "Jack O' Lantern II"), ("DEVIL'S SLAYER", "Devil's Slayer"), ("VIPER", "Viper")])
+def test_names_are_shown_with_their_roman_numerals(name, shown):
+    assert display_name(name) == shown
+

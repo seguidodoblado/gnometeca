@@ -134,6 +134,17 @@ def _marvel_candidate(entry: Entry) -> Candidate:
                                                        "section": entry.section})
 
 
+def ficha_key(candidate: Candidate) -> tuple[str, str] | None:
+    """Qué ficha de un ejemplar es: (fuente, número de GCD, página del catálogo o dirección de ComicVine). None si no es
+    una ficha ya consultada (una serie, un archivo de tu colección…)."""
+    if candidate.source == "ComicVine":
+        ident = candidate.url
+    else:
+        ident = str(candidate.extra.get("issue_id" if candidate.source == "GCD" else "SpanishPage", ""))
+    known = candidate.source in ("ComicVine", "GCD", "Universo Marvel", "Tebeosfera")
+    return (candidate.source, ident) if known and ident else None
+
+
 def page_candidate(title: str, page: str) -> Candidate:
     """Una ficha suelta de la web a la que se llegó navegando (sin serie ni editorial de índice conocidas)."""
     return _marvel_candidate(Entry("", "", title, page))

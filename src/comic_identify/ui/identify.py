@@ -310,7 +310,9 @@ class IdentifyMixin:
     def _identify_results(self):
         """Lista de resultados con su desplazamiento."""
         self.results = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        self._just_selected = None
         self.results.connect("row-selected", self._row_selected)
+        self.results.connect("row-activated", self._row_activated)
         scroll = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
         scroll.set_child(self.results)
         return scroll

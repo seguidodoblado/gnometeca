@@ -49,6 +49,7 @@ from ..universomarvel import (
     UniversoMarvelError,
     UniversoMarvelIndex,
 )
+from ..wikipedia import HOST as WIKIPEDIA_HOST
 from .constants import GCD_LICENSE_URL, GCD_SITE, HANDBOOK_ICONS, SOURCE_STYLES
 from .widgets import (
     Gdk,
@@ -125,13 +126,16 @@ class CatalogPanelMixin:
         self.cat_sources = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.END, hexpand=True, visible=False)
         self._cat_source_buttons: dict[str, Gtk.ToggleButton] = {}
         for source in ("Universo Marvel", "Wikipedia", "Handbook"):   # un personaje puede tener datos en varias
-            button = Gtk.ToggleButton(label=source)
+            # con el icono de la fuente y su nombre al pasar el ratón: con texto no cabían las tres
+            image = (Gtk.Image(icon_name=pick_icon(*HANDBOOK_ICONS), pixel_size=22) if source == "Handbook" else
+                     self._icon(WIKIPEDIA_HOST if source == "Wikipedia" else SOURCE_STYLES[source][0], 22))
+            button = Gtk.ToggleButton(child=image, tooltip_text=source, width_request=46)
             if self._cat_source_buttons:
                 button.set_group(self._cat_source_buttons["Universo Marvel"])
             button.connect("clicked", lambda _b, s=source: self._cat_show_source(s))
             self._cat_source_buttons[source] = button
             self.cat_sources.append(button)
-        back = icon_button(("go-previous-symbolic",), _("Volver al cómic"))
+        back = Gtk.Button(icon_name=pick_icon("go-previous-symbolic"), tooltip_text=_("Volver al cómic"))
         back.connect("clicked", lambda _b: self._cat_return())
         self.cat_character_bar = Gtk.Box(spacing=8, visible=False)   # fija: no se desplaza con la ficha
         self.cat_character_bar.append(back)
@@ -246,7 +250,7 @@ class CatalogPanelMixin:
         self.cat_character_bar.set_visible(False)
         for site, credit in self.cat_credits.items():
             credit.set_visible(site == (source or self._cat_site))
-        self.use_ficha.set_visible(False)
+        self._set_shown_ficha(None)
 
     def _cat_loaded(self, site: str, entry, issues: list[SeriesIssue], subpages: list[Subpage]):
         self._cat_collection = Collection(site, entry, issues, subpages)
@@ -473,10 +477,9 @@ class CatalogPanelMixin:
             self._cat_title = view.title
             if not self._cat_tab_buttons and view.originals:
                 self._cat_set_tabs([(main_tab_label(view), page), *view.originals])
-        chosen = self.selected is not None and (
-            self.selected.extra.get("issue_id") == str(gcd_issue_id(page)) if self._cat_site == "GCD"
-            else self.selected.extra.get("SpanishPage") == page)
-        self.use_ficha.set_visible(main and not chosen)   # los metadatos son los del ejemplar, no los del original
+        # los metadatos son los del ejemplar, no los del original
+        self._set_shown_ficha((self._cat_site, str(gcd_issue_id(page)) if self._cat_site == "GCD" else page)
+                              if main else None)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=4, margin_end=10)
         top = Gtk.Box(spacing=12)
         if cover:
@@ -583,7 +586,7 @@ class CatalogPanelMixin:
         self._cat_load += 1
         self.cat_bar.set_visible(False)
         self.cat_tabs.set_visible(False)
-        self.use_ficha.set_visible(False)
+        self._set_shown_ficha(None)
 
     def _cat_return(self):
         self._cat_update_bar()
@@ -828,7 +831,7 @@ class CatalogPanelMixin:
         if not page or not title:
             return
         if self._cat_site == "GCD":   # ya está entero en local: se elige al momento
-            self.use_ficha.set_visible(False)
+            self._set_shown_ficha(None)
             self._use_gcd_ficha(gcd_issue_id(page))
             return
         if self._cat_site == "Tebeosfera":
@@ -841,7 +844,7 @@ class CatalogPanelMixin:
             stub = alternative_candidate(collection.entry, SeriesIssue("", title, page))
         else:
             stub = page_candidate(title, page)
-        self.use_ficha.set_visible(False)
+        self._set_shown_ficha(None)
         self.results.unselect_all()
         self.selected = stub
         self._resolve_catalog(stub)

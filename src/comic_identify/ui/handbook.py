@@ -6,6 +6,7 @@ from threading import Thread
 
 from .. import assistant, glossary, handbook, translate
 from ..i18n import _, ngettext, spanish_interface
+from ..naming import FLAGS
 from ..settings import HANDBOOK_INDEX, HANDBOOK_TRANSLATIONS
 from .constants import GCD_SITE, HANDBOOK_ICONS
 from .uatu import PREFERRED_MODEL
@@ -140,7 +141,7 @@ class HandbookMixin:
             return
         pages = []
         for volume, entry in found:
-            self._cat_character_name(box, entry.name.title())
+            self._cat_character_name(box, handbook.display_name(entry.name))
             holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             holder.append(Gtk.Label(label=_("Cargando las páginas…"), xalign=0, css_classes=["dim-label"]))
             box.append(holder)
@@ -213,16 +214,16 @@ class HandbookMixin:
             spanish = translate.with_edits(sections, automatic, edits)
         shown = sections if original or spanish is None else spanish
         if spanish is not None and not editing:
-            holder.append(self._handbook_language(load, holder, sections, original))
+            bar = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)   # las banderas y, a su lado, «Editar»
+            bar.append(self._handbook_language(load, holder, sections, original))
+            holder.append(bar)
             if not original:
-                actions = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
-                if not complete:
-                    actions.append(self._handbook_translate_button(load, holder, sections))
-                edit = Gtk.Button(label=_("Editar"), tooltip_text=_(
-                    "Corrige a mano la traducción o lo que se haya leído mal"))
+                edit = icon_button(("document-edit-symbolic",), _("Editar"), css_classes=["handbook-edit"],
+                                   tooltip_text=_("Corrige a mano la traducción o lo que se haya leído mal"))
                 edit.connect("clicked", lambda _b: self._handbook_record(load, holder, sections, editing=True))
-                actions.append(edit)
-                holder.append(actions)
+                bar.append(edit)
+                if not complete:
+                    holder.append(self._handbook_translate_button(load, holder, sections))
         problem = problem or self._handbook_problems.get(translate.Translations.key(sections), "")
         if problem and not editing:
             holder.append(self._cat_text(_("No se ha podido traducir: {problem}").format(problem=problem), "warning"))
@@ -292,9 +293,11 @@ class HandbookMixin:
 
     def _handbook_language(self, load: int, holder, sections: list, original: bool):
         box = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.CENTER)
-        first = Gtk.ToggleButton(label=_("En español"), active=not original)
-        second = Gtk.ToggleButton(label=_("Original"), active=original, group=first)
+        # la traducción y el libro, que está en inglés; el nombre de cada una, al pasar el ratón
+        first = Gtk.ToggleButton(label=FLAGS["es"], active=not original, tooltip_text=_("En español"))
+        second = Gtk.ToggleButton(label=FLAGS["us"], active=original, group=first, tooltip_text=_("Original"))
         for button, wanted in ((first, False), (second, True)):
+            button.add_css_class("handbook-flag")
             button.connect("clicked", lambda _b, w=wanted: self._handbook_record(load, holder, sections, w))
             box.append(button)
         return box
@@ -369,7 +372,7 @@ class HandbookMixin:
             # sin poder encoger: en la zona con desplazamiento se quedaría en alto 0
             picture = Gtk.Picture(paintable=texture, can_shrink=False, halign=Gtk.Align.CENTER)
             button = Gtk.Button(child=picture, has_frame=False, tooltip_text=_("Ver la página en grande"))
-            button.connect("clicked", lambda _b, p=page, u=upright: self._handbook_large(path, p, u, name.title()))
+            button.connect("clicked", lambda _b, p=page, u=upright: self._handbook_large(path, p, u, handbook.display_name(name)))
             holder.append(button)
 
     def _handbook_other(self, character: str, queries: list[str]):
@@ -391,7 +394,7 @@ class HandbookMixin:
                 results.remove(child)
             names = self._handbook().suggest(text) or list(fallback)
             for name in names:
-                button = Gtk.Button(label=name.title(), halign=Gtk.Align.START)
+                button = Gtk.Button(label=handbook.display_name(name), halign=Gtk.Align.START)
                 button.connect("clicked", lambda _b, n=name: self._handbook_chosen(character, n))
                 results.append(button)
             if not names and text.strip():

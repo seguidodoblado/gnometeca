@@ -33,6 +33,16 @@ _ALLOWED = re.compile(r"[A-Za-z0-9 ,.'’()&:!/-]+")
 _SUFFIX = re.compile(r"\s+(?:I{1,3}|IV|V)$")
 
 
+# un número romano hasta el XXXIX, como los de «THOR II»: se queda en mayúsculas
+_SHOWN_ROMAN = re.compile(r"\b(?=[IVX])X{0,3}(?:IX|IV|V?I{0,3})\b", re.IGNORECASE)
+
+
+def display_name(name: str) -> str:
+    """El nombre del índice, que está en mayúsculas, como se escribe: «CAPTAIN MARVEL II» → «Captain Marvel II»."""
+    titled = re.sub(r"(?<=\w)'S\b", "'s", name.title())   # «Devil's», no «Devil'S»
+    return _SHOWN_ROMAN.sub(lambda found: found.group().upper(), titled)
+
+
 class HandbookError(Exception):
     """No se pudo leer el libro."""
 

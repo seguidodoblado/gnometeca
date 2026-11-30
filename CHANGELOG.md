@@ -7,6 +7,9 @@ en este archivo.
 
 ### Corregido
 
+- **Nombres del Handbook con números romanos:** salía «Captain Marvel Ii» o «Thor Ii»; ahora, «Captain Marvel II» y «Thor II».
+- **La ficha de un personaje ya no ensancha la ventana:** con las tres fuentes (Universo Marvel, Wikipedia y Handbook), la fila no cabía en el panel. «Volver al cómic» y las fuentes se muestran con su icono, y el nombre al pasar el ratón.
+- **Volver a usar una ficha ya consultada:** al pulsar de nuevo la fila marcada vuelve a verse su ficha, y consultarla otra vez (desde su serie o con «Usar esta ficha») ya no la repite en los resultados.
 - **En el panel del asistente no se llegaba a los botones de una petición de permiso larga:** la conversación daba por hecho que cabía y no dejaba bajar más.
 - **Descargar el índice de Tebeosfera fallaba si la web repetía una colección** («UNIQUE constraint failed»), y la barra se quedaba girando con el botón apagado. Las direcciones repetidas cuentan una vez (también en Universo Marvel), y cualquier fallo al descargar un índice se muestra; el índice anterior se conserva.
 - **El título a buscar se sigue leyendo junto al asistente:** con su panel abierto, «Buscar en ComicVine» y «Buscar fuera» se quedan en su icono y el campo tiene un ancho mínimo.
@@ -17,6 +20,7 @@ en este archivo.
 
 ### Añadido
 
+- **«✓ Ficha en uso» y «Completar metadatos…» en el panel:** se ve qué ficha usará «Catalogar» y desde ella se abre la ventana de metadatos las veces que haga falta, para completar alternando entre fuentes. No se escribe nada hasta confirmarlo.
 - **Icono propio para el Handbook** (un libro abierto con una figura y sus datos, dibujo de la aplicación, no arte de Marvel): en su recuadro de Ajustes, al pie de sus fichas y en los créditos, donde ahora figura.
 - **Tu Official Handbook of the Marvel Universe en las fichas de personaje:** añade tus volúmenes en Ajustes → Fuentes de datos y la aplicación crea en tu equipo un índice leyendo el nombre de cada página (con `tesseract-ocr`, ahora recomendado por el paquete). Los personajes tienen una pestaña «Handbook» con su lámina (derecha) y sus páginas de datos, que se amplían al pulsarlas. Bajo la lámina, la ficha con nuestro diseño: una tabla por apartado del libro (en inglés), leída de la página, que queda debajo para comprobarla. Con la aplicación en español, los apartados, las etiquetas y los valores comunes salen ya traducidos, y la altura y el peso en el sistema métrico (calculados por la aplicación), sin consultar nada; con OpenCode, «Traducir con Uatu» (o el nombre que le pongas) pide el resto solo cuando lo pulsas, en una sesión aparte y sin personalidad. La traducción se guarda en tu equipo y puedes volver al original. En Ajustes → Asistente puedes elegir un «Modelo para traducir» distinto del del panel. Con «Editar» corriges a mano cualquier dato de la ficha en español; tus correcciones se guardan aparte, mandan sobre lo automático y no se pierden al volver a traducir. Solo se abre sola si el nombre coincide; si no, eliges la ficha y se recuerda. La aplicación no trae nada del libro ni modifica tus archivos.
 - **Nombre y personalidad del asistente:** en Ajustes puedes llamarlo como quieras (el nombre sale en los botones, el panel y su estado), elegir una imagen propia como icono y describir una personalidad para que responda haciéndole guiños, para acompañar al fondo que elijas. Se envía con el primer mensaje; los datos del cómic deben seguir siendo rigurosos. Sin nada puesto, sigue siendo Uatu. El título del panel es solo el nombre, sin «(asistente de IA)». Desde el asistente, «Volver a la ficha» regresa a lo que enseñaba el panel sin cerrar la conversación.
@@ -30,6 +34,7 @@ en este archivo.
 
 ### Cambiado
 
+- **Ficha del Handbook:** el cambio entre la traducción y el original son dos banderas (🇪🇸 y 🇺🇸), con «Editar» a su lado, con su icono.
 - **El asistente usa solo OpenCode, siempre en el panel de la aplicación:** desaparecen el comando configurable (Claude Code, Codex…) y el terminal embebido, y el paquete ya no recomienda `gir1.2-vte-3.91`. En Ajustes → Asistente se explica qué se necesita, el botón «Probar» comprueba que OpenCode responde y cuántos modelos ofrece (sin enviar ningún mensaje) y, si no se encuentra, se dice también en el panel. El mensaje que se envía sigue siendo editable. «Preguntar en Claude» y «en ChatGPT» no cambian.
 - **Ajustes → Asistente, más limpio:** el fondo del panel tiene su propio recuadro y enseña solo el nombre del archivo (la ruta, al pasar el ratón), y las explicaciones del fondo y del mensaje pasan a su botón de información.
 - **Ajustes del asistente:** vista previa del fondo, tal como se verá en el panel y al momento al cambiar el archivo o la opacidad.

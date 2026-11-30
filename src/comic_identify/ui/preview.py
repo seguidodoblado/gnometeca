@@ -14,6 +14,7 @@ from ..identify import (
     Candidate,
     alternative_candidate,
     attach_cover,
+    ficha_key,
     gcd_issue_candidate,
     marvel_issue_candidate,
     page_candidate,
@@ -81,6 +82,7 @@ class PreviewMixin:
         self.use_ficha = Gtk.Button(label=_("Usar esta ficha"), visible=False, css_classes=["suggested-action"], tooltip_text=(
             _("Es la ficha de un ejemplar de Universo Marvel, Tebeosfera o GCD: la usa para rellenar los metadatos")))
         self.use_ficha.connect("clicked", self._use_web_ficha)
+        self._ficha_shown: tuple[str, str] | None = None   # la ficha de un ejemplar que se ve en el panel
         close = Gtk.Button(icon_name=pick_icon("window-close-symbolic"), tooltip_text=_("Cerrar el panel"))
         close.connect("clicked", self._close_preview)
         for widget in (self.preview_title, self.use_ficha, self.preview_link, self.assistant_back,
@@ -92,8 +94,48 @@ class PreviewMixin:
         self.preview_stack.add_named(self._native_view(), "native")
         self.preview_stack.add_named(self._catalog_view(), "catalog")
         self.preview.append(header)
+        # la ficha que se ve ya es la elegida: se dice, y desde aquí se completan los metadatos las veces que haga falta
+        self.ficha_used = Gtk.Box(spacing=10, visible=False, css_classes=["ficha-used"], margin_top=2, margin_bottom=4,
+                                  margin_end=4)
+        self.ficha_used.append(Gtk.Label(label="✓", css_classes=["ficha-used-check"], valign=Gtk.Align.CENTER))
+        state = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
+        state.append(Gtk.Label(label=_("Ficha en uso"), xalign=0, wrap=True, css_classes=["heading"]))
+        state.append(Gtk.Label(label=_("La que usa «Catalogar»"), xalign=0, wrap=True, css_classes=["ficha-used-hint"]))
+        self.ficha_used.append(state)
+        self.ficha_metadata = icon_button(("document-properties-symbolic", "document-edit-symbolic"),
+                                          _("Completar metadatos…"), valign=Gtk.Align.CENTER,
+                                          css_classes=["suggested-action"])
+        self.ficha_metadata.connect("clicked", self._metadata_file)
+        self.ficha_used.append(self.ficha_metadata)
+        self.preview.append(self.ficha_used)
         self.preview.append(self.preview_stack)
         return self.preview
+
+    def _set_shown_ficha(self, shown: tuple[str, str] | None):
+        self._ficha_shown = shown
+        self._refresh_ficha_actions()
+
+    def _refresh_ficha_actions(self):
+        """«✓ Ficha en uso» si la que se ve es la elegida; si es otra, «Usar esta ficha»."""
+        shown = self._ficha_shown
+        chosen = shown is not None and self.selected is not None and ficha_key(self.selected) == shown
+        self.ficha_used.set_visible(chosen)
+        # una ficha de ComicVine solo se ve al elegirla: no hay nada que «usar»
+        self.use_ficha.set_visible(shown is not None and not chosen and shown[0] != "ComicVine")
+        ready = self._normalize_target() is not None
+        self.ficha_metadata.set_sensitive(ready)
+        self.ficha_metadata.set_tooltip_text(
+            _("Abre la ventana de metadatos con los datos de esta ficha; no se escribe nada hasta que lo confirmes")
+            if ready else _("Abre antes un cómic CBR o CBZ, o elige uno de «Mi colección»"))
+
+    def _row_activated(self, _box, row):
+        """Volver a pulsar la fila ya elegida enseña otra vez su ficha: la selección no cambia y no avisaría."""
+        if row is not self._just_selected:
+            self._row_selected(self.results, row)
+
+    def _forget_just_selected(self) -> bool:
+        self._just_selected = None
+        return False
 
     def _native_view(self):
         """Ficha propia para ComicVine: su web va cargada de publicidad, la API da lo necesario."""
@@ -112,11 +154,15 @@ class PreviewMixin:
         return box
 
     def _row_selected(self, _box, row):
+        self._just_selected = row   # el mismo clic avisa además de que la fila se ha activado
+        GLib.idle_add(self._forget_just_selected)
         if row is None or row.get_index() >= len(self.candidates):
             self.selected = None
             self._update_normalize()
             return
         candidate = self.candidates[row.get_index()]
+        if candidate.path is not None:   # un archivo tuyo: la ficha que quede a la vista no se ofrece para usar
+            self._ficha_shown = None
         self.selected = candidate
         self._update_normalize()
         if candidate.source == "ComicVine":
@@ -230,7 +276,7 @@ class PreviewMixin:
                 self._show_catalog_series(series)   # sus números, para elegir con un clic
             self.status.set_text(problem)
             return
-        rest = [c for c in self.candidates if c is not series]
+        rest = [c for c in self.candidates if c is not series and ficha_key(c) != ficha_key(candidate)]
         self._show_candidates([candidate, *rest])
         self.results.select_row(self.results.get_row_at_index(0))
         match = _(" · {candidate_similarity:.0%} de parecido con tu portada").format(candidate_similarity=candidate.similarity) if candidate.similarity is not None else ""
@@ -265,7 +311,7 @@ class PreviewMixin:
         if page == "assistant" and self.preview.get_visible() and self._panel_page not in ("", "assistant"):
             # tal como está ahora: la ficha puede haber cambiado su título después de abrirse
             self._before_assistant = (self.preview_title.get_text(), self.preview_link.get_uri(), self._panel_page,
-                                      self._panel_width, self.preview_link.get_visible(), self.use_ficha.get_visible())
+                                      self._panel_width, self.preview_link.get_visible(), self._ficha_shown)
         self._panel_page = page
         if not self.preview.get_visible():   # la ventana crece para no aplastar la lista
             self._resize_for_panel(width)
@@ -279,17 +325,17 @@ class PreviewMixin:
         self.preview_link.set_visible(bool(url))
         self.preview_stack.set_visible_child_name(page)
         if page != "web":
-            self.use_ficha.set_visible(False)
+            self._set_shown_ficha(None)
         if page != "catalog":
             self._cat_load += 1   # lo que aún llegue del panel propio ya no se enseña
         self.assistant_back.set_visible(self.assistant_box is not None and page != "assistant")
         self.ficha_back.set_visible(page == "assistant" and self._before_assistant is not None)
 
     def _back_to_ficha(self):
-        title, url, page, width, linked, usable = self._before_assistant
+        title, url, page, width, linked, shown = self._before_assistant
         self._open_preview(title, url, page, width)
         self.preview_link.set_visible(linked)
-        self.use_ficha.set_visible(usable)
+        self._set_shown_ficha(shown)
 
     def _show_web(self, url: str, title: str = _("Ficha de Grand Comics Database")):
         if self.webview is None:
@@ -340,13 +386,11 @@ class PreviewMixin:
         return "", ""
 
     def _web_uri_changed(self, webview, _param):
-        """Al navegar hasta la ficha de un ejemplar, se ofrece usarla (si no es ya la elegida)."""
+        """Al navegar hasta la ficha de un ejemplar, se ofrece usarla (o se dice que ya está en uso)."""
         if self.preview_stack.get_visible_child_name() != "web":
             return   # la web se quedó cargando por detrás de otra página del panel
         site, page = self._catalog_page(webview.get_uri())
-        key = "issue_id" if site == "GCD" else "SpanishPage"
-        chosen = self.selected is not None and str(self.selected.extra.get(key, "")) == page
-        self.use_ficha.set_visible(bool(page) and not chosen)
+        self._set_shown_ficha((site, page) if page else None)
 
     def _use_web_ficha(self, _button):
         """La ficha que se ve en el panel pasa a ser el resultado elegido, con todos sus datos."""
@@ -356,7 +400,7 @@ class PreviewMixin:
         site, page = self._catalog_page(self.webview.get_uri())
         if not page:
             return
-        self.use_ficha.set_visible(False)
+        self._set_shown_ficha(None)
         if site == "GCD":
             self._use_gcd_ficha(int(page))
             return
@@ -401,8 +445,7 @@ class PreviewMixin:
         self._show_gcd_candidate(candidate)
 
     def _show_gcd_candidate(self, candidate: Candidate):
-        self.results.unselect_all()
-        self._show_candidates([candidate, *self.candidates])
+        self._show_candidates([candidate, *(c for c in self.candidates if ficha_key(c) != ficha_key(candidate))])
         self.results.select_row(self.results.get_row_at_index(0))
         self.status.set_text(_("Ficha de GCD: {candidate_title} · {candidate_subtitle}").format(candidate_title=candidate.title, candidate_subtitle=candidate.subtitle))
 
@@ -428,6 +471,7 @@ class PreviewMixin:
             self.native_values[key].set_text(text)
         self._set_picture(candidate.cover)   # la miniatura ya descargada, mientras llega la grande
         self._open_preview(_("Ficha de ComicVine"), candidate.url, "native")
+        self._set_shown_ficha(ficha_key(candidate))
         self._native_url = candidate.image_url
         if candidate.image_url and candidate.image_url in self._big_covers:
             self._set_picture(self._big_covers[candidate.image_url])
@@ -458,6 +502,7 @@ class PreviewMixin:
 
     def _close_preview(self, _button):
         self._panel_page, self._before_assistant = "", None
+        self._set_shown_ficha(None)
         self.ficha_back.set_visible(False)
         self._compact_search(False)
         self._cat_load += 1

@@ -64,6 +64,7 @@ class NormalizersMixin:
                         else ("send-to-symbolic", "document-send-symbolic"),
                         _("Ya está en GCstar") if done else _("Transferir a GCstar…"))
         self.gcstar_button.get_child().set_halign(Gtk.Align.START)
+        self._refresh_ficha_actions()
 
     # ---- Extraer la portada como imagen (para catalogadores externos como GCstar) -----------
     def _normalize(self, _button):
