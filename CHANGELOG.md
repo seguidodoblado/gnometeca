@@ -7,6 +7,7 @@ en este archivo.
 
 ### Corregido
 
+- **El título a buscar se sigue leyendo junto al asistente:** con su panel abierto, «Buscar en ComicVine» y «Buscar fuera» se quedan en su icono y el campo tiene un ancho mínimo.
 - **Las copias de seguridad incluyen lo de tu Handbook:** el índice con las fichas que elegiste a mano, y las traducciones con tus correcciones (los libros no se copian). Tras restaurar, la aplicación vuelve a leerlos.
 - **Personajes en Wikipedia que no son de Marvel, como Kull:** se descartaban porque su artículo no menciona Marvel. Si es el primer resultado, su título empieza por ese nombre y se presenta como personaje de ficción, se enseña. Y entre las sugerencias, si alguna nombra al personaje, ya no salen las que ni eso.
 - **«Mi colección» no parte ni recorta las series al etiquetarlas:** dentro de una carpeta, la misma serie sin volumen y con volumen 1 es una sola (antes salían dos, cada una dando por perdidos los números de la otra); y la serie única de una carpeta con nombre normalizado se llama como la carpeta, con o sin metadatos. No se modifica ningún archivo.

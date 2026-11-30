@@ -19,7 +19,7 @@ from comic_identify.comicinfo import read_info
 from comic_identify.identify import Candidate
 from comic_identify.personajes import Character
 from comic_identify.ui import window as window_module
-from comic_identify.ui.constants import INITIAL_STATUS
+from comic_identify.ui.constants import ASSISTANT_WIDTH, INITIAL_STATUS
 from comic_identify.umficha import Ficha, Story, UsaRef
 from comic_identify.wikiarticle import WikiPage
 from comic_identify.wikipedia import Article
@@ -764,3 +764,27 @@ def test_assistant_presets_and_background_preview(open_window, tmp_path):
     assert any("No se pudo leer el fondo" in text for text in chat_texts(window.uatu_preview))
     window._set_uatu(assistant_background="")
     assert not window.uatu_preview.get_visible()
+
+
+def test_the_title_field_stays_readable_next_to_the_assistant(open_window):
+    window = open_window()
+
+    def title_width() -> int:
+        window.query.set_text("Caballero Luna")
+        pump(lambda: window.query.get_width() > 0, what="que se dibuje")
+        settle()
+        return window.query.get_width()
+
+    def texts() -> list[str]:
+        return [label.get_text() for label in labels(window.query.get_parent()) if label.get_visible()]
+    assert {"Buscar en ComicVine", "Buscar fuera"} <= set(texts())
+    window._open_preview("Uatu", "", "assistant", ASSISTANT_WIDTH)
+    pump(lambda: window.preview.get_width() > 0, what="el panel")
+    settle()
+    assert title_width() >= 150, title_width()
+    assert not {"Buscar en ComicVine", "Buscar fuera"} & set(texts())   # solo sus iconos
+    window._open_preview("Una ficha", "", "native")   # con un panel normal, otra vez con texto
+    assert {"Buscar en ComicVine", "Buscar fuera"} <= set(texts())
+    window._open_preview("Uatu", "", "assistant", ASSISTANT_WIDTH)
+    window._close_preview(None)
+    assert {"Buscar en ComicVine", "Buscar fuera"} <= set(texts())

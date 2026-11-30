@@ -256,16 +256,19 @@ class IdentifyMixin:
 
     def _identify_search_fields(self, external_menu):
         """Campos de búsqueda (título, número, editorial, año) y sus botones."""
-        self.query = Gtk.Entry(placeholder_text=_("Título a buscar"), hexpand=True)
+        # con un mínimo: junto a un panel ancho, los botones lo dejaban en unas pocas letras
+        self.query = Gtk.Entry(placeholder_text=_("Título a buscar"), hexpand=True, width_chars=20)
         self.number = Gtk.Entry(placeholder_text=_("Nº"), width_chars=6)
         self.publisher = Gtk.Entry(placeholder_text=_("Editorial / distribuidor (Panini, Planeta, Forum…)"),
                                    hexpand=True)
         self.year = Gtk.Entry(placeholder_text=_("Año"), width_chars=6)
         content = Gtk.Box(spacing=6)
         content.append(self._icon(COMICVINE_HOST, 16))
-        content.append(Gtk.Label(label=_("Buscar en ComicVine")))
+        comicvine_text = Gtk.Label(label=_("Buscar en ComicVine"))
+        content.append(comicvine_text)
         search = Gtk.Button(child=content, tooltip_text=(
             _("Busca en ComicVine con estos datos (necesita su clave gratuita, en Ajustes)")))
+        self.search_texts.append(comicvine_text)
         search.connect("clicked", lambda _button: self._search(*self._fields()))
         for entry in (self.query, self.publisher):
             entry.connect("activate", lambda _e: search.emit("clicked"))
@@ -291,6 +294,12 @@ class IdentifyMixin:
         filters_line.set_margin_top(6)
         refine.append(revealer)
         return refine
+
+    def _compact_search(self, compact: bool):
+        """Junto al asistente, el panel más ancho, los botones de buscar se quedan en su icono (su explicación sale al
+        pasar el ratón) y el sitio es para el título."""
+        for label in self.search_texts:
+            label.set_visible(not compact)
 
     def _filters_changed(self, entry):
         """El botón «Filtros» cuenta los que están en uso y se abre cuando se rellena uno desde fuera."""
@@ -329,7 +338,9 @@ class IdentifyMixin:
         popover.set_child(box)
         content = Gtk.Box(spacing=6)
         content.append(Gtk.Image(icon_name=pick_icon("web-browser-symbolic", FALLBACK_ICON)))
-        content.append(Gtk.Label(label=_("Buscar fuera")))
+        outside_text = Gtk.Label(label=_("Buscar fuera"))
+        content.append(outside_text)
+        self.search_texts = [outside_text]   # los textos que sobran cuando falta sitio
         content.append(Gtk.Image(icon_name=pick_icon("pan-down-symbolic")))
         return Gtk.MenuButton(child=content, popover=popover, tooltip_text=(
             _("Abre en tu navegador la búsqueda en otras webs, en tiendas o en webs de segunda mano "
