@@ -1,11 +1,13 @@
 """Series de la colección y sus huecos, a partir de lo indexado (metadatos del archivo y nombres de carpeta y archivo).
 
-Una serie es el conjunto de archivos de una misma carpeta con la misma serie de ComicInfo (y volumen). Los archivos sin
+Una serie es el conjunto de archivos de una misma carpeta con la misma serie de ComicInfo (y volumen; sin volumen y
+volumen 1 son lo mismo). Si es la única serie de una carpeta con nombre normalizado, se llama como la carpeta, tenga
+metadatos o no: así etiquetarla no le quita la bandera, los años ni el sello. Los archivos sin
 metadatos solo forman serie si su carpeta tiene un nombre normalizado (bandera, años o sello): en carpetas sueltas
 como «Por colocar» los números no significan nada. El total esperado es el `Count` de los metadatos; sin él solo se
 pueden detectar huecos entre los números que hay.
 """
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -99,6 +101,9 @@ def build_series(rows: Iterable[tuple]) -> list[SeriesReport]:
             groups[(str(path.parent), series, volume)].append(row)
         elif _looks_normalized(path.parent.name):
             loose[str(path.parent)].append(row)
+    for folder, name, volume in [key for key in groups if key[2] == ""]:   # sin volumen = el primero, si lo hay
+        if (folder, name, "1") in groups:
+            groups[(folder, name, "1")].extend(groups.pop((folder, name, "")))
     for folder, members in loose.items():
         owners = [key for key in groups if key[0] == folder]
         if len(owners) == 1:                    # una sola serie con metadatos en la carpeta: los demás son suyos
@@ -106,10 +111,15 @@ def build_series(rows: Iterable[tuple]) -> list[SeriesReport]:
         else:
             groups[(folder, Path(folder).name, "")].extend(members)
     from_folder = {key for key in groups if not any(row[1] for row in groups[key])}
+    in_folder = Counter(folder for folder, _name, _volume in groups)
     reports = []
     for key, members in groups.items():
         folder, name, volume = key
-        report = SeriesReport(folder, f"{name} Volumen {volume}" if volume.isdigit() else name)
+        if in_folder[folder] == 1 and _looks_normalized(Path(folder).name):
+            title = Path(folder).name   # el nombre completo, que es el que distingue las ediciones
+        else:   # varias series en la carpeta, o una carpeta sin normalizar: mandan los metadatos
+            title = f"{name} Volumen {volume}" if volume.isdigit() else name
+        report = SeriesReport(folder, title)
         seen: dict[int, int] = defaultdict(int)
         for path, _series, _volume, number, count, category, tagged in members:
             report.files += 1

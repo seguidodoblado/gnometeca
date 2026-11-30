@@ -7,6 +7,7 @@ en este archivo.
 
 ### Corregido
 
+- **«Mi colección» no parte ni recorta las series al etiquetarlas:** dentro de una carpeta, la misma serie sin volumen y con volumen 1 es una sola (antes salían dos, cada una dando por perdidos los números de la otra); y la serie única de una carpeta con nombre normalizado se llama como la carpeta, con o sin metadatos. No se modifica ningún archivo.
 - **La indexación se quedaba parada con archivos protegidos con contraseña:** `unrar` y `7z` la pedían por teclado y esperaban (al abrir la aplicación desde un terminal, cuatro bastaban para detenerlo todo, y «Cancelar» no servía). Ahora ningún programa externo puede preguntar; esos archivos se saltan, se indica que están protegidos y se cuenta cuántos son. No se intenta ninguna contraseña.
 
 ### Añadido

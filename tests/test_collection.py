@@ -83,7 +83,7 @@ def test_untagged_files_join_the_only_tagged_series_of_their_folder():
     rows = [row("a.cbz", "Capitán Marvel", "", "1", 4, "", 1), row("b.cbz", "Capitán Marvel", "", "2", 4, "", 1),
             row("Capitán Marvel 🇪🇸 [1999-2001] - Forum #03.cbz")]
     (report,) = build_series(rows)
-    assert report.name == "Capitán Marvel" and report.files == 3 and report.tagged == 2
+    assert report.name == "Capitán Marvel 🇪🇸 [1999-2001] - Forum" and report.files == 3 and report.tagged == 2
     assert report.owned == [1, 2, 3] and report.missing == [4]
     two = build_series([*rows[:2], row("c.cbz", "Otra", "", "1", 1, "", 1), rows[2]])
     assert sorted(r.name for r in two) == sorted(["Capitán Marvel", "Otra", "Capitán Marvel 🇪🇸 [1999-2001] - Forum"])
@@ -103,3 +103,25 @@ def test_scattered_numbers_without_a_total_are_not_reported_as_gaps():
     assert report.sparse and report.missing == [] and report.status == "sin total" and report.starts_at == 64
     tagged = build_series([row(f"x{n}.cbz", "S", "", str(n), 200, "", 1) for n in (64, 87, 116)])[0]
     assert not tagged.sparse and tagged.missing[0] == 1          # con total sí: falta casi todo, y se dice
+
+
+def test_no_volume_and_volume_one_are_the_same_series_but_later_volumes_are_not():
+    folder = "/c/Amalgam Volumen 1 🇪🇸 [1996-1997] - Forum"
+    rows = [row(f"a{n}.cbr", "Amalgam", "1" if n <= 5 else "", str(n), 24, "Series", 1, folder=folder)
+            for n in range(1, 25)]
+    (report,) = build_series(rows)
+    assert (report.name, report.files, report.missing) == (folder.rsplit("/", 1)[1], 24, [])
+    loose = [row(f"x{n}.cbz", "S", volume, str(n), 4, "", 1, folder="/c/Sueltos") for n, volume in
+             ((1, ""), (2, "1"), (3, "2"))]
+    assert sorted((r.name, r.files) for r in build_series(loose)) == [("S Volumen 1", 2), ("S Volumen 2", 1)]
+    other = [row("a.cbz", "S", "", "1", 1, "", 1, folder="/c/Uno"), row("b.cbz", "S", "1", "1", 1, "", 1, folder="/c/Dos")]
+    assert len(build_series(other)) == 2   # en carpetas distintas no se juntan
+
+
+def test_tagging_a_series_does_not_shorten_its_name_when_it_owns_its_normalized_folder():
+    tagged = [row("a.cbz", "Capitán Marvel", "1", "1", 1, "", 1)]
+    assert build_series(tagged)[0].name == build_series([row("a #1.cbz")])[0].name == FOLDER.rsplit("/", 1)[1]
+    shared = [*tagged, row("b.cbz", "Otra", "", "1", 1, "", 1)]
+    assert sorted(r.name for r in build_series(shared)) == ["Capitán Marvel Volumen 1", "Otra"]
+    assert build_series([row("a.cbz", "Marvel Premiere", "1", "1", 1, "", 1, folder="/c/Sueltos")])[0].name == (
+        "Marvel Premiere Volumen 1")
