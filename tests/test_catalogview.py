@@ -1,9 +1,11 @@
 import sqlite3
+import urllib.error
 
 from comic_identify import tebeosfera as tb
 from comic_identify.catalogview import (
     Collection,
     chunks,
+    failure_kind,
     grouped,
     main_tab_label,
     marvel_view,
@@ -106,3 +108,16 @@ def test_listing_reads_a_collection_page_once(tmp_path):
         issues, subpages = client.listing(entry)
         assert [(i.group, i.label, i.page) for i in issues] == [("ALF", "1", "esp/alff101.html")] and subpages == []
     assert len(asked) == 1
+
+
+def test_a_missing_page_and_a_timeout_are_told_apart_from_other_failures():
+    def wrapped(cause):
+        error = RuntimeError("x")
+        error.__cause__ = cause
+        return error
+
+    not_found = urllib.error.HTTPError("u", 404, "Not Found", None, None)
+    assert failure_kind(wrapped(not_found)) == "missing"
+    for cause in (TimeoutError("read"), urllib.error.URLError(TimeoutError("connect"))):
+        assert failure_kind(wrapped(cause)) == "timeout"
+    assert failure_kind(wrapped(urllib.error.URLError("sin red"))) == "" and failure_kind(RuntimeError("x")) == ""

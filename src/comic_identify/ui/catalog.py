@@ -7,7 +7,9 @@ from .. import tebeosfera as tb
 from ..catalogview import (
     Collection,
     FichaView,
+    character_markup,
     chunks,
+    failure_kind,
     grouped,
     main_tab_label,
     marvel_view,
@@ -24,6 +26,7 @@ from ..identify import (
     tebeosfera_entry,
     tebeosfera_page_candidate,
 )
+from ..personajes import match_character
 from ..settings import TEBEOSFERA_DB, UNIVERSOMARVEL_DB
 from ..universomarvel import (
     BASE,
@@ -63,6 +66,7 @@ class CatalogPanelMixin:
         self._cat_collection: Collection | None = None
         self._cat_site = "Universo Marvel"
         self._cat_page = ""          # la ficha a la vista; vacío si se ve la colección
+        self._cat_shown = ""         # la ficha cargada (la del número o la de un original)
         self._cat_title = ""         # su título, para usarla
         self._cat_load = 0           # descarta la respuesta si el panel ya enseña otra cosa
         self._cat_clients: dict = {}
@@ -116,7 +120,7 @@ class CatalogPanelMixin:
                         self._cat_clients[site] = new_client(site)
                     result = work(self._cat_clients[site])
             except ERRORS as error:
-                later(self._cat_failed, load, site, str(error), url,
+                later(self._cat_failed, load, site, error, url,
                       lambda: self._cat_fetch(site, work, done, url))
             else:
                 later(lambda: load == self._cat_load and done(result))
@@ -136,15 +140,25 @@ class CatalogPanelMixin:
             candidate_source=self._cat_site)))
         return button
 
-    def _cat_failed(self, load: int, site: str, problem: str, url: str, retry):
+    def _cat_failed(self, load: int, site: str, error: Exception, url: str, retry):
         if load != self._cat_load:
             return
-        again = Gtk.Button(label=_("Reintentar"))
-        again.connect("clicked", lambda _b: retry())
-        buttons = [again]
-        if webkit_available():   # si el lector no entiende la página, queda la web
-            buttons.append(self._cat_web_button(url))
-        self._cat_message(_("No se pudo consultar {site}: {error}").format(site=site, error=problem), *buttons)
+        kind = failure_kind(error)
+        buttons = []
+        if kind == "missing":   # ni reintentar ni ver la web sirven: la página no está
+            text = _("{site} enlaza esta página, pero no existe en su web (todavía o ya).").format(site=site)
+        else:
+            text = (_("{site} no ha respondido a tiempo. Vuelve a intentarlo.").format(site=site) if kind == "timeout"
+                    else _("No se pudo consultar {site}: {error}").format(site=site, error=error))
+            again = Gtk.Button(label=_("Reintentar"))
+            again.connect("clicked", lambda _b: retry())
+            buttons.append(again)
+            if webkit_available():   # si el lector no entiende la página, queda la web
+                buttons.append(self._cat_web_button(url))
+        if not self.cat_bar.get_visible() and not self.cat_tabs.get_visible() and self._cat_shown:
+            buttons.append(self._cat_return_button())   # venía de un personaje: hay que poder volver
+        self._cat_message(text, *buttons)
+        self.cat_scroll.get_child().set_tooltip_text(str(error))   # el detalle técnico, al pasar el ratón
 
     # ---- La colección ------------------------------------------------------------------
     def _show_catalog_series(self, series: Candidate):
@@ -264,6 +278,7 @@ class CatalogPanelMixin:
     def _cat_load_ficha(self, page: str):
         """Carga en el panel la ficha del número elegido o la de uno de sus originales (otra pestaña)."""
         site = self._cat_site
+        self._cat_shown = page   # a la que se vuelve desde un personaje
         url = urljoin(SITES[site], page)
         self._cat_open(_("Ficha de {candidate_source}").format(candidate_source=site), url)
 
@@ -273,7 +288,13 @@ class CatalogPanelMixin:
                 cover = client.cover(ficha.cover_image) if ficha.cover_image else None
             except ERRORS:
                 cover = None   # sin portada la ficha vale igual
-            return (tebeosfera_view if site == "Tebeosfera" else marvel_view)(ficha), cover
+            view = (tebeosfera_view if site == "Tebeosfera" else marvel_view)(ficha)
+            if any(section.characters for section in view.sections):
+                try:
+                    view.character_index = client.characters()
+                except ERRORS:
+                    pass   # sin el índice, los nombres salen sin enlace
+            return view, cover
         self._cat_fetch(site, work, lambda result: self._cat_draw_ficha(page, *result), url)
 
     # ---- Pestañas de los originales -------------------------------------------------------
@@ -296,7 +317,11 @@ class CatalogPanelMixin:
         self.cat_tabs.set_visible(bool(self._cat_tab_buttons))
 
     def _cat_follow_link(self, url: str) -> bool:
-        """Un enlace a un original que tiene pestaña la abre; los demás van al navegador."""
+        """Un enlace a un original que tiene pestaña la abre y uno a otra edición española se ve en el panel; los demás
+        van al navegador."""
+        if self._cat_site == "Universo Marvel" and url.startswith(BASE + "esp/"):
+            self._cat_show_issue(url.removeprefix(BASE))
+            return True
         for page, button in self._cat_tab_buttons.items():
             if urljoin(SITES[self._cat_site], page) == url:
                 button.set_active(True)
@@ -353,12 +378,141 @@ class CatalogPanelMixin:
                 label = self._cat_text(line.text, "dim-label" if line.dim else "")
                 if line.url:   # se abre en tu navegador
                     url = GLib.markup_escape_text(line.url)
-                    arrow = "→" if any(urljoin(SITES[self._cat_site], p) == line.url
-                                       for p in self._cat_tab_buttons) else "↗"
+                    inside = line.url.startswith(BASE + "esp/") or any(
+                        urljoin(SITES[self._cat_site], p) == line.url for p in self._cat_tab_buttons)
+                    arrow = "→" if inside else "↗"
                     label.set_markup(f'<a href="{url}" title="{url}">{GLib.markup_escape_text(line.text)} {arrow}</a>')
                     label.connect("activate-link", lambda _l, uri: self._cat_follow_link(uri))
                 box.append(label)
+            for role, names in section.characters.items():
+                box.append(self._cat_text(role, "dim-label"))
+                label = self._cat_text("")
+                label.set_markup(character_markup(names, view.character_index, GLib.markup_escape_text))
+                label.connect("activate-link", lambda _l, uri, i=view.character_index: self._cat_character_link(uri, i))
+                box.append(label)
         self.cat_scroll.set_child(box)
+
+    # ---- Personajes ------------------------------------------------------------------------
+    def _cat_character_link(self, uri: str, index: list) -> bool:
+        if uri.startswith("pj:"):
+            self._cat_show_character(uri.removeprefix("pj:"))
+        elif uri.startswith("pj?:"):
+            self._cat_choose_character(uri.removeprefix("pj?:"), index)
+        else:
+            return False
+        return True
+
+    def _cat_leave_ficha(self):
+        """Un personaje se ve sin la barra ni las pestañas del cómic, con un botón para volver a donde se estaba."""
+        self._cat_load += 1
+        self.cat_bar.set_visible(False)
+        self.cat_tabs.set_visible(False)
+        self.use_ficha.set_visible(False)
+
+    def _cat_return_button(self):
+        button = icon_button(("go-previous-symbolic",), _("Volver al cómic"), halign=Gtk.Align.START)
+        button.connect("clicked", lambda _b: self._cat_return())
+        return button
+
+    def _cat_return(self):
+        self._cat_update_bar()
+        self.cat_tabs.set_visible(bool(self._cat_tab_buttons))
+        self._cat_load_ficha(self._cat_shown)
+
+    def _cat_choose_character(self, name: str, index: list):
+        self._cat_leave_ficha()
+        buttons = [self._cat_return_button()]
+        for ref in match_character(name, index):
+            button = Gtk.Button(label=ref.name)
+            button.connect("clicked", lambda _b, p=ref.page: self._cat_show_character(p))
+            buttons.append(button)
+        self._cat_message(_("Hay varias fichas para «{name}». Elige una:").format(name=name), *buttons)
+
+    def _cat_show_character(self, page: str):
+        url = urljoin(BASE, page)
+        self._cat_leave_ficha()
+        self._cat_open(_("Ficha de personaje"), url)
+
+        def work(client):
+            character = client.character(page)
+            return character, self._cat_images(client, character.images[:1])
+        self._cat_fetch("Universo Marvel", work, lambda found: self._cat_draw_character(page, *found), url)
+        self._cat_prepend_return()
+
+    def _cat_prepend_return(self):
+        """Mientras carga (o si falla), también se puede volver."""
+        if (box := self.cat_scroll.get_child()) is not None:
+            box = box.get_child() if isinstance(box, Gtk.Viewport) else box
+            box.prepend(self._cat_return_button())
+
+    @staticmethod
+    def _cat_images(client, images) -> list[tuple[bytes, str]]:
+        found = []
+        for path, caption in images:
+            try:
+                found.append((client.cover(path), caption))
+            except ERRORS:
+                pass   # sin esa imagen la ficha vale igual
+        return found
+
+    @staticmethod
+    def _cat_picture(data: bytes):
+        try:
+            picture = Gtk.Picture(paintable=Gdk.Texture.new_from_bytes(GLib.Bytes.new(data)),
+                                  content_fit=Gtk.ContentFit.CONTAIN, can_shrink=True)
+        except GLib.Error:
+            return None
+        picture.set_size_request(*COVER_SIZE)
+        return picture
+
+    def _cat_draw_character(self, page: str, character, images: list[tuple[bytes, str]]):
+        self.preview_title.set_text(character.title)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=4, margin_end=10)
+        box.append(self._cat_return_button())
+        box.append(self._cat_text(character.title, "heading"))
+        if character.notice:   # arriba y tal cual: de quién son y quién ha escrito la ficha
+            box.append(self._cat_text(character.notice, "warning"))
+        gallery = self._cat_flow()
+        gallery.set_max_children_per_line(3)
+        self._cat_fill_gallery(gallery, images)
+        box.append(gallery)
+        if len(character.images) > 1:   # las demás, solo si se piden: son una petición cada una
+            more = Gtk.Button(label=_("Ver más imágenes ({count})").format(count=len(character.images) - 1),
+                              halign=Gtk.Align.START)
+            more.connect("clicked", lambda b: self._cat_more_images(b, gallery, character.images[1:]))
+            box.append(more)
+        for label, value in character.facts:
+            box.append(self._cat_text(f"{label}: {value}"))
+        for section in character.sections:
+            box.append(Gtk.Separator())
+            box.append(self._cat_text(section.title, "heading"))
+            for paragraph in section.paragraphs:
+                box.append(self._cat_text(paragraph))
+        self.cat_scroll.set_child(box)
+
+    def _cat_fill_gallery(self, gallery, images: list[tuple[bytes, str]]):
+        for data, caption in images:
+            if (picture := self._cat_picture(data)) is not None:
+                item = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                item.append(picture)
+                item.append(self._cat_text(caption, "dim-label"))
+                gallery.append(item)
+
+    def _cat_more_images(self, button, gallery, wanted):
+        button.set_sensitive(False)
+        load = self._cat_load
+
+        def run():
+            with self._cat_lock:
+                found = self._cat_images(self._cat_clients["Universo Marvel"], wanted)
+
+            def done():
+                if load == self._cat_load:
+                    self._cat_fill_gallery(gallery, found)
+                    button.set_visible(len(found) < len(wanted))
+                    button.set_sensitive(True)
+            later(done)
+        Thread(target=run, daemon=True).start()
 
     @staticmethod
     def _cat_text(text: str, css: str = ""):

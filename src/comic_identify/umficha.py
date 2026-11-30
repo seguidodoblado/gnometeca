@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from urllib.parse import urljoin
 
-PARSER_VERSION = 3   # 3: precio con dos monedas («395 ptas. - 2,37 €»); 2: fecha también en las fichas USA (fechas/), «Ediciones Españolas» y sinopsis por historia
+PARSER_VERSION = 4   # 4: personajes por historia y nombre de las ediciones españolas; 3: precio con dos monedas («395 ptas. - 2,37 €»); 2: fecha también en las fichas USA (fechas/), «Ediciones Españolas» y sinopsis por historia
 PESETAS_PER_EURO = 166.386   # cambio oficial fijado en 1999
 _VOID = {"img", "br", "hr", "meta", "link", "input", "area", "base", "col", "param", "wbr"}
 _TRANSPARENT = {"font", "small", "b", "i", "u", "big", "center", "span", "strong", "em", "a", "p"}
@@ -159,6 +159,8 @@ class Story:
     usa: list[UsaRef] = field(default_factory=list)
     spanish: list[str] = field(default_factory=list)   # fichas USA: páginas españolas («esp/…») que publican esta historia
     synopsis: str = ""                                  # fichas USA: la sinopsis, si la hay
+    spanish_names: list[str] = field(default_factory=list)   # el texto de cada enlace de `spanish`
+    characters: dict[str, list[str]] = field(default_factory=dict)   # fichas USA: «Protagonistas» -> nombres
 
 
 @dataclass
@@ -383,7 +385,10 @@ def _read_stories(tree: Node, page_url: str) -> list[Story]:
             if headers and all(h.lower() in _ROLES for h in headers) and number + 1 < len(rows):
                 values = [c.text() for c in rows[number + 1].children if isinstance(c, Node) and c.tag in ("td", "th")]
                 story.credits.update({h: v for h, v in zip(headers, values, strict=False) if v.strip(" -–—")})
-        story.spanish = _spanish_editions(table, page_url)
+        editions = _spanish_editions(table, page_url)
+        story.spanish = [page for page, _name in editions]
+        story.spanish_names = [name for _page, name in editions]
+        story.characters = _characters(table)
         for cell in table.find_all("th"):
             if cell.text().lower() == "sinopsis":
                 following = cell.parent.parent.find_all("tr")
@@ -400,8 +405,30 @@ def _read_stories(tree: Node, page_url: str) -> list[Story]:
     return stories
 
 
-def _spanish_editions(table: Node, page_url: str) -> list[str]:
-    """En una ficha USA, las fichas españolas (`esp/…`) enlazadas bajo «Ediciones Españolas» de una historia."""
+CHARACTER_ROLES = ("Protagonistas", "Personajes Secundarios", "Personajes Invitados", "Enemigos")
+
+
+def split_characters(text: str) -> list[str]:
+    """«Alf - Willie Tanner» -> los dos nombres; el guion dentro de un paréntesis («(Hitler - clon)») no separa."""
+    names = re.split(r"\s+-\s+(?![^()]*\))", text)
+    return [name.strip() for name in names if name.strip(" -–—.")]
+
+
+def _characters(table: Node) -> dict[str, list[str]]:
+    """En una ficha USA, los personajes de una historia: una fila por grupo, con los nombres separados por guiones."""
+    wanted = {role.lower(): role for role in CHARACTER_ROLES}
+    found = {}
+    for row in table.find_all("tr"):
+        cells = [c for c in row.children if isinstance(c, Node) and c.tag in ("td", "th")]
+        role = wanted.get(cells[0].text().lower()) if len(cells) == 2 else None
+        if role and (names := split_characters(cells[1].text())):
+            found[role] = names
+    return found
+
+
+def _spanish_editions(table: Node, page_url: str) -> list[tuple[str, str]]:
+    """En una ficha USA, las fichas españolas (`esp/…`) enlazadas bajo «Ediciones Españolas» de una historia: (ruta,
+    texto del enlace)."""
     header = next((t for t in table.find_all("th") if t.text().lower() == "ediciones españolas"), None)
     if header is None:
         return []
@@ -414,7 +441,7 @@ def _spanish_editions(table: Node, page_url: str) -> list[str]:
     cell = cells[heads.index(header)] if heads.index(header) < len(cells) else None
     if cell is None:
         return []
-    return [_site_path(a.attrs["href"], page_url) for a in cell.find_all("a")
+    return [(_site_path(a.attrs["href"], page_url), a.text()) for a in cell.find_all("a")
             if "esp/" in a.attrs.get("href", "") and a.attrs["href"].endswith(".html")]
 
 

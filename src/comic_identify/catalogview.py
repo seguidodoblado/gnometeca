@@ -9,6 +9,7 @@ from . import tebeosfera as tb
 from .i18n import _
 from .identify import usa_refs
 from .metaform import LABELS
+from .personajes import match_character
 from .tbficha import TbFicha, smart_title
 from .universomarvel import BASE, Ficha, SeriesIssue, Subpage, split_ficha_title
 
@@ -50,6 +51,7 @@ class Line:
 class Section:
     title: str
     lines: list[Line] = field(default_factory=list)
+    characters: dict[str, list[str]] = field(default_factory=dict)   # grupo -> nombres: se enlazan los que tienen ficha
 
 
 @dataclass
@@ -62,6 +64,7 @@ class FichaView:
     cover_credit: str = ""
     sections: list[Section] = field(default_factory=list)
     originals: list[tuple[str, str]] = field(default_factory=list)   # (texto, ruta) de las fichas USA: una pestaña cada una
+    character_index: list = field(default_factory=list)          # las fichas de personajes que existen
 
 
 def main_tab_label(view: FichaView) -> str:
@@ -70,6 +73,29 @@ def main_tab_label(view: FichaView) -> str:
     if not number:
         return view.publisher or view.title
     return " ".join(part for part in (view.publisher, f"nº {number}") if part)
+
+
+def character_markup(names: Sequence[str], index: list, escape) -> str:
+    """Los nombres en marcado de Pango: enlace «pj:ruta» si hay una sola ficha, «pj?:nombre» si hay varias donde elegir
+    y texto normal si no hay ninguna."""
+    shown = []
+    for name in names:
+        hits = match_character(name, index)
+        if not hits:
+            shown.append(escape(name))
+            continue
+        target = f"pj:{hits[0].page}" if len(hits) == 1 else f"pj?:{name}"
+        shown.append(f'<a href="{escape(target)}">{escape(name)}</a>')
+    return " · ".join(shown)
+
+
+def failure_kind(error: BaseException) -> str:
+    """«missing» si la web dice que la página no existe, «timeout» si no respondió a tiempo y «» en lo demás."""
+    cause = error.__cause__ or error
+    if getattr(cause, "code", None) == 404:
+        return "missing"
+    reason = getattr(cause, "reason", cause)
+    return "timeout" if isinstance(reason, TimeoutError) else ""
 
 
 def tebeosfera_issues(issues: Sequence[tb.Issue]) -> list[SeriesIssue]:
@@ -141,9 +167,11 @@ def marvel_view(ficha: Ficha) -> FichaView:
     for position, story in enumerate(ficha.stories, 1):
         lines = [Line(f"{role}: {names}") for role, names in story.credits.items()]
         lines += [Line(ref.text, url=urljoin(BASE, ref.page)) for ref in story.usa]   # las fichas USA
+        lines += [Line(_("Publicado en España: {name}").format(name=name or page), url=urljoin(BASE, page))
+                  for page, name in zip(story.spanish, story.spanish_names, strict=False)]
         if story.synopsis:
             lines.append(Line(story.synopsis, dim=True))
-        sections.append(Section(story_heading(story, position), lines))
+        sections.append(Section(story_heading(story, position), lines, story.characters))
     if ficha.comments:
         sections.append(Section(_("Comentarios de la edición"), [Line(f"• {c}") for c in ficha.comments]))
     return FichaView(ficha.title, ficha.comic_title, ficha.publisher, facts,

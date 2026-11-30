@@ -16,7 +16,7 @@ import zlib
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
@@ -24,6 +24,7 @@ from . import __version__
 from .covers import thumbnail_bytes
 from .gcd import fold
 from .i18n import _
+from .personajes import INDEX_PAGE, Character, CharacterRef, parse_character, parse_character_index
 from .umficha import (
     PARSER_VERSION,
     Ficha,
@@ -38,6 +39,7 @@ from .umficha import (
     subpages_for,
 )
 
+CHARACTER_INDEX_AGE = timedelta(days=30)
 HOST = "fichas.universomarvel.com"
 BASE = f"https://{HOST}/"
 # Las editoriales que enlaza la portada de la web (cada una con una página de índice). Salen primero las cuatro que
@@ -91,6 +93,7 @@ CREATE TABLE IF NOT EXISTS series_fetched (series_page TEXT PRIMARY KEY, fetched
 CREATE TABLE IF NOT EXISTS fichas (page TEXT PRIMARY KEY, fetched_at TEXT, parser_version INTEGER, html BLOB,
                                    data TEXT, barcode TEXT);
 CREATE TABLE IF NOT EXISTS covers (image TEXT PRIMARY KEY, fetched_at TEXT, data BLOB);
+CREATE TABLE IF NOT EXISTS pages (page TEXT PRIMARY KEY, fetched_at TEXT, html BLOB);
 CREATE INDEX IF NOT EXISTS fichas_barcode ON fichas (barcode) WHERE barcode <> '';
 """
 _SECTION_OR_OPTION = re.compile(r"<H2[^>]*>(.*?)</H2>|<option([^>]*)>(.*?)</option>", re.DOTALL | re.IGNORECASE)
@@ -318,6 +321,20 @@ class UniversoMarvelIndex:
                 db.execute("INSERT OR REPLACE INTO covers VALUES (?, ?, ?)",
                            (image, datetime.now().astimezone().isoformat(timespec="seconds"), data))
 
+    def get_page(self, page: str) -> tuple[bytes, datetime] | None:
+        """El HTML guardado de una página que se lee al vuelo (las de personajes) y cuándo se descargó."""
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript(_SCHEMA)
+            row = db.execute("SELECT html, fetched_at FROM pages WHERE page = ?", (page,)).fetchone()
+        return (zlib.decompress(row[0]), datetime.fromisoformat(row[1])) if row else None
+
+    def store_page(self, page: str, raw: bytes) -> None:
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript(_SCHEMA)
+            with db:
+                db.execute("INSERT OR REPLACE INTO pages VALUES (?, ?, ?)",
+                           (page, datetime.now().astimezone().isoformat(timespec="seconds"), zlib.compress(raw)))
+
     def by_barcode(self, code: str) -> list[str]:
         """Páginas de las fichas ya guardadas con ese código de barras (solo dígitos)."""
         digits = re.sub(r"\D", "", code)
@@ -422,6 +439,33 @@ class UniversoMarvelClient:
             if hit := match(self._load(sub.page, urljoin(BASE, sub.page), entry.title, allow_empty=True)[0]):
                 return hit
         return None
+
+    def characters(self) -> list[CharacterRef]:
+        """El índice de personajes: se descarga una vez y se renueva pasado un mes (la web lo va ampliando)."""
+        known = self.index.get_page(INDEX_PAGE)
+        if known is not None and datetime.now().astimezone() - known[1] < CHARACTER_INDEX_AGE:
+            return parse_character_index(decode(known[0]), BASE + INDEX_PAGE)
+        try:
+            raw = self.fetch(BASE + INDEX_PAGE)
+        except UniversoMarvelError:
+            if known is None:
+                raise
+            raw = known[0]   # sin red vale el guardado
+        found = parse_character_index(decode(raw), BASE + INDEX_PAGE)
+        if not found:
+            raise UniversoMarvelError(_("El índice de personajes no se entiende: ¿ha cambiado la web?"))
+        self.index.store_page(INDEX_PAGE, raw)
+        return found
+
+    def character(self, page: str) -> Character:
+        known = self.index.get_page(page)
+        raw = known[0] if known else self.fetch(urljoin(BASE, page))
+        character = parse_character(decode(raw), urljoin(BASE, page))
+        if not character.title or not (character.facts or character.sections):
+            raise UniversoMarvelError(_("La ficha de ese personaje no se entiende: ¿ha cambiado la web?"))
+        if not known:
+            self.index.store_page(page, raw)
+        return character
 
     def cover(self, image: str, refresh: bool = False) -> bytes:
         """La portada de una ficha (ruta relativa a la web), reducida a `COVER_SIDE` px: se descarga una vez y queda
