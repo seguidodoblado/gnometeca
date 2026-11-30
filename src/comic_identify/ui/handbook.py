@@ -9,7 +9,7 @@ from ..acp import panel_command
 from ..assistant import build_argv
 from ..i18n import _, ngettext, spanish_interface
 from ..settings import HANDBOOK_INDEX, HANDBOOK_TRANSLATIONS
-from .constants import GCD_SITE
+from .constants import GCD_SITE, HANDBOOK_ICONS
 from .uatu import PREFERRED_MODEL
 from .widgets import Gdk, Gio, GLib, Gtk, Pango, icon_button, later, pick_icon
 
@@ -36,7 +36,7 @@ class HandbookMixin:
     def _settings_handbook(self, page):
         """Tus archivos del Official Handbook y su índice."""
         page = self._block(page, "Official Handbook of the Marvel Universe",
-                           _("Tu ejemplar, como fuente de fichas de personajes."), details=_(
+                           _("Tu ejemplar, como fuente de fichas de personajes."), icons=HANDBOOK_ICONS, details=_(
             "La aplicación no trae nada del libro: eliges tus archivos CBZ o CBR y en tu equipo se crea un índice "
             "leyendo el nombre que encabeza cada página (necesita tesseract). Tus archivos no se modifican ni se "
             "copian; si los mueves, vuelve a añadirlos."))

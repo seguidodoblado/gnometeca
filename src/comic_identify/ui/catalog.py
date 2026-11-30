@@ -49,7 +49,7 @@ from ..universomarvel import (
     UniversoMarvelError,
     UniversoMarvelIndex,
 )
-from .constants import GCD_LICENSE_URL, GCD_SITE, SOURCE_STYLES
+from .constants import GCD_LICENSE_URL, GCD_SITE, HANDBOOK_ICONS, SOURCE_STYLES
 from .widgets import (
     Gdk,
     GLib,
@@ -143,8 +143,10 @@ class CatalogPanelMixin:
         self.cat_credits["GCD"] = self._licensed_credit("GCD", GCD_SITE, _("Datos de"), GCD_LICENSE_URL)
         self.cat_credits["Wikipedia"] = self._licensed_credit("Wikipedia", wikipedia.SITE, _("Texto de"),
                                                               wikipedia.LICENSE_URL)
-        self.cat_credits["Handbook"] = Gtk.Label(label=_("Páginas de tu ejemplar del Official Handbook · © Marvel"),
-                                                 wrap=True, justify=Gtk.Justification.CENTER, css_classes=["dim-label"])
+        credit = self.cat_credits["Handbook"] = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, css_classes=["dim-label"])
+        credit.append(Gtk.Image(icon_name=pick_icon(*HANDBOOK_ICONS), pixel_size=20))
+        credit.append(Gtk.Label(label=_("Páginas de tu ejemplar del Official Handbook · © Marvel"), wrap=True,
+                                justify=Gtk.Justification.CENTER))
         for credit in self.cat_credits.values():   # fija al pie: la fuente se ve siempre, sin desplazarse
             view.append(credit)
         return view

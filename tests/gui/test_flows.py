@@ -378,6 +378,15 @@ def labels(widget) -> list:
     return found
 
 
+def images(widget) -> list:
+    found = [widget] if isinstance(widget, window_module.Gtk.Image) else []
+    child = widget.get_first_child()
+    while child is not None:
+        found += images(child)
+        child = child.get_next_sibling()
+    return found
+
+
 def pictures(widget) -> list:
     found = [widget] if isinstance(widget, window_module.Gtk.Picture) else []
     child = widget.get_first_child()
@@ -588,6 +597,11 @@ def test_settings_are_split_in_sections_behind_a_sidebar(open_window):
     assert {"Comic Vine", "Grand Comics Database (GCD)", "Universo Marvel", "Tebeosfera",
             "Wikipedia"} <= {label.get_text() for label in labels(pages["credits"])}
     assert "Wikipedia" in {label.get_text() for label in labels(pages["sources"])}
+    # el dibujo propio del Handbook, en su recuadro y en los créditos, y el tema lo encuentra
+    theme = window_module.Gtk.IconTheme.get_for_display(window.get_display())
+    assert theme.has_icon("comic-identify-handbook-symbolic")
+    for name in ("sources", "credits"):
+        assert "comic-identify-handbook-symbolic" in [image.get_icon_name() for image in images(pages[name])], name
 
 
 def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_window, tmp_path, monkeypatch):

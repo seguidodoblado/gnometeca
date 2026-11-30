@@ -32,6 +32,7 @@ from .constants import (
     GCD_DOWNLOAD_URL,
     GCD_HOST,
     GCD_SITE,
+    HANDBOOK_ICONS,
     REPO_URL,
     RESTORE_VARIABLE,
 )
@@ -105,13 +106,15 @@ class SettingsMixin:
         box.append(self.settings_stack)
         return box
 
-    def _block(self, page, title: str, hint: str = "", host: str = "", details: str = ""):
+    def _block(self, page, title: str, hint: str = "", host: str = "", details: str = "", icons: tuple = ()):
         """Un recuadro con su título (y el icono de la fuente, si es de una), una línea que dice para qué es y, tras el
         botón ⓘ, la explicación completa. Devuelve la caja donde van sus controles."""
         block = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["settings-block"])
         header = Gtk.Box(spacing=8)
         if host:
             header.append(self._icon(host, 24))
+        elif icons:   # una fuente que no es una web
+            header.append(Gtk.Image(icon_name=pick_icon(*icons), pixel_size=24))
         header.append(Gtk.Label(label=title, xalign=0, hexpand=True, wrap=True, css_classes=["heading"]))
         if details:
             text = Gtk.Label(label=details, xalign=0, wrap=True, max_width_chars=60, margin_top=8, margin_bottom=8,
@@ -155,6 +158,17 @@ class SettingsMixin:
             _("La enciclopedia libre, escrita por voluntarios. De su edición en español salen las fichas de "
               "personajes: datos, historia e imagen. Sus textos tienen licencia CC BY-SA 4.0 y cada imagen, la "
               "de su autor.")), WIKIPEDIA_SITE))
+        book = Gtk.Box(spacing=12)
+        book.append(Gtk.Image(icon_name=pick_icon(*HANDBOOK_ICONS), pixel_size=32, valign=Gtk.Align.START))
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+        heading = Gtk.Label(xalign=0, wrap=True)
+        heading.set_markup("<b>Official Handbook of the Marvel Universe</b>")
+        column.append(heading)
+        column.append(Gtk.Label(xalign=0, wrap=True, label=_(
+            "Si lo añades, sus láminas y fichas salen de tu propio ejemplar: la aplicación no trae nada del libro. Su "
+            "contenido es © Marvel; el icono es un dibujo de esta aplicación.")))
+        book.append(column)
+        page.append(book)
 
     def _settings_comicvine(self, page):
         """Clave de la API de ComicVine."""
