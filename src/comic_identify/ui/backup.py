@@ -157,6 +157,8 @@ class BackupMixin:
                 self._refresh_gcd()
                 self._refresh_marvel()
                 self._refresh_tebeosfera()
+                self._handbook_index = None   # el restaurado: con el de antes en memoria, se escribiría encima
+                self._refresh_handbook()
                 self._refresh_library()
                 self._refresh_backup_info()
                 self.backup_info.set_text(

@@ -528,7 +528,8 @@ class SettingsMixin:
     def _settings_backup(self, page):
         """Copias de seguridad."""
         page = self._block(page, _("Copias de seguridad"), _("Tus índices, ajustes y registros de deshacer, en un .zip."),
-                           details=_("Copias de seguridad: guardan tus índices (colección y GCD), los ajustes y los registros de deshacer "
+                           details=_("Copias de seguridad: guardan tus índices (colección y GCD), los ajustes, los registros de deshacer y lo de tu "
+            "Handbook (su índice, las traducciones y tus correcciones; los libros no) "
             "en un .zip verificado. Se hace una automática al cerrar la aplicación (solo si algo ha cambiado) y "
             "las que quieras a mano. Las automáticas más antiguas se borran; las manuales, nunca. Ojo: el zip "
             "incluye tu clave de ComicVine."))

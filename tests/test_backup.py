@@ -5,7 +5,7 @@ from contextlib import closing
 
 import pytest
 
-from comic_identify import backup
+from comic_identify import backup, settings
 from comic_identify.backup import (
     AUTO,
     MANUAL,
@@ -189,3 +189,9 @@ def test_settings_keep_the_backup_options_and_fall_back_when_invalid(tmp_path):
     assert Settings.load(path).backup_keep == 10
     path.write_text('{"backup_keep": "mucho"}')
     assert Settings.load(path).backup_keep == 10
+
+
+def test_the_handbook_index_translations_and_corrections_are_backed_up():
+    sources = backup.default_sources()
+    assert sources["handbook.json"] == settings.HANDBOOK_INDEX
+    assert sources["handbook-es.json"] == settings.HANDBOOK_TRANSLATIONS

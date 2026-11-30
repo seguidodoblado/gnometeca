@@ -53,7 +53,9 @@ def default_sources() -> dict[str, Path]:
     return {"config.json": settings.CONFIG_FILE, "library.db": settings.LIBRARY_DB, "gcd_es.db": settings.GCD_DB,
             "universomarvel.db": settings.UNIVERSOMARVEL_DB, "tebeosfera.db": settings.TEBEOSFERA_DB,
             "renames.log": settings.RENAME_LOG, "metadata.log": settings.METADATA_LOG,
-            "gcstar.log": settings.GCSTAR_LOG}
+            "gcstar.log": settings.GCSTAR_LOG,
+            # tu Handbook: el índice y las fichas elegidas a mano, y sus traducciones con tus correcciones. El libro, no
+            "handbook.json": settings.HANDBOOK_INDEX, "handbook-es.json": settings.HANDBOOK_TRANSLATIONS}
 
 
 def _is_db(name: str) -> bool:

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-11-30 20:12+0100\n"
+"POT-Creation-Date: 2026-11-30 20:45+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -69,65 +69,65 @@ msgstr "manual"
 msgid "antes de restaurar"
 msgstr "before restoring"
 
-#: src/comic_identify/backup.py:76
+#: src/comic_identify/backup.py:78
 #, python-brace-format
 msgid "«{name}» no es una base de datos válida: {error}"
 msgstr "\"{name}\" is not a valid database: {error}"
 
-#: src/comic_identify/backup.py:78
+#: src/comic_identify/backup.py:80
 #, python-brace-format
 msgid "La base de datos «{name}» está dañada."
 msgstr "The database \"{name}\" is damaged."
 
-#: src/comic_identify/backup.py:88
+#: src/comic_identify/backup.py:90
 #, python-brace-format
 msgid "No se pudo copiar «{name}»: {error}"
 msgstr "Could not copy \"{name}\": {error}"
 
-#: src/comic_identify/backup.py:103
+#: src/comic_identify/backup.py:105
 #, python-brace-format
 msgid "«{name}» no es una copia válida: {error}"
 msgstr "\"{name}\" is not a valid backup: {error}"
 
-#: src/comic_identify/backup.py:105
+#: src/comic_identify/backup.py:107
 #, python-brace-format
 msgid "«{name}» no es una copia válida: manifiesto incompleto."
 msgstr "\"{name}\" is not a valid backup: incomplete manifest."
 
-#: src/comic_identify/backup.py:114
+#: src/comic_identify/backup.py:116
 #, python-brace-format
 msgid "La copia está dañada ({bad})."
 msgstr "The backup is damaged ({bad})."
 
-#: src/comic_identify/backup.py:118
+#: src/comic_identify/backup.py:120
 #, python-brace-format
 msgid "«{name}» no coincide con su SHA-256 en la copia."
 msgstr "\"{name}\" does not match its SHA-256 in the backup."
 
-#: src/comic_identify/backup.py:120
+#: src/comic_identify/backup.py:122
 #, python-brace-format
 msgid "La copia no se puede leer: {error}"
 msgstr "The backup cannot be read: {error}"
 
-#: src/comic_identify/backup.py:129
+#: src/comic_identify/backup.py:131
 msgid "Todavía no hay datos que copiar."
 msgstr "There is no data to back up yet."
 
-#: src/comic_identify/backup.py:162
+#: src/comic_identify/backup.py:164
 #, python-brace-format
 msgid "No se pudo escribir la copia en «{dest_dir}»: {error}"
 msgstr "Could not write the backup to \"{dest_dir}\": {error}"
 
-#: src/comic_identify/backup.py:217
+#: src/comic_identify/backup.py:219
 msgid "La copia no contiene ningún dato que restaurar."
 msgstr "The backup contains no data to restore."
 
-#: src/comic_identify/backup.py:228
+#: src/comic_identify/backup.py:230
 #, python-brace-format
 msgid "«{name}» está dañado en la copia (no coincide su SHA-256)."
 msgstr "\"{name}\" is damaged in the backup (its SHA-256 does not match)."
 
-#: src/comic_identify/backup.py:242
+#: src/comic_identify/backup.py:244
 #, python-brace-format
 msgid "No se pudo restaurar: {error}"
 msgstr "Could not restore: {error}"
@@ -1022,14 +1022,14 @@ msgid "«{page}» no parece una ficha de Tebeosfera (¿no existe ese número?)."
 msgstr ""
 "\"{page}\" does not look like a Tebeosfera record (does that issue exist?)."
 
-#: src/comic_identify/translate.py:39
+#: src/comic_identify/translate.py:49
 msgid ""
 "La respuesta no tiene la misma estructura que la ficha: se deja en inglés."
 msgstr ""
 "The answer does not have the same structure as the record: it is left in "
 "English."
 
-#: src/comic_identify/translate.py:76
+#: src/comic_identify/translate.py:86
 msgid ""
 "El agente ha pedido permiso para usar una herramienta y la traducción se ha "
 "detenido, sin concederlo ni denegarlo."
@@ -1037,12 +1037,12 @@ msgstr ""
 "The agent asked for permission to use a tool and the translation was "
 "stopped, without granting or denying it."
 
-#: src/comic_identify/translate.py:80
+#: src/comic_identify/translate.py:90
 #, python-brace-format
 msgid "La respuesta se ha cortado ({stop})."
 msgstr "The answer was cut off ({stop})."
 
-#: src/comic_identify/translate.py:92
+#: src/comic_identify/translate.py:102
 #, python-brace-format
 msgid ""
 "El modelo «{model}» no está disponible: elige otro en Ajustes → Asistente."
@@ -1050,11 +1050,11 @@ msgstr ""
 "The model “{model}” is not available: choose another one in Settings → "
 "Assistant."
 
-#: src/comic_identify/translate.py:104
+#: src/comic_identify/translate.py:114
 msgid "El asistente tarda demasiado: prueba con otro modelo."
 msgstr "The assistant is taking too long: try another model."
 
-#: src/comic_identify/translate.py:130
+#: src/comic_identify/translate.py:140
 msgid "El asistente tarda demasiado en responder."
 msgstr "The assistant is taking too long to answer."
 
@@ -1194,12 +1194,12 @@ msgstr "Restoring…"
 msgid "No se ha restaurado nada: {error}"
 msgstr "Nothing was restored: {error}"
 
-#: src/comic_identify/ui/backup.py:163
+#: src/comic_identify/ui/backup.py:165
 #, python-brace-format
 msgid "Restaurado: {result_restored}. Estado anterior guardado en «{name}»."
 msgstr "Restored: {result_restored}. Previous state saved in \"{name}\"."
 
-#: src/comic_identify/ui/backup.py:163
+#: src/comic_identify/ui/backup.py:165
 msgid "ninguna copia (no había datos)"
 msgstr "no backup (there was no data)"
 
@@ -3311,7 +3311,7 @@ msgid "Clave de la API de ComicVine (gratuita):"
 msgstr "ComicVine API key (free):"
 
 #: src/comic_identify/ui/settings.py:160 src/comic_identify/ui/settings.py:519
-#: src/comic_identify/ui/settings.py:547
+#: src/comic_identify/ui/settings.py:548
 msgid "Guardar"
 msgstr "Save"
 
@@ -3376,7 +3376,7 @@ msgid "Oscuro"
 msgstr "Dark"
 
 #: src/comic_identify/ui/settings.py:192 src/comic_identify/ui/settings.py:209
-#: src/comic_identify/ui/settings.py:601
+#: src/comic_identify/ui/settings.py:602
 msgid "Sistema"
 msgstr "System"
 
@@ -3727,44 +3727,41 @@ msgstr "Your indexes, settings and undo logs, in a .zip."
 
 #: src/comic_identify/ui/settings.py:531
 msgid ""
-"Copias de seguridad: guardan tus índices (colección y GCD), los ajustes y "
-"los registros de deshacer en un .zip verificado. Se hace una automática al "
-"cerrar la aplicación (solo si algo ha cambiado) y las que quieras a mano. "
+"Copias de seguridad: guardan tus índices (colección y GCD), los ajustes, los "
+"registros de deshacer y lo de tu Handbook (su índice, las traducciones y tus "
+"correcciones; los libros no) en un .zip verificado. Se hace una automática "
+"al cerrar la aplicación (solo si algo ha cambiado) y las que quieras a mano. "
 "Las automáticas más antiguas se borran; las manuales, nunca. Ojo: el zip "
 "incluye tu clave de ComicVine."
-msgstr ""
-"Backups: they save your indexes (collection and GCD), the settings and the "
-"undo logs in a verified .zip. An automatic one is made when the application "
-"closes (only if something has changed) and as many as you want by hand. The "
-"oldest automatic ones are deleted; the manual ones, never. Careful: the zip "
-"includes your ComicVine key."
+msgstr "Backups: they keep your indexes (collection and GCD), settings, undo logs and your Handbook data (its index, the translations and your corrections; not the books) in a verified .zip. An automatic one is made when the application closes (only if something has changed) and as many manual ones as you like. The oldest automatic ones are deleted; manual ones never. Note: the zip includes your ComicVine key."
 
-#: src/comic_identify/ui/settings.py:536
+
+#: src/comic_identify/ui/settings.py:537
 msgid "Carpeta donde guardar las copias"
 msgstr "Folder where to save the backups"
 
-#: src/comic_identify/ui/settings.py:537
+#: src/comic_identify/ui/settings.py:538
 msgid "Elegir carpeta…"
 msgstr "Choose folder…"
 
-#: src/comic_identify/ui/settings.py:545
+#: src/comic_identify/ui/settings.py:546
 msgid "Copias automáticas que se conservan:"
 msgstr "Automatic backups to keep:"
 
-#: src/comic_identify/ui/settings.py:550
+#: src/comic_identify/ui/settings.py:551
 msgid "Copiar ahora"
 msgstr "Back up now"
 
-#: src/comic_identify/ui/settings.py:553
+#: src/comic_identify/ui/settings.py:554
 msgid "Restaurar una copia…"
 msgstr "Restore a backup…"
 
-#: src/comic_identify/ui/settings.py:583
+#: src/comic_identify/ui/settings.py:584
 #, python-brace-format
 msgid "Índice de GCD: {series} series y {issues} números."
 msgstr "GCD index: {series} series and {issues} issues."
 
-#: src/comic_identify/ui/settings.py:584
+#: src/comic_identify/ui/settings.py:585
 msgid ""
 " Es de una versión anterior y no trae los créditos, el género ni los "
 "personajes de cada número: vuelve a importar el volcado para tenerlos (tarda "
@@ -3774,7 +3771,7 @@ msgstr ""
 "characters of each issue: import the dump again to have them (it takes a few "
 "seconds)."
 
-#: src/comic_identify/ui/settings.py:587
+#: src/comic_identify/ui/settings.py:588
 msgid ""
 "El índice de GCD es de una versión anterior: vuelve a importar el volcado "
 "para actualizarlo (tarda unos segundos)."
@@ -3782,102 +3779,102 @@ msgstr ""
 "The GCD index is from an earlier version: import the dump again to update it "
 "(it takes a few seconds)."
 
-#: src/comic_identify/ui/settings.py:590
+#: src/comic_identify/ui/settings.py:591
 msgid "Todavía no has importado el volcado de GCD."
 msgstr "You have not imported the GCD dump yet."
 
-#: src/comic_identify/ui/settings.py:593
+#: src/comic_identify/ui/settings.py:594
 msgid "oscuro"
 msgstr "dark"
 
-#: src/comic_identify/ui/settings.py:593
+#: src/comic_identify/ui/settings.py:594
 msgid "claro"
 msgstr "light"
 
-#: src/comic_identify/ui/settings.py:594
+#: src/comic_identify/ui/settings.py:595
 msgid "elegido"
 msgstr "chosen"
 
-#: src/comic_identify/ui/settings.py:594
+#: src/comic_identify/ui/settings.py:595
 msgid "el del sistema"
 msgstr "the system's"
 
-#: src/comic_identify/ui/settings.py:595
+#: src/comic_identify/ui/settings.py:596
 #, python-brace-format
 msgid "Tema actual: {mode} ({origin})."
 msgstr "Current theme: {mode} ({origin})."
 
-#: src/comic_identify/ui/settings.py:602
+#: src/comic_identify/ui/settings.py:603
 #, python-brace-format
 msgid "Idioma actual: {language}."
 msgstr "Current language: {language}."
 
-#: src/comic_identify/ui/settings.py:609
+#: src/comic_identify/ui/settings.py:610
 msgid ""
 "Hay una indexación en marcha: espera a que termine para cambiar el idioma."
 msgstr ""
 "An indexing is in progress: wait for it to finish before changing the "
 "language."
 
-#: src/comic_identify/ui/settings.py:619
+#: src/comic_identify/ui/settings.py:620
 msgid ""
 "Hay una indexación en marcha: espera a que termine para cambiar el tema."
 msgstr ""
 "An indexing is in progress: wait for it to finish before changing the theme."
 
-#: src/comic_identify/ui/settings.py:649
+#: src/comic_identify/ui/settings.py:650
 #, python-brace-format
 msgid "Índice de Universo Marvel: {sum} series ("
 msgstr "Universo Marvel index: {sum} series ("
 
-#: src/comic_identify/ui/settings.py:652
+#: src/comic_identify/ui/settings.py:653
 msgid "Todavía no has descargado el índice de Universo Marvel."
 msgstr "You have not downloaded the Universo Marvel index yet."
 
-#: src/comic_identify/ui/settings.py:664 src/comic_identify/ui/settings.py:696
+#: src/comic_identify/ui/settings.py:665 src/comic_identify/ui/settings.py:697
 #, python-brace-format
 msgid "No se pudo descargar: {error}"
 msgstr "Could not download: {error}"
 
-#: src/comic_identify/ui/settings.py:681
+#: src/comic_identify/ui/settings.py:682
 #, python-brace-format
 msgid "Índice de Tebeosfera: {counts} colecciones y {counts_2} números."
 msgstr "Tebeosfera index: {counts} collections and {counts_2} issues."
 
-#: src/comic_identify/ui/settings.py:683
+#: src/comic_identify/ui/settings.py:684
 msgid "Todavía no has descargado el índice de Tebeosfera."
 msgstr "You have not downloaded the Tebeosfera index yet."
 
-#: src/comic_identify/ui/settings.py:710
+#: src/comic_identify/ui/settings.py:711
 msgid "Volcado SQLite de GCD"
 msgstr "GCD SQLite dump"
 
-#: src/comic_identify/ui/settings.py:713
+#: src/comic_identify/ui/settings.py:714
 msgid "Volcado de GCD"
 msgstr "GCD dump"
 
-#: src/comic_identify/ui/settings.py:727
+#: src/comic_identify/ui/settings.py:728
 #, python-brace-format
 msgid "No se pudo importar: {error}"
 msgstr "Could not import: {error}"
 
-#: src/comic_identify/ui/settings.py:735
+#: src/comic_identify/ui/settings.py:736
 msgid "Clave guardada."
 msgstr "Key saved."
 
-#: src/comic_identify/ui/settings.py:738
+#: src/comic_identify/ui/settings.py:739
 msgid "Colección de GCstar"
 msgstr "GCstar collection"
 
-#: src/comic_identify/ui/settings.py:740
+#: src/comic_identify/ui/settings.py:741
 msgid "Archivo .gcs de GCstar"
 msgstr "GCstar .gcs file"
 
-#: src/comic_identify/ui/settings.py:753
+#: src/comic_identify/ui/settings.py:754
 msgid "Ruta guardada."
 msgstr "Path saved."
 
-#: src/comic_identify/ui/settings.py:754
+#: src/comic_identify/ui/settings.py:755
 msgid ""
 "Ruta guardada (vacía): el botón «Transferir a GCstar…» queda desactivado."
 msgstr "Path saved (empty): the \"Transfer to GCstar…\" button stays disabled."
