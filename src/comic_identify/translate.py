@@ -43,21 +43,30 @@ def _unwrap(found, wanted: Sequence[tuple[str, str]]):
     return found
 
 
+def _lists(text: str):
+    """Cada lista JSON suelta que haya en `text`, en orden. Un modelo puede contestar dos veces en el mismo mensaje
+    («he cometido un error de formato, aquí está corregido»): de la primera a la última no son un JSON."""
+    decoder, at = json.JSONDecoder(), 0
+    while (start := text.find("[", at)) >= 0:
+        try:
+            found, at = decoder.raw_decode(text, start)
+        except ValueError:
+            at = start + 1
+            continue
+        yield found
+
+
 def from_json(text: str, wanted: Sequence[tuple[str, str]]) -> list[str]:
-    """Los valores traducidos que contiene `text`, solo si hay uno por cada pedido y conserva sus números de ejemplar.
-    Eso no garantiza que sea fiel, pero descarta una respuesta que se haya dejado o inventado cosas."""
-    problem = _("La respuesta no tiene la misma estructura que la ficha: se deja en inglés.")
-    start, end = text.find("["), text.rfind("]")
-    try:
-        found = _unwrap(json.loads(text[start:end + 1]), wanted)
-    except ValueError as error:
-        raise TranslationError(problem) from error
-    if not isinstance(found, list) or len(found) != len(wanted) or not all(isinstance(v, str) for v in found):
-        raise TranslationError(problem)
-    for (_label, value), translated in zip(wanted, found, strict=True):
-        if not translated.strip() or sorted(_ISSUE.findall(value)) != sorted(_ISSUE.findall(translated)):
-            raise TranslationError(problem)
-    return [value.strip() for value in found]
+    """Los valores traducidos que contiene `text`: la primera de sus listas que tiene uno por cada pedido y conserva sus
+    números de ejemplar. Eso no garantiza que sea fiel, pero descarta una respuesta que se haya dejado o inventado
+    cosas."""
+    for candidate in _lists(text):
+        found = _unwrap(candidate, wanted)
+        if (isinstance(found, list) and len(found) == len(wanted) and all(isinstance(v, str) for v in found)
+                and all(translated.strip() and sorted(_ISSUE.findall(value)) == sorted(_ISSUE.findall(translated))
+                        for (_label, value), translated in zip(wanted, found, strict=True))):
+            return [value.strip() for value in found]
+    raise TranslationError(_("La respuesta no tiene la misma estructura que la ficha: se deja en inglés."))
 
 
 def translate(command: list[str], work: Path, sections: Sequence[Section], model: str, login_shell: bool = True,
@@ -210,6 +219,10 @@ class Translations:
                 edits.pop(key, None)
             else:
                 edits[key] = value
+        self._set_edits(record, edits)
+
+    def replace_edits(self, record: str, edits: dict[str, str]) -> None:
+        """Las correcciones de algo que no son apartados con datos (las características del juego de rol)."""
         self._set_edits(record, edits)
 
     def forget_edits(self, record: str) -> None:

@@ -50,6 +50,7 @@ class HandbookMixin:
         self._refresh_handbook()
 
     def _refresh_handbook(self):
+        self._refresh_character_search()
         while (child := self.handbook_books.get_first_child()) is not None:
             self.handbook_books.remove(child)
         for volume in self._handbook().volumes:
@@ -382,8 +383,14 @@ class HandbookMixin:
 
     def _handbook_picker(self, box, character: str, queries: list[str]):
         """Sin coincidencia segura (el libro está en inglés): se busca y se elige a mano, y queda recordado."""
-        box.append(self._cat_text(_("Elige la ficha de «{name}» en tu Handbook (está en inglés). Tu elección se "
-                                    "recordará.").format(name=character)))
+        self.handbook_search = self._name_picker(
+            box, self._handbook(), _("Elige la ficha de «{name}» en tu Handbook (está en inglés). Tu elección se "
+                                     "recordará.").format(name=character), queries,
+            lambda name: self._handbook_chosen(character, name))
+
+    def _name_picker(self, box, index, intro: str, queries: list[str], pick):
+        """Un buscador de nombres de `index`; `pick(nombre)` al elegir uno. Devuelve el campo de búsqueda."""
+        box.append(self._cat_text(intro))
         search = Gtk.SearchEntry(placeholder_text=_("Nombre en inglés"))
         results = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         box.append(search)
@@ -392,16 +399,17 @@ class HandbookMixin:
         def fill(text: str, fallback: list[str] = ()):
             while (child := results.get_first_child()) is not None:
                 results.remove(child)
-            names = self._handbook().suggest(text) or list(fallback)
+            names = index.suggest(text) or list(fallback)
             for name in names:
                 button = Gtk.Button(label=handbook.display_name(name), halign=Gtk.Align.START)
-                button.connect("clicked", lambda _b, n=name: self._handbook_chosen(character, n))
+                button.connect("clicked", lambda _b, n=name: pick(n))
                 results.append(button)
             if not names and text.strip():
                 results.append(self._cat_text(_("No hay ninguna ficha con ese nombre."), "dim-label"))
         search.connect("search-changed", lambda entry: fill(entry.get_text()))
-        self.handbook_search = search
-        fill(queries[0], [name for query in queries[1:] for name in self._handbook().suggest(query)])
+        self.name_search = search
+        fill(queries[0], [name for query in queries[1:] for name in index.suggest(query)])
+        return search
 
     def _handbook_chosen(self, character: str, name: str):
         self._handbook().choose(handbook.query_names(character)[0] if handbook.query_names(character) else character,
@@ -409,7 +417,7 @@ class HandbookMixin:
         self._cat_show_handbook([name])
 
     # ---- La página en grande -----------------------------------------------------------------
-    def _handbook_large(self, path: str, page: int, upright: bool, title: str):
+    def _handbook_large(self, path: str, page: int, upright: bool, title: str, read=None):
         width, height = self._viewer_size()
         window = Gtk.Window(title=title, transient_for=self, default_width=max(width, int(height * 1.2)),
                             default_height=int(height * 0.9))
@@ -428,7 +436,7 @@ class HandbookMixin:
         window.add_controller(keys)
 
         def run():
-            image = handbook.page_image(path, page, upright)
+            image = (read or handbook.page_image)(path, page, upright)
             if image is not None:
                 texture = _texture(image, LARGE_SIDE)
                 later(picture.set_paintable, texture)

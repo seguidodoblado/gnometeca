@@ -145,9 +145,9 @@ def test_format_is_a_series_field_and_is_kept_or_cleared_like_the_others():
 
 def test_link_segments_shorten_urls_keeping_the_text():
     url = "https://fichas.universomarvel.com/usa/alf101.html"
-    assert link_segments(f"- Alf Vol.1 #1: {url}") == [("- ", ""), ("Alf Vol.1 #1 ↗", url)]
-    assert link_segments("https://www.comics.org/series/1/") == [("comics.org ↗", "https://www.comics.org/series/1/")]
-    assert link_segments(f"Ver {url}.") == [("Ver ", ""), ("fichas.universomarvel.com ↗", url), (".", "")]
+    assert link_segments(f"- Alf Vol.1 #1: {url}") == [("- ", ""), ("Alf Vol.1 #1", url)]
+    assert link_segments("https://www.comics.org/series/1/") == [("comics.org", "https://www.comics.org/series/1/")]
+    assert link_segments(f"Ver {url}.") == [("Ver ", ""), ("fichas.universomarvel.com", url), (".", "")]
     assert link_segments("Contenido original: 1986-1990") == [("Contenido original: 1986-1990", "")]
 
 

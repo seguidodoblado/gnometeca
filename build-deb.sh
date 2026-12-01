@@ -35,8 +35,8 @@ Version: ${version}
 Section: graphics
 Priority: optional
 Architecture: all
-Depends: python3, python3-gi, gir1.2-gtk-4.0, python3-pil, python3-numpy, zbar-tools
-Recommends: unrar | p7zip-full, gir1.2-webkit-6.0, tesseract-ocr
+Depends: python3, python3-gi, python3-gi-cairo, python3-cairo, gir1.2-gtk-4.0, python3-pil, python3-numpy, zbar-tools
+Recommends: unrar | p7zip-full, gir1.2-webkit-6.0, tesseract-ocr, poppler-utils
 Suggests: rar, p7zip-full
 Maintainer: Jose Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>
 Homepage: https://github.com/seguidodoblado/comic-identify

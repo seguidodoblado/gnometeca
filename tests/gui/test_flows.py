@@ -13,7 +13,16 @@ from pathlib import Path
 import pytest
 from conftest import jpeg, make_cover
 
-from comic_identify import assistant, chatapps, gcstar, handbook, settings, translate
+from comic_identify import (
+    assistant,
+    chatapps,
+    gcstar,
+    handbook,
+    rpg,
+    rpgrecord,
+    settings,
+    translate,
+)
 from comic_identify.catalogview import marvel_view
 from comic_identify.comicinfo import read_info
 from comic_identify.identify import Candidate
@@ -89,7 +98,7 @@ def isolation(monkeypatch):
 
 @pytest.fixture
 def open_window(app, isolation):
-    for path in (settings.CONFIG_FILE, settings.LIBRARY_DB, settings.METADATA_LOG, settings.GCSTAR_LOG):
+    for path in (settings.CONFIG_FILE, settings.LIBRARY_DB, settings.METADATA_LOG, settings.GCSTAR_LOG, settings.RPG_INDEX):
         path.unlink(missing_ok=True)
     opened = []
 
@@ -563,7 +572,7 @@ def test_a_comic_ficha_is_drawn_as_tables(open_window):
     settle()
     shown = chat_texts(window.cat_scroll)   # todas las etiquetas dibujadas, en orden
     assert shown.index("Editorial") < shown.index("Fecha") < shown.index("Portada") < shown.index("Uno (22 págs.)")
-    assert {"Forum", "1988", "B", "Guión", "A", "Original", "Alf #1 →", "Protagonistas", "Una sinopsis",
+    assert {"Forum", "1988", "B", "Guión", "A", "Original", "Alf #1", "Protagonistas", "Una sinopsis",
             "Historia 2", "Un comentario"} <= set(shown)
 
 
@@ -664,6 +673,199 @@ def test_character_wikipedia_and_comicvine_data_are_drawn_as_tables(open_window)
     window._close_preview(None)
 
 
+@pytest.mark.parametrize("scale", [1.0, 1.25])
+def test_any_character_you_have_can_be_found_without_a_comic(open_window, tmp_path, monkeypatch, scale):
+    book = tmp_path / "MU4.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    monkeypatch.setattr(rpg, "page_image", lambda path, page, _upright=False: make_cover(page + 1, (600, 800)))
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, _pages: rpgrecord.Record())
+    gtk = window_module.Gtk.Settings.get_default()
+    before = gtk.get_property("gtk-xft-dpi")
+    gtk.set_property("gtk-xft-dpi", int(96 * 1024 * scale))
+    horizontal = window_module.Gtk.Orientation.HORIZONTAL
+    try:
+        window = open_window()
+        window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
+                                         [handbook.Entry("PUNISHER", [3, 4]), handbook.Entry("THOR", [5, 6])]))
+        assert window.characters_button.label_widget.get_visible()
+        window.characters_button.emit("clicked")
+        settle()
+        assert window.preview_stack.get_visible_child_name() == "characters"
+        assert not window.characters_button.label_widget.get_visible()   # junto al panel, solo el icono
+        assert window.preview.measure(horizontal, -1)[0] <= window.preview.get_size_request()[0]
+        window.characters_entry.set_text("punish")
+        pump(lambda: window.characters_results.get_first_child() is not None and "Punisher" in chat_texts(
+            window.characters_results), what="los resultados")
+        shown = chat_texts(window.characters_results)
+        assert "Thor" not in shown and "Buscar «punish» en Wikipedia" in shown
+        assert "Descargar los personajes de Universo Marvel" in [
+            b.get_label() for b in buttons(window.characters_results, "Descargar los personajes de Universo Marvel")]
+        # sin Handbook se avisa y se ofrece añadirlo; de los libros de rol, que están, no se dice nada
+        assert "No has añadido tu Official Handbook: no se busca en él." in shown
+        assert list(window.characters_missing) == ["handbook"]
+        window.characters_missing["handbook"].emit("clicked")
+        settle()
+        assert window.settings_stack.get_visible_child_name() == "sources" and window.handbook_add.is_ancestor(
+            window.notebook.get_nth_page(window.notebook.get_current_page()))
+        window.notebook.set_current_page(0)
+        window._remove_rpg(str(book))   # sin libros, se dice al momento; al volver a añadirlos, desaparece el aviso
+        assert set(window.characters_missing) == {"handbook", "rpg"}
+        assert "Punisher" not in chat_texts(window.characters_results)
+        window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
+                                         [handbook.Entry("PUNISHER", [3, 4]), handbook.Entry("THOR", [5, 6])]))
+        assert list(window.characters_missing) == ["handbook"]
+        settle()
+        row = window.characters_results.get_first_child()
+        assert [image.get_tooltip_text() for image in images(row)] == ["Juego de rol"]
+        row.emit("clicked")
+        pump(lambda: len(pictures(window.cat_scroll)) == 2, what="las páginas del libro")
+        settle()
+        assert window.cat_sources.get_visible() and window.cat_back.get_tooltip_text() == (
+            "Volver al buscador de personajes")
+        window.cat_back.emit("clicked")
+        settle()
+        assert window.preview_stack.get_visible_child_name() == "characters"
+        assert window.characters_entry.get_text() == "punish"
+        window._close_preview(None)
+        assert window.characters_button.label_widget.get_visible() and window.source_file is None
+    finally:
+        gtk.set_property("gtk-xft-dpi", before)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.25])
+def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(open_window, tmp_path, monkeypatch,
+                                                                             scale):
+    lines = ["ANA PRUEBA", "STATISTICS", "F EX(20)", "A GD(10)", "Ss UN(100)", "E EX(20)", "R TY(6)", "I TY(6)",
+             "Health: 150", "Karma: 22", "Resources: TY(6)", "BACKGROUND", "Real Name: Ana", "Occupation: a tester",
+             "KNOWN POWERS", "Sight: sees far away.", "HISTORY", "a story with SPIDER-MAN #129 in it.",
+             "OTRO HEROE", "STATISTICS", *(f"{letter} CL1000(1000)" for letter in "FASERIP"), "Health: 4000",
+             "Karma: 3000"]
+    for path in (settings.RPG_TRANSLATIONS,):
+        path.unlink(missing_ok=True)
+    gtk = window_module.Gtk.Settings.get_default()
+    before = gtk.get_property("gtk-xft-dpi")
+    gtk.set_property("gtk-xft-dpi", int(96 * 1024 * scale))
+    horizontal = window_module.Gtk.Orientation.HORIZONTAL
+    try:
+        fake_opencode(tmp_path, monkeypatch)
+        window = open_window()
+        window.settings.assistant_model = "fake/default"
+        record = rpgrecord.parse(lines)
+        assert record.reliable and len(record.members) == 2
+        window._open_preview("Ficha de personaje", "", "catalog")
+        window._cat_load += 1
+        holder = window_module.Gtk.Box(orientation=window_module.Gtk.Orientation.VERTICAL)
+        window.cat_scroll.set_child(holder)
+
+        def draw():
+            window._rpg_record(window._cat_load, holder, record, "MU1.pdf:3")
+            settle()
+            return window._rpg_view
+        view = draw()
+        pump(lambda: view.chart.get_width() > 0, what="que se dibuje el gráfico")
+        settle()
+        assert view.chart.steps == [5, 4, 10, 5, 3, 3, None] and view.chart.rings == 10   # lo que falta, no es un cero
+        assert "Voluntad ?" in view.chart.get_tooltip_text()
+        shown = chat_texts(view)
+        assert {"Excelente · EX 20", "No se ha podido leer", "Datos personales", "Ana"} <= set(shown)
+        assert any(text.startswith("Anillos, de dentro afuera: 1 Endeble") for text in shown)
+        for expanded in (False, True):   # ni plegada ni con todo abierto ensancha el panel, con tu letra
+            widgets = [view]
+            while widgets:
+                widget = widgets.pop()
+                if isinstance(widget, window_module.Gtk.Expander):
+                    widget.set_expanded(expanded)
+                child = widget.get_first_child()
+                while child is not None:
+                    widgets.append(child)
+                    child = child.get_next_sibling()
+            settle()
+            assert window.preview.measure(horizontal, -1)[0] <= window.preview.get_size_request()[0]
+        view.picker.set_selected(1)
+        settle()
+        assert view.chart.rings == 14 and view.chart.steps == [14] * 7   # lo que pasa de «Sobrenatural» abre anillos
+        view.picker.set_selected(0)
+        settle()
+        assert not (tmp_path / "acp.log").exists()   # nada se envía sin pulsarlo
+        view.translate_button.emit("clicked")
+        pump(lambda: "A TESTER" in chat_texts(view), what="la traducción")   # el modelo de mentira, en mayúsculas
+        settle()
+        assert "SEES FAR AWAY." in chat_texts(view)
+        flags = [b for f in ("🇪🇸", "🇺🇸") for b in buttons(view, f)]
+        flags[1].emit("clicked")
+        settle()
+        assert "a tester" in chat_texts(view) and not buttons(view, "Editar")
+        buttons(view, "🇪🇸")[0].emit("clicked")
+        settle()
+        view.edit_button.emit("clicked")
+        settle()
+        assert window.preview.measure(horizontal, -1)[0] <= window.preview.get_size_request()[0]
+        rank, number = view.stat_fields["P"]
+        rank.set_selected(["", *rpgrecord.RANKS].index("RM"))
+        number.set_text("30")
+        view.text_fields["Background/Occupation"].get_buffer().set_text("probadora")
+        view.save_button.emit("clicked")
+        settle()
+        assert view.chart.steps[-1] == 6 and "Notable · RM 30" in chat_texts(view) and "probadora" in chat_texts(view)
+        assert any("2 datos corregidos por ti" in text for text in chat_texts(view))
+        assert record.members[0].statistics.abilities[-1] == rpgrecord.Stat()   # lo leído no se toca
+        again = draw()   # se guarda: al volver a abrirla sigue traducida y corregida
+        assert "probadora" in chat_texts(again) and "SEES FAR AWAY." in chat_texts(again)
+        again.edit_button.emit("clicked")
+        settle()
+        buttons(again, "Quitar mis correcciones")[0].emit("clicked")
+        settle()
+        assert again.chart.steps[-1] is None and "A TESTER" in chat_texts(again)
+        window._close_preview(None)
+    finally:
+        gtk.set_property("gtk-xft-dpi", before)
+
+
+def test_the_role_playing_tab_shows_your_pages_and_remembers_a_choice(open_window, tmp_path, monkeypatch):
+    lines = ["STATISTICS", *(f"{letter} EX(20)" for letter in "FASERIP"), "Health: 80", "Karma: 60", "BACKGROUND",
+             "Real Name: Alguien"]
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, _pages: rpgrecord.parse(lines))
+    book = tmp_path / "MU4 Gamer's Handbook.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    asked = []
+    monkeypatch.setattr(rpg, "page_image", lambda path, page, _upright=False: asked.append(page) or make_cover(
+        page + 1, (600, 800)))
+    window = open_window()
+    window._cat_character, window._cat_titles = ("Maravilla", [], []), []
+    window._cat_set_source("Wikipedia")
+    assert not window._cat_source_buttons["Juego de rol"].get_visible()   # sin libros no hay pestaña
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
+                                     [handbook.Entry("WONDER MAN", [215, 216])]))
+    assert any("1 ficha" in text for text in chat_texts(window.rpg_books))
+    window._cat_set_source("Wikipedia")
+    assert window.cat_sources.get_visible() and window._cat_source_buttons["Juego de rol"].get_visible()
+
+    window._cat_source_buttons["Juego de rol"].emit("clicked")   # en español no coincide: se elige a mano
+    window.name_search.set_text("wonder")
+    pump(lambda: bool(buttons(window.cat_scroll, "Wonder Man")), what="las sugerencias")
+    assert not asked
+    buttons(window.cat_scroll, "Wonder Man")[0].emit("clicked")
+    pump(lambda: len(pictures(window.cat_scroll)) == 2, what="las páginas del libro")
+    settle()
+    assert asked == [215, 216] and "MU4 Gamer's Handbook" in chat_texts(window.cat_scroll)
+    pump(lambda: window._rpg_view is not None and window._rpg_view.get_parent() is not None, what="las tablas")
+    settle()
+    top = lambda widget: widget.compute_bounds(window.cat_scroll.get_child())[1].get_y()
+    assert all(top(page) < top(window._rpg_view) for page in pictures(window.cat_scroll))   # las páginas, arriba
+    pump(lambda: "Características" in chat_texts(window.cat_scroll), what="la ficha en tablas")
+    shown = chat_texts(window.cat_scroll)
+    assert {"Lucha", "Excelente · EX 20", "✓ Las sumas de salud y karma cuadran.", "Nombre real"} <= set(shown)
+    assert all(p.measure(window_module.Gtk.Orientation.VERTICAL, -1)[0] > 100 for p in pictures(window.cat_scroll))
+    assert window.cat_credits["Juego de rol"].get_visible() and not window.cat_credits["Handbook"].get_visible()
+    window._cat_show_rpg()   # la próxima vez ya sale sola
+    pump(lambda: len(pictures(window.cat_scroll)) == 2, what="la ficha recordada")
+    window._remove_rpg(str(book))
+    assert not chat_texts(window.rpg_books) and book.exists()
+    window._close_preview(None)
+
+
 @pytest.mark.parametrize("scale", [1.0, 1.5])
 def test_a_local_result_shows_your_series_and_that_file(open_window, tmp_path, scale):
     folder = tmp_path / "Thor Volumen 1 🇪🇸 [1976-1986] (1983-1986) - Forum"
@@ -691,6 +893,10 @@ def test_a_local_result_shows_your_series_and_that_file(open_window, tmp_path, s
         assert any("Faltan: 2, 4-39, 41-49" in text for text in shown)
         assert any(text.startswith("✓ Sí (faltan: Año") for text in shown)
         assert any(text.startswith("CBZ · 1 página") for text in shown)
+        for there, text in ((True, "✓ Ya está"), (False, "No está")):   # con su icono solo cuando está, y siempre el texto
+            cell = window._local_gcstar(there)
+            assert chat_texts(cell) == [text]
+            assert [image.get_icon_name() for image in images(cell)] == (["comic-identify-gcstar-symbolic"] if there else [])
         have = [number for number, button in window.local_numbers.items() if button.get_sensitive()]
         assert have == [1, 3, 40] and len(window.local_numbers) == 49
         assert window.local_numbers[3].has_css_class("suggested-action")
@@ -720,12 +926,12 @@ def test_the_character_bar_never_widens_the_panel(open_window, scale):
         window.cat_character_bar.set_visible(True)
         window.cat_sources.set_visible(True)
         for button in window._cat_source_buttons.values():
-            button.set_visible(True)   # las tres: Universo Marvel, Wikipedia y Handbook
+            button.set_visible(True)   # las cuatro, que es lo más ancho
         settle()
         needed = window.preview.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0]
         assert needed <= window.preview.get_size_request()[0], needed
         sources = window._cat_source_buttons   # cada una con su icono; el nombre, al pasar el ratón
-        assert [button.get_tooltip_text() for button in sources.values()] == ["Universo Marvel", "Wikipedia", "Handbook"]
+        assert [button.get_tooltip_text() for button in sources.values()] == ["Universo Marvel", "Wikipedia", "Handbook", "Juego de rol"]
         assert all(isinstance(button.get_child(), window_module.Gtk.Image) for button in sources.values())
         window._close_preview(None)
     finally:

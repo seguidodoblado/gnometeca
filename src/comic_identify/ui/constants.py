@@ -27,6 +27,10 @@ WINDOW_WIDTH = 1500   # ancho por defecto: los siete botones de arriba caben en 
 PREVIEW_WIDTH = 520
 ASSISTANT_ICONS = ("comic-identify-uatu-symbolic", "dialog-question-symbolic")
 HANDBOOK_ICONS = ("comic-identify-handbook-symbolic", "accessories-dictionary-symbolic")   # dibujo propio, no arte de Marvel
+# el de GCstar en un solo color (de su autor, ver debian/copyright)
+GCSTAR_ICONS = ("comic-identify-gcstar-symbolic", "emblem-ok-symbolic")
+CHARACTER_ICONS = ("system-users-symbolic", "avatar-default-symbolic")
+RPG_ICONS = ("comic-identify-rpg-symbolic", "applications-games-symbolic")   # un dado de diez caras, dibujo propio
 OPENCODE_SITE = "https://opencode.ai"
 ASSISTANT_WIDTH = 760   # caben las tablas de las respuestas
 MIN_PANEL_WIDTH = 420   # lo mínimo que se le deja al panel derecho si la pantalla no da para más
@@ -61,7 +65,6 @@ CSS = b"""
 .char-name { font-size: 1.45em; font-weight: bold; }
 .char-text { line-height: 1.35; }
 .char-notice { font-size: 0.85em; padding: 8px 10px; border-radius: 6px; background-color: alpha(currentColor, 0.08); }
-.gcstar-chip { background-color: #00796b; }
 .field-caption { font-size: 0.85em; opacity: 0.75; }
 .field-new { outline: 2px solid #26a269; outline-offset: -1px; }
 .field-changed { outline: 2px solid #e5a50a; outline-offset: -1px; }

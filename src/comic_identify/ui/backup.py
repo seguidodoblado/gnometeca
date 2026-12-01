@@ -159,6 +159,8 @@ class BackupMixin:
                 self._refresh_tebeosfera()
                 self._handbook_index = None   # el restaurado: con el de antes en memoria, se escribiría encima
                 self._refresh_handbook()
+                self._rpg_index = None
+                self._refresh_rpg()
                 self._refresh_library()
                 self._refresh_backup_info()
                 self.backup_info.set_text(

@@ -175,13 +175,13 @@ def link_segments(line: str) -> list[tuple[str, str]]:
     en «Título: URL» el enlace es el título; una URL suelta se queda en su dominio."""
     titled = _TITLED_URL.match(line)
     if titled and not _URL.search(titled["text"]):
-        parts = [(titled["bullet"], ""), (f"{titled['text']} ↗", titled["url"]), (titled["end"], "")]
+        parts = [(titled["bullet"], ""), (titled["text"], titled["url"]), (titled["end"], "")]
     else:
         parts, last = [], 0
         for found in _URL.finditer(line):
             url = found.group().rstrip(".,;)")
             domain = url.split("/")[2].removeprefix("www.")
-            parts += [(line[last:found.start()], ""), (f"{domain} ↗", url)]
+            parts += [(line[last:found.start()], ""), (domain, url)]
             last = found.start() + len(url)
         parts.append((line[last:], ""))
     return [part for part in parts if part[0]]

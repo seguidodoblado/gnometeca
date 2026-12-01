@@ -32,6 +32,7 @@ from ..settings import (
 from .constants import (
     COMICVINE_HOST,
     DEFAULT_PATTERN,
+    GCSTAR_ICONS,
 )
 from .widgets import (
     GLib,
@@ -60,8 +61,7 @@ class NormalizersMixin:
         done = target is not None and target in self._gcstar_transferred()   # no hace falta ni intentarlo
         self.gcstar_cover_mark.set_visible(done)
         self.gcstar_button.set_sensitive(target is not None and not done and bool(self.settings.gcstar_path.strip()))
-        set_icon_button(self.gcstar_button, ("emblem-ok-symbolic", "object-select-symbolic") if done
-                        else ("send-to-symbolic", "document-send-symbolic"),
+        set_icon_button(self.gcstar_button, GCSTAR_ICONS,
                         _("Ya está en GCstar") if done else _("Transferir a GCstar…"))
         self.gcstar_button.get_child().set_halign(Gtk.Align.START)
         self._refresh_ficha_actions()

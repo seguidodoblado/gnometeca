@@ -27,6 +27,7 @@ from ..settings import (
     GCSTAR_LOG,
 )
 from .constants import (
+    GCSTAR_ICONS,
     STOP_ICON,
 )
 from .widgets import (
@@ -34,6 +35,7 @@ from .widgets import (
     Gtk,
     icon_button,
     later,
+    pick_icon,
 )
 
 
@@ -58,11 +60,15 @@ class GcstarMixin:
 
     def _gcstar_mark(self, path: Path):
         """La marca de un resultado de «Mi colección» que ya está en GCstar (oculta si no lo está)."""
-        mark = Gtk.Label(label=_("✓ En GCstar"), valign=Gtk.Align.CENTER, css_classes=["source-chip", "gcstar-chip"],
-                         tooltip_text=_("Este archivo ya está en tu colección de GCstar"),
-                         visible=path in self._gcstar_transferred())
+        mark = self._gcstar_chip(visible=path in self._gcstar_transferred())
         self._gcstar_marks.append((path, mark))
         return mark
+
+    @staticmethod
+    def _gcstar_chip(**properties):
+        """La marca de «ya está en GCstar»: su icono, y la explicación al pasar el ratón."""
+        return Gtk.Image(icon_name=pick_icon(*GCSTAR_ICONS), pixel_size=18, valign=Gtk.Align.CENTER,
+                         tooltip_text=_("Este archivo ya está en tu colección de GCstar"), **properties)
 
     def _refresh_gcstar_marks(self):
         """Tras transferir, deshacer o cambiar el .gcs: pone al día las marcas y el botón."""

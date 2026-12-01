@@ -31,10 +31,12 @@ from .constants import (
     GCD_DOWNLOAD_URL,
     GCD_HOST,
     GCD_SITE,
+    GCSTAR_ICONS,
     HANDBOOK_ICONS,
     OPENCODE_SITE,
     REPO_URL,
     RESTORE_VARIABLE,
+    RPG_ICONS,
 )
 from .uatu import Backdrop
 from .widgets import (
@@ -89,7 +91,8 @@ class SettingsMixin:
                 ("general", _("General"), (self._settings_theme, self._settings_language)),
                 ("sources", _("Fuentes de datos"), (self._settings_comicvine, self._settings_gcd,
                                                     self._settings_marvel, self._settings_tebeosfera,
-                                                    self._settings_wikipedia, self._settings_handbook)),
+                                                    self._settings_wikipedia, self._settings_handbook,
+                                                    self._settings_rpg)),
                 ("assistant", _("Asistente"), (self._settings_persona, self._settings_background,
                                           self._settings_assistant,
                                           self._settings_translation)),
@@ -175,6 +178,29 @@ class SettingsMixin:
             "contenido es © Marvel; el icono es un dibujo de esta aplicación.")))
         book.append(column)
         page.append(book)
+        program = Gtk.Box(spacing=12)
+        program.append(Gtk.Image(icon_name=pick_icon(*GCSTAR_ICONS), pixel_size=32, valign=Gtk.Align.START))
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+        heading = Gtk.Label(xalign=0, wrap=True)
+        heading.set_markup("<b>GCstar</b>")
+        column.append(heading)
+        column.append(Gtk.Label(xalign=0, wrap=True, label=_(
+            "El gestor de colecciones de Tian, al que puedes transferir tus cómics. Su icono, aquí en un solo color, "
+            "tiene licencia GPL 2.0 o posterior.")))
+        program.append(column)
+        page.append(program)
+        game = Gtk.Box(spacing=12)
+        game.append(Gtk.Image(icon_name=pick_icon(*RPG_ICONS), pixel_size=32, valign=Gtk.Align.START))
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+        heading = Gtk.Label(xalign=0, wrap=True)
+        heading.set_markup("<b>Gamer's Handbook of the Marvel Universe (TSR)</b>")
+        column.append(heading)
+        column.append(Gtk.Label(xalign=0, wrap=True, label=_(
+            "El juego de rol Marvel Super Heroes, de TSR. Si añades tus libros, sus páginas salen de tu propio "
+            "ejemplar: la aplicación no trae nada de ellos. Su contenido es de sus titulares (TSR, hoy Wizards of the "
+            "Coast, y Marvel); el icono es un dibujo de esta aplicación.")))
+        game.append(column)
+        page.append(game)
 
     def _settings_comicvine(self, page):
         """Clave de la API de ComicVine."""
@@ -613,7 +639,7 @@ class SettingsMixin:
         """Copias de seguridad."""
         page = self._block(page, _("Copias de seguridad"), _("Tus índices, ajustes y registros de deshacer, en un .zip."),
                            details=_("Copias de seguridad: guardan tus índices (colección y GCD), los ajustes, los registros de deshacer y lo de tu "
-            "Handbook (su índice, las traducciones y tus correcciones; los libros no) "
+            "Handbook (su índice, las traducciones y tus correcciones; los libros no) y el índice de tus libros del juego de rol "
             "en un .zip verificado. Se hace una automática al cerrar la aplicación (solo si algo ha cambiado) y "
             "las que quieras a mano. Las automáticas más antiguas se borran; las manuales, nunca. Ojo: el zip "
             "incluye tu clave de ComicVine."))

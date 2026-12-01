@@ -195,3 +195,4 @@ def test_the_handbook_index_translations_and_corrections_are_backed_up():
     sources = backup.default_sources()
     assert sources["handbook.json"] == settings.HANDBOOK_INDEX
     assert sources["handbook-es.json"] == settings.HANDBOOK_TRANSLATIONS
+    assert sources["rpg.json"] == settings.RPG_INDEX and sources["rpg-es.json"] == settings.RPG_TRANSLATIONS

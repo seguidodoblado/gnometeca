@@ -7,6 +7,7 @@ en este archivo.
 
 ### Corregido
 
+- **«Traducir» descartaba una buena respuesta** cuando el modelo la repetía en el mismo mensaje (diciendo que corregía el formato): ahora se usa la primera de sus listas que valga.
 - **Nombres del Handbook con números romanos:** salía «Captain Marvel Ii» o «Thor Ii»; ahora, «Captain Marvel II» y «Thor II».
 - **La ficha de un personaje ya no ensancha la ventana:** con las tres fuentes (Universo Marvel, Wikipedia y Handbook), la fila no cabía en el panel. «Volver al cómic» y las fuentes se muestran con su icono, y el nombre al pasar el ratón.
 - **Volver a usar una ficha ya consultada:** al pulsar de nuevo la fila marcada vuelve a verse su ficha, y consultarla otra vez (desde su serie o con «Usar esta ficha») ya no la repite en los resultados.
@@ -20,6 +21,10 @@ en este archivo.
 
 ### Añadido
 
+- **Gráfico de estrella, traducción y correcciones en las fichas del juego de rol:** las siete características se dibujan en un gráfico con un anillo por rango (y su leyenda); lo que no se pudo leer se marca con «?», no como cero. Con la aplicación en español, «Traducir con Uatu» (o el nombre que le pongas) traduce los datos y textos de ese personaje, solo cuando lo pulsas, y las banderas vuelven al original. «Editar» corrige características, salud, karma y textos; tus correcciones se guardan aparte, mandan sobre lo leído y traducido, entran en las copias de seguridad y se pueden quitar.
+- **Las fichas del juego de rol, en tablas:** las características con su nivel en el idioma de la aplicación (Endeble, Pobre, Típico, Bueno, Excelente, Notable, Increíble, Asombroso, Monstruoso, Sobrenatural), salud, karma, recursos y popularidad, los datos personales y, por apartados, poderes, talentos, contactos, interpretación e historia (en inglés). Las sumas de salud y karma se comprueban y se avisa para revisar si no cuadran; si una sola cifra se leyó mal y la suma pide la de su rango, se corrige y se marca. En las fichas de grupo se elige el personaje; si no se pueden separar con seguridad, se enseñan solo las páginas.
+- **Buscador de personajes:** el botón «Personajes», junto a «Buscar fuera», abre en el panel un campo que busca mientras escribes en tu Handbook, en tus libros del juego de rol y en el índice de personajes de Universo Marvel guardado, y marca con su icono en cuáles está cada uno. Al elegirlo se abre su ficha con las pestañas de siempre, haya o no un cómic abierto, y «Volver» regresa al buscador. Si no has añadido el Handbook o los libros del juego de rol, lo avisa y lleva a Ajustes. Buscar no usa internet: el índice de Universo Marvel y Wikipedia solo se consultan si los pulsas.
+- **Tus Gamer's Handbook del juego de rol de Marvel (TSR) en las fichas de personaje:** añade tus PDF en Ajustes → Fuentes de datos y la aplicación crea en tu equipo un índice a partir de la hoja «Contents» de cada libro (unos segundos por libro; necesita `poppler-utils`, ahora recomendado por el paquete, y `tesseract-ocr`). Los personajes ganan la pestaña «Juego de rol», con sus páginas tal cual (arriba), de qué libro salen y ampliables. Solo se abre sola si el nombre coincide; si no (o si se leyó con alguna errata), eliges la ficha y se recuerda. La aplicación no trae nada de los libros ni modifica tus archivos.
 - **Panel de tus archivos:** al pulsar un resultado de «Mi colección», a la derecha sale tu serie (qué números tienes, cuáles faltan y cuáles se repiten, según la última indexación) y ese archivo: formato, páginas, tamaño, qué le falta a su ComicInfo.xml y si está en GCstar. Cada número que tienes enseña sus datos sin abrirlo; «Abrir este cómic» lo abre. No consulta internet ni modifica nada.
 - **«✓ Ficha en uso» y «Completar metadatos…» en el panel:** se ve qué ficha usará «Catalogar» y desde ella se abre la ventana de metadatos las veces que haga falta, para completar alternando entre fuentes. No se escribe nada hasta confirmarlo.
 - **Icono propio para el Handbook** (un libro abierto con una figura y sus datos, dibujo de la aplicación, no arte de Marvel): en su recuadro de Ajustes, al pie de sus fichas y en los créditos, donde ahora figura.
@@ -35,6 +40,8 @@ en este archivo.
 
 ### Cambiado
 
+- **Enlaces sin flechas:** se reconocen por su color, sin «↗» ni «→» detrás.
+- **GCstar, con su icono:** la marca «✓ En GCstar» (bajo la portada y en los resultados de «Mi colección») es ahora el icono de GCstar en un solo color, con la explicación al pasar el ratón, y «Transferir a GCstar…» lo lleva también. En los créditos se cita a su autor.
 - **Ficha del Handbook:** el cambio entre la traducción y el original son dos banderas (🇪🇸 y 🇺🇸), con «Editar» a su lado, con su icono.
 - **El asistente usa solo OpenCode, siempre en el panel de la aplicación:** desaparecen el comando configurable (Claude Code, Codex…) y el terminal embebido, y el paquete ya no recomienda `gir1.2-vte-3.91`. En Ajustes → Asistente se explica qué se necesita, el botón «Probar» comprueba que OpenCode responde y cuántos modelos ofrece (sin enviar ningún mensaje) y, si no se encuentra, se dice también en el panel. El mensaje que se envía sigue siendo editable. «Preguntar en Claude» y «en ChatGPT» no cambian.
 - **Ajustes → Asistente, más limpio:** el fondo del panel tiene su propio recuadro y enseña solo el nombre del archivo (la ruta, al pasar el ratón), y las explicaciones del fondo y del mensaje pasan a su botón de información.

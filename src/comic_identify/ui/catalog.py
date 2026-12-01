@@ -50,7 +50,7 @@ from ..universomarvel import (
     UniversoMarvelIndex,
 )
 from ..wikipedia import HOST as WIKIPEDIA_HOST
-from .constants import GCD_LICENSE_URL, GCD_SITE, HANDBOOK_ICONS, SOURCE_STYLES
+from .constants import GCD_LICENSE_URL, GCD_SITE, HANDBOOK_ICONS, RPG_ICONS, SOURCE_STYLES
 from .widgets import (
     Gdk,
     GLib,
@@ -125,17 +125,20 @@ class CatalogPanelMixin:
         self._cat_titles: list[str] = []
         self.cat_sources = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.END, hexpand=True, visible=False)
         self._cat_source_buttons: dict[str, Gtk.ToggleButton] = {}
-        for source in ("Universo Marvel", "Wikipedia", "Handbook"):   # un personaje puede tener datos en varias
+        for source in ("Universo Marvel", "Wikipedia", "Handbook", "Juego de rol"):   # un personaje puede tener datos en varias
             # con el icono de la fuente y su nombre al pasar el ratón: con texto no cabían las tres
-            image = (Gtk.Image(icon_name=pick_icon(*HANDBOOK_ICONS), pixel_size=22) if source == "Handbook" else
+            own = {"Handbook": HANDBOOK_ICONS, "Juego de rol": RPG_ICONS}.get(source)
+            image = (Gtk.Image(icon_name=pick_icon(*own), pixel_size=22) if own else
                      self._icon(WIKIPEDIA_HOST if source == "Wikipedia" else SOURCE_STYLES[source][0], 22))
-            button = Gtk.ToggleButton(child=image, tooltip_text=source, width_request=46)
+            shown = _("Juego de rol") if source == "Juego de rol" else source
+            button = Gtk.ToggleButton(child=image, tooltip_text=shown, width_request=46)
             if self._cat_source_buttons:
                 button.set_group(self._cat_source_buttons["Universo Marvel"])
             button.connect("clicked", lambda _b, s=source: self._cat_show_source(s))
             self._cat_source_buttons[source] = button
             self.cat_sources.append(button)
-        back = Gtk.Button(icon_name=pick_icon("go-previous-symbolic"), tooltip_text=_("Volver al cómic"))
+        self._cat_from_search = False
+        back = self.cat_back = Gtk.Button(icon_name=pick_icon("go-previous-symbolic"), tooltip_text=_("Volver al cómic"))
         back.connect("clicked", lambda _b: self._cat_return())
         self.cat_character_bar = Gtk.Box(spacing=8, visible=False)   # fija: no se desplaza con la ficha
         self.cat_character_bar.append(back)
@@ -150,6 +153,10 @@ class CatalogPanelMixin:
         credit = self.cat_credits["Handbook"] = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, css_classes=["dim-label"])
         credit.append(Gtk.Image(icon_name=pick_icon(*HANDBOOK_ICONS), pixel_size=20))
         credit.append(Gtk.Label(label=_("Páginas de tu ejemplar del Official Handbook · © Marvel"), wrap=True,
+                                justify=Gtk.Justification.CENTER))
+        credit = self.cat_credits["Juego de rol"] = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, css_classes=["dim-label"])
+        credit.append(Gtk.Image(icon_name=pick_icon(*RPG_ICONS), pixel_size=20))
+        credit.append(Gtk.Label(label=_("Páginas de tu ejemplar del juego de rol de TSR · © Marvel"), wrap=True,
                                 justify=Gtk.Justification.CENTER))
         for credit in self.cat_credits.values():   # fija al pie: la fuente se ve siempre, sin desplazarse
             view.append(credit)
@@ -535,9 +542,7 @@ class CatalogPanelMixin:
     def _cat_link(self, label, line):
         """Se abre en tu navegador, salvo las fichas que el panel sabe enseñar."""
         url = GLib.markup_escape_text(line.url)
-        inside = line.url.startswith(BASE + "esp/") or any(
-            urljoin(SITES[self._cat_site], p) == line.url for p in self._cat_tab_buttons)
-        label.set_markup(f'<a href="{url}" title="{url}">{GLib.markup_escape_text(line.text)} {"→" if inside else "↗"}</a>')
+        label.set_markup(f'<a href="{url}" title="{url}">{GLib.markup_escape_text(line.text)}</a>')
         label.connect("activate-link", lambda _l, uri: self._cat_follow_link(uri))
 
     # ---- Personajes ------------------------------------------------------------------------
@@ -552,6 +557,7 @@ class CatalogPanelMixin:
             hits = [CharacterRef(name, page)]   # la ficha que enlaza la propia web
         elif kind == "pj":
             hits = [ref for ref in hits if ref.page == page]   # ya se sabe qué versión es
+        self._cat_from_search = False
         self._cat_character = (name, index, hits)
         self._cat_titles = []   # los títulos que vayan saliendo (a menudo traen el nombre en inglés)
         if kind == "pj":
@@ -564,6 +570,8 @@ class CatalogPanelMixin:
         name, _index, hits = self._cat_character
         if source == "Handbook":
             self._cat_show_handbook()
+        elif source == "Juego de rol":
+            self._cat_show_rpg()
         elif source == "Wikipedia":
             self._cat_search_wikipedia(name)
         elif len(hits) == 1:
@@ -572,13 +580,17 @@ class CatalogPanelMixin:
             self._cat_choose_character()
 
     def _cat_set_source(self, source: str):
-        """Las pestañas del personaje: Universo Marvel si tiene ficha allí, Wikipedia y tu Handbook si lo has
-        añadido; con una sola no hay que elegir."""
+        """Las pestañas del personaje: Universo Marvel si tiene ficha allí, Wikipedia, y tu Handbook y tus libros del
+        juego de rol si los has añadido; con una sola no hay que elegir."""
         self._cat_source_buttons[source].set_active(True)
+        self.cat_back.set_tooltip_text(_("Volver al buscador de personajes") if self._cat_from_search else
+                                       _("Volver al cómic"))
         marvel, book = bool(self._cat_character[2]), bool(self._handbook().volumes)
         self._cat_source_buttons["Universo Marvel"].set_visible(marvel)
         self._cat_source_buttons["Handbook"].set_visible(book)
-        self.cat_sources.set_visible(marvel or book)
+        game = bool(self._rpg().volumes)
+        self._cat_source_buttons["Juego de rol"].set_visible(game)
+        self.cat_sources.set_visible(marvel or book or game)
         self.cat_character_bar.set_visible(True)
 
     def _cat_leave_ficha(self):
@@ -589,6 +601,9 @@ class CatalogPanelMixin:
         self._set_shown_ficha(None)
 
     def _cat_return(self):
+        if self._cat_from_search:   # se llegó desde el buscador de personajes: no hay cómic al que volver
+            self._show_character_search()
+            return
         self._cat_update_bar()
         self.cat_tabs.set_visible(bool(self._cat_tab_buttons))
         self._cat_load_ficha(self._cat_shown)
@@ -657,7 +672,7 @@ class CatalogPanelMixin:
         if image and (picture := self._cat_portrait(image)) is not None:
             box.append(picture)
             if page.image_page:   # cada imagen tiene su autor y su licencia: están en su página
-                box.append(Gtk.LinkButton(uri=page.image_page, label=_("Autor y licencia ↗"),
+                box.append(Gtk.LinkButton(uri=page.image_page, label=_("Autor y licencia"),
                                           tooltip_text=page.image_page, halign=Gtk.Align.CENTER))
         facts = self._cat_table("")
         for label, value in page.facts:
@@ -673,7 +688,7 @@ class CatalogPanelMixin:
             box.append(Gtk.Separator())
             box.append(self._cat_fold(section))
         box.append(Gtk.Separator())
-        box.append(Gtk.LinkButton(uri=url, label=_("Ver el artículo en Wikipedia ↗"), halign=Gtk.Align.START))
+        box.append(Gtk.LinkButton(uri=url, label=_("Ver el artículo en Wikipedia"), halign=Gtk.Align.START))
         box.append(self._cat_text(_("Texto de Wikipedia adaptado: sin referencias ni tablas."), "dim-label"))
         self.cat_scroll.set_child(box)
 

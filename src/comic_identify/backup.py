@@ -55,7 +55,9 @@ def default_sources() -> dict[str, Path]:
             "renames.log": settings.RENAME_LOG, "metadata.log": settings.METADATA_LOG,
             "gcstar.log": settings.GCSTAR_LOG,
             # tu Handbook: el índice y las fichas elegidas a mano, y sus traducciones con tus correcciones. El libro, no
-            "handbook.json": settings.HANDBOOK_INDEX, "handbook-es.json": settings.HANDBOOK_TRANSLATIONS}
+            "handbook.json": settings.HANDBOOK_INDEX, "handbook-es.json": settings.HANDBOOK_TRANSLATIONS,
+            "rpg.json": settings.RPG_INDEX,      # y de los libros del juego de rol, su índice, traducciones y correcciones
+            "rpg-es.json": settings.RPG_TRANSLATIONS}
 
 
 def _is_db(name: str) -> bool:

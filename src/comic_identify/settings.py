@@ -20,6 +20,8 @@ RENAME_LOG = _xdg("XDG_DATA_HOME", ".local/share") / "renames.log"
 METADATA_LOG = _xdg("XDG_DATA_HOME", ".local/share") / "metadata.log"
 GCSTAR_LOG = _xdg("XDG_DATA_HOME", ".local/share") / "gcstar.log"
 HANDBOOK_INDEX = _xdg("XDG_DATA_HOME", ".local/share") / "handbook.json"   # índice de tu Official Handbook
+RPG_INDEX = _xdg("XDG_DATA_HOME", ".local/share") / "rpg.json"   # índice de tus libros del juego de rol (TSR)
+RPG_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "rpg-es.json"   # sus traducciones y tus correcciones
 HANDBOOK_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "handbook-es.json"   # fichas ya traducidas
 LOGO_DIR = _xdg("XDG_DATA_HOME", ".local/share") / "logos"   # logotipos que pone el propio usuario (ver logos.py)
 

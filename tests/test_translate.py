@@ -149,3 +149,15 @@ def test_your_corrections_win_and_survive_a_new_translation(tmp_path):
 
 def test_repeated_labels_have_their_own_name():
     assert fields([Section("A", [("Note", "x"), ("Note", "y")])]) == ["A/Note", "A/Note/2"]
+
+
+def test_a_reply_that_corrects_itself_gives_its_first_good_list():
+    wanted = [("Real name", "Frank"), ("History", "SPIDER-MAN #129 (met him)")]
+    good = '[["Frank"], ["SPIDER-MAN #129 (lo conoció)"]]'
+    twice = good + "\n\nHe cometido un error de formato. Aquí está corregido:\n\n" + good
+    assert from_json(twice, wanted) == ["Frank", "SPIDER-MAN #129 (lo conoció)"]
+    bad_first = '["todo en una sola cadena [con corchetes] #129"]\nCorregido:\n["Frank", "SPIDER-MAN #129 (visto)"]'
+    assert from_json(bad_first, wanted) == ["Frank", "SPIDER-MAN #129 (visto)"]
+    with pytest.raises(TranslationError):
+        from_json('["Frank", "sin el número"]\n["Solo uno"]', wanted)
+

@@ -9,7 +9,8 @@ from ..covers import list_pages
 from ..i18n import _, ngettext
 from ..library import Library
 from ..settings import LIBRARY_DB
-from .widgets import Gio, Gtk, MetaTable, Pango, icon_button, later, meta_cell
+from .constants import GCSTAR_ICONS
+from .widgets import Gio, Gtk, MetaTable, Pango, icon_button, later, meta_cell, pick_icon
 
 SHELF_COLUMNS = 7
 SHELF_LIMIT = 200   # en las series larguísimas, los números que rodean al que se mira
@@ -74,10 +75,10 @@ class LocalPanelMixin:
         self._local_series(path, report)
         table = MetaTable()
         table.head(meta_cell(_("Este archivo"), "meta-heading"))
-        if transferred is not None:
-            facts = [*facts, ("GCstar", _("✓ Ya está") if transferred else _("No está"))]
         for label, value in facts:
             table.row(label, meta_cell(value, "meta-value", selectable=True, hexpand=True))
+        if transferred is not None:
+            table.row("GCstar", self._local_gcstar(transferred))
         self.local_box.append(table.grid)
         actions = Gtk.Box(spacing=8)
         if path != self.source_file and path.is_file():
@@ -89,6 +90,18 @@ class LocalPanelMixin:
             None, None, lambda *_args: None))
         actions.append(folder)
         self.local_box.append(actions)
+
+    @staticmethod
+    def _local_gcstar(transferred: bool):
+        """Si está en GCstar: dicho con texto y, cuando está, con su icono delante."""
+        text = meta_cell(_("✓ Ya está") if transferred else _("No está"), "meta-value", selectable=True, hexpand=True)
+        if not transferred:
+            return text
+        text.remove_css_class("meta-cell")   # el borde y el margen de la celda son los de la caja que los junta
+        cell = Gtk.Box(spacing=6, css_classes=["meta-cell"], hexpand=True)
+        cell.append(Gtk.Image(icon_name=pick_icon(*GCSTAR_ICONS), pixel_size=18, valign=Gtk.Align.CENTER))
+        cell.append(text)
+        return cell
 
     @staticmethod
     def _local_text(text: str, style: str = ""):

@@ -1,0 +1,172 @@
+"""El buscador de personajes: llegar a sus fichas sin depender de que un cómic los nombre."""
+from threading import Thread
+
+from .. import charsearch
+from ..i18n import _
+from ..personajes import INDEX_PAGE, parse_character_index
+from ..settings import UNIVERSOMARVEL_DB
+from ..universomarvel import (
+    BASE,
+    UniversoMarvelClient,
+    UniversoMarvelError,
+    UniversoMarvelIndex,
+    decode,
+)
+from .constants import CHARACTER_ICONS, HANDBOOK_ICONS, RPG_ICONS
+from .widgets import GLib, Gtk, Pango, icon_button, later, pick_icon
+
+
+class CharacterSearchMixin:
+    def _character_button(self):
+        """«Personajes», junto a «Buscar fuera». Con el panel abierto se queda en su icono."""
+        button = icon_button(CHARACTER_ICONS, _("Personajes"), tooltip_text=_(
+            "Busca un personaje en tu Handbook, tus libros del juego de rol y Universo Marvel"))
+        button.connect("clicked", lambda _b: self._show_character_search())
+        self.characters_button = button
+        return button
+
+    def _characters_view(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.characters_entry = Gtk.SearchEntry(placeholder_text=_("Nombre del personaje"), margin_end=6)
+        self.characters_entry.connect("search-changed", lambda _e: self._fill_characters())
+        self.characters_results = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_end=10)
+        scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        scroll.set_child(self.characters_results)
+        scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
+        box.append(self.characters_entry)
+        box.append(scroll)
+        self._marvel_characters: list = []   # el índice guardado de Universo Marvel
+        self._characters_problem = ""
+        return box
+
+    def _show_character_search(self):
+        self._open_preview(_("Personajes"), "", "characters")
+        self._marvel_characters = self._saved_marvel_characters()
+        self._fill_characters()
+        self.characters_entry.grab_focus()
+
+    @staticmethod
+    def _saved_marvel_characters() -> list:
+        """El índice que ya esté en tu equipo; mirar no descarga nada."""
+        if not UNIVERSOMARVEL_DB.exists():
+            return []
+        known = UniversoMarvelIndex(UNIVERSOMARVEL_DB).get_page(INDEX_PAGE)
+        return parse_character_index(decode(known[0]), BASE + INDEX_PAGE) if known else []
+
+    def _fill_characters(self):
+        box = self.characters_results
+        while (child := box.get_first_child()) is not None:
+            box.remove(child)
+        text = self.characters_entry.get_text().strip()
+        found = charsearch.search(text, self._marvel_characters,
+                                  [entry.name for _volume, entry in self._handbook().entries()],
+                                  [entry.name for _volume, entry in self._rpg().entries()])
+        for hit in found:
+            box.append(self._character_row(hit))
+        if len(text) < charsearch.MIN_LETTERS:
+            box.append(self._cat_text(_("Escribe parte del nombre. Se busca en lo que tienes en tu equipo; en tus "
+                                        "libros los nombres están en inglés."), "dim-label"))
+        else:
+            if not found:
+                box.append(self._cat_text(_("Ningún personaje con ese nombre en lo que tienes."), "dim-label"))
+            elif len(found) == charsearch.LIMIT:
+                box.append(self._cat_text(_("Hay más: afina el nombre."), "dim-label"))
+            wikipedia = Gtk.Button(halign=Gtk.Align.START, child=Gtk.Label(
+                label=_("Buscar «{name}» en Wikipedia").format(name=text), wrap=True, xalign=0,
+                wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=34))
+            wikipedia.connect("clicked", lambda _b: self._open_found_character(charsearch.Found(text), wikipedia=True))
+            self.characters_wikipedia = wikipedia
+            box.append(wikipedia)
+        self.characters_missing: dict[str, Gtk.Button] = {}   # una fuente sin configurar se dice, no se calla
+        if not self._handbook().volumes:
+            self._missing_source(box, "handbook", _("No has añadido tu Official Handbook: no se busca en él."),
+                                 self.handbook_add)
+        if not self._rpg().volumes:
+            self._missing_source(box, "rpg", _("No has añadido tus libros del juego de rol: no se busca en ellos."),
+                                 self.rpg_add)
+        if not self._marvel_characters:
+            if self._characters_problem:
+                box.append(self._cat_text(self._characters_problem, "warning"))
+            download = Gtk.Button(label=_("Descargar los personajes de Universo Marvel"), halign=Gtk.Align.START,
+                                  tooltip_text=_("Una sola petición a su web; queda guardado en tu equipo"))
+            download.connect("clicked", self._download_characters)
+            self.characters_download = download
+            box.append(download)
+
+    def _missing_source(self, box, source: str, text: str, target):
+        """El aviso y, debajo, el botón que lleva a donde se añade."""
+        notice = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["char-notice"])
+        notice.append(self._cat_text(text))
+        button = Gtk.Button(label=_("Añadir en Ajustes"), halign=Gtk.Align.START)
+        button.connect("clicked", lambda _b: self._open_source_settings(target))
+        self.characters_missing[source] = button
+        notice.append(button)
+        box.append(notice)
+
+    def _open_source_settings(self, target):
+        """Ajustes → Fuentes de datos, con el botón de añadir a la vista y enfocado."""
+        self.notebook.set_current_page(self.notebook.page_num(self._notebook_page(self.settings_stack)))
+        self.settings_stack.set_visible_child_name("sources")
+        GLib.idle_add(lambda: target.grab_focus() and False)   # ya dibujado: la lista se desplaza hasta él
+
+    def _notebook_page(self, widget):
+        """La pestaña que contiene a `widget`."""
+        pages = (self.notebook.get_nth_page(number) for number in range(self.notebook.get_n_pages()))
+        return next(page for page in pages if widget is page or widget.is_ancestor(page))
+
+    def _refresh_character_search(self):
+        """Tras añadir o quitar un libro, la búsqueda que haya a la vista se pone al día."""
+        if getattr(self, "characters_results", None) is not None and self._panel_page == "characters":
+            self._fill_characters()
+
+    def _character_row(self, hit: charsearch.Found):
+        """El nombre y, a la derecha, el icono de cada fuente en la que tiene datos."""
+        line = Gtk.Box(spacing=8)
+        line.append(Gtk.Label(label=hit.name, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END,
+                              max_width_chars=28))
+        if hit.marvel:
+            line.append(self._source_mark(self._icon("fichas.universomarvel.com", 18), "Universo Marvel"))
+        if hit.handbook:
+            line.append(self._source_mark(Gtk.Image(icon_name=pick_icon(*HANDBOOK_ICONS), pixel_size=18), "Handbook"))
+        if hit.rpg:
+            line.append(self._source_mark(Gtk.Image(icon_name=pick_icon(*RPG_ICONS), pixel_size=18),
+                                          _("Juego de rol")))
+        button = Gtk.Button(child=line, tooltip_text=hit.name)
+        button.connect("clicked", lambda _b: self._open_found_character(hit))
+        return button
+
+    @staticmethod
+    def _source_mark(image, source: str):
+        image.set_tooltip_text(source)
+        return image
+
+    def _open_found_character(self, hit: charsearch.Found, wikipedia: bool = False):
+        """Su ficha, con las pestañas de siempre, empezando por la primera fuente que lo tiene."""
+        self._cat_leave_ficha()
+        self._cat_from_search = True
+        self._cat_character = (hit.name, self._marvel_characters, hit.marvel)
+        self._cat_titles = []
+        if wikipedia:
+            self._cat_show_source("Wikipedia")
+        elif hit.marvel:
+            self._cat_show_source("Universo Marvel")
+        elif hit.handbook:
+            self._cat_show_handbook(hit.handbook)
+        elif hit.rpg:
+            self._cat_show_rpg(hit.rpg)
+
+    def _download_characters(self, button):
+        button.set_sensitive(False)
+        button.set_label(_("Descargando…"))
+
+        def run():
+            try:
+                found, problem = UniversoMarvelClient(UniversoMarvelIndex(UNIVERSOMARVEL_DB)).characters(), ""
+            except (UniversoMarvelError, OSError) as error:
+                found, problem = [], str(error)
+            later(done, found, problem)
+
+        def done(found, problem):
+            self._marvel_characters, self._characters_problem = found, problem
+            self._fill_characters()
+        Thread(target=run, daemon=True).start()

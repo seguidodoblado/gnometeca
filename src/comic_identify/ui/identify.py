@@ -45,6 +45,7 @@ from .constants import (
     COMICVINE_HOST,
     COVER_WIDTH,
     FALLBACK_ICON,
+    GCSTAR_ICONS,
     INITIAL_STATUS,
     LIVE_DELAY_MS,
     META_MAX_HEIGHT,
@@ -129,7 +130,7 @@ class IdentifyMixin:
 
     def _identify_catalog_menu(self, folder_button, meta_folder):
         """Menú «Catalogar»: todo lo que escribe o exporta (nombres, metadatos y GCstar)."""
-        self.gcstar_button = icon_button(("send-to-symbolic", "document-send-symbolic"), _("Transferir a GCstar…"),
+        self.gcstar_button = icon_button(GCSTAR_ICONS, _("Transferir a GCstar…"),
                                          sensitive=False, tooltip_text=(
             _("Añade el cómic a tu colección de GCstar (créditos, editorial, año, páginas, portada y "
             "contraportada) sin tocar el resto de su archivo .gcs; configúralo en Ajustes")))
@@ -194,9 +195,7 @@ class IdentifyMixin:
         self.export_cover_button.connect("notify::sensitive", lambda b, _p: b.set_visible(b.get_sensitive()))
         self.export_cover_button.connect("clicked", self._export_cover)
         # a la vista nada más abrir el cómic, sin desplegar «Catalogar»
-        self.gcstar_cover_mark = Gtk.Label(label=_("✓ En GCstar"), valign=Gtk.Align.CENTER, visible=False,
-                                           css_classes=["source-chip", "gcstar-chip"],
-                                           tooltip_text=_("Este archivo ya está en tu colección de GCstar"))
+        self.gcstar_cover_mark = self._gcstar_chip(visible=False)
         # una sola línea fina bajo la portada, sin taparla: la marca, las páginas y la extracción
         cover_actions = Gtk.CenterBox()
         cover_actions.set_start_widget(self.gcstar_cover_mark)
@@ -286,7 +285,7 @@ class IdentifyMixin:
         for entry in (self.publisher, self.year):
             entry.connect("changed", self._filters_changed)
         line = Gtk.Box(spacing=8)
-        for widget in (self.query, self.number, self.filters_button, search, external_menu):
+        for widget in (self.query, self.number, self.filters_button, search, external_menu, self._character_button()):
             line.append(widget)
         refine = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         refine.append(line)

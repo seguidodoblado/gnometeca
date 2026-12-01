@@ -1,0 +1,217 @@
+"""Tus Gamer's Handbook del juego de rol de TSR: añadirlos en Ajustes y su pestaña en las fichas de personaje, con las
+páginas tal cual."""
+from pathlib import Path
+from threading import Thread
+
+from .. import handbook, rpg, rpgrecord
+from ..i18n import _, ngettext
+from ..settings import RPG_INDEX
+from .constants import GCD_SITE, RPG_ICONS
+from .handbook import PANEL_SIDE, _texture
+from .rpgrecordview import RecordView
+from .widgets import Gio, GLib, Gtk, Pango, icon_button, later, pick_icon
+
+SOURCE = "Juego de rol"   # el nombre interno de la pestaña; en pantalla se traduce
+BOOKS = "Gamer's Handbook of the Marvel Universe"
+
+
+class RpgMixin:
+    def _rpg(self) -> handbook.Handbook:
+        if self._rpg_index is None:
+            self._rpg_index = handbook.Handbook(RPG_INDEX)
+        return self._rpg_index
+
+    # ---- Ajustes ---------------------------------------------------------------------------
+    def _settings_rpg(self, page):
+        """Tus PDF del juego de rol y su índice."""
+        page = self._block(page, _("Juego de rol de Marvel (TSR)"),
+                           _("Tus Gamer's Handbook, como fuente de fichas de personajes."), icons=RPG_ICONS, details=_(
+            "La aplicación no trae nada de los libros: eliges tus PDF de Gamer's Handbook of the Marvel Universe y en "
+            "tu equipo se crea un índice a partir de la hoja «Contents» de cada uno (necesita tesseract y "
+            "poppler-utils; unos segundos por libro). Tus archivos no se modifican ni se copian; si los mueves, vuelve "
+            "a añadirlos."))
+        self.rpg_books = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.rpg_add = icon_button(("list-add-symbolic", "document-open-symbolic"), _("Añadir libros…"),
+                                   halign=Gtk.Align.START)
+        self.rpg_add.connect("clicked", self._choose_rpg)
+        self.rpg_progress = Gtk.ProgressBar(visible=False, show_text=True)
+        self.rpg_info = Gtk.Label(xalign=0, wrap=True)
+        for widget in (self.rpg_books, self.rpg_add, self.rpg_progress, self.rpg_info):
+            page.append(widget)
+        self._refresh_rpg()
+
+    def _refresh_rpg(self):
+        self._refresh_character_search()
+        while (child := self.rpg_books.get_first_child()) is not None:
+            self.rpg_books.remove(child)
+        for volume in sorted(self._rpg().volumes, key=lambda v: Path(v.path).name):
+            row = Gtk.Box(spacing=8)
+            name = Path(volume.path).name
+            text = ngettext("{name}: {count} ficha", "{name}: {count} fichas", len(volume.entries)).format(
+                name=name, count=len(volume.entries))
+            if not volume.current:
+                text += " — " + _("el archivo ha cambiado o ya no está: vuelve a añadirlo")
+            row.append(Gtk.Label(label=text, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.MIDDLE,
+                                 tooltip_text=f"{text}\n{volume.path}"))
+            remove = Gtk.Button(icon_name=pick_icon("user-trash-symbolic", "edit-delete-symbolic"), has_frame=False,
+                                tooltip_text=_("Quitar de la aplicación (tu archivo no se borra)"))
+            remove.connect("clicked", lambda _b, p=volume.path: self._remove_rpg(p))
+            row.append(remove)
+            self.rpg_books.append(row)
+
+    def _remove_rpg(self, path: str):
+        index = self._rpg()
+        index.volumes = [volume for volume in index.volumes if volume.path != path]
+        index.save()
+        self._refresh_rpg()
+
+    def _choose_rpg(self, _button):
+        kinds = Gtk.FileFilter(name=_("Libros en PDF"))
+        kinds.add_pattern("*.pdf")
+        kinds.add_pattern("*.PDF")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(kinds)
+
+        def chosen(dialog, result):
+            try:
+                files = dialog.open_multiple_finish(result)
+            except GLib.Error:
+                return   # selección cancelada
+            self._index_rpg([Path(files.get_item(i).get_path()) for i in range(files.get_n_items())])
+        Gtk.FileDialog(title=_("Tus Gamer's Handbook"), filters=filters).open_multiple(self, None, chosen)
+
+    def _index_rpg(self, paths: list[Path]):
+        if missing := rpg.available():
+            self.rpg_info.set_text(_("Faltan programas: {tools}. Instala los paquetes tesseract-ocr y poppler-utils.")
+                                   .format(tools=", ".join(missing)))
+            return
+        self.rpg_add.set_sensitive(False)
+        self.rpg_progress.set_visible(True)
+        self.rpg_info.set_text("")
+
+        def run():
+            problems = []
+            for number, path in enumerate(paths, 1):
+                def progress(done, total, number=number, name=path.name):
+                    if done:
+                        later(self._rpg_progressed, name, number, len(paths), done, total)
+                try:
+                    later(self._rpg_read, rpg.read_volume(path, progress))
+                except (handbook.HandbookError, OSError) as error:
+                    problems.append(str(error))
+            later(self._rpg_done, problems)
+        Thread(target=run, daemon=True).start()
+
+    def _rpg_progressed(self, name: str, number: int, books: int, done: int, total: int):
+        self.rpg_progress.set_fraction(done / total)
+        self.rpg_progress.set_text(_("Libro {number} de {books}: paso {done} de {total}").format(
+            number=number, books=books, done=done, total=total))
+        self.rpg_progress.set_tooltip_text(name)
+
+    def _rpg_read(self, volume):
+        self._rpg().add(volume)   # cada libro se guarda al acabarlo: si cierras, no se pierden los ya leídos
+        self._rpg().save()
+        self._refresh_rpg()
+
+    def _rpg_done(self, problems: list[str]):
+        self.rpg_add.set_sensitive(True)
+        self.rpg_progress.set_visible(False)
+        self.rpg_info.set_text("\n".join(problems) if problems else _("Índice creado."))
+
+    # ---- La pestaña del personaje -----------------------------------------------------------
+    def _cat_show_rpg(self, names: list[str] | None = None):
+        """Las fichas del personaje en tus libros del juego de rol. `names`: las que se acaban de elegir a mano."""
+        character = self._cat_character[0]
+        queries = handbook.query_names(character, *self._cat_titles) or [character]
+        found = self._rpg().named(names) if names else self._rpg().find(queries)
+        self._cat_leave_ficha()
+        self._cat_open(_("Ficha de personaje"), "", SOURCE)
+        self.preview_link.set_uri(GCD_SITE)   # sin enlace: los libros son tuyos, no están en ninguna web
+        self._cat_set_source(SOURCE)
+        box = self._cat_character_box()
+        if not found:
+            self.cat_scroll.set_child(box)
+            self._rpg_picker(box, character, queries)
+            return
+        pages, records = [], []
+        for volume, entry in found:
+            self._cat_character_name(box, handbook.display_name(entry.name))
+            box.append(self._cat_text(Path(volume.path).stem, "dim-label"))   # de qué libro sale
+            holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            holder.append(Gtk.Label(label=_("Cargando las páginas…"), xalign=0, css_classes=["dim-label"]))
+            box.append(holder)
+            record = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            record.append(Gtk.Label(label=_("Leyendo la ficha…"), xalign=0, css_classes=["dim-label"]))
+            box.append(record)
+            records.append((record, volume, entry))
+            pages.append((holder, volume, entry))
+        other = Gtk.Button(label=_("No es este personaje: buscar otro"), halign=Gtk.Align.START)
+        other.connect("clicked", lambda _b: self._rpg_other(character, queries))
+        box.append(other)
+        self.cat_scroll.set_child(box)
+        # con el alto mínimo, el de serie, los párrafos largos salen cortados
+        self.cat_scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
+        load = self._cat_load
+
+        def run():
+            for holder, volume, entry in pages:
+                images = []
+                for page in entry.pages:
+                    if load != self._cat_load:
+                        return   # ya se está viendo otra cosa: no se dibujan más páginas
+                    image = rpg.page_image(volume.path, page)
+                    if image is not None:
+                        images.append((_texture(image, PANEL_SIDE), page))
+                later(self._rpg_pages, load, holder, volume.path, entry.name, images)
+            for target, volume, entry in records:   # el texto, después de las páginas: tarda más
+                if load != self._cat_load:
+                    return
+                ident = (volume.path, tuple(entry.pages))
+                if (known := self._rpg_records.get(ident)) is None:
+                    try:
+                        known = self._rpg_records[ident] = rpgrecord.read(volume.path, entry.pages)
+                    except handbook.HandbookError:
+                        known = rpgrecord.Record()
+                later(self._rpg_record, load, target, known, f"{Path(volume.path).name}:{entry.pages[0]}")
+        Thread(target=run, daemon=True).start()
+
+    def _rpg_record(self, load: int, holder, record, ident: str):
+        if load != self._cat_load:
+            return
+        while (child := holder.get_first_child()) is not None:
+            holder.remove(child)
+        self._rpg_view = RecordView(self, record, ident)
+        holder.append(self._rpg_view)
+
+    def _rpg_pages(self, load: int, holder, path: str, name: str, images: list):
+        if load != self._cat_load:
+            return
+        while (child := holder.get_first_child()) is not None:
+            holder.remove(child)
+        if not images:
+            holder.append(self._cat_text(_("No se pudieron leer las páginas de tu archivo: ¿lo has movido?"),
+                                         "warning"))
+        for texture, page in images:
+            picture = Gtk.Picture(paintable=texture, can_shrink=False, halign=Gtk.Align.CENTER)
+            button = Gtk.Button(child=picture, has_frame=False, tooltip_text=_("Pulsa para ver la página en grande"))
+            button.connect("clicked", lambda _b, p=page: self._handbook_large(path, p, False,
+                                                                             handbook.display_name(name),
+                                                                             rpg.page_image))
+            holder.append(button)
+
+    def _rpg_other(self, character: str, queries: list[str]):
+        box = self._cat_character_box()
+        self.cat_scroll.set_child(box)
+        self._rpg_picker(box, character, queries)
+
+    def _rpg_picker(self, box, character: str, queries: list[str]):
+        """Sin coincidencia segura (los libros están en inglés y algún nombre se lee con erratas): se elige a mano, y
+        queda recordado."""
+        self._name_picker(box, self._rpg(),
+                          _("Elige la ficha de «{name}» en tus libros del juego de rol (están en inglés). Tu elección "
+                            "se recordará.").format(name=character), queries,
+                          lambda name: self._rpg_chosen(character, name))
+
+    def _rpg_chosen(self, character: str, name: str):
+        self._rpg().choose((handbook.query_names(character) or [character])[0], name)
+        self._cat_show_rpg([name])

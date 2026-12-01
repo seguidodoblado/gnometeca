@@ -94,6 +94,7 @@ class PreviewMixin:
         self.preview_stack.add_named(self._native_view(), "native")
         self.preview_stack.add_named(self._catalog_view(), "catalog")
         self.preview_stack.add_named(self._local_view(), "local")
+        self.preview_stack.add_named(self._characters_view(), "characters")
         self.preview.append(header)
         # la ficha que se ve ya es la elegida: se dice, y desde aquí se completan los metadatos las veces que haga falta
         self.ficha_used = Gtk.Box(spacing=10, visible=False, css_classes=["ficha-used"], margin_top=2, margin_bottom=4,
@@ -314,6 +315,7 @@ class PreviewMixin:
             self._before_assistant = (self.preview_title.get_text(), self.preview_link.get_uri(), self._panel_page,
                                       self._panel_width, self.preview_link.get_visible(), self._ficha_shown)
         self._panel_page = page
+        self.characters_button.label_widget.set_visible(False)   # junto a un panel no sobra sitio
         if not self.preview.get_visible():   # la ventana crece para no aplastar la lista
             self._resize_for_panel(width)
             self.preview.set_visible(True)
@@ -506,6 +508,7 @@ class PreviewMixin:
         self._set_shown_ficha(None)
         self.ficha_back.set_visible(False)
         self._compact_search(False)
+        self.characters_button.label_widget.set_visible(True)
         self._cat_load += 1
         if self.preview.get_visible():
             self._resize_for_panel(-self._panel_width)
