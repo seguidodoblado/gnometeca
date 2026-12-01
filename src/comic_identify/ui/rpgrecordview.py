@@ -453,7 +453,7 @@ class RecordView(Gtk.Box):
             for letter, stat in zip(ABILITIES, statistics.abilities, strict=True):
                 line = Gtk.Box(spacing=6, css_classes=["meta-cell"], hexpand=True)
                 rank = Gtk.DropDown.new_from_strings(
-                    [f"{rank_name(code)} ({code})" if code else _("(sin rango)") for code in ranks])
+                    [rank_name(code) or code if code else _("(sin rango)") for code in ranks])   # el nombre ya es único
                 rank.set_selected(ranks.index(stat.rank) if stat.rank in ranks else 0)
                 number = Gtk.Entry(text="" if stat.number is None else str(stat.number), width_chars=5,
                                    max_width_chars=5, input_purpose=Gtk.InputPurpose.DIGITS)
