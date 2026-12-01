@@ -71,9 +71,7 @@ class CharacterSearchMixin:
                 box.append(self._cat_text(_("Ningún personaje con ese nombre en lo que tienes."), "dim-label"))
             elif len(found) == charsearch.LIMIT:
                 box.append(self._cat_text(_("Hay más: afina el nombre."), "dim-label"))
-            wikipedia = Gtk.Button(halign=Gtk.Align.START, child=Gtk.Label(
-                label=_("Buscar «{name}» en Wikipedia").format(name=text), wrap=True, xalign=0,
-                wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=34))
+            wikipedia = self._wrapped_button(_("Buscar «{name}» en Wikipedia").format(name=text))
             wikipedia.connect("clicked", lambda _b: self._open_found_character(charsearch.Found(text), wikipedia=True))
             self.characters_wikipedia = wikipedia
             box.append(wikipedia)
@@ -87,11 +85,19 @@ class CharacterSearchMixin:
         if not self._marvel_characters:
             if self._characters_problem:
                 box.append(self._cat_text(self._characters_problem, "warning"))
-            download = Gtk.Button(label=_("Descargar los personajes de Universo Marvel"), halign=Gtk.Align.START,
-                                  tooltip_text=_("Una sola petición a su web; queda guardado en tu equipo"))
+            download = self._wrapped_button(_("Descargar los personajes de Universo Marvel"))
+            download.set_tooltip_text(_("Una sola petición a su web; queda guardado en tu equipo"))
             download.connect("clicked", self._download_characters)
             self.characters_download = download
             box.append(download)
+
+    @staticmethod
+    def _wrapped_button(text: str):
+        """Un botón cuyo texto salta de línea: uno largo en una sola ensanchaba el panel con la letra grande."""
+        label = Gtk.Label(label=text, wrap=True, xalign=0, wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=30)
+        button = Gtk.Button(child=label, halign=Gtk.Align.START)
+        button.label_widget = label
+        return button
 
     def _missing_source(self, box, source: str, text: str, target):
         """El aviso y, debajo, el botón que lleva a donde se añade."""
@@ -157,7 +163,7 @@ class CharacterSearchMixin:
 
     def _download_characters(self, button):
         button.set_sensitive(False)
-        button.set_label(_("Descargando…"))
+        button.label_widget.set_text(_("Descargando…"))
 
         def run():
             try:

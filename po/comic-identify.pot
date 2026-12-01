@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.45.0\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-12-01 03:42+0100\n"
+"POT-Creation-Date: 2026-12-01 03:51+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1179,7 +1179,7 @@ msgstr ""
 msgid "Número siguiente"
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:133 src/comic_identify/ui/charpanel.py:133
+#: src/comic_identify/ui/catalog.py:133 src/comic_identify/ui/charpanel.py:139
 msgid "Juego de rol"
 msgstr ""
 
@@ -1338,32 +1338,32 @@ msgstr ""
 msgid "Hay más: afina el nombre."
 msgstr ""
 
-#: src/comic_identify/ui/charpanel.py:75
+#: src/comic_identify/ui/charpanel.py:74
 #, python-brace-format
 msgid "Buscar «{name}» en Wikipedia"
 msgstr ""
 
-#: src/comic_identify/ui/charpanel.py:82
+#: src/comic_identify/ui/charpanel.py:80
 msgid "No has añadido tu Official Handbook: no se busca en él."
 msgstr ""
 
-#: src/comic_identify/ui/charpanel.py:85
+#: src/comic_identify/ui/charpanel.py:83
 msgid "No has añadido tus libros del juego de rol: no se busca en ellos."
 msgstr ""
 
-#: src/comic_identify/ui/charpanel.py:90
+#: src/comic_identify/ui/charpanel.py:88
 msgid "Descargar los personajes de Universo Marvel"
 msgstr ""
 
-#: src/comic_identify/ui/charpanel.py:91
+#: src/comic_identify/ui/charpanel.py:89
 msgid "Una sola petición a su web; queda guardado en tu equipo"
 msgstr ""
 
-#: src/comic_identify/ui/charpanel.py:100
+#: src/comic_identify/ui/charpanel.py:106
 msgid "Añadir en Ajustes"
 msgstr ""
 
-#: src/comic_identify/ui/charpanel.py:160
+#: src/comic_identify/ui/charpanel.py:166
 msgid "Descargando…"
 msgstr ""
 
@@ -1597,11 +1597,11 @@ msgstr ""
 msgid "Índice creado."
 msgstr ""
 
-#: src/comic_identify/ui/handbook.py:147 src/comic_identify/ui/rpgpanel.py:145
+#: src/comic_identify/ui/handbook.py:147 src/comic_identify/ui/rpgpanel.py:141
 msgid "Cargando las páginas…"
 msgstr ""
 
-#: src/comic_identify/ui/handbook.py:150 src/comic_identify/ui/rpgpanel.py:141
+#: src/comic_identify/ui/handbook.py:150 src/comic_identify/ui/rpgpanel.py:144
 msgid "Leyendo la ficha…"
 msgstr ""
 

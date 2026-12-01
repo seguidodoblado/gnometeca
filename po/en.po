@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-12-01 03:42+0100\n"
+"POT-Creation-Date: 2026-12-01 03:51+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -1216,7 +1216,7 @@ msgstr "Previous issue"
 msgid "Número siguiente"
 msgstr "Next issue"
 
-#: src/comic_identify/ui/catalog.py:133 src/comic_identify/ui/charpanel.py:133
+#: src/comic_identify/ui/catalog.py:133 src/comic_identify/ui/charpanel.py:139
 msgid "Juego de rol"
 msgstr "Role-playing game"
 
@@ -1383,32 +1383,32 @@ msgstr "No character with that name in what you have."
 msgid "Hay más: afina el nombre."
 msgstr "There are more: narrow the name down."
 
-#: src/comic_identify/ui/charpanel.py:75
+#: src/comic_identify/ui/charpanel.py:74
 #, python-brace-format
 msgid "Buscar «{name}» en Wikipedia"
 msgstr "Search Wikipedia for “{name}”"
 
-#: src/comic_identify/ui/charpanel.py:82
+#: src/comic_identify/ui/charpanel.py:80
 msgid "No has añadido tu Official Handbook: no se busca en él."
 msgstr "You have not added your Official Handbook: it is not searched."
 
-#: src/comic_identify/ui/charpanel.py:85
+#: src/comic_identify/ui/charpanel.py:83
 msgid "No has añadido tus libros del juego de rol: no se busca en ellos."
 msgstr "You have not added your role-playing books: they are not searched."
 
-#: src/comic_identify/ui/charpanel.py:90
+#: src/comic_identify/ui/charpanel.py:88
 msgid "Descargar los personajes de Universo Marvel"
 msgstr "Download the Universo Marvel characters"
 
-#: src/comic_identify/ui/charpanel.py:91
+#: src/comic_identify/ui/charpanel.py:89
 msgid "Una sola petición a su web; queda guardado en tu equipo"
 msgstr "A single request to its website; it is stored on your computer"
 
-#: src/comic_identify/ui/charpanel.py:100
+#: src/comic_identify/ui/charpanel.py:106
 msgid "Añadir en Ajustes"
 msgstr "Add in Settings"
 
-#: src/comic_identify/ui/charpanel.py:160
+#: src/comic_identify/ui/charpanel.py:166
 msgid "Descargando…"
 msgstr "Downloading…"
 
@@ -1660,11 +1660,11 @@ msgstr "Reading page {done} of {total}"
 msgid "Índice creado."
 msgstr "Index created."
 
-#: src/comic_identify/ui/handbook.py:147 src/comic_identify/ui/rpgpanel.py:145
+#: src/comic_identify/ui/handbook.py:147 src/comic_identify/ui/rpgpanel.py:141
 msgid "Cargando las páginas…"
 msgstr "Loading the pages…"
 
-#: src/comic_identify/ui/handbook.py:150 src/comic_identify/ui/rpgpanel.py:141
+#: src/comic_identify/ui/handbook.py:150 src/comic_identify/ui/rpgpanel.py:144
 msgid "Leyendo la ficha…"
 msgstr "Reading the record…"
 

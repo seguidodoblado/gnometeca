@@ -673,7 +673,7 @@ def test_character_wikipedia_and_comicvine_data_are_drawn_as_tables(open_window)
     window._close_preview(None)
 
 
-@pytest.mark.parametrize("scale", [1.0, 1.25])
+@pytest.mark.parametrize("scale", [1.0, 1.25, 1.5, 1.75])
 def test_any_character_you_have_can_be_found_without_a_comic(open_window, tmp_path, monkeypatch, scale):
     book = tmp_path / "MU4.pdf"
     book.write_bytes(b"%PDF")
@@ -699,8 +699,7 @@ def test_any_character_you_have_can_be_found_without_a_comic(open_window, tmp_pa
             window.characters_results), what="los resultados")
         shown = chat_texts(window.characters_results)
         assert "Thor" not in shown and "Buscar «punish» en Wikipedia" in shown
-        assert "Descargar los personajes de Universo Marvel" in [
-            b.get_label() for b in buttons(window.characters_results, "Descargar los personajes de Universo Marvel")]
+        assert len(buttons(window.characters_results, "Descargar los personajes de Universo Marvel")) == 1
         # sin Handbook se avisa y se ofrece añadirlo; de los libros de rol, que están, no se dice nada
         assert "No has añadido tu Official Handbook: no se busca en él." in shown
         assert list(window.characters_missing) == ["handbook"]
