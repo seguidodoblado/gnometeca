@@ -1,0 +1,103 @@
+import json
+import zipfile
+from pathlib import Path
+
+import pytest
+from conftest import make_cover
+
+from comic_identify import backup, handbook, rpg, rpgfixes, rpgimages, settings
+from comic_identify import rpgrecord as R
+
+
+def setup(folder):
+    folder.mkdir(exist_ok=True)
+    book = folder / "MU1.pdf"
+    book.write_bytes(b"uno")
+    where = folder / "rpg.json"
+    books = rpg.Books(where)
+    books.add(handbook.Volume(str(book), 3, 1, [handbook.Entry("THOR", [3])]))
+    books.save()
+    return str(book), where
+
+
+def picture(folder, seed=1, size=(600, 900)):
+    path = folder / f"mia{seed}.png"
+    make_cover(seed, size).save(path, "PNG")
+    return path
+
+
+def test_a_picture_is_copied_small_once_and_only_by_its_own_name(tmp_path):
+    _book, where = setup(tmp_path / "a")
+    source = picture(tmp_path, 1, (3000, 4500))
+    before = source.read_bytes()
+    name = rpgimages.add(where, source)
+    assert rpgimages.add(where, source) == name and len(list(rpgimages.folder(where).iterdir())) == 1
+    assert source.read_bytes() == before
+    from PIL import Image
+    assert max(Image.open(rpgimages.path(where, name)).size) == rpgimages.SIDE
+    assert rpgimages.path(where, "../rpg.json") is None and rpgimages.path(where, "/etc/passwd") is None
+    (tmp_path / "no.png").write_text("no soy una imagen")
+    with pytest.raises(rpgimages.ImageError):
+        rpgimages.add(where, tmp_path / "no.png")
+
+
+def test_each_form_has_its_picture_or_the_main_one_and_they_survive_everything(tmp_path):
+    book, where = setup(tmp_path / "a")
+    main, frog = rpgimages.add(where, picture(tmp_path, 1)), rpgimages.add(where, picture(tmp_path, 2))
+    fixes = rpgfixes.Fixes(where)
+    fixes.set_image(book, [3], "THOR", 0, 0, main)   # sin ficha corregida
+    assert fixes.record(book, [3]) is None and fixes.get(book, [3]) is None
+    images = fixes.images(book, [3])
+    assert rpgimages.choose(images, 0, 3) == main and rpgimages.choose(images, 1, 0) == ""
+    fixes.set_image(book, [3], "THOR", 0, 3, frog)
+    assert rpgimages.choose(fixes.images(book, [3]), 0, 3) == frog
+    record = rpgfixes.with_images(R.Record([R.Member("THOR", R.Statistics(), form="A", others=[
+        R.Form("B", R.Statistics())])]), {"0:0": main, "0:1": frog})
+    fixes.put(book, [3], "THOR", record, reviewed=True)
+    saved = json.loads(where.read_text())["volumes"][0]["entries"][0]
+    assert saved["images"] == {"0:0": main, "0:1": frog} and '"image"' not in json.dumps(saved["record"])
+    assert fixes.record(book, [3]) == record
+    rpg.Books(where).save()   # la aplicación guarda su índice
+    assert fixes.images(book, [3]) == saved["images"]
+    fixes.remove(book, [3])   # volver a lo leído no quita las imágenes
+    assert fixes.record(book, [3]) is None and fixes.images(book, [3]) == saved["images"]
+    fixes.set_image(book, [3], "THOR", 0, 0, "")
+    fixes.set_image(book, [3], "THOR", 0, 1, "")
+    assert "images" not in where.read_text()
+
+
+def test_the_zip_takes_the_pictures_to_another_computer_and_nothing_else(tmp_path):
+    book, where = setup(tmp_path / "a")
+    theirs, friend = setup(tmp_path / "b")
+    name = rpgimages.add(where, picture(tmp_path))
+    rpgimages.add(where, picture(tmp_path, 7))   # esta no la usa ninguna ficha
+    rpgfixes.Fixes(where).set_image(book, [3], "THOR", 0, 0, name)
+    package = tmp_path / "para-un-amigo.zip"
+    assert rpgfixes.Fixes(where).export(package) == 1
+    with zipfile.ZipFile(package) as zipped:
+        assert sorted(zipped.namelist()) == ["rpg-images/" + name, "rpg.json"]
+        assert str(tmp_path) not in zipped.read("rpg.json").decode()
+    with zipfile.ZipFile(package, "a") as zipped:
+        zipped.writestr("rpg-images/../../fuera.png", b"x")
+        zipped.writestr("rpg-images/0000000000000000.png", b"no es lo que dice su nombre")
+    assert rpgfixes.Fixes(friend).merge(package) == (1, 0)
+    assert rpgimages.path(friend, name) is not None and rpgfixes.Fixes(friend).images(theirs, [3]) == {"0:0": name}
+    assert [p.name for p in rpgimages.folder(friend).iterdir()] == [name]
+    assert not (tmp_path / "fuera.png").exists() and not (tmp_path / "b" / "fuera.png").exists()
+
+
+def test_backups_keep_the_pictures_and_bring_them_back_where_they_are_missing(tmp_path, monkeypatch):
+    _book, where = setup(tmp_path / "datos")
+    monkeypatch.setattr(settings, "RPG_INDEX", where)
+    for attribute in ("CONFIG_FILE", "LIBRARY_DB", "GCD_DB", "UNIVERSOMARVEL_DB", "TEBEOSFERA_DB", "RENAME_LOG",
+                      "METADATA_LOG", "GCSTAR_LOG", "HANDBOOK_INDEX", "HANDBOOK_TRANSLATIONS", "RPG_TRANSLATIONS",
+                      "COMICVINE_CHOICES", "COMICVINE_TRANSLATIONS"):
+        monkeypatch.setattr(settings, attribute, tmp_path / "datos" / f"no-{attribute}")
+    name = rpgimages.add(where, picture(tmp_path))
+    archive = backup.create(tmp_path / "copias", backup.MANUAL)
+    stored = rpgimages.path(where, name)
+    content = stored.read_bytes()
+    stored.unlink()
+    restored = backup.restore(archive)
+    assert f"rpg-images/{name}" in restored.restored and rpgimages.path(where, name).read_bytes() == content
+    assert not list(Path(stored.parent).glob("*.restaurando"))

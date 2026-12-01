@@ -3,11 +3,11 @@ páginas tal cual."""
 from pathlib import Path
 from threading import Thread
 
-from .. import handbook, rpg, rpgrecord
+from .. import handbook, rpg, rpgfixes, rpgrecord
 from ..i18n import _, ngettext
 from ..settings import RECORDS_DB, RPG_INDEX
 from .constants import GCD_SITE, RPG_ICONS
-from .handbook import PANEL_SIDE, _texture
+from .rpgmedia import MediaRow
 from .rpgrecordview import RecordView
 from .widgets import Gio, GLib, Gtk, Pango, icon_button, later, pick_icon
 
@@ -133,69 +133,56 @@ class RpgMixin:
             self.cat_scroll.set_child(box)
             self._rpg_picker(box, character, queries)
             return
-        pages, records = [], []
+        records = []
         for volume, entry in found:
             self._cat_character_name(box, handbook.display_name(entry.name))
             box.append(self._cat_text(Path(volume.path).stem, "dim-label"))   # de qué libro sale
-            holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            holder.append(Gtk.Label(label=_("Cargando las páginas…"), xalign=0, css_classes=["dim-label"]))
-            box.append(holder)
+            # tu imagen y, al lado, la miniatura de sus páginas: la ficha no se alarga con ellas
+            media = MediaRow(self, volume.path, entry.pages, entry.name, handbook.display_name(entry.name))
+            box.append(media)
             record = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             record.append(Gtk.Label(label=_("Leyendo la ficha…"), xalign=0, css_classes=["dim-label"]))
             box.append(record)
-            records.append((record, volume, entry))
-            pages.append((holder, volume, entry))
-        other = Gtk.Button(label=_("No es este personaje: buscar otro"), halign=Gtk.Align.START)
+            records.append((record, volume, entry, media))
+        other = self._wrapped_button(_("No es este personaje: buscar otro"))
         other.connect("clicked", lambda _b: self._rpg_other(character, queries))
         box.append(other)
         self.cat_scroll.set_child(box)
+        self.rpg_media = [media for *_rest, media in records]
         # con el alto mínimo, el de serie, los párrafos largos salen cortados
         self.cat_scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
         load = self._cat_load
 
         def run():
-            for holder, volume, entry in pages:
-                images = []
-                for page in entry.pages:
-                    if load != self._cat_load:
-                        return   # ya se está viendo otra cosa: no se dibujan más páginas
-                    image = rpg.page_image(volume.path, page)
-                    if image is not None:
-                        images.append((_texture(image, PANEL_SIDE), page))
-                later(self._rpg_pages, load, holder, volume.path, entry.name, images)
-            for target, volume, entry in records:   # el texto, después de las páginas: tarda más
+            for _holder, _volume, _entry, media in records:
+                if load != self._cat_load:
+                    return   # ya se está viendo otra cosa: no se dibujan más páginas
+                media.load_thumbnail()
+            for target, volume, entry, media in records:   # el texto, después: tarda más
                 if load != self._cat_load:
                     return
+                ident = f"{Path(volume.path).name}:{entry.pages[0]}"
                 try:
-                    known = rpgrecord.saved(RECORDS_DB, volume.path, entry.pages, entry.name)
-                except handbook.HandbookError:
-                    known = rpgrecord.Record()
-                later(self._rpg_record, load, target, known, f"{Path(volume.path).name}:{entry.pages[0]}")
+                    known = rpgfixes.Fixes(RPG_INDEX).record(volume.path, entry.pages)
+                except rpgfixes.FixesError:
+                    known = None   # un archivo estropeado no impide ver lo leído
+                if known is not None:
+                    ident += ":fixed"   # las correcciones de «Editar» eran de lo leído: no se aplican a esta
+                else:
+                    try:
+                        known = rpgrecord.saved(RECORDS_DB, volume.path, entry.pages, entry.name)
+                    except handbook.HandbookError:
+                        known = rpgrecord.Record()
+                later(self._rpg_record, load, target, known, ident, media)
         Thread(target=run, daemon=True).start()
 
-    def _rpg_record(self, load: int, holder, record, ident: str):
+    def _rpg_record(self, load: int, holder, record, ident: str, media=None):
         if load != self._cat_load:
             return
         while (child := holder.get_first_child()) is not None:
             holder.remove(child)
-        self._rpg_view = RecordView(self, record, ident)
+        self._rpg_view = RecordView(self, record, ident, media.show_slot if media is not None else None)
         holder.append(self._rpg_view)
-
-    def _rpg_pages(self, load: int, holder, path: str, name: str, images: list):
-        if load != self._cat_load:
-            return
-        while (child := holder.get_first_child()) is not None:
-            holder.remove(child)
-        if not images:
-            holder.append(self._cat_text(_("No se pudieron leer las páginas de tu archivo: ¿lo has movido?"),
-                                         "warning"))
-        group = [(page, False) for _texture_, page in images]
-        for number, (texture, _page) in enumerate(images):
-            picture = Gtk.Picture(paintable=texture, can_shrink=False, halign=Gtk.Align.CENTER)
-            button = Gtk.Button(child=picture, has_frame=False, tooltip_text=_("Pulsa para ver la página en grande"))
-            button.connect("clicked", lambda _b, n=number: self._handbook_large(
-                path, group, n, handbook.display_name(name), rpg.large_page))
-            holder.append(button)
 
     def _rpg_other(self, character: str, queries: list[str]):
         box = self._cat_character_box()

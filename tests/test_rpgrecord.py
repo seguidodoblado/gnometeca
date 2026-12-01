@@ -172,3 +172,18 @@ def test_health_and_karma_written_in_one_line_go_to_each_form_in_turn():
     assert first.resources == second.resources == "RM(30)" and first.popularity == second.popularity == "0"
     assert first.name == second.name == ""
     assert R.form_from(first).statistics.checks and R.form_from(second).statistics.checks
+
+
+def test_the_spanish_written_by_hand_goes_over_the_english_and_says_what_is_missing():
+    member = R.Member("THOR", background=[("Real Name", "Thor"), ("Occupation", "Warrior")],
+                      texts={"powers": [("Flight", "He flies."), ("", "More.")], "history": [("", "Born.")]})
+    assert R.missing_spanish(member) == 6   # los dos datos, los tres textos y el subtítulo
+    member.es_background = {"Occupation": "Guerrero", "Real Name": "Thor"}
+    member.es_texts = {"powers": [("Vuelo", "Vuela."), ("", "")]}
+    shown = {section.title: section.fields for section in R.written_spanish(member, R.sections(member))}
+    assert shown["Background"] == [("Real Name", "Thor"), ("Occupation", "Guerrero")]
+    assert shown["Powers"] == [("Vuelo", "Vuela."), ("Powers", "More.")]
+    assert shown["History"] == [("History", "Born.")]
+    assert R.missing_spanish(member) == 2
+    record = R.Record([member])
+    assert R._decode(R._encode(record)) == record

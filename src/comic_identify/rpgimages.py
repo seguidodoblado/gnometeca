@@ -1,0 +1,101 @@
+"""Tus imágenes para las fichas del juego de rol (sin interfaz). Se guardan en `rpg-images/`, junto a `rpg.json`, y cada
+ficha del índice apunta a las suyas: «personaje:forma» -> nombre del archivo.
+
+El nombre sale del contenido, así que la misma imagen no se guarda dos veces, y solo se admiten nombres con esa forma:
+lo que diga un índice ajeno nunca se usa como ruta."""
+import hashlib
+import io
+import re
+from pathlib import Path
+
+from PIL import Image, ImageOps
+
+from .i18n import _
+
+FOLDER = "rpg-images"
+SIDE = 2000                       # el lado mayor: de sobra para verla en grande
+MAX_BYTES = 40_000_000
+_NAME = re.compile(r"[0-9a-f]{16}\.(png|jpg)")
+
+
+class ImageError(Exception):
+    """No se pudo usar la imagen."""
+
+
+def valid(name: str) -> bool:
+    return isinstance(name, str) and _NAME.fullmatch(name) is not None
+
+
+def folder(index: Path) -> Path:
+    return index.parent / FOLDER
+
+
+def path(index: Path, name: str) -> Path | None:
+    """La imagen `name`, si es un nombre válido y el archivo está."""
+    if not valid(name):
+        return None
+    found = folder(index) / name
+    return found if found.is_file() else None
+
+
+def _encode(data: bytes, label: str) -> tuple[bytes, str]:
+    try:
+        with Image.open(io.BytesIO(data)) as opened:
+            opened.load()
+            image = ImageOps.exif_transpose(opened)
+            transparent = image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info
+            image = image.convert("RGBA" if transparent else "RGB")
+    except (OSError, ValueError, Image.DecompressionBombError) as error:
+        raise ImageError(_("«{image}» no es una imagen válida.").format(image=label)) from error
+    image.thumbnail((SIDE, SIDE))
+    buffer = io.BytesIO()
+    if transparent:
+        image.save(buffer, "PNG")
+        return buffer.getvalue(), "png"
+    image.save(buffer, "JPEG", quality=90)
+    return buffer.getvalue(), "jpg"
+
+
+def add(index: Path, source: Path) -> str:
+    """Guarda una copia de `source` (reducida si es enorme; tu archivo no se toca) y devuelve su nombre."""
+    try:
+        if source.stat().st_size > MAX_BYTES:
+            raise ImageError(_("«{image}» no es una imagen válida.").format(image=source.name))
+        data = source.read_bytes()
+    except OSError as error:
+        raise ImageError(_("«{image}» no es una imagen válida.").format(image=source.name)) from error
+    encoded, suffix = _encode(data, source.name)
+    name = f"{hashlib.sha256(encoded).hexdigest()[:16]}.{suffix}"
+    store(index, name, encoded)
+    return name
+
+
+def store(index: Path, name: str, data: bytes) -> None:
+    target = folder(index) / name
+    if target.is_file():
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    draft = target.with_suffix(".tmp")
+    draft.write_bytes(data)
+    draft.replace(target)
+
+
+def checked(name: str, data: bytes) -> bool:
+    """Si lo que llega de fuera es de verdad esa imagen: nombre válido, su contenido y que se pueda abrir."""
+    if not valid(name) or len(data) > MAX_BYTES or hashlib.sha256(data).hexdigest()[:16] != name[:16]:
+        return False
+    try:
+        with Image.open(io.BytesIO(data)) as opened:
+            opened.verify()
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return False
+    return True
+
+
+def slot(member: int, form: int) -> str:
+    return f"{member}:{form}"
+
+
+def choose(images: dict[str, str], member: int, form: int) -> str:
+    """La de esa forma; si no tiene, la principal del personaje (la de su primera forma)."""
+    return images.get(slot(member, form)) or images.get(slot(member, 0)) or ""

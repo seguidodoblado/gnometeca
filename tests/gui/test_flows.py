@@ -41,6 +41,9 @@ from comic_identify.umficha import Ficha, Story, UsaRef
 from comic_identify.wikiarticle import WikiPage
 from comic_identify.wikipedia import Article, Found
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import taller_fichas
+
 GCS = """<?xml version="1.0" encoding="UTF-8"?>
 <collection type="GCcomics" items="0" version="1.8.0">
  <information>
@@ -746,7 +749,7 @@ def test_any_character_you_have_can_be_found_without_a_comic(open_window, tmp_pa
         row = window.characters_results.get_first_child()
         assert [image.get_tooltip_text() for image in images(row)] == ["Juego de rol"]
         row.emit("clicked")
-        pump(lambda: len(pictures(window.cat_scroll)) == 2, what="las páginas del libro")
+        pump(lambda: len(pictures(window.cat_scroll)) >= 1, what="la miniatura del libro")
         settle()
         assert window.cat_sources.get_visible() and window.cat_back.get_tooltip_text() == (
             "Volver al buscador de personajes")
@@ -880,9 +883,10 @@ def test_the_role_playing_tab_shows_your_pages_and_remembers_a_choice(open_windo
     pump(lambda: bool(buttons(window.cat_scroll, "Wonder Man")), what="las sugerencias")
     assert not asked
     buttons(window.cat_scroll, "Wonder Man")[0].emit("clicked")
-    pump(lambda: len(pictures(window.cat_scroll)) == 2, what="las páginas del libro")
+    pump(lambda: len(pictures(window.cat_scroll)) == 1, what="la miniatura del libro")
     settle()
-    assert asked == [215, 216] and "MU4 Gamer's Handbook" in chat_texts(window.cat_scroll)
+    assert asked == [215] and "MU4 Gamer's Handbook" in chat_texts(window.cat_scroll)   # solo la primera
+    assert "PDF · 2 págs." in chat_texts(window.cat_scroll) and "+ Añadir imagen" in chat_texts(window.cat_scroll)
     pump(lambda: window._rpg_view is not None and window._rpg_view.get_parent() is not None, what="las tablas")
     settle()
     top = lambda widget: widget.compute_bounds(window.cat_scroll.get_child())[1].get_y()
@@ -892,8 +896,14 @@ def test_the_role_playing_tab_shows_your_pages_and_remembers_a_choice(open_windo
     assert {"Lucha", "Excelente · EX 20", "✓ Las sumas de salud y karma cuadran.", "Nombre real"} <= set(shown)
     assert all(p.measure(window_module.Gtk.Orientation.VERTICAL, -1)[0] > 100 for p in pictures(window.cat_scroll))
     assert window.cat_credits["Juego de rol"].get_visible() and not window.cat_credits["Handbook"].get_visible()
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: asked.append(page) or make_cover(
+        page, (900, 1300)))
+    window.rpg_media[0].pdf_button.emit("clicked")   # la miniatura abre todas las páginas en grande
+    pump(lambda: window.page_viewer.area.pages and not window.page_viewer.area.opening, what="las páginas")
+    assert len(window.page_viewer.area.pages) == 2 and asked[-2:] == [215, 216]
+    window.page_viewer.close()
     window._cat_show_rpg()   # la próxima vez ya sale sola
-    pump(lambda: len(pictures(window.cat_scroll)) == 2, what="la ficha recordada")
+    pump(lambda: len(pictures(window.cat_scroll)) == 1, what="la ficha recordada")
     window._remove_rpg(str(book))
     assert not chat_texts(window.rpg_books) and book.exists()
     window._close_preview(None)
@@ -1494,25 +1504,26 @@ def test_the_large_window_stacks_the_pages_and_zooms_towards_the_mouse(open_wind
         asked.append(page)
         return make_cover(page, (900, 1300))
     window._handbook_large("/libro.pdf", [(3, False), (4, False), (5, False)], 1, "Thor", render)
-    viewer = window.page_viewer
-    pump(lambda: viewer.pages and not viewer._opening, what="las páginas")
+    viewer = window.page_viewer.area
+    shown = window.page_viewer
+    pump(lambda: viewer.pages and not viewer.opening, what="las páginas")
     settle()
     assert asked == [3, 4, 5] and len(viewer.pages) == 3
-    vertical = viewer.scroll.get_vadjustment()
-    top = pagelayout.origin(viewer.sizes, viewer.zoom, 1, viewer.scroll.get_width())[1]
+    vertical = viewer.get_vadjustment()
+    top = pagelayout.origin(viewer.sizes, viewer.zoom, 1, viewer.get_width())[1]
     assert abs(vertical.get_value() - top) <= 2   # se abre por la que se pulsó
-    assert viewer.pages[1].get_height() <= viewer.scroll.get_height()   # la que se abre, entera
+    assert viewer.pages[1].get_height() <= viewer.get_height()   # la que se abre, entera
     viewer.fit()
     pump(lambda: viewer.pages[0].get_width() == viewer.pages[0].shown[0], what="que se ajuste al ancho")
     settle()
     width = viewer.pages[0].get_width()
-    assert width <= viewer.scroll.get_width()   # ajustada al ancho, y de verdad reducida
+    assert width <= viewer.get_width()   # ajustada al ancho, y de verdad reducida
 
-    pointer = (viewer.scroll.get_width() * 0.7, viewer.scroll.get_height() * 0.4)
+    pointer = (viewer.get_width() * 0.7, viewer.get_height() * 0.4)
 
     def under():
-        return pagelayout.locate(viewer.sizes, viewer.zoom, viewer.scroll.get_width(),
-                                 viewer.scroll.get_hadjustment().get_value() + pointer[0],
+        return pagelayout.locate(viewer.sizes, viewer.zoom, viewer.get_width(),
+                                 viewer.get_hadjustment().get_value() + pointer[0],
                                  vertical.get_value() + pointer[1])
     def drawn():
         """Hasta que la ventana ha redibujado las páginas a su tamaño."""
@@ -1549,7 +1560,7 @@ def test_the_large_window_stacks_the_pages_and_zooms_towards_the_mouse(open_wind
     viewer.fit()
     drawn()
     assert viewer.pages[0].get_width() == width
-    viewer.close()
+    shown.close()
 
 
 def test_the_level_of_each_corner_has_its_colour_and_a_done_transfer_looks_muted(open_window):
@@ -1657,9 +1668,9 @@ def test_a_landscape_plate_opens_in_a_window_of_its_shape(open_window, monkeypat
     monkeypatch.setattr(window_module.Window, "_screen_room", lambda _self: (1200, 800))
     window._handbook_large("/libro.cbz", [(0, True)], 0, "Thor", lambda *_args: make_cover(1, (1600, 1000)))
     viewer = window.page_viewer
-    pump(lambda: viewer.pages and not viewer._opening, what="la lámina")
+    pump(lambda: viewer.area.pages and not viewer.area.opening, what="la lámina")
     settle()
-    page, view = viewer.pages[0], viewer.scroll
+    page, view = viewer.area.pages[0], viewer.area
     assert viewer.wanted[0] > viewer.wanted[1]
     assert page.get_height() <= view.get_height() and view.get_height() - page.get_height() <= 40   # sin media vacía
     viewer.close()
@@ -1712,3 +1723,274 @@ def test_translating_a_record_does_not_move_the_scroll(open_window, monkeypatch)
     calm()
     assert abs(scrolled.get_value() - before) <= 5, (before, scrolled.get_value())
     window._close_preview(None)
+
+
+def test_the_workshop_corrects_a_record_that_the_application_then_shows(open_window, app, tmp_path, monkeypatch):
+    for path in (settings.RECORDS_DB, settings.RPG_TRANSLATIONS):
+        path.unlink(missing_ok=True)
+    book = tmp_path / "MU4.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window = open_window()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [
+        handbook.Entry("THOR", [5, 6]), handbook.Entry("LOKI", [7]), handbook.Entry("ODIN", [8])]))
+    readings = {5: rpgrecord.Record([  # no se puede mostrar: el primero sin nombre
+        rpgrecord.Member("", rpgrecord.Statistics([rpgrecord.Stat("EX", 20)] * 7, 80, 60), [("Real Name", "Thor")],
+                         {"history": [("", "Born in a cave.")]}),
+        rpgrecord.Member("BETA RAY THOR", rpgrecord.Statistics([rpgrecord.Stat("TY", 6, True)] * 7, None, None,
+                                                                unsummable=True))]),
+        7: rpgrecord.Record([rpgrecord.Member("LOKI", background=[("Group Affiliation", "None")])]),
+        8: rpgrecord.Record()}
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, pages, **_more: readings[pages[0]])
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    for stale in settings.RPG_INDEX.parent.glob("rpg.json.*"):
+        stale.unlink()
+    shop = taller_fichas.Workshop(app, audit=tmp_path / "no.json")
+    shop.present()
+
+    def opened(number):
+        shop.open_entry(number)
+        pump(lambda: shop.current == number and shop.baseline is not None and shop.pages.pages
+             and not shop.pages.opening, what="la ficha en el taller")
+        settle()
+    assert len(shop.entries) == 3 and shop.rows.get_row_at_index(2) is not None
+    opened(0)
+    assert shop.book.get_n_pages() == 2 and not shop.dirty and len(shop.pages.pages) == 2
+    assert shop.collect() == readings[5]   # sin tocar nada, igual que se leyó
+    shop.editors[0].name.set_text("THOR")
+    shop.editors[0].forms[0].abilities[0].set_text("zz")
+    assert not shop.save(reviewed=False) and '"record"' not in settings.RPG_INDEX.read_text()   # algo no se entiende
+    shop.editors[0].forms[0].abilities[0].set_text("un")
+    shop.editors[0].forms[0].fields["health"].set_text("160")
+    assert "Salud 160 ✓" in shop.editors[0].forms[0].report.get_text()
+    shop.add_form(0)
+    settle()
+    shop.editors[0].forms[1].name.set_text("Hela-Cursed")
+    shop.editors[0].forms[1].abilities[2].set_text("am")
+    shop.move_block(0, "history", 0, 1)
+    settle()
+    assert shop.collect().members[1].texts["history"] == [("", "Born in a cave.")]
+    shop.move_block(1, "history", 0, 0)
+    shop.add_member()
+    settle()
+    assert shop.book.get_n_pages() == 3
+    shop.remove_member()
+    settle()
+    assert shop.dirty
+    shop.open_entry(1)   # no se va sin preguntar
+    assert shop.current == 0 and shop.unsaved.get_visible()
+    shop._stay()
+    assert shop.current == 0 and shop.dirty
+    assert shop.save(reviewed=True, advance=True)
+    pump(lambda: shop.current == 1 and shop.baseline is not None, what="la siguiente")
+    assert shop.row_labels[0][0].get_text() == "✓" and "1 revisadas" in shop.progress.get_text()
+    assert shop.collect().members[0].background == readings[7].members[0].background and not shop.dirty
+    assert shop.editors[0].background_es["Group Affiliation"].text == "Ninguno"   # lo que se repite, ya en español
+    opened(2)
+    assert shop.book.get_n_pages() == 1   # sin nada leído, un personaje en blanco que rellenar
+    opened(0)
+    saved = shop.collect()
+    assert saved.members[0].name == "THOR" and [f.name for f in saved.members[0].forms] == ["", "Hela-Cursed"]
+    assert saved.members[0].statistics.abilities[0] == rpgrecord.Stat("UN", 100)
+    assert saved.members[1].statistics == readings[5].members[1].statistics
+
+    # y Comic Identify la enseña corregida
+    monkeypatch.setattr(rpg, "page_image", lambda _path, page, _upright=False: make_cover(page, (600, 800)))
+    window._open_found_character(charsearch.Found("Thor", rpg=["THOR"]))
+    pump(lambda: "Ficha revisada y corregida a mano." in chat_texts(window.cat_scroll), what="la corregida")
+    assert window._rpg_view.chart.steps[0] == 10 and window._rpg_view.ident.endswith(":fixed")
+
+    shop.export(settings.RPG_INDEX)
+    assert "Elige otro sitio" in shop.status.get_text()
+    shop.export(tmp_path / "para-un-amigo.json")
+    clean = tmp_path / "limpio.json"
+    clean.write_text(settings.RPG_INDEX.with_name("rpg.json.antes-del-taller").read_text())
+    settings.RPG_INDEX.write_text(clean.read_text())
+    again = taller_fichas.Workshop(app, audit=tmp_path / "no.json")
+    again.import_file(tmp_path / "para-un-amigo.json")
+    assert "1 nuevas" in again.status.get_text() and again.row_labels[0][0].get_text() == "✓"
+    again.destroy()
+    shop.revert()
+    pump(lambda: shop.baseline is not None, what="volver a lo leído")
+    assert '"record"' not in settings.RPG_INDEX.read_text() and shop.collect() == readings[5]
+    shop.destroy()
+    window._close_preview(None)
+
+
+def test_the_workshop_sliders_draw_the_chart_and_both_languages_are_edited(open_window, app, tmp_path, monkeypatch):
+    for path in (settings.RECORDS_DB, settings.RPG_TRANSLATIONS):
+        path.unlink(missing_ok=True)
+    book = tmp_path / "MU1.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window = open_window()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [
+        handbook.Entry("ODIN", [1]), handbook.Entry("LOKI", [2])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, pages, **_more: rpgrecord.Record([rpgrecord.Member(
+        "ODIN", background=[("Real Name", "Odin"), ("Occupation", "Monarch of Asgard")],
+        texts={"powers": [("Flight", "He flies."), ("", "More.")]})]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    go, sent = threading.Event(), []
+
+    def fake(_command, _work, parts, _model):
+        sent.append([english for _label, english in parts[0].fields])
+        go.wait(10)
+        return [handbook.Section("Ficha", [(label, "ES " + english) for label, english in parts[0].fields])]
+    monkeypatch.setattr(translate, "translate", fake)
+    shop = taller_fichas.Workshop(app, audit=tmp_path / "no.json")
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None, what="la ficha")
+    settle()
+    assert not shop.editors[0].forms and buttons(shop.editors[0], "+ Añadir características (gráfico)")
+    buttons(shop.editors[0], "+ Añadir características (gráfico)")[0].emit("clicked")
+    settle()
+    form = shop.editors[0].forms[0]
+    assert len(form.sliders) == 7 and form.chart.steps == [None] * 7
+    form.sliders[0].set_value(6)   # el deslizador escribe y dibuja
+    assert form.abilities[0].get_text() == "RM 30" and form.chart.steps[0] == 6
+    form.abilities[1].set_text("un 120")   # y teclear mueve el deslizador, respetando la cifra
+    assert round(form.sliders[1].get_value()) == 10 and form.chart.steps[1] == 10
+    form.sliders[1].set_value(10)
+    assert form.abilities[1].get_text() == "un 120"
+    form.sliders[0].set_value(0)
+    assert form.abilities[0].get_text() == "" and form.chart.steps[0] is None
+    wheels = [c for c in form.sliders[2].observe_controllers()
+              if isinstance(c, window_module.Gtk.EventControllerScroll)
+              and c.get_propagation_phase() == window_module.Gtk.PropagationPhase.CAPTURE]
+    assert wheels and wheels[-1].emit("scroll", 0.0, 3.0) and form.sliders[2].get_value() == 0   # la rueda no lo cambia
+
+    shop.editors[0].background_es["Occupation"].get_buffer().set_text("mi versión")
+    shop.translate_missing()
+    pump(lambda: sent, what="que se pida")
+    assert sent[0] == ["Odin", "Flight", "He flies.", "More."]   # solo lo que falta
+    assert shop.stop_button.get_visible() and "Traduciendo… 0 de 1" in shop.translation.get_text()
+    shop.editors[0].texts["powers"][1][3].get_buffer().set_text("escrito mientras tanto")
+    go.set()
+    pump(lambda: not shop._translating, what="la traducción")
+    settle()
+    member = shop.collect().members[0]
+    assert member.es_background == {"Real Name": "ES Odin", "Occupation": "mi versión"}
+    assert member.es_texts["powers"] == [("ES Flight", "ES He flies."), ("", "escrito mientras tanto")]
+    assert shop.dirty and "repásala y guarda" in shop.translation.get_text()
+    shop.add_member()
+    settle()
+    shop.move_block(0, "powers", 0, 1)   # el español viaja con su texto
+    settle()
+    first, second = shop.collect().members
+    assert first.es_texts["powers"] == [("", "escrito mientras tanto")]
+    assert second.es_texts["powers"] == [("ES Flight", "ES He flies.")]
+    shop.move_block(1, "powers", 0, 0)
+    settle()
+    shop.book.set_current_page(1)
+    shop.remove_member()
+    settle()
+    assert shop.save(reviewed=True)
+
+    # en Comic Identify se ve en español sin pedir nada, con el original a un clic
+    monkeypatch.setattr(rpgrecordview, "spanish_interface", lambda: True)
+    monkeypatch.setattr(rpg, "page_image", lambda _path, page, _upright=False: make_cover(page, (600, 800)))
+    window._open_found_character(charsearch.Found("Odin", rpg=["ODIN"]))
+    pump(lambda: "mi versión" in chat_texts(window.cat_scroll), what="la ficha en español")
+    shown = chat_texts(window.cat_scroll)
+    assert "ES He flies." in shown and "ES Flight" in shown
+    assert not any(text.startswith("Traducir con") for text in shown)
+    assert not hasattr(window._rpg_view, "translate_button")
+    window._rpg_view._language(True)
+    assert "He flies." in chat_texts(window._rpg_view) and "ES He flies." not in chat_texts(window._rpg_view)
+    window._close_preview(None)
+    shop.destroy()
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.75])
+def test_your_pictures_head_the_record_one_for_each_form(open_window, app, tmp_path, monkeypatch, scale):
+    for path in (settings.RECORDS_DB, settings.RPG_TRANSLATIONS):
+        path.unlink(missing_ok=True)
+    book = tmp_path / "MU7.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    colours = {"principal": (200, 30, 30), "rana": (30, 160, 40)}
+    mine = {}
+    for name, colour in colours.items():
+        mine[name] = tmp_path / f"{name}.png"
+        Image.new("RGB", (900, 1200), colour).save(mine[name])
+
+    def stats():
+        return rpgrecord.Statistics([rpgrecord.Stat("EX", 20)] * 7, 80, 60)
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, _pages, **_more: rpgrecord.Record([
+        rpgrecord.Member("THOR", stats(), form="Original", others=[rpgrecord.Form("Thunder Frog", stats())]),
+        rpgrecord.Member("BETA RAY THOR", stats())]))
+    monkeypatch.setattr(rpg, "page_image", lambda _path, page, _upright=False: make_cover(page, (600, 800)))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    gtk = window_module.Gtk.Settings.get_default()
+    before = gtk.get_property("gtk-xft-dpi")
+    gtk.set_property("gtk-xft-dpi", int(96 * 1024 * scale))
+    try:
+        window = open_window()
+        window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
+                                         [handbook.Entry("THOR", [108, 109])]))
+        window._open_found_character(charsearch.Found("Thor", rpg=["THOR"]))
+        pump(lambda: getattr(window, "_rpg_view", None) is not None and window._rpg_view.get_root() is window
+             and "Características" in chat_texts(window.cat_scroll), what="la ficha")
+        media, view = window.rpg_media[0], window._rpg_view
+
+        def fits():
+            settle()
+            needed = window.preview.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0]
+            assert needed <= window.preview.get_size_request()[0], needed
+
+        def seen():
+            return media.shown.name if media.shown is not None else ""
+
+        def add(name):
+            old = seen()
+            media.use_file(mine[name])
+            pump(lambda: seen() not in ("", old), what="la imagen")
+            return seen()
+        fits()
+        assert not seen() and not media.actions.get_visible()
+        main = add("principal")
+        fits()
+        view.form_picker.set_selected(1)
+        pump(lambda: media.form == 1, what="la otra forma")
+        assert seen() == main and not media.remove.get_visible()   # sin la suya, la principal
+        assert media.change.get_child().get_text() == "Poner otra a esta forma"
+        frog = add("rana")
+        assert frog != main and media.remove.get_visible()
+        fits()
+        view.form_picker.set_selected(0)
+        pump(lambda: media.form == 0 and seen() == main, what="volver a la primera")
+        view.picker.set_selected(1)
+        pump(lambda: media.member == 1, what="el otro personaje")
+        assert not seen()   # no hereda la de Thor
+        view.picker.set_selected(0)
+        pump(lambda: media.member == 0 and seen() == main, what="Thor otra vez")
+        media.image_button.emit("clicked")   # en grande, la tuya
+        pump(lambda: window.page_viewer.area.pages, what="la imagen en grande")
+        assert len(window.page_viewer.area.pages) == 1
+        window.page_viewer.close()
+        (tmp_path / "mal.png").write_text("no")
+        media.use_file(tmp_path / "mal.png")
+        pump(lambda: media.problem.get_visible(), what="el aviso")
+        assert seen() == main
+
+        # el taller las ve, en su forma, y lo que cambies allí llega a la aplicación
+        shop = taller_fichas.Workshop(app, audit=tmp_path / "no.json")
+        shop.present()
+        shop.open_entry(0)
+        pump(lambda: shop.baseline is not None, what="la ficha en el taller")
+        slots = [form.picture for form in shop.editors[0].forms]
+        assert [slot.name_of_image for slot in slots] == [main, frog] and not shop.dirty
+        slots[1].set_image("")
+        assert "principal" in slots[1].note.get_text() and shop.dirty
+        assert shop.editors[1].forms[0].picture.name_of_image == ""
+        shop.editors[1].forms[0].picture.use_file(mine["rana"])
+        assert shop.save(reviewed=True)
+        shop.destroy()
+        view.picker.set_selected(1)
+        pump(lambda: media.member == 1 and seen() == frog, what="la que pusiste en el taller")
+        media.remove.emit("clicked")
+        assert not seen()
+        window._close_preview(None)
+    finally:
+        gtk.set_property("gtk-xft-dpi", before)

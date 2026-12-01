@@ -153,7 +153,7 @@ class HandbookMixin:
             originals = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             box.append(originals)
             pages.append((holder, record, originals, volume, entry))
-        other = Gtk.Button(label=_("No es este personaje: buscar otro"), halign=Gtk.Align.START)
+        other = self._wrapped_button(_("No es este personaje: buscar otro"))
         other.connect("clicked", lambda _b: self._handbook_other(character, queries))
         box.append(other)
         self.cat_scroll.set_child(box)

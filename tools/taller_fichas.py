@@ -1,0 +1,964 @@
+#!/usr/bin/env python3
+"""Taller de fichas: herramienta personal para repasar y corregir a mano las fichas del juego de rol de TSR. No forma
+parte del paquete. Lo que guardas se inserta en cada ficha de `rpg.json`, el índice de tus libros en Comic Identify,
+que lo enseña en vez de lo leído.
+
+    .venv/bin/python tools/taller_fichas.py
+"""
+import copy
+import io
+import json
+import shutil
+import sys
+import time
+from pathlib import Path
+from threading import Lock, Thread
+
+ROOT = Path(__file__).resolve().parent
+sys.path[:0] = [str(ROOT.parent / "src"), str(ROOT)]
+
+import fichas_model as model
+
+from comic_identify import assistant, handbook, rpg, rpgfixes, rpgimages, settings, translate
+from comic_identify import rpgrecord as r
+from comic_identify.naming import FLAGS
+from comic_identify.ui.constants import CSS
+from comic_identify.ui.pageviewer import PagesArea, zoom_bar
+from comic_identify.ui.rpgchart import RankChart
+from comic_identify.ui.rpgmedia import accept_drop, image_filters, texture_from
+from comic_identify.ui.rpgrecordview import ability_names, background_names
+from comic_identify.ui.uatu import PREFERRED_MODEL
+from comic_identify.ui.widgets import Gdk, Gio, GLib, Gtk, Pango, later
+
+AUDIT = ROOT / ".revision-tsr.json"   # de la herramienta: cómo se leía cada ficha la última vez que se repasaron todas
+MARKS = {"A": "no se muestra", "B": "no se lee nada", "C": "sin características", "D": "en «Revisar»",
+         "U": "sin cifra fija", "OK": "", "": ""}
+FILTERS = ("Todas", "Con problemas", "Sin revisar", "Revisadas", "Con cambios guardados")
+TALLER_CSS = b"""
+.taller-bad { color: #e5a50a; }
+.taller-good { color: #33d17a; }
+entry.taller-wrong { outline: 2px solid #e01b24; }
+.taller-es, .taller-es text { background-color: alpha(#33d17a, 0.09); }
+.taller-english, .taller-english text { background-color: alpha(currentColor, 0.05); }
+.taller-row-bad { color: #e5a50a; font-size: 0.8em; }
+.taller-done { color: #33d17a; }
+.taller-block { border: 1px solid alpha(currentColor, 0.2); border-radius: 6px; padding: 6px; }
+"""
+
+
+def clear(box):
+    while (child := box.get_first_child()) is not None:
+        box.remove(child)
+
+
+def button(text: str, action, tip: str = "", **properties):
+    made = Gtk.Button(label=text, tooltip_text=tip or None, **properties)
+    made.connect("clicked", lambda _b: action())
+    return made
+
+
+def scrolled(child):
+    area = Gtk.ScrolledWindow(vexpand=True, hexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+    area.set_child(child)
+    return area
+
+
+def column(**properties):
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, **properties)
+
+
+def both(english, spanish):
+    """Un dato en las dos versiones, una sobre otra con su bandera: caben a cualquier ancho."""
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
+    for flag, widget in ((FLAGS["us"], english), (FLAGS["es"], spanish)):
+        line = Gtk.Box(spacing=6)
+        line.append(Gtk.Label(label=flag, valign=Gtk.Align.START))
+        line.append(widget)
+        box.append(line)
+    spanish.add_css_class("taller-es")
+    return box
+
+
+def wheel_scrolls(widget):
+    """La rueda sobre un deslizador mueve la página, no su valor: si no, al bajar se cambiarían sin querer."""
+    wheel = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL,
+                                      propagation_phase=Gtk.PropagationPhase.CAPTURE)
+
+    def scroll(_controller, _dx, dy):
+        area = widget.get_ancestor(Gtk.ScrolledWindow)
+        if area is not None:
+            adjustment = area.get_vadjustment()
+            adjustment.set_value(adjustment.get_value() + dy * 50)
+        return True
+    wheel.connect("scroll", scroll)
+    widget.add_controller(wheel)
+
+
+class TextBox(Gtk.TextView):
+    def __init__(self, text: str):
+        super().__init__(wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False, hexpand=True, top_margin=4,
+                         bottom_margin=4, left_margin=6, right_margin=6, css_classes=["meta-edit"])
+        self.get_buffer().set_text(text)
+
+    @property
+    def text(self) -> str:
+        buffer = self.get_buffer()
+        return buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False).strip()
+
+
+class ImageSlot(Gtk.Box):
+    """Tu imagen para un personaje o una de sus formas. Se guarda con la ficha."""
+
+    def __init__(self, workshop, name: str, fallback: str = ""):
+        super().__init__(spacing=10)
+        self.workshop, self.name_of_image, self.fallback = workshop, name, fallback
+        self.preview = Gtk.Box(width_request=90, height_request=110, halign=Gtk.Align.START,
+                               css_classes=["taller-block"])
+        self.append(self.preview)
+        side = column(valign=Gtk.Align.CENTER)
+        self.note = Gtk.Label(xalign=0, wrap=True, max_width_chars=30, css_classes=["dim-label"])
+        side.append(self.note)
+        actions = Gtk.Box(spacing=6)
+        actions.append(button("Elegir imagen…", self.choose, "O arrastra un archivo sobre el recuadro"))
+        self.remove = button("Quitar", lambda: self.set_image(""))
+        actions.append(self.remove)
+        side.append(actions)
+        self.append(side)
+        accept_drop(self, self.use_file)
+        self._show()
+
+    def _show(self):
+        clear(self.preview)
+        shown = self.name_of_image or self.fallback
+        found = rpgimages.path(self.workshop.fixes.path, shown) if shown else None
+        texture = texture_from(found, (88, 108)) if found is not None else None
+        if texture is not None:
+            self.preview.append(Gtk.Picture(paintable=texture, can_shrink=False, hexpand=True))
+        self.remove.set_sensitive(bool(self.name_of_image))
+        self.note.set_text("Su imagen." if self.name_of_image else
+                           "Sin imagen propia: se ve la principal." if self.fallback else "Sin imagen.")
+
+    def set_image(self, name: str):
+        self.name_of_image = name
+        self._show()
+
+    def use_file(self, source: Path):
+        try:
+            self.set_image(rpgimages.add(self.workshop.fixes.path, source))
+        except (rpgimages.ImageError, OSError) as error:
+            self.workshop.status.set_text(str(error))
+
+    def choose(self):
+        def chosen(dialog, result):
+            try:
+                found = dialog.open_finish(result)
+            except GLib.Error:
+                return
+            self.use_file(Path(found.get_path()))
+        Gtk.FileDialog(title="Imagen del personaje", filters=image_filters()).open(self.workshop, None, chosen)
+
+
+class FormEditor(Gtk.Box):
+    """Las características de una forma, con las sumas a la vista mientras se escribe."""
+
+    def __init__(self, workshop, form: r.Form, fallback: str = ""):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6, margin_start=6, margin_end=6)
+        self.original = form.statistics
+        self.picture = ImageSlot(workshop, form.image, fallback)
+        self.append(self.picture)
+        grid = Gtk.Grid(column_spacing=8, row_spacing=4)
+        self.name = Gtk.Entry(text=form.name, hexpand=True, placeholder_text="Original, Hela-Cursed…")
+        grid.attach(Gtk.Label(label="Nombre de la forma", xalign=0), 0, 0, 1, 1)
+        grid.attach(self.name, 1, 0, 3, 1)
+        self.abilities, self.sliders = [], []
+        self._syncing = False
+        names = ability_names()
+        for at, (letter, stat) in enumerate(zip(r.ABILITIES, form.statistics.abilities, strict=True)):
+            slider = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, len(model.STEPS) - 1, 1)
+            slider.set_round_digits(0)
+            slider.set_draw_value(False)
+            slider.set_hexpand(True)
+            slider.set_size_request(180, -1)
+            for mark in (0, list(model.STEPS).index("UN"), len(model.STEPS) - 1):
+                slider.add_mark(mark, Gtk.PositionType.BOTTOM, None)
+            slider.set_value(model.slider_step(model.ability_text(stat)))
+            wheel_scrolls(slider)
+            entry = Gtk.Entry(text=model.ability_text(stat), width_chars=9, max_width_chars=9,
+                              placeholder_text="rm · ex 25")
+            slider.connect("value-changed", self._slid, entry)
+            entry.connect("changed", self._typed, slider)
+            focus = Gtk.EventControllerFocus()
+            focus.connect("leave", lambda _c, e=entry: self._tidy(e))
+            entry.add_controller(focus)
+            grid.attach(Gtk.Label(label=names[letter], xalign=0), 0, at + 1, 1, 1)
+            grid.attach(slider, 1, at + 1, 2, 1)
+            grid.attach(entry, 3, at + 1, 1, 1)
+            self.abilities.append(entry)
+            self.sliders.append(slider)
+        self.fields = {}
+        below = len(r.ABILITIES) + 1
+        for at, (name, title) in enumerate((("health", "Salud"), ("karma", "Karma"), ("resources", "Recursos"),
+                                            ("popularity", "Popularidad"))):
+            value = getattr(form.statistics, name)
+            if value is None and form.statistics.unsummable and name in ("health", "karma"):
+                value = "Varies"
+            entry = Gtk.Entry(text="" if value is None else str(value), width_chars=9, hexpand=True)
+            entry.connect("changed", lambda _e: self.check())
+            grid.attach(Gtk.Label(label=title, xalign=0), (at % 2) * 2, below + at // 2, 1, 1)
+            grid.attach(entry, (at % 2) * 2 + 1, below + at // 2, 1, 1)
+            self.fields[name] = entry
+        self.append(grid)
+        self.report = Gtk.Label(xalign=0, wrap=True)
+        self.append(self.report)
+        self.chart_holder = Gtk.Box(halign=Gtk.Align.CENTER)
+        self.chart = None
+        self.append(self.chart_holder)
+        self.check()
+
+    def _slid(self, slider, entry):
+        if not self._syncing:
+            entry.set_text(model.slider_text(round(slider.get_value()), entry.get_text()))
+
+    def _typed(self, entry, slider):
+        if model.parse_ability(entry.get_text()) is not None:   # a medio teclear, el deslizador se queda donde está
+            self._syncing = True
+            slider.set_value(model.slider_step(entry.get_text()))
+            self._syncing = False
+        self.check()
+
+    def draw(self, statistics: r.Statistics):
+        clear(self.chart_holder)
+        self.chart = RankChart(statistics, ability_names())
+        self.chart_holder.append(self.chart)
+
+    def _tidy(self, entry):
+        if (stat := model.parse_ability(entry.get_text())) is not None:
+            wanted = model.ability_text(stat)
+            if wanted != entry.get_text():
+                entry.set_text(wanted)
+
+    @property
+    def wrong(self) -> bool:
+        return any(model.parse_ability(entry.get_text()) is None for entry in self.abilities)
+
+    def statistics(self) -> r.Statistics:
+        abilities = []
+        for entry, before in zip(self.abilities, self.original.abilities, strict=True):
+            stat = model.parse_ability(entry.get_text()) or r.Stat()
+            if entry.get_text() == model.ability_text(before):
+                stat = copy.copy(before)   # sin tocar: igual que estaba, con su marca de deducido
+            abilities.append(stat)
+        health, no_health = model.points(self.fields["health"].get_text())
+        karma, no_karma = model.points(self.fields["karma"].get_text())
+        return r.Statistics(abilities, health, karma, self.fields["resources"].get_text().strip(),
+                            self.fields["popularity"].get_text().strip(), no_health or no_karma)
+
+    def check(self):
+        if len(getattr(self, "fields", {})) < 4 or not hasattr(self, "chart_holder"):
+            return
+        for entry in self.abilities:
+            if model.parse_ability(entry.get_text()) is None:
+                entry.add_css_class("taller-wrong")
+            else:
+                entry.remove_css_class("taller-wrong")
+        statistics = self.statistics()
+        if hasattr(self, "chart_holder"):
+            self.draw(statistics)   # el gráfico, al momento
+        good, text = model.sum_report(statistics)
+        self.report.set_text(text)
+        self.report.set_css_classes(["taller-good" if good else "taller-bad"])
+
+
+class MemberEditor(Gtk.Box):
+    """El panel de un personaje: su nombre, sus formas, sus datos personales y sus textos."""
+
+    def __init__(self, workshop, number: int, member: r.Member, form_shown: int = 0):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6, margin_start=6, margin_end=6)
+        self.workshop, self.number = workshop, number
+        line = Gtk.Box(spacing=8)
+        line.append(Gtk.Label(label="Personaje"))
+        self.name = Gtk.Entry(text=member.name, hexpand=True)
+        line.append(self.name)
+        self.append(line)
+
+        body = column(margin_end=10)
+        self.picture = None
+        if member.statistics is None:   # sin formas, la imagen es la del personaje
+            self.picture = ImageSlot(workshop, member.image)
+            body.append(self.picture)
+        self.forms_book = Gtk.Notebook(scrollable=True)
+        self.forms: list[FormEditor] = []
+        for form in member.forms:
+            editor = FormEditor(workshop, form, member.image if self.forms else "")
+            label = Gtk.Label(label=form.name or f"Forma {len(self.forms) + 1}", max_width_chars=16,
+                              ellipsize=Pango.EllipsizeMode.END)
+            editor.name.connect("changed", lambda e, shown=label: shown.set_text(e.get_text() or "Forma"))
+            self.forms_book.append_page(editor, label)
+            self.forms.append(editor)
+        actions = Gtk.Box(spacing=6)
+        if self.forms:
+            body.append(self.forms_book)
+            self.forms_book.set_current_page(min(form_shown, len(self.forms) - 1))
+            actions.append(button("+ Otra forma", lambda: workshop.add_form(number),
+                                  "Otra forma del personaje, con sus características y su gráfico"))
+            actions.append(button("Quitar esta forma", lambda: workshop.remove_form(number)))
+        else:
+            actions.append(button("+ Añadir características (gráfico)", lambda: workshop.add_form(number),
+                                  css_classes=["suggested-action"]))
+        body.append(actions)
+
+        body.append(Gtk.Label(label="Datos personales", xalign=0, css_classes=["meta-title"]))
+        grid = Gtk.Grid(column_spacing=8, row_spacing=8)
+        present = [label for label, _value in member.background]
+        wanted = list(dict.fromkeys([*present, *(label for label in model.LABELS if not (
+            label.endswith("Affiliations") and label[:-1] in present))]))
+        self.order = present   # el orden en que venían
+        self.background, self.background_es = {}, {}
+        self.es_given = dict(member.es_background)
+        values, spanish_names = dict(member.background), background_names()
+        for at, label in enumerate(wanted):
+            english, spanish = TextBox(values.get(label, "")), TextBox(member.es_background.get(label, ""))
+            name = column(valign=Gtk.Align.START)
+            name.set_spacing(0)
+            name.append(Gtk.Label(label=spanish_names.get(label, label), xalign=0, wrap=True, max_width_chars=14))
+            name.append(Gtk.Label(label=label, xalign=0, wrap=True, max_width_chars=14, css_classes=["dim-label"]))
+            grid.attach(name, 0, at, 1, 1)
+            grid.attach(both(english, spanish), 1, at, 1, 1)
+            self.background[label], self.background_es[label] = english, spanish
+        body.append(grid)
+
+        self.texts: dict[str, list] = {}
+        for section, title in model.SECTIONS:
+            head = Gtk.Box(spacing=8)
+            head.append(Gtk.Label(label=title, xalign=0, hexpand=True, css_classes=["meta-title"]))
+            head.append(button("+ bloque", lambda s=section: workshop.add_block(number, s)))
+            body.append(head)
+            blocks = []
+            for index, ((subtitle, text), (es_title, es_text)) in enumerate(zip(
+                    member.texts.get(section, []), model.aligned(member, section), strict=True)):
+                frame = column(css_classes=["taller-block"])
+                top = Gtk.Box(spacing=6)
+                heading = Gtk.Entry(text=subtitle, hexpand=True, placeholder_text="Subtítulo (nombre del poder)")
+                es_heading = Gtk.Entry(text=es_title, hexpand=True, placeholder_text="Subtítulo en español")
+                top.append(both(heading, es_heading))
+                tools = column(valign=Gtk.Align.START)
+                tools.append(self._mover(section, index))
+                tools.append(button("✕", lambda s=section, i=index: workshop.remove_block(number, s, i),
+                                    "Quitar este bloque"))
+                top.append(tools)
+                words, es_words = TextBox(text), TextBox(es_text)
+                frame.append(top)
+                frame.append(both(words, es_words))
+                body.append(frame)
+                blocks.append((heading, words, es_heading, es_words))
+            self.texts[section] = blocks
+        self.scroll = scrolled(body)
+        self.append(self.scroll)
+
+    def _mover(self, section: str, index: int):
+        menu = Gtk.MenuButton(label="Mover a", tooltip_text="Pasa este texto a otro personaje")
+        names = self.workshop.member_names()
+        box = column(margin_top=4, margin_bottom=4, margin_start=4, margin_end=4)
+        popover = Gtk.Popover(child=box)
+        for target, name in enumerate(names):
+            if target != self.number:
+                box.append(button(name, lambda t=target, p=popover: (p.popdown(), self.workshop.move_block(
+                    self.number, section, index, t))))
+        menu.set_popover(popover)
+        menu.set_sensitive(len(names) > 1)
+        return menu
+
+    def member(self) -> r.Member:
+        order = list(dict.fromkeys([*self.order, *self.background]))
+        background = [(label, self.background[label].text) for label in order
+                      if label in self.background and (self.background[label].text or label in self.order)]
+        texts = {}
+        es_texts = {}
+        for section, blocks in self.texts.items():
+            if blocks:
+                texts[section] = [(heading.get_text().strip(), words.text)
+                                  for heading, words, _es_heading, _es_words in blocks]
+                spanish = [(es_heading.get_text().strip(), es_words.text)
+                           for _heading, _words, es_heading, es_words in blocks]
+                if any(title or text for title, text in spanish):
+                    es_texts[section] = spanish
+        es_background = {label: box.text for label, box in self.background_es.items() if box.text}
+        forms = [r.Form(editor.name.get_text().strip(), editor.statistics(), editor.picture.name_of_image)
+                 for editor in self.forms]
+        found = r.Member(self.name.get_text().strip(), forms[0].statistics if forms else None, background, texts,
+                         es_background, es_texts, forms[0].name if forms else "", forms[1:],
+                         forms[0].image if forms else self.picture.name_of_image)
+        return found
+
+
+class Workshop(Gtk.ApplicationWindow):
+    def __init__(self, app, index: Path = settings.RPG_INDEX, records: Path = settings.RECORDS_DB,
+                 audit: Path = AUDIT):
+        super().__init__(application=app, title="Taller de fichas (TSR)")
+        self.set_default_size(1800, 980)
+        for data in (CSS, TALLER_CSS):
+            provider = Gtk.CssProvider()
+            provider.load_from_data(data)
+            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
+                                                      Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.records = records
+        self.fixes = rpgfixes.Fixes(index)   # si está estropeado, no se abre: nunca se pisa
+        if index.exists():
+            pristine = index.with_name(index.name + ".antes-del-taller")
+            if not pristine.exists():
+                shutil.copy2(index, pristine)   # como estaba antes de la primera vez
+            shutil.copy2(index, index.with_name(index.name + ".bak"))   # y como estaba al empezar esta
+        try:
+            self.audit = json.loads(audit.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.audit = {}
+        books = rpg.Books(index)
+        self.entries = books.entries()
+        self.current: int | None = None
+        self.baseline: r.Record | None = None
+        self.editors: list[MemberEditor] = []
+        self._load = 0
+        self._ocr = Lock()   # de una en una: pulsar muchas fichas seguidas no lanza muchas lecturas a la vez
+        self._pending = None
+        self._translating: dict = {}   # ficha -> (cuándo empezó, tandas hechas, tandas)
+        self._arrived: dict = {}       # ficha -> lo traducido que aún no se ha puesto: [(pedido, valores)]
+        self._stop: set = set()
+
+        left = column(margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
+        self.search = Gtk.SearchEntry(placeholder_text="Buscar ficha o libro")
+        self.search.connect("search-changed", lambda _e: self.rows.invalidate_filter())
+        self.filter = Gtk.DropDown.new_from_strings(list(FILTERS))
+        self.filter.connect("notify::selected", lambda *_a: self.rows.invalidate_filter())
+        self.progress = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
+        self.rows = Gtk.ListBox()
+        self.rows.set_filter_func(self._visible)
+        self.row_labels = []
+        for volume, entry in self.entries:
+            row = Gtk.ListBoxRow()
+            line = Gtk.Box(spacing=6)
+            state = Gtk.Label(width_chars=2)
+            line.append(state)
+            line.append(Gtk.Label(label=f"{Path(volume.path).name.split()[0]} · {handbook.display_name(entry.name)}",
+                                  xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END, max_width_chars=30))
+            note = Gtk.Label(css_classes=["taller-row-bad"])
+            line.append(note)
+            row.set_child(line)
+            row.set_tooltip_text(entry.name)
+            self.rows.append(row)
+            self.row_labels.append((state, note))
+        self.rows.connect("row-activated", lambda _l, row: self.open_entry(row.get_index()))
+        for widget in (self.search, self.filter, self.progress, scrolled(self.rows)):
+            left.append(widget)
+        files = Gtk.Box(spacing=6, homogeneous=True)
+        files.append(button("Exportar ZIP…", self.export_dialog,
+                            "rpg.json con tus correcciones (sin las rutas de tu equipo) y tus imágenes"))
+        files.append(button("Importar…", self.import_dialog, "Trae las correcciones de un ZIP exportado o de otro rpg.json"))
+        left.append(files)
+        left.set_size_request(340, -1)
+
+        middle = column()
+        self.pages = PagesArea()
+        middle.append(self.pages)
+        middle.append(zoom_bar(self.pages))
+        middle.append(Gtk.Label(label="Rueda o arrastrar: mover · Mayús + rueda: zoom", css_classes=["dim-label"],
+                                margin_bottom=4))
+
+        right = column(margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
+        self.title_label = Gtk.Label(label="Elige una ficha en la lista", xalign=0, wrap=True, css_classes=["title-3"])
+        self.status = Gtk.Label(xalign=0, wrap=True, selectable=False)
+        self.members_bar = Gtk.Box(spacing=6)
+        self.members_bar.append(button("+ Personaje", self.add_member))
+        self.members_bar.append(button("Quitar personaje", self.remove_member))
+        self.members_bar.append(button("◀", lambda: self.shift_member(-1), "Ponerlo antes"))
+        self.members_bar.append(button("▶", lambda: self.shift_member(1), "Ponerlo después"))
+        self.book = Gtk.Notebook(scrollable=True, vexpand=True)
+        self.unsaved = Gtk.Box(spacing=8, visible=False)
+        self.unsaved.append(Gtk.Label(label="Hay cambios sin guardar.", hexpand=True, xalign=0,
+                                      css_classes=["taller-bad"]))
+        self.unsaved.append(button("Guardar", lambda: self._resolve(True)))
+        self.unsaved.append(button("Descartar", lambda: self._resolve(False)))
+        self.unsaved.append(button("Seguir aquí", self._stay))
+        self.actions = Gtk.Box(spacing=6)
+        self.save_button = button("Guardar", lambda: self.save(reviewed=False),
+                                  "Guarda tus cambios (Comic Identify ya los usa); la ficha sigue sin revisar")
+        self.next_button = button("Guardar como revisada y siguiente", lambda: self.save(reviewed=True, advance=True),
+                                  css_classes=["suggested-action"])
+        self.revert_button = button("Volver a lo leído", self.revert, "Borra tus cambios de esta ficha")
+        for widget in (self.save_button, self.next_button, self.revert_button):
+            self.actions.append(widget)
+        language = Gtk.Box(spacing=6)
+        self.translate_button = button("Traducir lo que falta", self.translate_missing)
+        self.stop_button = button("Detener", self.stop_translating, visible=False)
+        self.translation = Gtk.Label(xalign=0, wrap=True, hexpand=True, css_classes=["dim-label"])
+        for widget in (self.translate_button, self.stop_button, self.translation):
+            language.append(widget)
+        self.language_bar = language
+        for widget in (self.title_label, self.status, language, self.members_bar, self.book, self.unsaved,
+                       self.actions):
+            right.append(widget)
+        self._enable(False)
+
+        inner = Gtk.Paned(position=700, wide_handle=True)
+        inner.set_start_child(middle)
+        inner.set_end_child(right)
+        inner.set_shrink_end_child(False)
+        outer = Gtk.Paned(position=360, wide_handle=True)
+        outer.set_start_child(left)
+        outer.set_end_child(inner)
+        self.set_child(outer)
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self._key)
+        self.add_controller(keys)
+        self.connect("close-request", self._closing)
+        for number in range(len(self.entries)):
+            self._mark(number)
+        self._count()
+
+    # ---- La lista --------------------------------------------------------------------------
+    def _state(self, number: int) -> tuple[dict | None, str]:
+        volume, entry = self.entries[number]
+        fixed = self.fixes.get(volume.path, entry.pages)
+        found = self.audit.get(rpgfixes.key(volume.path, volume.size, entry.pages), "")
+        return fixed, found
+
+    def _mark(self, number: int):
+        fixed, found = self._state(number)
+        state, note = self.row_labels[number]
+        state.set_text("" if fixed is None else "✓" if fixed["reviewed"] else "✎")
+        state.set_css_classes(["taller-done"])
+        note.set_text("" if fixed and fixed["reviewed"] else MARKS.get(found, ""))
+
+    def _visible(self, row) -> bool:
+        number = row.get_index()
+        volume, entry = self.entries[number]
+        words = self.search.get_text().lower().split()
+        text = f"{Path(volume.path).name.split()[0]} {entry.name}".lower()
+        if not all(word in text for word in words):
+            return False
+        fixed, found = self._state(number)
+        done = bool(fixed and fixed["reviewed"])
+        return [True, found in ("A", "B", "C", "D") and not done, not done, done,
+                fixed is not None][self.filter.get_selected()]
+
+    def _count(self):
+        reviewed = sum(1 for entry in self.fixes.entries.values() if entry.get("reviewed"))
+        pending = sum(1 for n in range(len(self.entries))
+                      if self._state(n)[1] in ("A", "B", "C", "D") and not (self._state(n)[0] or {}).get("reviewed"))
+        self.progress.set_text(f"{len(self.entries)} fichas · {reviewed} revisadas · {pending} con problemas por revisar")
+
+    # ---- Abrir una ficha -------------------------------------------------------------------
+    @property
+    def dirty(self) -> bool:
+        return self.baseline is not None and self.collect() != self.baseline
+
+    def _enable(self, on: bool):
+        for widget in (self.members_bar, self.actions, self.language_bar):
+            widget.set_sensitive(on)
+
+    def open_entry(self, number: int):
+        if number == self.current:
+            return
+        if self.dirty:   # primero se decide qué hacer con lo escrito
+            self._pending = lambda: self.open_entry(number)
+            self.unsaved.set_visible(True)
+            return
+        self.current, self.baseline = number, None
+        self._load += 1
+        load = self._load
+        volume, entry = self.entries[number]
+        self.rows.select_row(self.rows.get_row_at_index(number))
+        self.title_label.set_text(f"{handbook.display_name(entry.name)} · {Path(volume.path).stem}")
+        self.status.set_text("Leyendo la ficha… La primera vez puede tardar un rato.")
+        self.editors = []
+        while self.book.get_n_pages():
+            self.book.remove_page(0)
+        self.pages.show_pages([])
+        self._enable(False)
+
+        def pages():
+            found = []
+            for page in entry.pages:
+                if load != self._load:
+                    return
+                if (image := rpg.large_page(volume.path, page)) is not None:
+                    buffer = io.BytesIO()
+                    image.save(buffer, "JPEG", quality=90)
+                    found.append(Gdk.Texture.new_from_bytes(GLib.Bytes.new(buffer.getvalue())))
+            later(show_pages, found)
+
+        def show_pages(found):
+            if load == self._load and found:
+                self.pages.show_pages(found)
+                self.pages.open_at(0)
+
+        def text():
+            record = self.fixes.record(volume.path, entry.pages)
+            problem = ""
+            if record is None:
+                with self._ocr:
+                    if load != self._load:
+                        return
+                    try:
+                        record = r.saved(self.records, volume.path, entry.pages, entry.name)
+                    except handbook.HandbookError as error:
+                        record, problem = r.Record(), str(error)
+            later(show_text, copy.deepcopy(record), problem)
+
+        def show_text(record, problem):
+            if load != self._load:
+                return
+            if not record.fixed:
+                # las imágenes que pusiste en Comic Identify, a su personaje antes de quitar los vacíos
+                rpgfixes.with_images(record, self.fixes.images(volume.path, entry.pages))
+                # un personaje vacío que dejó la lectura no se arrastra
+                record.members = [m for m in record.members if m.statistics or m.background or m.texts] or [
+                    r.Member(handbook.display_name(entry.name).upper())]
+            self._known_spanish(record, volume, entry)
+            self._show(record)
+            self.baseline = self.collect()
+            self._enable(True)
+            fixed, _found = self._state(number)
+            if problem:
+                self.status.set_text(problem)
+            elif fixed:
+                self.status.set_text("Revisada y guardada." if fixed["reviewed"] else "Con cambios guardados.")
+            else:
+                found = model.category(self.fixes.record(volume.path, entry.pages) or record)
+                self.status.set_text("Tal como se lee" + (f": {MARKS[found]}." if MARKS.get(found) else "."))
+            self._place_translations()   # lo que llegó mientras estabas en otra
+            self._translation_status()
+        Thread(target=pages, daemon=True).start()
+        Thread(target=text, daemon=True).start()
+
+    def _known_spanish(self, record: r.Record, volume, entry):
+        """Lo que ya tengas en español para lo recién leído: tus traducciones y correcciones de Comic Identify (también
+        las de características, que se aplican a lo leído) y lo que se repite de una ficha a otra."""
+        saved = translate.Translations(settings.RPG_TRANSLATIONS)
+        ident = f"{Path(volume.path).name}:{entry.pages[0]}"
+        for number, member in enumerate(record.members):
+            if record.fixed:
+                continue   # ya guardada: es como la dejaste
+            if member.statistics is not None and (changes := saved.edits(f"{ident}:{number}:stats")):
+                member.statistics = r.corrected(member.statistics, changes)
+            original = r.sections(member)
+            if original:
+                model.prefill(member, saved.get(original), saved.edits(f"{ident}:{number}"))
+
+    # ---- Traducir desde el taller ----------------------------------------------------------
+    @property
+    def model_name(self) -> str:
+        found = settings.Settings.load()
+        return found.translate_model or found.assistant_model or PREFERRED_MODEL
+
+    def translate_missing(self):
+        number = self.current
+        if number is None or self.baseline is None or number in self._translating:
+            return
+        wanted = model.pending(self.collect())
+        if not wanted:
+            self.translation.set_text("No falta nada por traducir.")
+            return
+        parts, name = model.chunks(wanted), self.model_name
+        self._translating[number] = (time.monotonic(), 0, len(parts))
+        self._stop.discard(number)
+        work = Path(GLib.get_user_cache_dir()) / "comic-identify" / "translate"
+
+        def run():
+            problem = ""
+            for at, part in enumerate(parts):
+                if number in self._stop:
+                    break
+                section = handbook.Section("Ficha", [(label, english) for _where, label, english in part])
+                try:
+                    found = translate.translate(list(assistant.AGENT_COMMAND), work, [section], name)
+                except translate.TranslationError as error:
+                    problem = str(error)
+                    break
+                later(self._translated_part, number, part, [value for _label, value in found[0].fields], at + 1)
+            later(self._translation_ended, number, problem)
+        self._translation_status()
+        GLib.timeout_add_seconds(1, self._clock, number)
+        Thread(target=run, daemon=True).start()
+
+    def stop_translating(self):
+        if self.current in self._translating:
+            self._stop.add(self.current)
+            self._translation_status()
+
+    def _translated_part(self, number: int, part: list, values: list, done: int):
+        started, _before, total = self._translating[number]
+        self._translating[number] = (started, done, total)
+        self._arrived.setdefault(number, []).append((part, values))
+        if number == self.current and self.baseline is not None:
+            self._place_translations()
+        self._translation_status()
+
+    def _place_translations(self):
+        """Pone lo llegado en los huecos de la ficha abierta, sin tocar lo que hayas escrito. Queda por guardar."""
+        arrived = self._arrived.pop(self.current, [])
+        if arrived:
+            self._change(lambda record: [model.apply_translation(record, part, values) for part, values in arrived])
+
+    def _translation_ended(self, number: int, problem: str):
+        self._translating.pop(number, None)
+        self._stop.discard(number)
+        self._translation_status()
+        if number == self.current:
+            if problem:
+                self.translation.set_text(f"No se ha podido traducir: {problem}")
+            else:
+                self.translation.set_text("Traducción terminada: repásala y guarda.")
+        elif number in self._arrived:
+            self.status.set_text(f"Ha llegado la traducción de «{self.entries[number][1].name}»: aparecerá al abrirla "
+                                 "(no la cierres sin guardarla).")
+
+    def _clock(self, number: int) -> bool:
+        if number not in self._translating:
+            return False
+        if number == self.current:
+            self._translation_status()
+        return True
+
+    def _translation_status(self):
+        running = self._translating.get(self.current)
+        self.stop_button.set_visible(running is not None)
+        self.stop_button.set_sensitive(self.current not in self._stop)
+        self.translate_button.set_sensitive(running is None)
+        if running is not None:
+            started, done, total = running
+            minutes, seconds = divmod(int(time.monotonic() - started), 60)
+            what = "Deteniendo…" if self.current in self._stop else f"Traduciendo… {done} de {total}"
+            self.translation.set_text(f"{what} · {minutes}:{seconds:02}")
+        elif self.baseline is not None:
+            left = len(model.pending(self.collect()))
+            self.translation.set_text(f"Sin versión en español: {left}" if left else "Las dos versiones, completas.")
+            self.translate_button.set_tooltip_text(
+                f"Pide a tu modelo «{self.model_name}» solo lo que no tiene versión en español, para que la repases")
+
+    # ---- El editor -------------------------------------------------------------------------
+    def _show(self, record: r.Record, member: int = 0, form: int = 0):
+        self._record = record
+        self.editors = []
+        while self.book.get_n_pages():
+            self.book.remove_page(0)
+        for number, found in enumerate(record.members):
+            editor = MemberEditor(self, number, found, form if number == member else 0)
+            label = Gtk.Label(label=found.name or f"Personaje {number + 1}", max_width_chars=18,
+                              ellipsize=Pango.EllipsizeMode.END)
+            editor.name.connect("changed", lambda e, shown=label: shown.set_text(e.get_text() or "Personaje"))
+            self.book.append_page(editor, label)
+            self.editors.append(editor)
+        if record.members:
+            self.book.set_current_page(max(0, min(member, len(record.members) - 1)))
+
+    def collect(self) -> r.Record:
+        return r.Record([editor.member() for editor in self.editors], fixed=True)
+
+    def member_names(self) -> list[str]:
+        return [m.name or f"Personaje {n}" for n, m in enumerate(self._record.members, 1)]
+
+    def _change(self, action, member: int | None = None, form: int | None = None):
+        """Aplica `action(ficha)` sobre lo que hay escrito y vuelve a pintar, sin moverse del sitio."""
+        at = max(0, self.book.get_current_page()) if member is None else member
+        editor = self.editors[at] if at < len(self.editors) else None
+        shown = form if form is not None else (max(0, editor.forms_book.get_current_page()) if editor else 0)
+        place = editor.scroll.get_vadjustment().get_value() if editor else 0
+        record = self.collect()
+        action(record)
+        self._record = record
+        self.set_focus(None)
+        self._show(record, at, shown)
+        if member is None and 0 <= at < len(self.editors):
+            adjustment = self.editors[at].scroll.get_vadjustment()
+            GLib.timeout_add(60, lambda: adjustment.set_value(place) or False)
+
+    def add_member(self):
+        self._change(lambda rec: rec.members.append(r.Member()), member=len(self.editors))
+
+    def remove_member(self):
+        at = self.book.get_current_page()
+        if at >= 0 and len(self.editors) > 1:
+            self._change(lambda rec: rec.members.pop(at), member=max(0, at - 1))
+
+    def shift_member(self, step: int):
+        at = self.book.get_current_page()
+        to = at + step
+        if 0 <= at < len(self.editors) and 0 <= to < len(self.editors):
+            self._change(lambda rec: rec.members.insert(to, rec.members.pop(at)), member=to)
+
+    def add_form(self, number: int):
+        def add(record):
+            member = record.members[number]
+            new = r.Statistics()
+            if member.statistics is None:
+                member.statistics = new
+            else:
+                member.others.append(r.Form("", new))
+        self._change(add, form=len(self.editors[number].forms))
+
+    def remove_form(self, number: int):
+        at = self.editors[number].forms_book.get_current_page()
+
+        def remove(record):
+            member = record.members[number]
+            forms = member.forms
+            gone = forms.pop(at)
+            member.image = forms[0].image if forms else gone.image
+            member.statistics = forms[0].statistics if forms else None
+            member.form = forms[0].name if forms else ""
+            member.others = forms[1:]
+        self._change(remove, form=max(0, at - 1))
+
+    def add_block(self, number: int, section: str):
+        self._change(lambda rec: rec.members[number].texts.setdefault(section, []).append(("", "")))
+
+    def remove_block(self, number: int, section: str, index: int):
+        self._change(lambda rec: model.drop_block(rec, number, section, index))
+
+    def move_block(self, number: int, section: str, index: int, target: int):
+        self._change(lambda rec: model.move_block(rec, number, section, index, target))
+
+    # ---- Guardar ---------------------------------------------------------------------------
+    def save(self, reviewed: bool, advance: bool = False) -> bool:
+        if self.current is None or self.baseline is None:
+            return False
+        if any(form.wrong for editor in self.editors for form in editor.forms):
+            self.status.set_text("No se ha guardado: hay características que no se entienden (en rojo).")
+            return False
+        volume, entry = self.entries[self.current]
+        record = self.collect()
+        before = self.fixes.get(volume.path, entry.pages)
+        try:
+            self.fixes.put(volume.path, entry.pages, entry.name, record,
+                           reviewed or bool(before and before["reviewed"]))
+        except (rpgfixes.FixesError, OSError) as error:
+            self.status.set_text(f"No se ha podido guardar: {error}")
+            return False
+        self.baseline = record
+        self.unsaved.set_visible(False)
+        self._mark(self.current)
+        self._count()
+        self.status.set_text("Guardada como revisada." if reviewed else "Cambios guardados.")
+        if advance:
+            self._advance()
+        return True
+
+    def _advance(self):
+        """La siguiente de la lista, según lo que estés viendo (filtro y búsqueda)."""
+        for number in range(self.current + 1, len(self.entries)):
+            if self._visible(self.rows.get_row_at_index(number)):
+                self.open_entry(number)
+                break
+        self.rows.invalidate_filter()
+
+    def revert(self):
+        if self.current is None:
+            return
+        number = self.current
+        volume, entry = self.entries[number]
+        self.fixes.remove(volume.path, entry.pages)
+        self._mark(number)
+        self._count()
+        self.current, self.baseline = None, None
+        self.unsaved.set_visible(False)
+        self.open_entry(number)
+
+    def _resolve(self, keep: bool):
+        if keep and not self.save(reviewed=False):
+            return
+        if not keep:
+            self.baseline = None
+        self.unsaved.set_visible(False)
+        pending, self._pending = self._pending, None
+        if pending:
+            pending()
+
+    def _stay(self):
+        self.unsaved.set_visible(False)
+        self._pending = None
+        if self.current is not None:
+            self.rows.select_row(self.rows.get_row_at_index(self.current))
+
+    def _closing(self, _window) -> bool:
+        if not self.dirty:
+            return False
+        self._pending = self.close
+        self.unsaved.set_visible(True)
+        return True
+
+    def _key(self, _controller, value, _code, state) -> bool:
+        if state & Gdk.ModifierType.CONTROL_MASK and value in (Gdk.KEY_s, Gdk.KEY_S):
+            self.save(reviewed=False)
+            return True
+        return False
+
+    # ---- Exportar e importar ---------------------------------------------------------------
+    def export_dialog(self):
+        def chosen(dialog, result):
+            try:
+                target = dialog.save_finish(result)
+            except GLib.Error:
+                return
+            self.export(Path(target.get_path()))
+        Gtk.FileDialog(title="Exportar tus correcciones e imágenes", initial_name="fichas-tsr.zip").save(self, None, chosen)
+
+    def export(self, target: Path):
+        if target.resolve() == self.fixes.path.resolve():   # perdería las rutas de tus libros
+            self.status.set_text("Elige otro sitio: ese es el índice que usa Comic Identify.")
+            return
+        try:
+            pictures = self.fixes.export(target)
+        except (rpgfixes.FixesError, OSError) as error:
+            self.status.set_text(f"No se ha podido exportar: {error}")
+            return
+        pending = " Ojo: la ficha abierta tiene cambios sin guardar, que no van." if self.dirty else ""
+        self.status.set_text(f"Exportadas {len(self.fixes.entries)} fichas y {pictures} imágenes a «{target.name}»."
+                             f"{pending}")
+
+    def import_dialog(self):
+        if self.dirty:
+            self.status.set_text("Guarda o descarta los cambios de esta ficha antes de importar.")
+            return
+        json_files = Gtk.FileFilter(name="ZIP o JSON", patterns=["*.zip", "*.json"])
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(json_files)
+
+        def chosen(dialog, result):
+            try:
+                source = dialog.open_finish(result)
+            except GLib.Error:
+                return
+            self.import_file(Path(source.get_path()))
+        Gtk.FileDialog(title="Importar correcciones (las repetidas se sustituyen)", filters=filters).open(
+            self, None, chosen)
+
+    def import_file(self, source: Path):
+        try:
+            new, replaced = self.fixes.merge(source)
+        except (rpgfixes.FixesError, OSError) as error:
+            self.status.set_text(str(error))
+            return
+        for number in range(len(self.entries)):
+            self._mark(number)
+        self._count()
+        self.rows.invalidate_filter()
+        self.status.set_text(f"Importadas: {new} nuevas y {replaced} sustituidas.")
+        if self.current is not None:
+            number, self.current, self.baseline = self.current, None, None
+            self.open_entry(number)
+
+
+def main() -> int:
+    app = Gtk.Application(application_id="io.github.seguidodoblado.ComicIdentify.Taller")
+
+    def activate(application):
+        window = application.get_active_window()
+        if window is None:
+            window = Workshop(application)
+        window.present()
+    app.connect("activate", activate)
+    return app.run([])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -54,6 +54,9 @@ class Entry:
     name: str                    # como lo escribe el libro: «BLACK KNIGHT II»
     pages: list[int]             # sus páginas de datos (posición en el archivo, desde 0)
     figure: int | None = None    # la lámina, si la tiene
+    record: dict | None = None   # solo juego de rol: la ficha corregida a mano (ver rpgfixes)
+    reviewed: bool = False
+    images: dict | None = None   # y tus imágenes: «personaje:forma» -> archivo (ver rpgimages)
 
 
 @dataclass
@@ -367,9 +370,19 @@ class Handbook:
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         draft = self.path.with_suffix(".tmp")
-        draft.write_text(json.dumps({"volumes": [asdict(v) for v in self.volumes], "chosen": self.chosen},
-                                    ensure_ascii=False), encoding="utf-8")
+        draft.write_text(json.dumps(self.data(), ensure_ascii=False), encoding="utf-8")
         draft.replace(self.path)
+
+    def data(self) -> dict:
+        """Lo que se guarda: cada ficha, sin los campos que no usa."""
+        volumes = [asdict(volume) for volume in self.volumes]
+        for volume in volumes:
+            for entry in volume["entries"]:
+                if entry["record"] is None:
+                    del entry["record"], entry["reviewed"]
+                if not entry["images"]:
+                    del entry["images"]
+        return {"volumes": volumes, "chosen": self.chosen}
 
     def add(self, volume: Volume) -> None:
         self.volumes = sorted([v for v in self.volumes if v.path != volume.path] + [volume], key=self.order)

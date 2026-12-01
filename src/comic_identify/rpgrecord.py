@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from . import handbook, readcache, rpg, rpgtables
+from . import glossary, handbook, readcache, rpg, rpgtables
 
 DPI = 300
 READER = 5   # súbelo si cambia cómo se lee una ficha: las guardadas se vuelven a leer
@@ -93,6 +93,7 @@ class Form:
     """Otra forma o momento del mismo personaje, con sus propias características (de una tabla de varias columnas)."""
     name: str
     statistics: Statistics
+    image: str = ""   # tu imagen de esta forma (ver rpgimages); se guarda aparte de la ficha
 
 
 @dataclass
@@ -102,18 +103,24 @@ class Member:
     statistics: Statistics | None = None
     background: list[tuple[str, str]] = field(default_factory=list)
     texts: dict[str, list[tuple[str, str]]] = field(default_factory=dict)   # apartado -> [(subtítulo, texto)]
+    # la versión en español escrita o repasada a mano (ver rpgfixes). Los textos van a la par de `texts`: en cada
+    # apartado, tantos (subtítulo, texto) como en inglés, vacío lo que no esté traducido
+    es_background: dict[str, str] = field(default_factory=dict)   # etiqueta en inglés -> valor
+    es_texts: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
     form: str = ""                                           # cómo se llama la forma de `statistics`, si hay más
     others: list[Form] = field(default_factory=list)         # y las demás
+    image: str = ""                                          # la imagen de la primera forma, o del personaje
 
     @property
     def forms(self) -> list[Form]:
         """Todas sus formas, la primera la de `statistics`. Vacío si no tiene características."""
-        return [] if self.statistics is None else [Form(self.form, self.statistics), *self.others]
+        return [] if self.statistics is None else [Form(self.form, self.statistics, self.image), *self.others]
 
 
 @dataclass
 class Record:
     members: list[Member] = field(default_factory=lambda: [Member()])
+    fixed: bool = field(default=False, compare=False)   # corregida a mano (ver rpgfixes): se enseña tal cual
 
     @property
     def statistics(self) -> list[Statistics]:
@@ -123,6 +130,8 @@ class Record:
     def reliable(self) -> bool:
         """Si cada cosa parece estar con su personaje. En una ficha de grupo, cada uno necesita nombre; y nadie puede
         tener dos veces el mismo dato personal, que es lo que pasa cuando se mezclan dos."""
+        if self.fixed:
+            return True
         if any(len({label for label, _value in member.background}) != len(member.background)
                for member in self.members):
             return False
@@ -312,6 +321,36 @@ def sections(member: Member) -> list[handbook.Section]:
     return found
 
 
+def written_spanish(member: Member, shown: Sequence[handbook.Section]) -> list[handbook.Section]:
+    """`shown` (los apartados de `sections`, en inglés o ya traducidos) con lo que haya en español escrito a mano."""
+    names = {title: name for name, title in TEXT_TITLES}
+    result = []
+    for source, section in zip(sections(member), shown, strict=True):   # se reconocen por el original
+        if source.title == "Background":
+            fields = [(label, member.es_background.get(original) or value)
+                      for (original, _english), (label, value) in zip(source.fields, section.fields, strict=True)]
+        else:
+            spanish = member.es_texts.get(names[source.title], [])
+            fields = []
+            for at, (label, value) in enumerate(section.fields):
+                title, text = spanish[at] if at < len(spanish) else ("", "")
+                fields.append((title or label, text or value))
+        result.append(handbook.Section(section.title, fields))
+    return result
+
+
+def missing_spanish(member: Member) -> int:
+    """Cuántos datos y textos en inglés no tienen su versión en español."""
+    count = sum(1 for label, value in member.background
+                if value and not member.es_background.get(label) and not glossary.common(value))
+    for name, blocks in member.texts.items():
+        spanish = member.es_texts.get(name, [])
+        for at, (subtitle, text) in enumerate(blocks):
+            title, translated = spanish[at] if at < len(spanish) else ("", "")
+            count += bool(text and not translated) + bool(subtitle and not title)
+    return count
+
+
 def corrected(statistics: Statistics, edits: dict[str, str]) -> Statistics:
     """Las características con tus correcciones por encima: «F» → «EX 20» (o vacío), «health» y «karma» → una cifra,
     «resources» y «popularity» → el texto."""
@@ -409,7 +448,10 @@ def _decode(data: dict) -> Record:
         others = [Form(other["name"], _statistics(other["statistics"])) for other in item["others"]]
         members.append(Member(item["name"], statistics, [(label, value) for label, value in item["background"]],
                               {name: [(title, text) for title, text in blocks]
-                               for name, blocks in item["texts"].items()}, item["form"], others))
+                               for name, blocks in item["texts"].items()},
+                              dict(item.get("es_background", {})),
+                              {name: [(title, text) for title, text in blocks]
+                               for name, blocks in item.get("es_texts", {}).items()}, item["form"], others))
     return Record(members)
 
 

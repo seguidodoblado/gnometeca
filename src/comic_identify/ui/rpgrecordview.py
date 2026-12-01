@@ -15,8 +15,10 @@ from ..rpgrecord import (
     Record,
     Statistics,
     corrected,
+    missing_spanish,
     rank_step,
     sections,
+    written_spanish,
 )
 from ..rpgrecord import (
     stat as read_stat,
@@ -164,23 +166,29 @@ class RecordView(Gtk.Box):
     para tus correcciones, aunque la página se lea otro día de otra forma. Con varios personajes o formas, un
     desplegable para elegir cuál se ve."""
 
-    def __init__(self, window, record: Record, ident: str):
+    def __init__(self, window, record: Record, ident: str, on_shown=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.window, self.ident = window, ident
+        self.on_shown = on_shown   # se le dice qué personaje y forma se ven (para tu imagen)
+        self.fixed = record.fixed
         self.original, self.editing, self.problem = False, False, ""
         self.members = [member for member in record.members if member.statistics or member.background or member.texts]
+        # su puesto en la ficha entera, que es con el que se guardan las imágenes
+        self.positions = [at for at, member in enumerate(record.members)
+                          if member.statistics or member.background or member.texts]
         self.index = 0
         self.form = 0   # cuál de sus formas se ve
         self.versus: int | None = None   # con cuál se compara en el gráfico
         if not record.reliable:
             self.append(_text(_("No se ha podido separar con seguridad la información de esta ficha. Compruébala en "
-                                "las páginas de arriba."), "warning"))
+                                "el PDF de arriba."), "warning"))
             return
         if not self.members:
-            self.append(_text(_("No se ha podido leer el texto de esta ficha. Compruébala en las páginas de arriba."),
+            self.append(_text(_("No se ha podido leer el texto de esta ficha. Compruébala en el PDF de arriba."),
                               "dim-label"))
             return
-        self.append(_text(_("Leído de la página con reconocimiento de texto: puede tener erratas."), "dim-label"))
+        self.append(_text(_("Ficha revisada y corregida a mano.") if record.fixed else
+                          _("Leído de la página con reconocimiento de texto: puede tener erratas."), "dim-label"))
         if len(self.members) > 1:
             self.picker = Gtk.DropDown.new_from_strings(
                 [member.name.title() or _("Personaje {number}").format(number=number)
@@ -251,6 +259,10 @@ class RecordView(Gtk.Box):
             automatic = saved.get(original)
             complete = automatic is not None or not glossary.pending(original)
             automatic = automatic or glossary.localize(original)
+            by_hand = bool(member.es_background or member.es_texts)
+            if by_hand:   # lo escrito a mano en la ficha corregida manda; si está todo, no hay nada que pedir
+                automatic = written_spanish(member, automatic)
+                complete = complete or not missing_spanish(member)
             spanish = translate.with_edits(original, automatic, saved.edits(self.member_ident))
         # sin interfaz en español no hay traducción, pero tus correcciones valen igual
         own = translate.with_edits(original, original, saved.edits(self.member_ident))
@@ -258,6 +270,8 @@ class RecordView(Gtk.Box):
         base = automatic if automatic is not None else original
         forms = member.forms
         self.form = min(self.form, max(0, len(forms) - 1))
+        if self.on_shown is not None:
+            self.on_shown(self.positions[self.index], self.form)
         read_statistics = forms[self.form].statistics if forms else None
         statistics = read_statistics
         if statistics is not None and not self.original:
@@ -305,7 +319,7 @@ class RecordView(Gtk.Box):
         if spanish is not None and not self.original:
             if not complete:
                 notes.append(_("Los textos siguen en inglés hasta que pidas su traducción."))
-            elif glossary.pending(original):
+            elif glossary.pending(original) and missing_spanish(member):
                 notes.append(_("La traducción la ha hecho tu asistente y puede no ser fiel."))
         corrections = 0 if self.original else (len(saved.edits(self.member_ident))
                                                + len(saved.edits(self.stats_ident)))
@@ -352,8 +366,9 @@ class RecordView(Gtk.Box):
                         table.row(labels.get(label, label), _value(value or "—"), wrap_label=True)
                 self.holder.append(table.grid)
                 continue
-            pairs = [("" if subtitle == source.title else subtitle, value)
-                     for (subtitle, _old), (_name, value) in zip(source.fields, section.fields, strict=True)]
+            pairs = [("" if subtitle == source.title else (name if self.fixed and not self.original else subtitle),
+                      value)
+                     for (subtitle, _old), (name, value) in zip(source.fields, section.fields, strict=True)]
             title = Gtk.Label(label=titles[source.title], xalign=0, hexpand=True, css_classes=["meta-title"],
                               margin_top=2, margin_bottom=2)
             self.holder.append(Gtk.Separator())

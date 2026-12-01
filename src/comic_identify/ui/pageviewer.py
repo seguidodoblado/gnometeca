@@ -34,88 +34,54 @@ class _Page(Gtk.Widget):
         snapshot.append_texture(self.texture, area)
 
 
-class PageViewer(Gtk.Window):
-    """`load()` devuelve las texturas, en orden (se llama desde un hilo); `first`: la que se ve al abrir; `room`: lo
-    más que puede medir. La ventana se enseña cuando ya sabe qué páginas tiene, con el tamaño que les va."""
+class PagesArea(Gtk.ScrolledWindow):
+    """Las páginas, una debajo de otra: se mueven con la rueda, arrastrando o con las teclas, y con Mayús la rueda hace
+    zoom hacia el ratón."""
 
-    def __init__(self, parent, title: str, room: tuple[int, int], load, first: int = 0):
-        super().__init__(title=title, transient_for=parent)
-        self.room, self._parent = room, parent
-        self.zoom, self.pages, self._first = 1.0, [], first
+    def __init__(self):
+        super().__init__(hexpand=True, vexpand=True, focusable=True)
+        self.zoom, self.pages, self.opening = 1.0, [], False
         self._pointer: tuple[float, float] | None = None
         self._drag_from: tuple[float, float] | None = None
         self.column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=pagelayout.GAP, valign=Gtk.Align.START)
-        self.scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True, focusable=True)
-        self.scroll.set_child(self.column)
-
-        bar = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, margin_top=6, margin_bottom=6)
-        for name, tip, action in (("zoom-out-symbolic", _("Reducir"), lambda: self.zoom_by(1 / pagelayout.STEP)),
-                                  ("zoom-in-symbolic", _("Ampliar"), lambda: self.zoom_by(pagelayout.STEP))):
-            button = Gtk.Button(icon_name=name, tooltip_text=tip)
-            button.connect("clicked", lambda _b, a=action: a())
-            bar.append(button)
-        fit = icon_button(("zoom-fit-best-symbolic",), _("Ajustar al ancho"))
-        fit.connect("clicked", lambda _b: self.fit())
-        bar.append(fit)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.append(self.scroll)
-        self.chrome = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)   # lo que no son páginas
-        self.chrome.append(bar)
-        self.chrome.append(Gtk.Label(label=_("Rueda o arrastrar: mover · Mayús + rueda: zoom"), wrap=True,
-                                     justify=Gtk.Justification.CENTER, css_classes=["dim-label"], margin_bottom=6))
-        box.append(self.chrome)
-        self.set_child(box)
-
+        self.set_child(self.column)
         # en la fase de captura: antes de que la zona con desplazamiento se quede con la rueda o con el arrastre
         wheel = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.BOTH_AXES,
                                           propagation_phase=Gtk.PropagationPhase.CAPTURE)
         wheel.connect("scroll", self._wheel)
-        self.scroll.add_controller(wheel)
+        self.add_controller(wheel)
         motion = Gtk.EventControllerMotion()
         motion.connect("motion", lambda _c, x, y: setattr(self, "_pointer", (x, y)))
         motion.connect("leave", lambda _c: setattr(self, "_pointer", None))
-        self.scroll.add_controller(motion)
+        self.add_controller(motion)
         drag = Gtk.GestureDrag(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         drag.connect("drag-begin", self._drag_begin)
         drag.connect("drag-update", self._drag_update)
-        drag.connect("drag-end", lambda *_args: self.scroll.set_cursor_from_name("grab"))
-        self.scroll.add_controller(drag)
-        self.scroll.set_cursor_from_name("grab")
-        keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        keys.connect("key-pressed", self._key)
-        self.add_controller(keys)
+        drag.connect("drag-end", lambda *_args: self.set_cursor_from_name("grab"))
+        self.add_controller(drag)
+        self.set_cursor_from_name("grab")
 
-        parent.set_cursor_from_name("progress")
-        Thread(target=lambda: later(self._loaded, load()), daemon=True).start()
-
-    def _loaded(self, textures: list):
-        self._parent.set_cursor(None)
-        if not textures:
-            self.column.append(Gtk.Label(label=_("No se pudieron leer las páginas de tu archivo: ¿lo has movido?"),
-                                         wrap=True, margin_top=24, margin_bottom=24))
-            self.set_default_size(LEAST_WIDTH, -1)
-            self.present()
-            return
+    def show_pages(self, textures: list):
+        while (child := self.column.get_first_child()) is not None:
+            self.column.remove(child)
         self.pages = [_Page(texture) for texture in textures]
         for page in self.pages:
             self.column.append(page)
-        self._first = min(self._first, len(self.pages) - 1)
-        below = self.chrome.measure(Gtk.Orientation.VERTICAL, LEAST_WIDTH)[1]
-        self.wanted = pagelayout.view_size(self.sizes, self._first, (self.room[0], self.room[1] - below), MARGIN,
-                                           LEAST_WIDTH)
-        self.set_default_size(self.wanted[0], self.wanted[1] + below)
-        self._opening = True
-        self.scroll.add_tick_callback(self._open_fitted)
-        self.present()
+
+    def open_at(self, first: int):
+        """Cuando sepa lo que mide: la página `first`, entera y arriba."""
+        self._first, self.opening = first, True
+        self.add_tick_callback(self._open_fitted)
 
     def _open_fitted(self, *_args) -> bool:
-        """En cuanto la ventana sabe lo que mide: la página que se pulsó, entera y arriba."""
-        if self.scroll.get_width() <= 0 or self.scroll.get_height() <= 0:
+        if self._first >= len(self.pages):   # entretanto se han quitado las páginas (se ha pasado a otra ficha)
+            self.opening = False
+            return False
+        if self.get_width() <= 0 or self.get_height() <= 0:
             return True
-        view = (self.scroll.get_width() - MARGIN, self.scroll.get_height())
-        self.set_zoom(pagelayout.whole_page(self.sizes[self._first], view))
-        self._place(0, pagelayout.origin(self.sizes, self.zoom, self._first, self.scroll.get_width())[1])
-        self._opening = False
+        self.set_zoom(pagelayout.whole_page(self.sizes[self._first], (self.get_width() - MARGIN, self.get_height())))
+        self._place(0, pagelayout.origin(self.sizes, self.zoom, self._first, self.get_width())[1])
+        self.opening = False
         return False
 
     @property
@@ -123,15 +89,15 @@ class PageViewer(Gtk.Window):
         return [page.size for page in self.pages]
 
     def _view(self) -> tuple[int, int]:
-        return self.scroll.get_width(), self.scroll.get_height()
+        return self.get_width(), self.get_height()
 
     def _scrolled(self) -> tuple[float, float]:
-        return self.scroll.get_hadjustment().get_value(), self.scroll.get_vadjustment().get_value()
+        return self.get_hadjustment().get_value(), self.get_vadjustment().get_value()
 
     def _place(self, x: float, y: float):
         """Desplaza a (x, y). Los límites se ponen ya: GTK no los pondría al día hasta redibujar."""
         total, view = pagelayout.content(self.sizes, self.zoom), self._view()
-        for adjustment, value, whole, seen in zip((self.scroll.get_hadjustment(), self.scroll.get_vadjustment()),
+        for adjustment, value, whole, seen in zip((self.get_hadjustment(), self.get_vadjustment()),
                                                   (x, y), total, view, strict=True):
             adjustment.set_upper(max(whole, seen))
             adjustment.set_value(value)
@@ -153,7 +119,7 @@ class PageViewer(Gtk.Window):
 
     def fit(self):
         if self.pages:
-            self.set_zoom(pagelayout.fit_width(self.sizes, max(100, self.scroll.get_width() - MARGIN)))
+            self.set_zoom(pagelayout.fit_width(self.sizes, max(100, self.get_width() - MARGIN)))
 
     def _wheel(self, controller, dx, dy) -> bool:
         """Con Mayús, zoom hacia el ratón; sin ella no se toca: la zona con desplazamiento mueve las páginas."""
@@ -164,8 +130,8 @@ class PageViewer(Gtk.Window):
         return True
 
     def _on_scrollbar(self, x: float, y: float) -> bool:
-        widget = self.scroll.pick(x, y, Gtk.PickFlags.DEFAULT)
-        while widget is not None and widget is not self.scroll:
+        widget = self.pick(x, y, Gtk.PickFlags.DEFAULT)
+        while widget is not None and widget is not self:
             if isinstance(widget, Gtk.Scrollbar):
                 return True
             widget = widget.get_parent()
@@ -178,23 +144,22 @@ class PageViewer(Gtk.Window):
             return
         gesture.set_state(Gtk.EventSequenceState.CLAIMED)
         self._drag_from = self._scrolled()
-        self.scroll.set_cursor_from_name("grabbing")
+        self.set_cursor_from_name("grabbing")
 
     def _drag_update(self, _gesture, dx: float, dy: float):
         if self._drag_from is None:
             return
-        self.scroll.get_hadjustment().set_value(self._drag_from[0] - dx)
-        self.scroll.get_vadjustment().set_value(self._drag_from[1] - dy)
+        self.get_hadjustment().set_value(self._drag_from[0] - dx)
+        self.get_vadjustment().set_value(self._drag_from[1] - dy)
 
-    def _key(self, _controller, value, _code, _state) -> bool:
-        vertical, horizontal = self.scroll.get_vadjustment(), self.scroll.get_hadjustment()
-        page = max(ARROW, self.scroll.get_height() - ARROW)
+    def key(self, value) -> bool:
+        """Las teclas de movimiento y de zoom; falso si no es ninguna."""
+        vertical, horizontal = self.get_vadjustment(), self.get_hadjustment()
+        page = max(ARROW, self.get_height() - ARROW)
         moves = {Gdk.KEY_Up: (vertical, -ARROW), Gdk.KEY_Down: (vertical, ARROW), Gdk.KEY_Left: (horizontal, -ARROW),
                  Gdk.KEY_Right: (horizontal, ARROW), Gdk.KEY_Page_Up: (vertical, -page),
                  Gdk.KEY_Page_Down: (vertical, page)}
-        if value == Gdk.KEY_Escape:
-            self.close()
-        elif value in moves:
+        if value in moves:
             adjustment, step = moves[value]
             adjustment.set_value(adjustment.get_value() + step)
         elif value in (Gdk.KEY_plus, Gdk.KEY_KP_Add):
@@ -208,3 +173,63 @@ class PageViewer(Gtk.Window):
         return True
 
 
+
+
+class PageViewer(Gtk.Window):
+    """`load()` devuelve las texturas, en orden (se llama desde un hilo); `first`: la que se ve al abrir; `room`: lo
+    más que puede medir. La ventana se enseña cuando ya sabe qué páginas tiene, con el tamaño que les va."""
+
+    def __init__(self, parent, title: str, room: tuple[int, int], load, first: int = 0):
+        super().__init__(title=title, transient_for=parent)
+        self.room, self._parent, self._first = room, parent, first
+        self.area = PagesArea()
+        bar = zoom_bar(self.area)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.append(self.area)
+        self.chrome = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)   # lo que no son páginas
+        self.chrome.append(bar)
+        self.chrome.append(Gtk.Label(label=_("Rueda o arrastrar: mover · Mayús + rueda: zoom"), wrap=True,
+                                     justify=Gtk.Justification.CENTER, css_classes=["dim-label"], margin_bottom=6))
+        box.append(self.chrome)
+        self.set_child(box)
+        keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", self._key)
+        self.add_controller(keys)
+        parent.set_cursor_from_name("progress")
+        Thread(target=lambda: later(self._loaded, load()), daemon=True).start()
+
+    def _key(self, _controller, value, _code, _state) -> bool:
+        if value == Gdk.KEY_Escape:
+            self.close()
+            return True
+        return self.area.key(value)
+
+    def _loaded(self, textures: list):
+        self._parent.set_cursor(None)
+        if not textures:
+            self.area.column.append(Gtk.Label(label=_("No se pudieron leer las páginas de tu archivo: ¿lo has movido?"),
+                                              wrap=True, margin_top=24, margin_bottom=24))
+            self.set_default_size(LEAST_WIDTH, -1)
+            self.present()
+            return
+        self.area.show_pages(textures)
+        first = min(self._first, len(textures) - 1)
+        below = self.chrome.measure(Gtk.Orientation.VERTICAL, LEAST_WIDTH)[1]
+        self.wanted = pagelayout.view_size(self.area.sizes, first, (self.room[0], self.room[1] - below), MARGIN,
+                                           LEAST_WIDTH)
+        self.set_default_size(self.wanted[0], self.wanted[1] + below)
+        self.area.open_at(first)
+        self.present()
+
+
+def zoom_bar(area: PagesArea):
+    bar = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, margin_top=6, margin_bottom=6)
+    for name, tip, factor in (("zoom-out-symbolic", _("Reducir"), 1 / pagelayout.STEP),
+                              ("zoom-in-symbolic", _("Ampliar"), pagelayout.STEP)):
+        button = Gtk.Button(icon_name=name, tooltip_text=tip)
+        button.connect("clicked", lambda _b, f=factor: area.zoom_by(f))
+        bar.append(button)
+    fit = icon_button(("zoom-fit-best-symbolic",), _("Ajustar al ancho"))
+    fit.connect("clicked", lambda _b: area.fit())
+    bar.append(fit)
+    return bar

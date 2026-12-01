@@ -302,3 +302,8 @@ class Books(handbook.Handbook):
     @staticmethod
     def order(volume: handbook.Volume):
         return book_order(Path(volume.path).name)
+
+    def data(self) -> dict:
+        """Con las correcciones que tenga el archivo: al guardar el índice no se tocan ni se pierden."""
+        from . import rpgfixes  # aquí: rpgfixes usa rpgrecord, que importa este módulo
+        return rpgfixes.keep(self.path, super().data())

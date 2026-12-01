@@ -171,7 +171,7 @@ class ComicVineCharactersMixin:
         self.cv_ficha = ficha
         self._cv_render(ficha)
         box.append(Gtk.Separator())
-        other = Gtk.Button(label=_("No es este personaje: buscar otro"), halign=Gtk.Align.START)
+        other = self._wrapped_button(_("No es este personaje: buscar otro"))
         other.connect("clicked", lambda _b: self._cv_search(name, name))
         box.append(other)
         box.append(Gtk.LinkButton(uri=url, label=_("Ver la ficha original en ComicVine"), halign=Gtk.Align.START))

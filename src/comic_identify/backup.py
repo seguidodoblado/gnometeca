@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import settings
+from . import rpgimages, settings
 from .i18n import _
 
 MANIFEST = "manifest.json"
@@ -59,7 +59,23 @@ def default_sources() -> dict[str, Path]:
             "rpg.json": settings.RPG_INDEX,      # y de los libros del juego de rol, su índice, traducciones y correcciones
             "rpg-es.json": settings.RPG_TRANSLATIONS,
             # de ComicVine, lo que elegiste y lo traducido; las fichas se pueden volver a consultar
-            "comicvine.json": settings.COMICVINE_CHOICES, "comicvine-es.json": settings.COMICVINE_TRANSLATIONS}
+            "comicvine.json": settings.COMICVINE_CHOICES, "comicvine-es.json": settings.COMICVINE_TRANSLATIONS,
+            **_pictures()}
+
+
+def _pictures() -> dict[str, Path]:
+    """Tus imágenes de las fichas del juego de rol, una a una."""
+    folder = rpgimages.folder(settings.RPG_INDEX)
+    return {f"{rpgimages.FOLDER}/{found.name}": found for found in sorted(folder.glob("*"))
+            if rpgimages.valid(found.name) and found.is_file()}
+
+
+def _picture_target(name: str) -> Path | None:
+    """Dónde se restaura una imagen de la copia, aunque aquí aún no esté. Solo con un nombre válido."""
+    prefix, _slash, picture = name.partition("/")
+    if prefix == rpgimages.FOLDER and rpgimages.valid(picture):
+        return rpgimages.folder(settings.RPG_INDEX) / picture
+    return None
 
 
 def _is_db(name: str) -> bool:
@@ -140,6 +156,7 @@ def create(dest_dir: Path, kind: str, sources: Mapping[str, Path] | None = None,
             for name, path in present.items():
                 before = path.stat()   # antes de copiar: si cambia durante la copia, la próxima vez cuenta como cambiada
                 staged[name] = Path(tmp) / name
+                staged[name].parent.mkdir(exist_ok=True)
                 _snapshot(path, staged[name], name)
                 files[name] = {"size": staged[name].stat().st_size, "sha256": _sha256(staged[name]),
                                "source_size": before.st_size, "source_mtime_ns": before.st_mtime_ns}
@@ -216,8 +233,10 @@ def restore(archive: Path, targets: Mapping[str, Path] | None = None, version: s
     junto al destino; solo entonces se guarda una copia del estado actual y se sustituyen los archivos. Si algo
     falla antes de sustituir, no se ha tocado nada. Los nombres del zip que no conocemos se ignoran (nunca se usan
     como ruta)."""
-    targets = default_sources() if targets is None else targets
     manifest = read_manifest(archive)
+    if targets is None:
+        targets = default_sources()
+        targets.update({name: found for name in manifest["files"] if (found := _picture_target(name)) is not None})
     names = [name for name in manifest["files"] if name in targets]
     if not names:
         raise BackupError(_("La copia no contiene ningún dato que restaurar."))
@@ -226,7 +245,7 @@ def restore(archive: Path, targets: Mapping[str, Path] | None = None, version: s
         with zipfile.ZipFile(archive) as zipped:
             for name in names:
                 targets[name].parent.mkdir(parents=True, exist_ok=True)
-                descriptor, temp = tempfile.mkstemp(dir=targets[name].parent, prefix=f".{name}.", suffix=".restaurando")
+                descriptor, temp = tempfile.mkstemp(dir=targets[name].parent, prefix=f".{targets[name].name}.", suffix=".restaurando")
                 staged[name] = Path(temp)
                 with os.fdopen(descriptor, "wb") as out, zipped.open(name) as source:
                     shutil.copyfileobj(source, out)

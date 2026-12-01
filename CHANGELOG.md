@@ -7,6 +7,7 @@ en este archivo.
 
 ### Corregido
 
+- **«No es este personaje: buscar otro»** ya salta de línea: con la letra grande ensanchaba el panel.
 - **«Traducir» ya no te sube arriba:** al pulsarlo en una ficha de personaje (y con las banderas o «Editar»), la lista saltaba al principio de la ficha; ahora se queda donde estaba.
 - **Fichas del juego de rol compartidas o partidas:** el primer personaje toma el nombre de la franja si la página no lo escribe, y la historia que encabeza una página vuelve a ser suya (Thor, que comparte páginas con Beta Ray Thor). Ya no se pierden los poderes por una marca del escaneo delante de su título, y los avisos remiten a las páginas, que están arriba.
 - **Manuales de TSR en orden:** primero los iniciales y después las actualizaciones por año; antes se ordenaban por la primera ficha de cada libro y se mezclaban. Vale también para los que ya habías añadido.
@@ -25,6 +26,8 @@ en este archivo.
 
 ### Añadido
 
+- **Tu imagen y el PDF encabezan las fichas del juego de rol:** puedes poner una imagen tuya a cada personaje y a cada forma (sin la suya, una forma enseña la principal), desde la ficha o arrastrando el archivo. Las páginas ya no alargan la ficha: su miniatura, con cuántas son, las abre todas en la ventana grande. Las imágenes se copian a `rpg-images/` en tu carpeta de datos y van en las copias de seguridad.
+- **Fichas del juego de rol corregidas:** el índice de tus libros (`rpg.json`) puede llevar en cada ficha su versión corregida, que se enseña en lugar de lo leído. Si trae también la versión en español, se ve directamente en español, con el original a un clic y sin necesidad de traducir. Se conserva al añadir o quitar libros, se reconoce por el nombre del PDF, su tamaño y las páginas (no se aplica a otro archivo) y va en las copias de seguridad.
 - **Varias formas de un personaje en las fichas del juego de rol:** las tablas de varias columnas (Thor: «Original», «Hela-Cursed»…) y los bloques que las acompañan se leen por separado y se eligen en «Forma», cada una con su gráfico, sus datos y la comprobación de sus sumas. «Comparar con» superpone otra en línea discontinua y pone en la tabla los datos en que difieren. Tus correcciones son de cada forma.
 - **Ventana grande de las páginas de tus libros:** las páginas salen juntas, una debajo de otra y abiertas por la que pulsas (en el Handbook, la lámina por un lado y las páginas de datos por otro). Se recorren con la rueda, arrastrando o con las teclas, y Mayús + rueda amplía o reduce hacia donde apunta el ratón. La ventana toma la forma de lo que enseña: la página que abres se ve entera, sin huecos (una lámina apaisada, en una ventana ancha).
 - **El nivel de cada punta del gráfico**, sobre el color que le toca en la leyenda.

@@ -56,6 +56,10 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
   en inglés (no las páginas) van al modelo de tu asistente. La traducción y tus correcciones se guardan en tu carpeta.
 - **Lo leído de las fichas de tus libros** (Handbook y juego de rol) se guarda en tu carpeta de datos, en
   `records.db`, para no leerlas cada vez. No sale de tu equipo ni va en las copias de seguridad.
+- **Las fichas corregidas**, si las hay, van dentro del índice de tus libros del juego de rol (`rpg.json`) y de las
+  copias de seguridad, y contienen texto de los libros. La aplicación no las envía a nadie.
+- **Tus imágenes de las fichas** se copian a `rpg-images/`, en tu carpeta de datos, y van en las copias de
+  seguridad. No salen de tu equipo.
 - **Los textos de ComicVine** solo se envían al modelo de tu asistente si pulsas «Traducir» en la ficha: viajan sus
   textos (resumen, poderes e historia), por partes, hasta que termina o lo detienes. La traducción se guarda en tu equipo.
 - **El nombre y la personalidad** que pongas al asistente se guardan en tus ajustes y viajan con el primer mensaje al
@@ -137,6 +141,10 @@ used when you ask for it, and requests go from your computer to:
   (not the pages) go to your assistant's model. The translation and your corrections are stored in your folder.
 - **What is read from your books' records** (Handbook and role-playing) is stored in your data folder, in
   `records.db`, so they aren't read every time. It doesn't leave your computer and isn't included in backups.
+- **Corrected entries**, if any, are stored inside your role-playing books index (`rpg.json`) and in backups, and
+  contain text from the books. The application does not send them to anyone.
+- **Your pictures for the records** are copied to `rpg-images/`, in your data folder, and are included in backups.
+  They don't leave your computer.
 - **ComicVine texts** are only sent to your assistant's model if you press "Translate" on a page: its texts
   (summary, powers and history) are sent in parts, until it finishes or you stop it. The translation is stored on your computer.
 - **The name and personality** you give the assistant are stored in your settings and travel with the first message to
