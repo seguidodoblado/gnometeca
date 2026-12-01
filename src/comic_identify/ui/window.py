@@ -26,6 +26,7 @@ from .constants import (
     WINDOW_HEIGHT,
     WINDOW_WIDTH,
 )
+from .cvpanel import ComicVineCharactersMixin
 from .gcstar import GcstarMixin
 from .handbook import HandbookMixin
 from .icons import ensure_icons, icon_file
@@ -55,7 +56,7 @@ from .widgets import (
 ICONS = Path(__file__).resolve().parent.parent / "assets" / "icons"
 
 
-class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixin, ChatAppsMixin, GcstarMixin, HandbookMixin, IdentifyMixin, LibraryMixin, LocalPanelMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, RpgMixin, SettingsMixin, ViewerMixin, Gtk.ApplicationWindow):
+class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixin, ChatAppsMixin, ComicVineCharactersMixin, GcstarMixin, HandbookMixin, IdentifyMixin, LibraryMixin, LocalPanelMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, RpgMixin, SettingsMixin, ViewerMixin, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Comic Identify")
         self.set_default_size(WINDOW_WIDTH, WINDOW_HEIGHT)
@@ -93,12 +94,14 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixi
         self._generation = 0   # sube al limpiar: descarta los resultados de una búsqueda ya en marcha
         self._handbook_index = None   # tu Official Handbook, si lo has añadido
         self._rpg_index = None        # y tus libros del juego de rol
-        self._rpg_records: dict = {}  # sus fichas ya leídas en esta sesión
         self._rpg_jobs: dict = {}     # traducciones suyas en marcha: ficha -> cuándo empezó
         self._rpg_view = None         # la última que se dibujó
-        self._handbook_records: dict = {}   # fichas ya leídas en esta sesión
         self._handbook_jobs: dict = {}      # traducciones en marcha: ficha -> cuándo empezó
         self._handbook_problems: dict = {}  # y el último fallo de cada una
+        self._cv_jobs: dict = {}            # lo mismo con las fichas de ComicVine: (partes hechas, partes)
+        self._cv_problems: dict = {}
+        self._cv_stop: set = set()          # las que has pedido detener
+        self._cv_started: dict = {}         # y cuándo empezó cada una
         self._handbook_view = None          # la ficha del Handbook que se dibujó la última
         self._handbook_editing = None       # la que se está editando
         self._handbook_ids: dict = {}       # texto leído -> qué ficha del libro es

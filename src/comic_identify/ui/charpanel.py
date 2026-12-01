@@ -72,9 +72,13 @@ class CharacterSearchMixin:
             elif len(found) == charsearch.LIMIT:
                 box.append(self._cat_text(_("Hay más: afina el nombre."), "dim-label"))
             wikipedia = self._wrapped_button(_("Buscar «{name}» en Wikipedia").format(name=text))
-            wikipedia.connect("clicked", lambda _b: self._open_found_character(charsearch.Found(text), wikipedia=True))
+            wikipedia.connect("clicked", lambda _b: self._open_found_character(charsearch.Found(text), source="Wikipedia"))
             self.characters_wikipedia = wikipedia
             box.append(wikipedia)
+            vine = self._wrapped_button(_("Buscar «{name}» en ComicVine").format(name=text))
+            vine.connect("clicked", lambda _b: self._open_found_character(charsearch.Found(text), source="ComicVine"))
+            self.characters_comicvine = vine
+            box.append(vine)
         self.characters_missing: dict[str, Gtk.Button] = {}   # una fuente sin configurar se dice, no se calla
         if not self._handbook().volumes:
             self._missing_source(box, "handbook", _("No has añadido tu Official Handbook: no se busca en él."),
@@ -146,14 +150,14 @@ class CharacterSearchMixin:
         image.set_tooltip_text(source)
         return image
 
-    def _open_found_character(self, hit: charsearch.Found, wikipedia: bool = False):
+    def _open_found_character(self, hit: charsearch.Found, source: str = ""):
         """Su ficha, con las pestañas de siempre, empezando por la primera fuente que lo tiene."""
         self._cat_leave_ficha()
         self._cat_from_search = True
         self._cat_character = (hit.name, self._marvel_characters, hit.marvel)
         self._cat_titles = []
-        if wikipedia:
-            self._cat_show_source("Wikipedia")
+        if source:
+            self._cat_show_source(source)
         elif hit.marvel:
             self._cat_show_source("Universo Marvel")
         elif hit.handbook:

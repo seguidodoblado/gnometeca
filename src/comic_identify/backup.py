@@ -57,7 +57,9 @@ def default_sources() -> dict[str, Path]:
             # tu Handbook: el índice y las fichas elegidas a mano, y sus traducciones con tus correcciones. El libro, no
             "handbook.json": settings.HANDBOOK_INDEX, "handbook-es.json": settings.HANDBOOK_TRANSLATIONS,
             "rpg.json": settings.RPG_INDEX,      # y de los libros del juego de rol, su índice, traducciones y correcciones
-            "rpg-es.json": settings.RPG_TRANSLATIONS}
+            "rpg-es.json": settings.RPG_TRANSLATIONS,
+            # de ComicVine, lo que elegiste y lo traducido; las fichas se pueden volver a consultar
+            "comicvine.json": settings.COMICVINE_CHOICES, "comicvine-es.json": settings.COMICVINE_TRANSLATIONS}
 
 
 def _is_db(name: str) -> bool:

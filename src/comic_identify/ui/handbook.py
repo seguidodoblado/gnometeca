@@ -7,10 +7,11 @@ from threading import Thread
 from .. import assistant, glossary, handbook, translate
 from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
-from ..settings import HANDBOOK_INDEX, HANDBOOK_TRANSLATIONS
+from ..settings import HANDBOOK_INDEX, HANDBOOK_TRANSLATIONS, RECORDS_DB
 from .constants import GCD_SITE, HANDBOOK_ICONS
+from .pageviewer import PageViewer
 from .uatu import PREFERRED_MODEL
-from .widgets import Gdk, Gio, GLib, Gtk, Pango, icon_button, later, pick_icon
+from .widgets import Gdk, Gio, GLib, Gtk, Pango, icon_button, later, pick_icon, release_focus
 
 PANEL_SIDE = 440     # ancho de las páginas en el panel; en grande se ven en su ventana
 LARGE_SIDE = 3200
@@ -178,13 +179,10 @@ class HandbookMixin:
             for _holder, record, _originals, volume, entry in pages:   # leer el texto tarda unos segundos
                 if load != self._cat_load:
                     return
-                known = self._handbook_records.get((volume.path, tuple(entry.pages)))
-                if known is None:
-                    try:
-                        known = handbook.read_record(volume.path, entry.pages)
-                    except handbook.HandbookError:
-                        known = []
-                    self._handbook_records[(volume.path, tuple(entry.pages))] = known
+                try:
+                    known = handbook.saved_record(RECORDS_DB, volume.path, entry.pages)
+                except handbook.HandbookError:
+                    known = []
                 # la ficha del libro, para tus correcciones: su nombre y sus páginas
                 self._handbook_ids[translate.Translations.key(known)] = f"{entry.name}:{','.join(map(str, entry.pages))}"
                 later(self._handbook_record, load, record, known)
@@ -198,6 +196,7 @@ class HandbookMixin:
             return
         self._handbook_view = (load, holder, sections)   # la ficha a la vista: ahí se pinta una traducción al llegar
         self._handbook_editing = holder if editing else None
+        release_focus(holder)
         while (child := holder.get_first_child()) is not None:
             holder.remove(child)
         if not sections:
@@ -369,11 +368,13 @@ class HandbookMixin:
         if not images:
             holder.append(Gtk.Label(label=_("No se pudieron leer sus páginas: ¿se ha movido el archivo?"), xalign=0,
                                     wrap=True))
-        for texture, page, upright in images:
+        group = [(page, upright) for _texture_, page, upright in images]
+        for number, (texture, page, upright) in enumerate(images):
             # sin poder encoger: en la zona con desplazamiento se quedaría en alto 0
             picture = Gtk.Picture(paintable=texture, can_shrink=False, halign=Gtk.Align.CENTER)
             button = Gtk.Button(child=picture, has_frame=False, tooltip_text=_("Ver la página en grande"))
-            button.connect("clicked", lambda _b, p=page, u=upright: self._handbook_large(path, p, u, handbook.display_name(name)))
+            button.connect("clicked", lambda _b, n=number: self._handbook_large(path, group, n,
+                                                                              handbook.display_name(name)))
             holder.append(button)
 
     def _handbook_other(self, character: str, queries: list[str]):
@@ -401,7 +402,7 @@ class HandbookMixin:
                 results.remove(child)
             names = index.suggest(text) or list(fallback)
             for name in names:
-                button = Gtk.Button(label=handbook.display_name(name), halign=Gtk.Align.START)
+                button = self._wrapped_button(handbook.display_name(name))
                 button.connect("clicked", lambda _b, n=name: pick(n))
                 results.append(button)
             if not names and text.strip():
@@ -417,28 +418,15 @@ class HandbookMixin:
         self._cat_show_handbook([name])
 
     # ---- La página en grande -----------------------------------------------------------------
-    def _handbook_large(self, path: str, page: int, upright: bool, title: str, read=None):
-        width, height = self._viewer_size()
-        window = Gtk.Window(title=title, transient_for=self, default_width=max(width, int(height * 1.2)),
-                            default_height=int(height * 0.9))
-        picture = Gtk.Picture(can_shrink=True, content_fit=Gtk.ContentFit.CONTAIN, hexpand=True, vexpand=True)
-        scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
-        scroll.set_child(picture)
-        actual = Gtk.ToggleButton(label=_("Tamaño real"), halign=Gtk.Align.CENTER, margin_top=6, margin_bottom=6,
-                                  tooltip_text=_("Muestra la página sin reducirla (con barras de desplazamiento)"))
-        actual.connect("toggled", lambda b: picture.set_can_shrink(not b.get_active()))
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.append(scroll)
-        box.append(actual)
-        window.set_child(box)
-        keys = Gtk.EventControllerKey()
-        keys.connect("key-pressed", lambda _c, value, _k, _m: value == Gdk.KEY_Escape and (window.close() or True))
-        window.add_controller(keys)
+    def _handbook_large(self, path: str, pages: list, first: int, title: str, read=None):
+        """En su ventana, juntas y una debajo de otra, las `pages` (página, si va girada) de un mismo grupo: la lámina
+        por un lado y las de datos por otro. `first`: la que se pulsó."""
+        render = read or handbook.page_image
 
-        def run():
-            image = (read or handbook.page_image)(path, page, upright)
-            if image is not None:
-                texture = _texture(image, LARGE_SIDE)
-                later(picture.set_paintable, texture)
-        Thread(target=run, daemon=True).start()
-        window.present()
+        def load():
+            found = []
+            for page, upright in pages:
+                if (image := render(path, page, upright)) is not None:
+                    found.append(_texture(image, LARGE_SIDE))
+            return found
+        self.page_viewer = PageViewer(self, title, self._screen_room(), load, first)

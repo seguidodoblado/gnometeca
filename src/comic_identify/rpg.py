@@ -22,6 +22,7 @@ from .handbook import Entry, HandbookError, Volume, key
 from .i18n import _
 
 DPI = 150                              # la resolución de los escaneos
+LARGE_DPI = 220                        # en la ventana grande
 DARK = 70                              # un fondo más oscuro que esto lleva las letras en blanco
 LIGHT = 150                            # y uno más claro, en negro; entre medias, según lo que haya escrito
 LEAK = 0.18                            # con más «tinta» que esto, lo que se cuela es el fondo
@@ -76,6 +77,14 @@ def render(path: Path, page: int, dpi: int = DPI, crop: tuple[int, int, int, int
 def page_image(path: str, page: int, _upright: bool = False) -> Image.Image | None:
     try:
         return render(Path(path), page)
+    except HandbookError:
+        return None
+
+
+def large_page(path: str, page: int, _upright: bool = False) -> Image.Image | None:
+    """Para la ventana grande, con más detalle: se puede ampliar."""
+    try:
+        return render(Path(path), page, dpi=LARGE_DPI)
     except HandbookError:
         return None
 
@@ -271,3 +280,25 @@ def read_volume(path: Path, progress: Callable[[int, int], None] | None = None,
                     names[page] = read
     status = path.stat()
     return Volume(str(path), status.st_size, status.st_mtime, entries_from(names, count))
+
+
+def book_order(name: str) -> tuple:
+    """Primero los manuales iniciales y después las actualizaciones, estas por año; dentro de cada grupo, por el nombre
+    del archivo comparando los números como números («2» antes que «10»)."""
+    lower = name.lower()
+    update = "update" in lower
+    year = re.search(r"(?<!\d)(19[89]\d)(?!\d)", lower) if update else None
+    natural = tuple((0, int(part), "") if part.isdigit() else (1, 0, part) for part in re.split(r"(\d+)", lower) if part)
+    return update, int(year[1]) if year else 0, natural
+
+
+class Books(handbook.Handbook):
+    """El índice de tus libros del juego de rol, en su orden. También ordena los índices ya guardados."""
+
+    def __init__(self, path: Path):
+        super().__init__(path)
+        self.volumes.sort(key=self.order)
+
+    @staticmethod
+    def order(volume: handbook.Volume):
+        return book_order(Path(volume.path).name)

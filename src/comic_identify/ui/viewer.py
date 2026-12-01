@@ -23,6 +23,14 @@ from .widgets import (
 
 
 class ViewerMixin:
+    def _screen_room(self) -> tuple[int, int]:
+        """Lo más que puede medir una ventana que se ajusta a su contenido: casi toda la pantalla."""
+        try:
+            area = self.get_display().get_monitor_at_surface(self.get_surface()).get_geometry()
+        except (AttributeError, TypeError, GLib.Error):
+            return 1100, 960
+        return int(area.width * 0.9), int(area.height * 0.9)
+
     def _viewer_size(self) -> tuple[int, int]:
         """Tamaño de la ventana grande: casi toda la altura de la pantalla y la proporción de una página."""
         try:

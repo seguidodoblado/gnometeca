@@ -48,5 +48,16 @@ class ComicVineClient:
         return self._get("issues", filter=f"volume:{volume_id},issue_number:{number}",
                          field_list="id,name,issue_number,cover_date,volume,image,site_detail_url")
 
+    def search_characters(self, text: str, limit: int = 10) -> list[dict]:
+        return self._get("search", resources="character", query=text, limit=limit,
+                         field_list="id,name,real_name,aliases,deck,publisher,image,count_of_issue_appearances,"
+                                    "site_detail_url")
+
+    def character(self, ident: int) -> dict:
+        # 4005 es el tipo «personaje» en las direcciones de ComicVine
+        return self._get(f"character/4005-{ident}",
+                         field_list="id,name,real_name,aliases,deck,description,publisher,image,"
+                                    "count_of_issue_appearances,first_appeared_in_issue,powers,site_detail_url")
+
     def download(self, url: str) -> bytes:
         return self._fetch(url)

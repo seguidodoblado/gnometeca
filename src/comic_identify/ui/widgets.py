@@ -75,6 +75,15 @@ class NotesBox(Gtk.ScrolledWindow):
     def grab_focus(self):
         return self.view.grab_focus()
 
+def release_focus(container):
+    """Antes de rehacer `container`: si el foco está dentro (el botón recién pulsado), se suelta. Si desaparece con él,
+    GTK se lo pasa a lo primero que pueda tenerlo, arriba del todo, y la lista se desplaza hasta allí."""
+    root = container.get_root()
+    focus = root.get_focus() if root is not None else None
+    if focus is not None and (focus is container or focus.is_ancestor(container)):
+        root.set_focus(None)
+
+
 def meta_cell(text: str, *styles: str, **properties):
     """Una celda de las fichas en tabla: las rayas y los fondos los pone la hoja de estilo."""
     return Gtk.Label(label=text, xalign=0, yalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
@@ -98,6 +107,10 @@ class MetaTable:
     def head(self, cell):
         cell.add_css_class("meta-head")
         self._attach(cell)
+
+    def full_row(self, key, value):
+        """Una fila con las dos celdas ya hechas."""
+        self._attach(key, value)
 
     def full(self, cell):
         self._attach(cell)

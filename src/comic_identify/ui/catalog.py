@@ -4,8 +4,8 @@ import sqlite3
 from threading import Lock, Thread
 from urllib.parse import urlencode, urljoin
 
+from .. import cvcharacters, wikipedia
 from .. import tebeosfera as tb
-from .. import wikipedia
 from ..catalogview import (
     LOCAL_SITES,
     Collection,
@@ -27,6 +27,7 @@ from ..catalogview import (
     tebeosfera_issues,
     tebeosfera_view,
 )
+from ..comicvine import ComicVineError
 from ..covers import thumbnail_bytes
 from ..gcd import GcdIndex
 from ..i18n import _, ngettext
@@ -39,7 +40,7 @@ from ..identify import (
     tebeosfera_page_candidate,
 )
 from ..personajes import INDEX_PAGE, CharacterRef, match_character
-from ..settings import GCD_DB, TEBEOSFERA_DB, UNIVERSOMARVEL_DB
+from ..settings import COMICVINE_DB, GCD_DB, TEBEOSFERA_DB, UNIVERSOMARVEL_DB
 from ..universomarvel import (
     BASE,
     Entry,
@@ -50,7 +51,14 @@ from ..universomarvel import (
     UniversoMarvelIndex,
 )
 from ..wikipedia import HOST as WIKIPEDIA_HOST
-from .constants import GCD_LICENSE_URL, GCD_SITE, HANDBOOK_ICONS, RPG_ICONS, SOURCE_STYLES
+from .constants import (
+    COMICVINE_HOST,
+    GCD_LICENSE_URL,
+    GCD_SITE,
+    HANDBOOK_ICONS,
+    RPG_ICONS,
+    SOURCE_STYLES,
+)
 from .widgets import (
     Gdk,
     GLib,
@@ -65,7 +73,8 @@ from .widgets import (
 )
 
 SITES = {"Universo Marvel": BASE, "Tebeosfera": tb.BASE, "GCD": GCD_SITE}
-ERRORS = (UniversoMarvelError, tb.TebeosferaError, wikipedia.WikipediaError, OSError, LookupError, sqlite3.Error)
+ERRORS = (UniversoMarvelError, tb.TebeosferaError, wikipedia.WikipediaError, ComicVineError, OSError, LookupError,
+          sqlite3.Error)
 
 COVER_SIZE = (170, 260)
 ORIGINALS_MAX_HEIGHT = 190   # alto máximo de la lista de originales; con más, se desplaza
@@ -87,6 +96,8 @@ def new_client(site: str):
         return GcdSource(GcdIndex(GCD_DB))
     if site == "Wikipedia":   # sus respuestas se guardan en la base de Universo Marvel, de donde vienen los nombres
         return wikipedia.WikipediaClient(UniversoMarvelIndex(UNIVERSOMARVEL_DB))
+    if site == "ComicVine":
+        return cvcharacters.ComicVineCharacters(UniversoMarvelIndex(COMICVINE_DB))
     if site == "Tebeosfera":
         return tb.TebeosferaClient(tb.TebeosferaIndex(TEBEOSFERA_DB))
     return UniversoMarvelClient(UniversoMarvelIndex(UNIVERSOMARVEL_DB))
@@ -125,11 +136,12 @@ class CatalogPanelMixin:
         self._cat_titles: list[str] = []
         self.cat_sources = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.END, hexpand=True, visible=False)
         self._cat_source_buttons: dict[str, Gtk.ToggleButton] = {}
-        for source in ("Universo Marvel", "Wikipedia", "Handbook", "Juego de rol"):   # un personaje puede tener datos en varias
+        for source in ("Universo Marvel", "Wikipedia", "Handbook", "Juego de rol", "ComicVine"):   # un personaje puede tener datos en varias
             # con el icono de la fuente y su nombre al pasar el ratón: con texto no cabían las tres
             own = {"Handbook": HANDBOOK_ICONS, "Juego de rol": RPG_ICONS}.get(source)
             image = (Gtk.Image(icon_name=pick_icon(*own), pixel_size=22) if own else
-                     self._icon(WIKIPEDIA_HOST if source == "Wikipedia" else SOURCE_STYLES[source][0], 22))
+                     self._icon({"Wikipedia": WIKIPEDIA_HOST, "ComicVine": COMICVINE_HOST}.get(source) or
+                                SOURCE_STYLES[source][0], 22))
             shown = _("Juego de rol") if source == "Juego de rol" else source
             button = Gtk.ToggleButton(child=image, tooltip_text=shown, width_request=46)
             if self._cat_source_buttons:
@@ -147,6 +159,7 @@ class CatalogPanelMixin:
         view.append(self.cat_scroll)
         view.append(Gtk.Separator())
         self.cat_credits = {site: self._attribution(site, url) for site, url in SITES.items() if site != "GCD"}
+        self.cat_credits["ComicVine"] = self._attribution("ComicVine", cvcharacters.SITE)
         self.cat_credits["GCD"] = self._licensed_credit("GCD", GCD_SITE, _("Datos de"), GCD_LICENSE_URL)
         self.cat_credits["Wikipedia"] = self._licensed_credit("Wikipedia", wikipedia.SITE, _("Texto de"),
                                                               wikipedia.LICENSE_URL)
@@ -174,7 +187,9 @@ class CatalogPanelMixin:
         """De quién son los datos: el icono de su web y su etiqueta de color, con un enlace a ella."""
         host, css_class = SOURCE_STYLES[source]
         content = Gtk.Box(spacing=8)
-        content.append(Gtk.Label(label=caption or _("Datos e imagen de")))
+        # puede saltar de línea: en una sola, con la letra grande ensanchaba el panel
+        content.append(Gtk.Label(label=caption or _("Datos e imagen de"), wrap=True,
+                                 natural_wrap_mode=Gtk.NaturalWrapMode.NONE))
         content.append(self._icon(host, 20))
         content.append(Gtk.Label(label=source, valign=Gtk.Align.CENTER, css_classes=["source-chip", css_class]))
         return Gtk.LinkButton(uri=url, child=content, halign=Gtk.Align.CENTER, tooltip_text=url)
@@ -574,6 +589,8 @@ class CatalogPanelMixin:
             self._cat_show_rpg()
         elif source == "Wikipedia":
             self._cat_search_wikipedia(name)
+        elif source == "ComicVine":
+            self._cat_show_comicvine()
         elif len(hits) == 1:
             self._cat_show_character(hits[0].page)
         else:
@@ -590,7 +607,7 @@ class CatalogPanelMixin:
         self._cat_source_buttons["Handbook"].set_visible(book)
         game = bool(self._rpg().volumes)
         self._cat_source_buttons["Juego de rol"].set_visible(game)
-        self.cat_sources.set_visible(marvel or book or game)
+        self.cat_sources.set_visible(True)   # Wikipedia y ComicVine están siempre
         self.cat_character_bar.set_visible(True)
 
     def _cat_leave_ficha(self):
@@ -615,7 +632,7 @@ class CatalogPanelMixin:
         self._cat_set_source("Universo Marvel")
         buttons = []
         for ref in hits:
-            button = Gtk.Button(label=ref.name)
+            button = self._wrapped_button(ref.name)
             button.connect("clicked", lambda _b, p=ref.page: self._cat_show_character(p))
             buttons.append(button)
         self._cat_message(_("Hay varias fichas para «{name}». Elige una:").format(name=name), *buttons)
@@ -643,7 +660,7 @@ class CatalogPanelMixin:
             text = _("No hay información de «{name}» en Universo Marvel ni en Wikipedia.").format(name=name)
         buttons = []
         for article in choices:
-            button = Gtk.Button(label=article.title)
+            button = self._wrapped_button(article.title)
             button.connect("clicked", lambda _b, a=article: self._cat_load_article(a))
             buttons.append(button)
         self._cat_message(text, *buttons)

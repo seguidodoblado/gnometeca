@@ -34,12 +34,18 @@ RPG_ICONS = ("comic-identify-rpg-symbolic", "applications-games-symbolic")   # u
 OPENCODE_SITE = "https://opencode.ai"
 ASSISTANT_WIDTH = 760   # caben las tablas de las respuestas
 MIN_PANEL_WIDTH = 420   # lo mínimo que se le deja al panel derecho si la pantalla no da para más
+PANEL_MARGIN = 8   # entre el separador y lo que enseña el panel derecho
 PANEL_FRAME = 40   # lo que ocupan el separador y los márgenes junto al panel derecho (~27 px), con holgura
 # Fuente de cada resultado -> (web de la que se toma el icono, clase CSS de su color)
 SOURCE_STYLES = {"GCD": (GCD_HOST, "source-gcd"), "Universo Marvel": ("fichas.universomarvel.com", "source-marvel"),
                  "Tebeosfera": ("www.tebeosfera.com", "source-tebeosfera"),
                  "ComicVine": (COMICVINE_HOST, "source-comicvine"),
                 "Wikipedia": ("es.wikipedia.org", "source-wikipedia")}
+# Un color por nivel del juego de rol, de frío a cálido, hasta «Sobrenatural»; el último, para todo lo que va más allá.
+# De aquí salen las celdas de las tablas y las franjas del gráfico. El segundo valor: si el texto encima va en blanco
+RANK_PALETTE = (("#90a4ae", False), ("#64b5f6", False), ("#4dd0c4", False), ("#81c784", False), ("#c5e066", False),
+                ("#ffe14d", False), ("#ffbd45", False), ("#fb8c00", False), ("#e64a19", True), ("#b71c1c", True),
+                ("#6a1b9a", True))
 CSS = b"""
 .source-chip { color: white; font-weight: bold; font-size: 0.85em; border-radius: 9px; padding: 1px 9px; }
 .source-gcd { background-color: #7e57c2; }
@@ -60,6 +66,10 @@ CSS = b"""
 .originals flowboxchild { padding: 0; }   /* sin el margen del tema, que los descuadraba */
 .meta-first { border-top-style: none; }
 .meta-heading { font-weight: bold; }
+/* niveles del juego de rol, de frio a calido; con las dos clases para que no los tape el fondo de .meta-key */
+.meta-cell.rank-key { font-size: 0.85em; }
+.rank-scope { font-size: 0.85em; }
+.rank-caption { font-size: 0.78em; opacity: 0.6; }
 .meta-head { background-color: alpha(currentColor, 0.12); }
 .meta-key { background-color: alpha(currentColor, 0.06); font-size: 0.9em; font-weight: bold; }
 .char-name { font-size: 1.45em; font-weight: bold; }
@@ -86,7 +96,18 @@ CSS = b"""
 .ficha-used-check { background-color: #2e8b47; color: white; border-radius: 999px; min-width: 22px; min-height: 22px;
                     font-weight: bold; }
 .ficha-used-hint { font-size: 0.85em; opacity: 0.7; }
+.ficha-gcstar { background-color: alpha(#3584e4, 0.13); border: 1px solid alpha(#3584e4, 0.55); border-radius: 8px;
+                padding: 7px 8px 7px 12px; }
+.ficha-gcstar-mark { background-color: #1c6fd1; color: white; border-radius: 999px; min-width: 22px; min-height: 22px; }
+button.suggested-action.ficha-gcstar-send { background: #1c6fd1; color: white; }
+button.suggested-action.ficha-gcstar-send:hover { background: #2b7de0; }
+/* desactivado (ya transferido o sin donde): apagado, sin el azul que invita a pulsar */
+button.suggested-action.ficha-gcstar-send:disabled { background: alpha(#3584e4, 0.16); color: alpha(#808080, 0.9);
+    box-shadow: none; }
 """
+# con las dos clases, para que no los tape el fondo de .meta-key
+CSS += "".join(f".meta-cell.rank-{level} {{ background-color: {color}; color: {'white' if light else 'black'}; }}\n"
+               for level, (color, light) in enumerate(RANK_PALETTE, 1)).encode()
 RESTORE_VARIABLE = "COMIC_IDENTIFY_RESTORE"   # estado que pasa el proceso que se reinicia por el tema
 LIVE_DELAY_MS = 300   # pausa al teclear antes de buscar en GCD
 INITIAL_STATUS = _("Escribe un título para buscar, o abre, pega o arrastra un cómic (CBR/CBZ/CB7) o una imagen de portada.")

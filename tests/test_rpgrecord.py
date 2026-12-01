@@ -60,3 +60,115 @@ def test_texts_go_as_sections_and_your_corrections_go_on_top():
     assert [R.rank_step(stat) for stat in (R.Stat("FE", 2), R.Stat("UN", 100), R.Stat("CL5000", 5000), R.Stat())] == [
         1, 10, 16, None]
 
+
+
+def _block(*extra):
+    return ["STATISTICS", *(f"{letter} EX(20)" for letter in "FASERIP"), "Health: 80", "Karma: 60", *extra]
+
+
+def test_the_first_character_takes_the_name_of_the_entry_and_keeps_its_history():
+    lines = [R.NEW_PAGE, *_block("BACKGROUND", "Real Name: Thor"), "BETA RAY THOR",
+             *_block("BACKGROUND", "Real Name: Beta Ray Bill"), "ROLE-PLAYING NOTES", "A noble warrior.",
+             R.NEW_PAGE, "HISTORY", "Thor is the son of Odin."]
+    record = R.parse(lines, "THOR")
+    thor, bill = record.members
+    assert record.reliable and (thor.name, bill.name) == ("THOR", "BETA RAY THOR")
+    assert thor.texts["history"] == [("", "Thor is the son of Odin.")] and "history" not in bill.texts
+
+
+def test_a_history_in_the_middle_of_a_page_or_in_a_group_stays_with_whoever_it_follows():
+    middle = [R.NEW_PAGE, *_block("TALENTS", "Some."), "BETA RAY THOR", *_block(), "HISTORY", "His own."]
+    assert R.parse(middle, "THOR").members[1].texts["history"] == [("", "His own.")]
+    group = [R.NEW_PAGE, "AUNTIE FREEZE", *_block("TALENTS", "Some."), "LETHA", *_block(), R.NEW_PAGE, "HISTORY", "Hers."]
+    record = R.parse(group, "GRAPPLERS")
+    assert [m.name for m in record.members] == ["AUNTIE FREEZE", "LETHA"]
+    assert record.members[1].texts["history"] == [("", "Hers.")]
+
+
+def _words(rows, labels=True, right=()):
+    """Una página de mentira: cada fila de valores a 46 puntos de la anterior, con sus columnas a 290; debajo, «Health»
+    y compañía. `right`: texto corriente de otra columna, a media altura entre filas."""
+    from comic_identify.rpgtables import Word
+    found = []
+    for at, row in enumerate(rows):
+        for column, value in enumerate(row):
+            rank, number = value.split(" ")
+            y = 400 + 46 * at + column   # no salen clavadas a la misma altura
+            found.append(Word(490 + 290 * column, y, 40, 40, rank))
+            found.append(Word(538 + 290 * column, y, 60, 40, number))
+    found += [Word(1400 + 90 * n, 423 + 46 * n, 80, 40, "texto") for n in range(len(right))]
+    below = 400 + 46 * len(rows)
+    for at, (label, values) in enumerate(labels or []):
+        found.append(Word(214, below + 46 * at, 110, 34, label))
+        found += [Word(490 + 290 * column, below + 46 * at, 50, 40, value) for column, value in enumerate(values)]
+    return found
+
+
+def test_a_table_with_several_forms_is_read_column_by_column():
+    from comic_identify import rpgtables
+    from comic_identify.rpgtables import Word
+    rows = [["UN (100)", "RM (30)"], *[["EX (20)", "TY (6)"]] * 6]
+    words = _words(rows, [("Health:", ["160", "48"]), ("Karma:", ["60", "18"]), ("Resources:", ["so", "PR (4)"]),
+                          ("Popularity:", ["50", "so"])], right=range(7))
+    words += [Word(490, 340, 150, 40, "Original"), Word(780, 296, 90, 40, "Hela-"), Word(780, 340, 110, 40, "Cursed"),
+              Word(214, 280, 220, 40, "STATISTICS:")]
+    table = rpgtables.tables(words)
+    assert len(table) == 1
+    first, second = table[0].columns
+    assert (first.name, second.name) == ("Original", "Hela-Cursed")
+    assert first.abilities == ["UN (100)", *["EX (20)"] * 6] and second.abilities[0] == "RM (30)"
+    assert (first.health, second.health, first.resources, second.resources, second.popularity) == (
+        "160", "48", "", "PR (4)", "")   # lo que no tiene forma de dato queda vacío
+    left, top, right, bottom = table[0].box
+    assert left <= 214 and 280 < top <= 296 and right >= 878 and bottom >= 400 + 46 * 10
+
+
+def test_ordinary_pages_and_records_side_by_side_are_not_tables():
+    from comic_identify import rpgtables
+    from comic_identify.rpgtables import Word
+    one = _words([["EX (20)"]] * 7, [("Health:", ["80"])])
+    assert rpgtables.tables(one) == []
+    side = _words([["EX (20)", "TY (6)"]] * 7, [("Health:", ["80"])])
+    side.append(Word(700, 400 + 46 * 7, 110, 34, "Health:"))   # cada ficha con el suyo
+    assert rpgtables.tables(side) == []
+
+
+def test_the_forms_go_to_their_character_and_each_one_is_checked():
+    from comic_identify import rpgtables
+    record = R.parse([R.NEW_PAGE, "STATISTICS", "TALENTS", "A.", "BETA RAY THOR", *_block()], "THOR")
+    good = rpgtables.Column("Original", ["EX (20)"] * 7, "80", "60", "", "50")
+    wrong = rpgtables.Column("Hela-Cursed", ["TY (6)"] * 7, "200", "18", "PR (4)", "—10")
+    R.add_forms(record, [R.form_from(good), R.form_from(wrong)])
+    thor, bill = record.members
+    assert [form.name for form in thor.forms] == ["Original", "Hela-Cursed"] and len(bill.forms) == 1
+    assert thor.forms[0].statistics.checks and not thor.forms[1].statistics.checks
+    assert thor.forms[1].statistics.popularity == "—10"
+    assert R._decode(R._encode(record)) == record
+
+
+def test_a_speck_of_the_scan_does_not_hide_a_heading():
+    record = R.parse(["BACKGROUND", "Past Group Affiliations: Avengers", "(0 KNOWN POWERS:", "Invulnerability: Much.",
+                      "falents: Medicine.", "He has TALENTS in plenty"])
+    member = record.members[0]
+    assert member.background == [("Past Group Affiliations", "Avengers")]
+    assert member.texts["powers"] == [("Invulnerability", "Much.")]
+    assert member.texts["talents"] == [("", "Medicine. He has TALENTS in plenty")]
+
+
+def test_health_and_karma_written_in_one_line_go_to_each_form_in_turn():
+    from comic_identify import rpgtables
+    from comic_identify.rpgtables import Word
+    words = _words([["GD (10)", "TY (6)"]] * 7, [])
+    below = 400 + 46 * 7
+    for at, text in enumerate(["Health: I: 40; II: 24", "Karma: |: 30; II: 18", "Resources: RM(30)", "Popularity: 0"]):
+        x = 214
+        for word in text.split():
+            wide = 18 * len(word)
+            words.append(Word(x if x == 214 else max(x, 490), below + 46 * at, wide, 34, word))
+            x = max(x, 400) + wide + 14 if x == 214 else max(x, 490) + wide + 14
+    words.append(Word(520, 355, 20, 36, "ul"))
+    first, second = rpgtables.tables(words)[0].columns
+    assert (first.health, second.health, first.karma, second.karma) == ("40", "24", "30", "18")
+    assert first.resources == second.resources == "RM(30)" and first.popularity == second.popularity == "0"
+    assert first.name == second.name == ""
+    assert R.form_from(first).statistics.checks and R.form_from(second).statistics.checks

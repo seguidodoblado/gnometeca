@@ -22,6 +22,10 @@ GCSTAR_LOG = _xdg("XDG_DATA_HOME", ".local/share") / "gcstar.log"
 HANDBOOK_INDEX = _xdg("XDG_DATA_HOME", ".local/share") / "handbook.json"   # índice de tu Official Handbook
 RPG_INDEX = _xdg("XDG_DATA_HOME", ".local/share") / "rpg.json"   # índice de tus libros del juego de rol (TSR)
 RPG_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "rpg-es.json"   # sus traducciones y tus correcciones
+COMICVINE_DB = _xdg("XDG_DATA_HOME", ".local/share") / "comicvine.db"   # fichas de personajes ya consultadas
+COMICVINE_CHOICES = _xdg("XDG_DATA_HOME", ".local/share") / "comicvine.json"   # el personaje elegido para cada nombre
+COMICVINE_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "comicvine-es.json"
+RECORDS_DB = _xdg("XDG_DATA_HOME", ".local/share") / "records.db"   # fichas ya leídas de tus libros
 HANDBOOK_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "handbook-es.json"   # fichas ya traducidas
 LOGO_DIR = _xdg("XDG_DATA_HOME", ".local/share") / "logos"   # logotipos que pone el propio usuario (ver logos.py)
 

@@ -18,11 +18,13 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from . import readcache
 from .covers import list_pages, read_page
 from .gcd import fold
 from .i18n import _
 
 OCR_THREADS = 6
+READER = 1   # súbelo si cambia cómo se lee una ficha: las guardadas se vuelven a leer
 TIMEOUT = 60
 _ROMAN = re.compile(r"(?<=\s)[Il1|!U]{2,3}$")            # «BLACK KNIGHT Il»: el OCR confunde el número romano
 _TRAILING = re.compile(r"(\s+([\[\]._—~=:-]+|oO))+$")   # restos del borde de la franja
@@ -306,11 +308,20 @@ def parse_record(lines: Sequence[str]) -> list[Section]:
 def read_record(path: str, pages: Sequence[int], reader: Callable[[Image.Image], str] | None = None) -> list[Section]:
     columns = []
     for page in pages:
-        if (image := page_image(path, page)) is not None:
-            columns += text_columns(image)
+        if (image := page_image(path, page)) is None:   # a medias no: quedaría guardada así
+            raise HandbookError(_("No se pudieron leer las páginas de «{name}».").format(name=Path(path).name))
+        columns += text_columns(image)
     with ThreadPoolExecutor(OCR_THREADS) as pool:
         read = list(pool.map(reader or ocr_lines, columns))
     return parse_record([line for tsv in read for line in lines_from(tsv)])
+
+
+def saved_record(store: Path, path: str, pages: Sequence[int]) -> list[Section]:
+    """La ficha, leída solo si no lo estaba ya."""
+    return readcache.cached(
+        store, "handbook", READER, path, pages, lambda: read_record(path, pages),
+        lambda found: [asdict(section) for section in found],
+        lambda data: [Section(item["title"], [(label, value) for label, value in item["fields"]]) for item in data])
 
 
 # ---- Nombres ---------------------------------------------------------------------------------
@@ -361,8 +372,12 @@ class Handbook:
         draft.replace(self.path)
 
     def add(self, volume: Volume) -> None:
-        self.volumes = sorted([v for v in self.volumes if v.path != volume.path] + [volume],
-                              key=lambda v: v.entries[0].name)
+        self.volumes = sorted([v for v in self.volumes if v.path != volume.path] + [volume], key=self.order)
+
+    @staticmethod
+    def order(volume: Volume):
+        """En el Handbook, por su primera ficha: los volúmenes van de la A a la Z."""
+        return volume.entries[0].name
 
     def entries(self) -> list[tuple[Volume, Entry]]:
         return [(volume, entry) for volume in self.volumes for entry in volume.entries]

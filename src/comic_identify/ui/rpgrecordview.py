@@ -15,14 +15,20 @@ from ..rpgrecord import (
     Record,
     Statistics,
     corrected,
+    rank_step,
     sections,
 )
+from ..rpgrecord import (
+    stat as read_stat,
+)
 from ..settings import RPG_TRANSLATIONS
+from .constants import RANK_PALETTE
 from .rpgchart import RankChart
 from .uatu import PREFERRED_MODEL
-from .widgets import GLib, Gtk, MetaTable, Pango, icon_button, later, meta_cell
+from .widgets import GLib, Gtk, MetaTable, Pango, icon_button, later, meta_cell, release_focus
 
 STACKED = 60   # un dato más largo que esto va bajo su etiqueta
+RANK_COLORS = len(RANK_PALETTE)   # lo que va más allá de «Sobrenatural» comparte el último color
 
 
 def ability_names() -> dict[str, str]:
@@ -67,35 +73,90 @@ def _text(text: str, style: str = ""):
                      max_width_chars=40, css_classes=[style] if style else [])
 
 
-def _value(text: str):
-    return meta_cell(text, "meta-value", selectable=True, hexpand=True)
+def _value(text: str, step: int | None = None):
+    """`step`: el nivel de la escala, para pintar la celda de su color; sin él, como las demás."""
+    color = [f"rank-{min(step, RANK_COLORS)}"] if step else []
+    return meta_cell(text, "meta-value", *color, selectable=True, hexpand=True)
 
 
-def _statistics_table(statistics: Statistics):
+def _shown_stat(stat) -> str:
+    if stat.number is None and not stat.rank:
+        return _("No se ha podido leer")
+    return " · ".join(part for part in (rank_name(stat.rank) or _("Rango por revisar"),
+                                        f"{stat.rank} {stat.number}".strip() if stat.number is not None
+                                        else stat.rank) if part)
+
+
+def _statistics_table(statistics: Statistics, versus: Statistics | None = None):
+    """Con `versus`, cada dato distinto lleva debajo el de la forma con la que se compara."""
     table = MetaTable()
     table.head(meta_cell(_("Características"), "meta-heading"))
     names = ability_names()
-    for letter, stat in zip(ABILITIES, statistics.abilities, strict=True):
-        if stat.number is None and not stat.rank:
-            shown = _("No se ha podido leer")
-        else:
-            shown = " · ".join(part for part in (rank_name(stat.rank) or _("Rango por revisar"),
-                                                 f"{stat.rank} {stat.number}".strip() if stat.number is not None
-                                                 else stat.rank) if part)
-            if stat.deduced:
-                shown += " *"
-        table.row(names[letter], _value(shown))
-    for label, value in ((_("Salud"), statistics.health), (_("Karma"), statistics.karma),
-                         (_("Recursos"), statistics.resources), (_("Popularidad"), statistics.popularity)):
-        if value not in (None, ""):
-            table.row(label, _value(str(value)))
+    for at, (letter, stat) in enumerate(zip(ABILITIES, statistics.abilities, strict=True)):
+        shown = _shown_stat(stat)
+        if stat.deduced:
+            shown += " *"
+        other = versus.abilities[at] if versus is not None else None
+        if other is not None and (other.rank, other.number) != (stat.rank, stat.number):
+            shown += f"\n┄ {_shown_stat(other)}"
+        table.row(names[letter], _value(shown, rank_step(stat)))
+    for field, label in (("health", _("Salud")), ("karma", _("Karma")), ("resources", _("Recursos")),
+                         ("popularity", _("Popularidad"))):
+        value = getattr(statistics, field)
+        other = getattr(versus, field) if versus is not None else None
+        if value not in (None, "") or other not in (None, ""):
+            shown = "—" if value in (None, "") else str(value)
+            if other not in (None, "") and other != value:
+                shown += f"\n┄ {other}"
+            # los recursos son un rango («GD (10)»); las demás, cifras sueltas
+            ranked = read_stat(str(value)) if field == "resources" and value else None
+            table.row(label, _value(shown, rank_step(ranked) if ranked else None))
     return table.grid
 
 
-def scale_legend(rings: int) -> str:
-    """Qué es cada anillo del gráfico, de dentro afuera."""
-    return _("Anillos, de dentro afuera: {ranks}").format(ranks=" · ".join(
-        f"{number} {rank_name(rank)}" for number, rank in enumerate(list(RANKS)[:rings], 1)))
+def rank_scope(rank: str) -> str:
+    """Hasta dónde llega un nivel, en pocas palabras. Es un resumen orientativo nuestro, no el texto de los libros."""
+    if rank.startswith("SH"):
+        return _("Más allá de la escala corriente: poder fuera de lo común incluso entre superhumanos.")
+    if rank.startswith("CL"):
+        return _("Escala cósmica: el terreno de las entidades más poderosas.")
+    return {"FE": _("Muy por debajo de lo normal en una persona."),
+            "PR": _("Algo por debajo de la media."),
+            "TY": _("Lo normal en una persona adulta."),
+            "GD": _("Por encima de la media: alguien en forma o preparado."),
+            "EX": _("Propio de un atleta o de un experto."),
+            "RM": _("Excepcional: al nivel de los mejores del mundo."),
+            "IN": _("En el límite de lo humano, o ya más allá."),
+            "AM": _("Claramente sobrehumano."),
+            "MN": _("Sobrehumano a gran escala: pocos llegan."),
+            "UN": _("Poder de otro mundo, que roza lo divino.")}.get(rank, "")
+
+
+def scale_table(rings: int):
+    """La leyenda del gráfico: cada anillo con su color, su nombre y su alcance."""
+    table = MetaTable()
+    for number, (rank, value) in enumerate(list(RANKS.items())[:rings], 1):
+        key = meta_cell(f"{number} · {rank_name(rank)}\n{rank} {value}", "meta-key", "rank-key",
+                        f"rank-{min(number, RANK_COLORS)}")
+        table.full_row(key, meta_cell(rank_scope(rank), "meta-value", "rank-scope", hexpand=True))
+    table.grid.add_css_class("rank-table")
+    return table.grid
+
+
+def _text_table(pairs: list):
+    """Un apartado de texto en tabla: cada subtítulo (el nombre de un poder) a la izquierda y lo que dice a la derecha;
+    lo que no lleva subtítulo, a todo el ancho."""
+    table = MetaTable()
+    for subtitle, value in pairs:
+        if subtitle and value:
+            key = meta_cell(subtitle, "meta-key")
+            key.set_width_chars(8)
+            key.set_max_width_chars(12)   # la descripción se lleva casi todo el ancho
+            table.full_row(key, _value(value))
+        elif subtitle or value:
+            table.full(_value(value) if value else meta_cell(subtitle, "meta-key"))
+    table.grid.set_margin_top(6)
+    return table.grid
 
 
 class RecordView(Gtk.Box):
@@ -109,12 +170,14 @@ class RecordView(Gtk.Box):
         self.original, self.editing, self.problem = False, False, ""
         self.members = [member for member in record.members if member.statistics or member.background or member.texts]
         self.index = 0
+        self.form = 0   # cuál de sus formas se ve
+        self.versus: int | None = None   # con cuál se compara en el gráfico
         if not record.reliable:
-            self.append(_text(_("En esta ficha de grupo no se ha podido separar con seguridad lo de cada personaje: "
-                                "abajo tienes sus páginas."), "warning"))
+            self.append(_text(_("No se ha podido separar con seguridad la información de esta ficha. Compruébala en "
+                                "las páginas de arriba."), "warning"))
             return
         if not self.members:
-            self.append(_text(_("No se ha podido leer el texto de esta ficha: abajo tienes sus páginas."),
+            self.append(_text(_("No se ha podido leer el texto de esta ficha. Compruébala en las páginas de arriba."),
                               "dim-label"))
             return
         self.append(_text(_("Leído de la página con reconocimiento de texto: puede tener erratas."), "dim-label"))
@@ -130,7 +193,43 @@ class RecordView(Gtk.Box):
 
     def _picked(self, picker, _property):
         self.index, self.editing, self.problem = picker.get_selected(), False, ""
+        self.form, self.versus = 0, None
         self.redraw()
+
+    def _form_picked(self, picker, _property):
+        self.form, self.editing = picker.get_selected(), False
+        if self.versus == self.form:
+            self.versus = None
+        GLib.idle_add(lambda: self.redraw() and False)   # fuera del aviso: al redibujar se quita el propio desplegable
+
+    def _versus_picked(self, picker, _property):
+        others = [number for number in range(len(self.members[self.index].forms)) if number != self.form]
+        chosen = picker.get_selected()
+        self.versus = others[chosen - 1] if chosen else None
+        GLib.idle_add(lambda: self.redraw() and False)
+
+    def _stats_ident(self, form: int) -> str:
+        return f"{self.member_ident}:stats" + (f":{form}" if form else "")
+
+    @property
+    def stats_ident(self) -> str:
+        """Con qué se guardan tus correcciones de las características que se ven: la primera forma, como siempre."""
+        return self._stats_ident(self.form)
+
+    @staticmethod
+    def form_names(forms: list) -> list[str]:
+        return [form.name or _("Forma {number}").format(number=number) for number, form in enumerate(forms, 1)]
+
+    def _form_row(self, label: str, names: list[str], selected: int, changed):
+        row = Gtk.Box(spacing=8)
+        row.append(Gtk.Label(label=label, xalign=0))
+        picker = Gtk.DropDown.new_from_strings(names)
+        picker.set_hexpand(True)
+        picker.set_selected(selected)
+        picker.connect("notify::selected", changed)
+        row.append(picker)
+        self.holder.append(row)
+        return picker
 
     @property
     def member_ident(self) -> str:
@@ -141,6 +240,7 @@ class RecordView(Gtk.Box):
 
     # ---- Lo que se enseña ----------------------------------------------------------------
     def redraw(self):
+        release_focus(self)
         while (child := self.holder.get_first_child()) is not None:
             self.holder.remove(child)
         member: Member = self.members[self.index]
@@ -156,18 +256,41 @@ class RecordView(Gtk.Box):
         own = translate.with_edits(original, original, saved.edits(self.member_ident))
         shown = original if self.original else spanish if spanish is not None else own
         base = automatic if automatic is not None else original
-        statistics = member.statistics
+        forms = member.forms
+        self.form = min(self.form, max(0, len(forms) - 1))
+        read_statistics = forms[self.form].statistics if forms else None
+        statistics = read_statistics
         if statistics is not None and not self.original:
-            statistics = corrected(statistics, saved.edits(f"{self.member_ident}:stats"))
+            statistics = corrected(statistics, saved.edits(self.stats_ident))
+        if len(forms) > 1:
+            names = self.form_names(forms)
+            self.form_picker = self._form_row(_("Forma:"), names, self.form, self._form_picked)
+            if not self.editing:
+                others = [number for number in range(len(forms)) if number != self.form]
+                self.versus_picker = self._form_row(
+                    _("Comparar con:"), [_("Ninguna"), *(names[number] for number in others)],
+                    others.index(self.versus) + 1 if self.versus in others else 0, self._versus_picked)
         if self.editing:
             self._show_editor(member, original, base, shown, statistics)
             return
+        versus = None
+        if self.versus is not None and self.versus < len(forms):
+            versus = forms[self.versus].statistics
+            if not self.original:
+                versus = corrected(versus, saved.edits(self._stats_ident(self.versus)))
         if statistics is not None:
-            chart = RankChart(statistics, ability_names())
+            chart = RankChart(statistics, ability_names(), versus)
             self.chart = chart
             self.holder.append(chart)
-            self.holder.append(_text(scale_legend(chart.rings), "dim-label"))
-            self.holder.append(_statistics_table(statistics))
+            self.holder.append(_text(_("Anillos del gráfico: del 1, en el centro, al {rings}, hacia fuera.").format(
+                rings=chart.rings), "rank-caption"))
+            self.scale = scale_table(chart.rings)
+            self.holder.append(self.scale)
+            if versus is not None:
+                self.holder.append(_text(_("En color, «{shown}»; en línea discontinua (┄), «{other}».").format(
+                    shown=self.form_names(forms)[self.form], other=self.form_names(forms)[self.versus]),
+                    "rank-caption"))
+            self.holder.append(_statistics_table(statistics, versus))
             message, style = verdict(statistics)
             self.holder.append(_text(message, style))
             if any(stat.deduced for stat in statistics.abilities):
@@ -185,7 +308,7 @@ class RecordView(Gtk.Box):
             elif glossary.pending(original):
                 notes.append(_("La traducción la ha hecho tu asistente y puede no ser fiel."))
         corrections = 0 if self.original else (len(saved.edits(self.member_ident))
-                                               + len(saved.edits(f"{self.member_ident}:stats")))
+                                               + len(saved.edits(self.stats_ident)))
         if corrections:
             notes.append(ngettext("Con {count} dato corregido por ti.", "Con {count} datos corregidos por ti.",
                                   corrections).format(count=corrections))
@@ -229,13 +352,12 @@ class RecordView(Gtk.Box):
                         table.row(labels.get(label, label), _value(value or "—"), wrap_label=True)
                 self.holder.append(table.grid)
                 continue
-            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6)
-            for (subtitle, _old), (_name, value) in zip(source.fields, section.fields, strict=True):
-                if subtitle != source.title:
-                    body.append(_text(subtitle, "heading"))
-                if value:
-                    body.append(_text(value, "char-text"))
-            self.holder.append(Gtk.Expander(label=titles[source.title], child=body,
+            pairs = [("" if subtitle == source.title else subtitle, value)
+                     for (subtitle, _old), (_name, value) in zip(source.fields, section.fields, strict=True)]
+            title = Gtk.Label(label=titles[source.title], xalign=0, hexpand=True, css_classes=["meta-title"],
+                              margin_top=2, margin_bottom=2)
+            self.holder.append(Gtk.Separator())
+            self.holder.append(Gtk.Expander(label_widget=title, child=_text_table(pairs),
                                             expanded=source.title in ("Powers", "Talents", "Contacts")))
 
     def _language(self, original: bool):
@@ -360,14 +482,14 @@ class RecordView(Gtk.Box):
         box.append(keep)
         box.append(cancel)
         saved = self._saved()
-        if saved.edits(self.member_ident) or saved.edits(f"{self.member_ident}:stats"):
+        if saved.edits(self.member_ident) or saved.edits(self.stats_ident):
             undo = Gtk.Button(label=_("Quitar mis correcciones"), tooltip_text=_(
                 "Vuelve a lo leído y traducido automáticamente"))
 
             def restore(_button):
                 again = self._saved()
                 again.forget_edits(self.member_ident)
-                again.forget_edits(f"{self.member_ident}:stats")
+                again.forget_edits(self.stats_ident)
                 self._set_editing(False)
             undo.connect("clicked", restore)
             box.append(undo)
@@ -382,7 +504,7 @@ class RecordView(Gtk.Box):
         if typed:
             saved.edit(self.member_ident, original, base, typed)
         if member.statistics is not None and self.stat_fields:
-            ranks, read, edits = ["", *RANKS], member.statistics, {}
+            ranks, read, edits = ["", *RANKS], member.forms[self.form].statistics, {}
             for at, letter in enumerate(ABILITIES):
                 rank, number = self.stat_fields[letter]
                 value = f"{ranks[rank.get_selected()]} {number.get_text().strip()}"
@@ -393,5 +515,5 @@ class RecordView(Gtk.Box):
                 value, old = self.stat_fields[name].get_text().strip(), getattr(read, name)
                 if value != ("" if old is None else str(old)):
                     edits[name] = value
-            saved.replace_edits(f"{self.member_ident}:stats", edits)
+            saved.replace_edits(self.stats_ident, edits)
         self._set_editing(False)

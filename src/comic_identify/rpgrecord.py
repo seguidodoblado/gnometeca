@@ -6,14 +6,15 @@ cada rango tiene su cifra, la salud es la suma de las cuatro primeras y el karma
 import re
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from . import handbook, rpg
+from . import handbook, readcache, rpg, rpgtables
 
 DPI = 300
+READER = 5   # súbelo si cambia cómo se lee una ficha: las guardadas se vuelven a leer
 COLUMNS = ((0.0, 0.352), (0.352, 0.658), (0.658, 1.0))
 TOP, BOTTOM = 0.075, 0.955          # entre la franja del nombre y el número de página
 ABILITIES = "FASERIP"
@@ -32,7 +33,9 @@ HEADINGS = {"STATISTICS": "statistics", "BACKGROUND": "background", "KNOWN POWER
             "CONTACTS": "contacts", "ROLE-PLAYING NOTES": "roleplaying", "HISTORY": "history",
             "ADDITIONAL NOTES": "notes"}
 _HEADING = re.compile(r"^(" + "|".join(HEADINGS) + r")\s*:?\s*(.*)$")
-_INLINE = re.compile(r"^(Talents|Contacts|TALENTS|CONTACTS)\s*:\s*(.*)$")
+_INLINE = re.compile(r"^(Talents|Contacts|TALENTS|CONTACTS|falents)\s*:\s*(.*)$")
+# restos de una marca del escaneo delante de un título («(0 KNOWN POWERS:»): solo si el título va solo en su línea
+_SPECK = re.compile(r"^\S{1,3}\s+(?=(?:" + "|".join(HEADINGS) + r")\s*:?$)")
 # los datos personales, que empiezan cada uno con su etiqueta
 BACKGROUND = ("Real Name", "Occupation", "Legal Status", "Identity", "Other Known Aliases", "Place of Birth",
               "Marital Status", "Known Relatives", "Base of Operations", "Past Group Affiliations",
@@ -86,12 +89,26 @@ class Statistics:
 
 
 @dataclass
+class Form:
+    """Otra forma o momento del mismo personaje, con sus propias características (de una tabla de varias columnas)."""
+    name: str
+    statistics: Statistics
+
+
+@dataclass
 class Member:
     """Un personaje: el de la ficha, o cada uno (miembro o forma) de una ficha de grupo."""
     name: str = ""
     statistics: Statistics | None = None
     background: list[tuple[str, str]] = field(default_factory=list)
     texts: dict[str, list[tuple[str, str]]] = field(default_factory=dict)   # apartado -> [(subtítulo, texto)]
+    form: str = ""                                           # cómo se llama la forma de `statistics`, si hay más
+    others: list[Form] = field(default_factory=list)         # y las demás
+
+    @property
+    def forms(self) -> list[Form]:
+        """Todas sus formas, la primera la de `statistics`. Vacío si no tiene características."""
+        return [] if self.statistics is None else [Form(self.form, self.statistics), *self.others]
 
 
 @dataclass
@@ -100,7 +117,7 @@ class Record:
 
     @property
     def statistics(self) -> list[Statistics]:
-        return [member.statistics for member in self.members if member.statistics is not None]
+        return [form.statistics for member in self.members for form in member.forms]
 
     @property
     def reliable(self) -> bool:
@@ -152,14 +169,23 @@ def _name_before(lines: list[str]) -> str:
     return re.sub(r"(?<=[A-Z])- (?=[A-Z])", "", " ".join(found))   # «TATTER-» + «DEMALION»
 
 
-def parse(lines: Sequence[str]) -> Record:
+NEW_PAGE = "\f"   # entre las líneas, dónde empieza cada página
+
+
+def parse(lines: Sequence[str], entry: str = "") -> Record:
     """De las líneas de todas las columnas, en orden de lectura, a la ficha. Cada «STATISTICS» después del primero abre
-    otro personaje, con el nombre que lo precede."""
+    otro personaje, con el nombre que lo precede.
+
+    `entry`: el nombre de la ficha, el de la franja de sus páginas. El primer personaje, si no trae el suyo escrito en
+    la página, es ese. Y una «HISTORY» que encabeza una página es la de él, aunque antes se haya colado otro que
+    comparte las anteriores (la historia de Thor, tras las páginas que comparte con Beta Ray Thor)."""
     record = Record()
     member = record.members[0]
     section, subtitle, pending = "", "", []
     stats: Statistics | None = None
     label, slot = "", 0
+    page_start = False
+    shown_name = handbook.display_name(entry).upper()
 
     def close():
         nonlocal pending, subtitle, label
@@ -171,7 +197,13 @@ def parse(lines: Sequence[str]) -> Record:
         pending, subtitle, label = [], "", ""
 
     for raw in lines:
-        line = raw.strip().lstrip("~—-_ ")
+        if raw == NEW_PAGE:
+            page_start = True
+            continue
+        line = _SPECK.sub("", raw.strip().lstrip("~—-_ "))
+        if not line:
+            continue
+        opens_page, page_start = page_start, False
         if heading := _HEADING.match(line):
             if HEADINGS[heading[1]] == "statistics":
                 name = _name_before(pending)
@@ -184,13 +216,17 @@ def parse(lines: Sequence[str]) -> Record:
                 slot = 0
             else:
                 close()
+                first = record.members[0]
+                if (opens_page and HEADINGS[heading[1]] == "history" and member is not first
+                        and (first.name or shown_name).upper() == shown_name):
+                    member = first
                 if heading[2]:
                     pending = [heading[2]]
             section = HEADINGS[heading[1]]
             continue
         if inline := _INLINE.match(line):
             close()
-            section = inline[1].lower()
+            section = inline[1].lower().replace("falents", "talents")
             pending = [inline[2]] if inline[2] else []
             continue
         if section == "statistics" and stats is not None:
@@ -223,6 +259,8 @@ def parse(lines: Sequence[str]) -> Record:
             continue
         pending.append(line)
     close()
+    if entry and not record.members[0].name and len(record.members) > 1:
+        record.members[0].name = shown_name
     for found_statistics in record.statistics:
         found_statistics.deduce()
     return record
@@ -293,6 +331,30 @@ def corrected(statistics: Statistics, edits: dict[str, str]) -> Statistics:
     return result
 
 
+def _number(text: str) -> int | None:
+    return _digits(text.lstrip("-–— "))
+
+
+def form_from(column: rpgtables.Column) -> Form:
+    statistics = Statistics([stat(value) or Stat() for value in column.abilities], _number(column.health),
+                            _number(column.karma), column.resources, column.popularity)
+    statistics.unsummable = any(value.isalpha() for value in (column.health, column.karma))
+    statistics.deduce()
+    return Form(column.name, statistics)
+
+
+def add_forms(record: Record, forms: list[Form]) -> Record:
+    """Pone las formas de las tablas en su personaje: aquel cuya «STATISTICS» se quedó sin cifras al taparlas."""
+    if not forms:
+        return record
+    empty = (member for member in record.members
+             if member.statistics is not None and all(s == Stat() for s in member.statistics.abilities))
+    member = next(empty, record.members[0])
+    member.form, member.statistics = forms[0].name, forms[0].statistics
+    member.others = forms[1:]
+    return record
+
+
 def column_images(page: Image.Image) -> list[Image.Image]:
     gray = ImageOps.grayscale(page)
     width, height = gray.size
@@ -301,10 +363,57 @@ def column_images(page: Image.Image) -> list[Image.Image]:
 
 
 def read(path: str, pages: Sequence[int], reader: Callable[[Image.Image], str] | None = None,
-         limit: int = 12) -> Record:
-    """Lee las páginas de una ficha. `reader` da la salida TSV de tesseract para una columna."""
+         limit: int = 12, entry: str = "",
+         page_reader: Callable[[Image.Image], str] | None = None) -> Record:
+    """Lee las páginas de una ficha. `reader` da la salida TSV de tesseract para una columna y `page_reader`, la de una
+    página entera, que solo se pide en las que tienen «STATISTICS», para buscar tablas de varias columnas."""
     reader = reader or (lambda image: handbook._tesseract(image, "--psm", "4", "tsv"))
-    columns = [column for page in list(pages)[:limit] for column in column_images(rpg.render(Path(path), page, dpi=DPI))]
+    page_reader = page_reader or (lambda image: handbook._tesseract(image, "--psm", "11", "tsv"))
+    images = [ImageOps.grayscale(rpg.render(Path(path), page, dpi=DPI)) for page in list(pages)[:limit]]
+
+    def columns_of(pool, wanted: list) -> list[list[str]]:
+        """Las líneas de cada página de `wanted`, columna tras columna."""
+        crops = [column_images(image) for image in wanted]
+        found = iter(list(pool.map(reader, [column for page in crops for column in page])))
+        return [[line for _column in page for line in lines_from(next(found))] for page in crops]
+
+    forms: list[Form] = []
     with ThreadPoolExecutor(handbook.OCR_THREADS) as pool:
-        read_columns = list(pool.map(reader, columns))
-    return parse([line for tsv in read_columns for line in lines_from(tsv)])
+        read_pages = columns_of(pool, images)
+        for number, lines in enumerate(read_pages):
+            if not any((heading := _HEADING.match(line.strip())) and heading[1] == "STATISTICS" for line in lines):
+                continue
+            found = rpgtables.tables(rpgtables.words_from(page_reader(images[number])))
+            if found:   # la tabla se tapa y la página se lee otra vez: sus restos no se mezclan con los textos
+                masked = images[number].copy()
+                for table in found:
+                    masked.paste(255, table.box)
+                read_pages[number] = columns_of(pool, [masked])[0]
+                forms += [form_from(column) for table in found for column in table.columns]
+    return add_forms(parse([line for lines in read_pages for line in (NEW_PAGE, *lines)], entry), forms)
+
+
+def _encode(record: Record):
+    return asdict(record) if record != Record() else None   # de la que no se sacó nada no hay qué guardar
+
+
+def _statistics(data: dict) -> Statistics:
+    return Statistics(**{**data, "abilities": [Stat(**value) for value in data["abilities"]]})
+
+
+def _decode(data: dict) -> Record:
+    members = []
+    for item in data["members"]:
+        found = item["statistics"]
+        statistics = None if found is None else _statistics(found)
+        others = [Form(other["name"], _statistics(other["statistics"])) for other in item["others"]]
+        members.append(Member(item["name"], statistics, [(label, value) for label, value in item["background"]],
+                              {name: [(title, text) for title, text in blocks]
+                               for name, blocks in item["texts"].items()}, item["form"], others))
+    return Record(members)
+
+
+def saved(store: Path, path: str, pages: Sequence[int], entry: str = "") -> Record:
+    """La ficha, leída solo si no lo estaba ya."""
+    return readcache.cached(store, "rpg", READER, path, pages, lambda: read(path, pages, entry=entry), _encode,
+                            _decode)

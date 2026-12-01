@@ -33,7 +33,9 @@ Con nadie por parte de la aplicación. No incluye analítica, telemetría ni pub
 cuando tú lo pides, y las peticiones salen de tu equipo hacia:
 
 - **Grand Comics Database** (comics.org), **Universo Marvel**, **Tebeosfera** y **ComicVine**, para buscar y
-  descargar fichas. A ComicVine se le envía tu clave de API y el texto de la búsqueda. A los demás, la consulta
+  descargar fichas. A ComicVine se le envía tu clave de API y el texto de la búsqueda
+  (en las fichas de personaje, solo cuando abres su pestaña «ComicVine» o buscas en ella: el nombre del personaje; las
+  respuestas y las imágenes se guardan en tu equipo). A los demás, la consulta
   o la dirección de la ficha.
 - **Wikipedia** en español (es.wikipedia.org), solo cuando pulsas el nombre de un personaje que no tiene ficha en
   Universo Marvel o pulsas su pestaña «Wikipedia»: se le envía ese nombre, y se descargan el artículo y su imagen
@@ -52,6 +54,10 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
 - **Tus libros del juego de rol (PDF)**, si los añades, se leen y se enseñan solo en tu equipo: el índice (nombres y
   números de página, con la ruta de tus archivos) se guarda en tu carpeta de datos y no se envía nada, salvo que pulses «Traducir» en una ficha: entonces los datos y textos de ese personaje que sigan
   en inglés (no las páginas) van al modelo de tu asistente. La traducción y tus correcciones se guardan en tu carpeta.
+- **Lo leído de las fichas de tus libros** (Handbook y juego de rol) se guarda en tu carpeta de datos, en
+  `records.db`, para no leerlas cada vez. No sale de tu equipo ni va en las copias de seguridad.
+- **Los textos de ComicVine** solo se envían al modelo de tu asistente si pulsas «Traducir» en la ficha: viajan sus
+  textos (resumen, poderes e historia), por partes, hasta que termina o lo detienes. La traducción se guarda en tu equipo.
 - **El nombre y la personalidad** que pongas al asistente se guardan en tus ajustes y viajan con el primer mensaje al
   modelo que uses.
 - **El asistente de IA («Preguntar a Uatu») es opcional y usa tu propia sesión.** Si lo usas, la aplicación ejecuta tu
@@ -109,7 +115,8 @@ No one, on the application's part. It includes no analytics, telemetry or advert
 used when you ask for it, and requests go from your computer to:
 
 - **Grand Comics Database** (comics.org), **Universo Marvel**, **Tebeosfera** and **ComicVine**, to search and
-  download records. ComicVine receives your API key and the search text. The others receive the query or the
+  download records. ComicVine receives your API key and the search text (on character pages, only when you open
+  the "ComicVine" tab or search in it: the character's name; answers and pictures are stored on your computer). The others receive the query or the
   record's address.
 - Spanish **Wikipedia** (es.wikipedia.org), only when you click the name of a character with no page on Universo
   Marvel, or open its "Wikipedia" tab: it receives that name, and the article and its picture are downloaded (the
@@ -128,6 +135,10 @@ used when you ask for it, and requests go from your computer to:
 - **Your role-playing books (PDF)**, if you add them, are read and shown only on your computer: the index (names and
   page numbers, with your files' paths) is stored in your data folder and nothing is sent unless you press "Translate" on a record: then that character's data and texts still in English
   (not the pages) go to your assistant's model. The translation and your corrections are stored in your folder.
+- **What is read from your books' records** (Handbook and role-playing) is stored in your data folder, in
+  `records.db`, so they aren't read every time. It doesn't leave your computer and isn't included in backups.
+- **ComicVine texts** are only sent to your assistant's model if you press "Translate" on a page: its texts
+  (summary, powers and history) are sent in parts, until it finishes or you stop it. The translation is stored on your computer.
 - **The name and personality** you give the assistant are stored in your settings and travel with the first message to
   the model you use.
 - **The AI assistant ("Ask Uatu") is optional and uses your own session.** If you use it, the application runs your

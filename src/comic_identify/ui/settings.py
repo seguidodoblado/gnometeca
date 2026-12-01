@@ -147,7 +147,8 @@ class SettingsMixin:
             "han hecho el trabajo duro:"))))
         page.append(self._credit(COMICVINE_HOST, "Comic Vine", (
             _("Enciclopedia colaborativa de cómics con una API gratuita. Aporta series, números y portadas, "
-            "que la aplicación compara visualmente con la tuya; es más fuerte en ediciones americanas.")),
+            "que la aplicación compara visualmente con la tuya; es más fuerte en ediciones americanas. De ella salen "
+            "también las fichas de la pestaña ComicVine de los personajes.")),
             "https://comicvine.gamespot.com/"))
         page.append(self._credit(GCD_HOST, "Grand Comics Database (GCD)", (
             _("Base de datos abierta y colaborativa de cómics de todo el mundo, mantenida por voluntarios. "

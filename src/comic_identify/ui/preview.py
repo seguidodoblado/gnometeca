@@ -40,9 +40,11 @@ from .constants import (
     ASSISTANT_WIDTH,
     GCD_HOST,
     GCD_SITE,
+    GCSTAR_ICONS,
     MAX_ALTERNATIVES,
     MIN_PANEL_WIDTH,
     PANEL_FRAME,
+    PANEL_MARGIN,
     PREVIEW_WIDTH,
     WINDOW_WIDTH,
 )
@@ -95,6 +97,9 @@ class PreviewMixin:
         self.preview_stack.add_named(self._catalog_view(), "catalog")
         self.preview_stack.add_named(self._local_view(), "local")
         self.preview_stack.add_named(self._characters_view(), "characters")
+        # un margen a la izquierda, para que nada quede pegado al separador. Va en cada parte y no en el panel: así queda
+        # dentro de su ancho en vez de sumarse a él
+        header.set_margin_start(PANEL_MARGIN)
         self.preview.append(header)
         # la ficha que se ve ya es la elegida: se dice, y desde aquí se completan los metadatos las veces que haga falta
         self.ficha_used = Gtk.Box(spacing=10, visible=False, css_classes=["ficha-used"], margin_top=2, margin_bottom=4,
@@ -105,13 +110,58 @@ class PreviewMixin:
         state.append(Gtk.Label(label=_("La que usa «Catalogar»"), xalign=0, wrap=True, css_classes=["ficha-used-hint"]))
         self.ficha_used.append(state)
         self.ficha_metadata = icon_button(("document-properties-symbolic", "document-edit-symbolic"),
-                                          _("Completar metadatos…"), valign=Gtk.Align.CENTER,
+                                          _("Completar metadatos"), valign=Gtk.Align.CENTER,
                                           css_classes=["suggested-action"])
         self.ficha_metadata.connect("clicked", self._metadata_file)
+        self._strip_button(self.ficha_metadata)
         self.ficha_used.append(self.ficha_metadata)
         self.preview.append(self.ficha_used)
+        self.ficha_used.set_margin_start(PANEL_MARGIN)
+        self.preview.append(self._gcstar_strip())
+        self.preview_stack.set_margin_start(PANEL_MARGIN)
         self.preview.append(self.preview_stack)
         return self.preview
+
+    @staticmethod
+    def _strip_button(button):
+        """El texto del botón de una franja salta de línea: en una sola, con la letra grande ensanchaba el panel."""
+        label = button.label_widget
+        label.set_wrap(True)
+        label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        label.set_natural_wrap_mode(Gtk.NaturalWrapMode.NONE)
+        label.set_justify(Gtk.Justification.CENTER)
+
+    def _gcstar_strip(self):
+        """Debajo de «Ficha en uso», en azul: si el cómic está ya en tu GCstar y el botón para transferirlo."""
+        self.ficha_gcstar = Gtk.Box(spacing=10, visible=False, css_classes=["ficha-gcstar"], margin_bottom=4,
+                                    margin_start=PANEL_MARGIN, margin_end=4)
+        self.ficha_gcstar.append(Gtk.Image(icon_name=pick_icon(*GCSTAR_ICONS), pixel_size=16, valign=Gtk.Align.CENTER,
+                                           css_classes=["ficha-gcstar-mark"]))
+        state = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
+        state.append(Gtk.Label(label="GCstar", xalign=0, wrap=True, css_classes=["heading"]))
+        self.ficha_gcstar_state = Gtk.Label(xalign=0, wrap=True, max_width_chars=22, css_classes=["ficha-used-hint"])
+        state.append(self.ficha_gcstar_state)
+        self.ficha_gcstar.append(state)
+        self.ficha_transfer = icon_button(GCSTAR_ICONS, _("Transferir a GCstar"), valign=Gtk.Align.CENTER,
+                                          css_classes=["suggested-action", "ficha-gcstar-send"])
+        self.ficha_transfer.connect("clicked", self._open_gcstar_transfer)
+        self._strip_button(self.ficha_transfer)
+        self.ficha_gcstar.append(self.ficha_transfer)
+        return self.ficha_gcstar
+
+    def _refresh_ficha_gcstar(self, target):
+        done = target is not None and target in self._gcstar_transferred()
+        collection = bool(self.settings.gcstar_path.strip())
+        if done:
+            state = _("Ya está en tu colección")
+        elif target is None:
+            state = _("Abre antes el cómic")
+        elif not collection:
+            state = _("Indica tu colección en Ajustes")
+        else:
+            state = _("Aún no está en tu colección")
+        self.ficha_gcstar_state.set_text(state)
+        self.ficha_transfer.set_sensitive(target is not None and collection and not done)
 
     def _set_shown_ficha(self, shown: tuple[str, str] | None):
         self._ficha_shown = shown
@@ -122,9 +172,13 @@ class PreviewMixin:
         shown = self._ficha_shown
         chosen = shown is not None and self.selected is not None and ficha_key(self.selected) == shown
         self.ficha_used.set_visible(chosen)
+        self.ficha_gcstar.set_visible(chosen)
         # una ficha de ComicVine solo se ve al elegirla: no hay nada que «usar»
         self.use_ficha.set_visible(shown is not None and not chosen and shown[0] != "ComicVine")
-        ready = self._normalize_target() is not None
+        target = self._normalize_target()
+        if chosen:
+            self._refresh_ficha_gcstar(target)
+        ready = target is not None
         self.ficha_metadata.set_sensitive(ready)
         self.ficha_metadata.set_tooltip_text(
             _("Abre la ventana de metadatos con los datos de esta ficha; no se escribe nada hasta que lo confirmes")

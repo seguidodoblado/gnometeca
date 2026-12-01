@@ -5,7 +5,7 @@ from threading import Thread
 
 from .. import handbook, rpg, rpgrecord
 from ..i18n import _, ngettext
-from ..settings import RPG_INDEX
+from ..settings import RECORDS_DB, RPG_INDEX
 from .constants import GCD_SITE, RPG_ICONS
 from .handbook import PANEL_SIDE, _texture
 from .rpgrecordview import RecordView
@@ -18,7 +18,7 @@ BOOKS = "Gamer's Handbook of the Marvel Universe"
 class RpgMixin:
     def _rpg(self) -> handbook.Handbook:
         if self._rpg_index is None:
-            self._rpg_index = handbook.Handbook(RPG_INDEX)
+            self._rpg_index = rpg.Books(RPG_INDEX)
         return self._rpg_index
 
     # ---- Ajustes ---------------------------------------------------------------------------
@@ -44,7 +44,7 @@ class RpgMixin:
         self._refresh_character_search()
         while (child := self.rpg_books.get_first_child()) is not None:
             self.rpg_books.remove(child)
-        for volume in sorted(self._rpg().volumes, key=lambda v: Path(v.path).name):
+        for volume in self._rpg().volumes:   # en el orden en que se enseñan: los manuales y después las actualizaciones
             row = Gtk.Box(spacing=8)
             name = Path(volume.path).name
             text = ngettext("{name}: {count} ficha", "{name}: {count} fichas", len(volume.entries)).format(
@@ -166,12 +166,10 @@ class RpgMixin:
             for target, volume, entry in records:   # el texto, después de las páginas: tarda más
                 if load != self._cat_load:
                     return
-                ident = (volume.path, tuple(entry.pages))
-                if (known := self._rpg_records.get(ident)) is None:
-                    try:
-                        known = self._rpg_records[ident] = rpgrecord.read(volume.path, entry.pages)
-                    except handbook.HandbookError:
-                        known = rpgrecord.Record()
+                try:
+                    known = rpgrecord.saved(RECORDS_DB, volume.path, entry.pages, entry.name)
+                except handbook.HandbookError:
+                    known = rpgrecord.Record()
                 later(self._rpg_record, load, target, known, f"{Path(volume.path).name}:{entry.pages[0]}")
         Thread(target=run, daemon=True).start()
 
@@ -191,12 +189,12 @@ class RpgMixin:
         if not images:
             holder.append(self._cat_text(_("No se pudieron leer las páginas de tu archivo: ¿lo has movido?"),
                                          "warning"))
-        for texture, page in images:
+        group = [(page, False) for _texture_, page in images]
+        for number, (texture, _page) in enumerate(images):
             picture = Gtk.Picture(paintable=texture, can_shrink=False, halign=Gtk.Align.CENTER)
             button = Gtk.Button(child=picture, has_frame=False, tooltip_text=_("Pulsa para ver la página en grande"))
-            button.connect("clicked", lambda _b, p=page: self._handbook_large(path, p, False,
-                                                                             handbook.display_name(name),
-                                                                             rpg.page_image))
+            button.connect("clicked", lambda _b, n=number: self._handbook_large(
+                path, group, n, handbook.display_name(name), rpg.large_page))
             holder.append(button)
 
     def _rpg_other(self, character: str, queries: list[str]):

@@ -1,6 +1,7 @@
 """Flujos principales sobre la ventana real. No se ejecutan sueltos: los lanza tests/test_gui.py, que les da un
 servidor X, un bus D-Bus y un HOME temporales (así `pytest` nunca abre ventanas en el escritorio del usuario)."""
 import io
+import math
 import os
 import socket
 import sqlite3
@@ -12,12 +13,16 @@ from pathlib import Path
 
 import pytest
 from conftest import jpeg, make_cover
+from PIL import Image
 
 from comic_identify import (
     assistant,
+    charsearch,
     chatapps,
+    comicvine,
     gcstar,
     handbook,
+    pagelayout,
     rpg,
     rpgrecord,
     settings,
@@ -27,13 +32,14 @@ from comic_identify.catalogview import marvel_view
 from comic_identify.comicinfo import read_info
 from comic_identify.identify import Candidate
 from comic_identify.library import Library
-from comic_identify.personajes import Character
+from comic_identify.personajes import Character, CharacterRef
+from comic_identify.ui import cvpanel, rpgchart, rpgrecordview
 from comic_identify.ui import settings as settings_ui
 from comic_identify.ui import window as window_module
 from comic_identify.ui.constants import ASSISTANT_WIDTH, INITIAL_STATUS
 from comic_identify.umficha import Ficha, Story, UsaRef
 from comic_identify.wikiarticle import WikiPage
-from comic_identify.wikipedia import Article
+from comic_identify.wikipedia import Article, Found
 
 GCS = """<?xml version="1.0" encoding="UTF-8"?>
 <collection type="GCcomics" items="0" version="1.8.0">
@@ -643,12 +649,34 @@ def test_the_chosen_ficha_is_marked_and_can_be_used_again(open_window, comic, mo
     settle()
     assert window.ficha_used.get_visible()
 
+    # debajo, GCstar: sin tu colección indicada no se puede; con ella, sí; y si ya está, queda desactivado
+    assert window.ficha_gcstar.get_visible() and not window.ficha_transfer.get_sensitive()
+    assert window.ficha_gcstar_state.get_text() == "Indica tu colección en Ajustes"
+    window.settings.gcstar_path = "/no/existe/comics.gcs"
+    window._update_normalize()
+    assert window.ficha_transfer.get_sensitive()
+    assert window.ficha_gcstar_state.get_text() == "Aún no está en tu colección"
+    gtk = window_module.Gtk.Settings.get_default()
+    before = gtk.get_property("gtk-xft-dpi")
+    for scale in (1.0, 1.25, 1.75):
+        gtk.set_property("gtk-xft-dpi", int(96 * 1024 * scale))
+        settle()
+        needed = window.preview.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0]
+        assert needed <= window.preview.get_size_request()[0], (scale, needed)
+    gtk.set_property("gtk-xft-dpi", before)
+    sent = []
+    monkeypatch.setattr(window_module.Window, "_gcstar_transferred", lambda _self: {window.source_file})
+    window._update_normalize()
+    assert not window.ficha_transfer.get_sensitive()
+    assert window.ficha_gcstar_state.get_text() == "Ya está en tu colección" and not sent
+
     asked = []
     monkeypatch.setattr(window, "_start_metadata", lambda where, files: asked.append((where, window.selected)))
     window.ficha_metadata.emit("clicked")
     assert asked == [(window.source_file, fresh)]
     window._close_preview(None)
     assert not window.ficha_used.get_visible() and not window.use_ficha.get_visible()
+    assert not window.ficha_gcstar.get_visible()
 
 
 def test_character_wikipedia_and_comicvine_data_are_drawn_as_tables(open_window):
@@ -679,7 +707,7 @@ def test_any_character_you_have_can_be_found_without_a_comic(open_window, tmp_pa
     book.write_bytes(b"%PDF")
     status = book.stat()
     monkeypatch.setattr(rpg, "page_image", lambda path, page, _upright=False: make_cover(page + 1, (600, 800)))
-    monkeypatch.setattr(rpgrecord, "read", lambda _path, _pages: rpgrecord.Record())
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, _pages, **_more: rpgrecord.Record())
     gtk = window_module.Gtk.Settings.get_default()
     before = gtk.get_property("gtk-xft-dpi")
     gtk.set_property("gtk-xft-dpi", int(96 * 1024 * scale))
@@ -768,7 +796,13 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
         assert "Voluntad ?" in view.chart.get_tooltip_text()
         shown = chat_texts(view)
         assert {"Excelente · EX 20", "No se ha podido leer", "Datos personales", "Ana"} <= set(shown)
-        assert any(text.startswith("Anillos, de dentro afuera: 1 Endeble") for text in shown)
+        assert "Anillos del gráfico: del 1, en el centro, al 10, hacia fuera." in shown
+        assert "1 · Endeble\nFE 2" in shown and "10 · Sobrenatural\nUN 100" in shown
+        assert "Lo normal en una persona adulta." in shown
+        classes = {label.get_text(): [c for c in label.get_css_classes() if c.startswith("rank-")]
+                   for label in labels(view)}
+        assert classes["Excelente · EX 20"] == ["rank-5"]   # cada valor, del color de su nivel
+        assert classes["No se ha podido leer"] == []        # y sin color lo que no se sabe
         for expanded in (False, True):   # ni plegada ni con todo abierto ensancha el panel, con tu letra
             widgets = [view]
             while widgets:
@@ -824,7 +858,7 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
 def test_the_role_playing_tab_shows_your_pages_and_remembers_a_choice(open_window, tmp_path, monkeypatch):
     lines = ["STATISTICS", *(f"{letter} EX(20)" for letter in "FASERIP"), "Health: 80", "Karma: 60", "BACKGROUND",
              "Real Name: Alguien"]
-    monkeypatch.setattr(rpgrecord, "read", lambda _path, _pages: rpgrecord.parse(lines))
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, _pages, **_more: rpgrecord.parse(lines))
     book = tmp_path / "MU4 Gamer's Handbook.pdf"
     book.write_bytes(b"%PDF")
     status = book.stat()
@@ -925,12 +959,13 @@ def test_the_character_bar_never_widens_the_panel(open_window, scale):
         window.cat_character_bar.set_visible(True)
         window.cat_sources.set_visible(True)
         for button in window._cat_source_buttons.values():
-            button.set_visible(True)   # las cuatro, que es lo más ancho
+            button.set_visible(True)   # las cinco, que es lo más ancho
         settle()
         needed = window.preview.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0]
         assert needed <= window.preview.get_size_request()[0], needed
         sources = window._cat_source_buttons   # cada una con su icono; el nombre, al pasar el ratón
-        assert [button.get_tooltip_text() for button in sources.values()] == ["Universo Marvel", "Wikipedia", "Handbook", "Juego de rol"]
+        assert [button.get_tooltip_text() for button in sources.values()] == [
+            "Universo Marvel", "Wikipedia", "Handbook", "Juego de rol", "ComicVine"]
         assert all(isinstance(button.get_child(), window_module.Gtk.Image) for button in sources.values())
         window._close_preview(None)
     finally:
@@ -972,7 +1007,8 @@ def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_windo
     window = open_window()
     window._cat_character, window._cat_titles = ("Estrella del Norte", [], []), []
     window._cat_set_source("Wikipedia")
-    assert not window.cat_sources.get_visible()   # sin libro ni ficha en Universo Marvel no hay que elegir
+    shown = {name for name, button in window._cat_source_buttons.items() if button.get_visible()}
+    assert shown == {"Wikipedia", "ComicVine"}   # sin libros ni ficha en Universo Marvel, las que siempre están
     status = book.stat()
     window._handbook_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
                                           [handbook.Entry("NORTHSTAR", [1], 0)]))
@@ -1187,3 +1223,492 @@ def test_an_unexpected_failure_while_downloading_an_index_is_told_and_the_button
     settle()
     assert "UNIQUE constraint failed" in getattr(window, f"{name}_info").get_text()
     assert not getattr(window, f"{name}_progress").get_visible()
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.5])
+def test_a_comicvine_character_is_chosen_remembered_and_translated_by_section(open_window, monkeypatch, scale):
+    for path in (settings.COMICVINE_DB, settings.COMICVINE_CHOICES, settings.COMICVINE_TRANSLATIONS):
+        path.unlink(missing_ok=True)
+    asked = []
+
+    def search(_self, text):
+        asked.append(text)
+        return [{"id": 1, "name": "Titania", "publisher": {"name": "Marvel"}, "real_name": "Mary MacPherran",
+                 "count_of_issue_appearances": 391},
+                {"id": 2, "name": "Lascivious", "publisher": {"name": "Marvel"}, "real_name": "Davida DeVito",
+                 "aliases": "Titania", "count_of_issue_appearances": 40},
+                {"id": 3, "name": "Titania", "publisher": {"name": "DC Comics"}}]
+
+    def character(_self, ident):
+        asked.append(ident)
+        return {"id": ident, "name": "Lascivious", "publisher": {"name": "Marvel"}, "real_name": "Davida DeVito",
+                "aliases": "Titania\nAn alias that is quite long indeed so that it has to wrap", "deck": "A wrestler.",
+                "powers": [{"name": "Super Strength"}], "site_detail_url": "https://comicvine.gamespot.com/x/",
+                "description": "<h2>Origin</h2><p>She was born.</p><h2>Powers and Abilities</h2><p>Strong.</p>"}
+
+    sent = []
+
+    def fake_translate(_command, _work, sections, _model):
+        sent.append([value for _label, value in sections[0].fields])
+        return [handbook.Section("ComicVine", [(label, "ES " + value) for label, value in sections[0].fields])]
+
+    monkeypatch.setattr(comicvine.ComicVineClient, "search_characters", search)
+    monkeypatch.setattr(comicvine.ComicVineClient, "character", character)
+    monkeypatch.setattr(translate, "translate", fake_translate)
+    monkeypatch.setattr(cvpanel, "spanish_interface", lambda: True)
+    gtk = window_module.Gtk.Settings.get_default()
+    before = gtk.get_property("gtk-xft-dpi")
+    gtk.set_property("gtk-xft-dpi", int(96 * 1024 * scale))
+    horizontal = window_module.Gtk.Orientation.HORIZONTAL
+
+    def shown(window) -> str:
+        return " | ".join(chat_texts(window.cat_scroll))
+
+    def fits(window):
+        settle()
+        needed = window.preview.measure(horizontal, -1)[0]
+        assert needed <= window.preview.get_size_request()[0], needed
+
+    try:
+        window = open_window()   # sin clave no se consulta nada
+        window._open_found_character(charsearch.Found("Titania"), source="ComicVine")
+        assert "hace falta tu clave" in shown(window) and not asked
+        window.settings.api_key = "clave"
+        window._cat_show_source("ComicVine")
+        pump(lambda: "Davida DeVito" in shown(window), what="la lista")
+        assert "DC Comics" not in shown(window) and asked == ["Titania"]   # hay dudas: no se abre ninguna sola
+        fits(window)
+        buttons(window.cat_scroll, "Ver otras editoriales")[0].emit("clicked")
+        assert "DC Comics" in shown(window)
+        row = next(button for button in all_of(window.cat_scroll, window_module.Gtk.Button)
+                   if "Davida" in " ".join(chat_texts(button)))
+        row.emit("clicked")
+        pump(lambda: "A wrestler." in shown(window), what="la ficha")
+        fits(window)
+        assert not sent   # nada se traduce sin pedirlo
+        expanders = all_of(window.cat_scroll, window_module.Gtk.Expander)
+        assert [e.get_label_widget().get_text() for e in expanders] == ["Powers and Abilities", "Origin"]
+        expanders[1].set_expanded(True)
+        settle()
+        fits(window)
+        def translators():
+            return [button for button in all_of(window.cat_scroll, window_module.Gtk.Button)
+                    if "Traducir con" in " ".join(chat_texts(button))]
+        assert len(translators()) == 1   # uno para toda la ficha, no uno por apartado
+        translators()[0].emit("clicked")
+        pump(lambda: "ES She was born." in shown(window) and not window._cv_jobs, what="la traducción")
+        assert sent == [["A wrestler.", "Powers: Super Strength"], ["Powers and Abilities", "Strong."],
+                        ["Origin", "She was born."]]
+        assert "Traducción automática" in shown(window) and "ES A wrestler." in shown(window)
+        assert [e.get_label_widget().get_text() for e in expanders] == ["ES Powers and Abilities", "ES Origin"]
+        assert not translators()
+        expanders[0].set_expanded(True)   # abierto después: ya sale traducido, sin repetir el título dentro
+        fits(window)
+        assert shown(window).count("ES Powers and Abilities") <= 2 and "ES Strong." in shown(window)
+        original = next(button for button in all_of(window.cat_scroll, window_module.Gtk.ToggleButton)
+                        if button.get_tooltip_text() == "Original")
+        original.emit("clicked")
+        assert "ES She" not in shown(window) and "She was born." in shown(window)
+        assert [e.get_label_widget().get_text() for e in expanders] == ["Powers and Abilities", "Origin"]
+        # «Detener»: termina la parte en curso, no pide más y la conserva
+        settings.COMICVINE_TRANSLATIONS.unlink()
+        sent.clear()
+        window._cat_show_source("ComicVine")
+        pump(lambda: "A wrestler." in shown(window), what="la ficha sin traducir")
+        go = threading.Event()
+
+        def slow(*args):
+            go.wait(10)
+            return fake_translate(*args)
+        monkeypatch.setattr(translate, "translate", slow)
+        translators()[0].emit("clicked")
+        progress = window.cv_progress_label
+        assert progress.get_text().endswith("0 de 3 · 0:00"), progress.get_text()
+        key = next(iter(window._cv_jobs))
+        window._cv_started[key] -= 187   # como si llevara tres minutos: cuenta desde que se pidió
+        pump(lambda: "0 de 3 · 3:0" in progress.get_text(), timeout=5, what="que avance el reloj")
+        buttons(window.cat_scroll, "Detener")[0].emit("clicked")
+        assert window.cv_progress_label.get_text().startswith("Deteniendo…")
+        assert "3:0" in window.cv_progress_label.get_text()
+        go.set()
+        pump(lambda: not window._cv_jobs and "ES A wrestler." in shown(window), what="que se detenga")
+        settle()
+        assert len(sent) == 1 and len(translators()) == 1 and "aún no se ha traducido" in shown(window)
+        asked[:] = asked[:2]
+        window._cat_show_source("ComicVine")   # la elección se recuerda: ni lista ni otra consulta
+        pump(lambda: "A wrestler." in shown(window), what="la ficha recordada")
+        assert asked == ["Titania", 2]
+        window._close_preview(None)
+    finally:
+        gtk.set_property("gtk-xft-dpi", before)
+
+
+def all_of(widget, kind, found=None) -> list:
+    found = [] if found is None else found
+    if isinstance(widget, kind):
+        found.append(widget)
+    child = widget.get_first_child()
+    while child is not None:
+        all_of(child, kind, found)
+        child = child.get_next_sibling()
+    return found
+
+
+def test_a_book_record_is_not_read_again_after_reopening_the_application(open_window, tmp_path, monkeypatch):
+    settings.RECORDS_DB.unlink(missing_ok=True)
+    book = tmp_path / "MU4.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    reads = []
+    monkeypatch.setattr(rpg, "page_image", lambda path, page, _upright=False: make_cover(page + 1, (600, 800)))
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, pages, **_more: reads.append(pages) or rpgrecord.Record(
+        [rpgrecord.Member("THOR", background=[("Real Name", "Thor Odinson")])]))
+    for _session in range(2):
+        window = open_window()
+        window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
+                                         [handbook.Entry("THOR", [5, 6])]))
+        window._open_found_character(charsearch.Found("Thor", rpg=["THOR"]))
+        pump(lambda w=window: "Thor Odinson" in " ".join(chat_texts(w.cat_scroll)), what="la ficha")
+        window.destroy()
+    assert len(reads) == 1
+
+
+def test_each_level_of_the_scale_is_painted_with_its_own_colour(open_window):
+    """Que la clase esté puesta no basta: otra regla de la hoja de estilo puede taparle el fondo."""
+    window = open_window()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    window._cat_load += 1
+    table = rpgrecordview.scale_table(11)
+    window.cat_scroll.set_child(table)
+
+    def colour(cell):
+        paintable = window_module.Gtk.WidgetPaintable.new(cell)
+        width, height = cell.get_width(), cell.get_height()
+        snapshot = window_module.Gtk.Snapshot()
+        paintable.snapshot(snapshot, width, height)
+        if (node := snapshot.to_node()) is None:
+            return None
+        data = window.get_renderer().render_texture(node, None).save_to_png_bytes().get_data()
+        return Image.open(io.BytesIO(data)).convert("RGB").getpixel((width - 4, height - 4))
+
+    keys = [table.get_child_at(0, row) for row in range(11)]
+    values = rpgrecordview._statistics_table(rpgrecord.Statistics(
+        [rpgrecord.Stat("MN", 75)] * 7, resources="GD (10)", health=66))
+    both = window_module.Gtk.Box(orientation=window_module.Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(None)
+    both.append(table)
+    both.append(values)
+    window.cat_scroll.set_child(both)
+    pump(lambda: all(key.get_width() > 0 and colour(key) is not None for key in keys), what="que se pinte la tabla")
+    settle()
+    expected = ["90a4ae", "64b5f6", "4dd0c4", "81c784", "c5e066", "ffe14d", "ffbd45", "fb8c00", "e64a19", "b71c1c",
+                "6a1b9a"]
+    for key, wanted in zip(keys, expected, strict=True):
+        painted = colour(key)
+        assert all(abs(got - int(wanted[at:at + 2], 16)) <= 3 for got, at in zip(painted, (0, 2, 4), strict=True)), (
+            wanted, painted)
+    shown = {values.get_child_at(0, row).get_text(): values.get_child_at(1, row) for row in range(1, 10)
+             if values.get_child_at(0, row) is not None}
+    for name, wanted in (("Lucha", "e64a19"), ("Recursos", "81c784")):   # Monstruoso y Bueno
+        pump(lambda n=name: shown[n].get_width() > 0 and colour(shown[n]) is not None, what="que se pinte el valor")
+        painted = colour(shown[name])
+        assert all(abs(got - int(wanted[at:at + 2], 16)) <= 3 for got, at in zip(painted, (0, 2, 4), strict=True)), (
+            name, painted)
+    assert not [c for c in shown["Salud"].get_css_classes() if c.startswith("rank-")]
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.25, 1.75])
+def test_long_suggestions_wrap_instead_of_widening_the_panel(open_window, scale):
+    titles = ["Stephen Strange (Universo cinematográfico de Marvel)",
+              "Doctor Strange en el multiverso de la locura y otras historias muy largas de contar", "Supercalifragilistico" * 3]
+    gtk = window_module.Gtk.Settings.get_default()
+    before = gtk.get_property("gtk-xft-dpi")
+    gtk.set_property("gtk-xft-dpi", int(96 * 1024 * scale))
+    horizontal = window_module.Gtk.Orientation.HORIZONTAL
+
+    def fits(window):
+        settle()
+        needed = window.preview.measure(horizontal, -1)[0]
+        assert needed <= window.preview.get_size_request()[0], needed
+    try:
+        window = open_window()
+        window._open_preview("Ficha de personaje", "", "catalog")
+        window._cat_character, window._cat_titles = ("Doctor Strange", [], []), []
+        window._cat_set_source("Wikipedia")   # las sugerencias de Wikipedia
+        window._cat_wikipedia_found("Doctor Strange", Found([], [Article(title, "x", "") for title in titles]))
+        fits(window)
+        assert all(buttons(window.cat_scroll, title) for title in titles)
+        window._cat_character = ("Doctor Strange", [], [CharacterRef(title, "p.html") for title in titles])
+        window._cat_choose_character()   # varias fichas en Universo Marvel
+        fits(window)
+        box = window._cat_character_box()
+        window.cat_scroll.set_child(box)
+        index = handbook.Handbook.__new__(handbook.Handbook)
+        index.suggest = lambda _text: [title.upper() for title in titles]
+        window._name_picker(box, index, "Elige", ["strange"], lambda _name: None)   # y los nombres de tus libros
+        fits(window)
+        window._close_preview(None)
+    finally:
+        gtk.set_property("gtk-xft-dpi", before)
+
+
+def test_the_chart_is_painted_in_bands_with_the_colours_of_the_legend(open_window):
+    window = open_window()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    window._cat_load += 1
+    chart = rpgchart.RankChart(rpgrecord.Statistics([rpgrecord.Stat("UN", 100)] * 7), rpgrecordview.ability_names())
+    window.cat_scroll.set_child(chart)
+
+    def painted():
+        width, height = chart.get_width(), chart.get_height()
+        paintable = window_module.Gtk.WidgetPaintable.new(chart)
+        snapshot = window_module.Gtk.Snapshot()
+        paintable.snapshot(snapshot, width, height)
+        if (node := snapshot.to_node()) is None:
+            return None
+        data = window.get_renderer().render_texture(node, None).save_to_png_bytes().get_data()
+        return Image.open(io.BytesIO(data)).convert("RGB"), node.get_bounds()
+    pump(lambda: chart.get_width() > 0 and painted() is not None, what="que se pinte el gráfico")
+    settle()
+    image, bounds = painted()
+    width, height = chart.get_width(), chart.get_height()
+    center_x, center_y = width / 2, height / 2 + 6   # como en el dibujo
+    radius = max(30.0, min(width / 2 - 78, height / 2 - 40))
+    angle = -math.pi / 2 + math.pi / 7   # entre dos puntas, lejos de los radios y de los rótulos
+    for level in range(2, 11):
+        far = radius * (level - 0.5) / 10 * math.cos(math.pi / 7)   # en mitad de su franja
+        at = (round(center_x + far * math.cos(angle) - bounds.get_x()),
+              round(center_y + far * math.sin(angle) - bounds.get_y()))
+        got = image.getpixel(at)
+
+        def distance(index, got=got):
+            return sum((a - b * 255) ** 2 for a, b in zip(got, rpgchart.level_color(index), strict=True))
+        assert min(range(1, 12), key=distance) == level, (level, got)
+
+
+def test_the_large_window_stacks_the_pages_and_zooms_towards_the_mouse(open_window):
+    window = open_window()
+    asked = []
+
+    def render(path, page, _upright=False):
+        asked.append(page)
+        return make_cover(page, (900, 1300))
+    window._handbook_large("/libro.pdf", [(3, False), (4, False), (5, False)], 1, "Thor", render)
+    viewer = window.page_viewer
+    pump(lambda: viewer.pages and not viewer._opening, what="las páginas")
+    settle()
+    assert asked == [3, 4, 5] and len(viewer.pages) == 3
+    vertical = viewer.scroll.get_vadjustment()
+    top = pagelayout.origin(viewer.sizes, viewer.zoom, 1, viewer.scroll.get_width())[1]
+    assert abs(vertical.get_value() - top) <= 2   # se abre por la que se pulsó
+    assert viewer.pages[1].get_height() <= viewer.scroll.get_height()   # la que se abre, entera
+    viewer.fit()
+    pump(lambda: viewer.pages[0].get_width() == viewer.pages[0].shown[0], what="que se ajuste al ancho")
+    settle()
+    width = viewer.pages[0].get_width()
+    assert width <= viewer.scroll.get_width()   # ajustada al ancho, y de verdad reducida
+
+    pointer = (viewer.scroll.get_width() * 0.7, viewer.scroll.get_height() * 0.4)
+
+    def under():
+        return pagelayout.locate(viewer.sizes, viewer.zoom, viewer.scroll.get_width(),
+                                 viewer.scroll.get_hadjustment().get_value() + pointer[0],
+                                 vertical.get_value() + pointer[1])
+    def drawn():
+        """Hasta que la ventana ha redibujado las páginas a su tamaño."""
+        pump(lambda: viewer.pages[0].get_width() == viewer.pages[0].shown[0], what="que se redibuje")
+        settle()
+    viewer.zoom_by(2, pointer)   # el primer salto la hace más ancha que la ventana
+    drawn()
+    before = under()
+    viewer.zoom_by(1.3, pointer)
+    drawn()
+    after = under()
+    assert viewer.pages[0].get_width() > width
+    assert after[0] == before[0] and abs(after[1] - before[1]) < 0.02 and abs(after[2] - before[2]) < 0.02
+
+    class Wheel:
+        def __init__(self, state):
+            self.state = state
+
+        def get_current_event_state(self):
+            return self.state
+    zoom = viewer.zoom
+    viewer._pointer = pointer
+    # la rueda sola no se toca (la mueve la zona con desplazamiento); con Mayús hace zoom, venga en vertical u horizontal
+    assert viewer._wheel(Wheel(window_module.Gdk.ModifierType(0)), 0, -1) is False and viewer.zoom == zoom
+    assert viewer._wheel(Wheel(window_module.Gdk.ModifierType.SHIFT_MASK), 0, -1) and viewer.zoom > zoom
+    drawn()
+    assert viewer._wheel(Wheel(window_module.Gdk.ModifierType.SHIFT_MASK), 1, 0)
+    assert abs(viewer.zoom - zoom) < 1e-9
+    drawn()
+    start = vertical.get_value()
+    viewer._drag_begin(window_module.Gtk.GestureDrag(), 100, 100)
+    viewer._drag_update(None, 0, -120)   # arrastrar hacia arriba baja
+    assert abs(vertical.get_value() - (start + 120)) <= 1
+    viewer.fit()
+    drawn()
+    assert viewer.pages[0].get_width() == width
+    viewer.close()
+
+
+def test_the_level_of_each_corner_has_its_colour_and_a_done_transfer_looks_muted(open_window):
+    window = open_window()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    window._cat_load += 1
+    levels = ["FE", "PR", "TY", "GD", "EX", "RM"]
+    stats = rpgrecord.Statistics([*(rpgrecord.Stat(code, rpgrecord.RANKS[code]) for code in levels), rpgrecord.Stat()])
+    chart = rpgchart.RankChart(stats, rpgrecordview.ability_names())
+    window.cat_scroll.set_child(chart)
+
+    def painted(widget):
+        paintable = window_module.Gtk.WidgetPaintable.new(widget)
+        snapshot = window_module.Gtk.Snapshot()
+        paintable.snapshot(snapshot, widget.get_width(), widget.get_height())
+        if (node := snapshot.to_node()) is None:
+            return None
+        data = window.get_renderer().render_texture(node, None).save_to_png_bytes().get_data()
+        return Image.open(io.BytesIO(data)).convert("RGB"), node.get_bounds()
+    pump(lambda: chart.get_width() > 0 and painted(chart) is not None and getattr(chart, "badges", []),
+         what="el gráfico")
+    settle()
+    image, bounds = painted(chart)
+    assert chart.badges[6] is None   # lo que no se sabe, sin color
+    for step, (x, y, _width, height) in enumerate(chart.badges[:6], 1):
+        got = image.getpixel((round(x + 2 - bounds.get_x()), round(y + height / 2 - bounds.get_y())))
+        assert all(abs(a - b * 255) <= 4 for a, b in zip(got, rpgchart.level_color(step), strict=True)), (step, got)
+
+    window.ficha_used.set_visible(False)
+    window.ficha_gcstar.set_visible(True)
+    window.cat_scroll.set_child(None)
+
+    def opacity() -> int:
+        """Cuánto cubre el fondo del botón junto a su borde izquierdo: 255, el azul macizo (apagado, transparente)."""
+        paintable = window_module.Gtk.WidgetPaintable.new(window.ficha_transfer)
+        snapshot = window_module.Gtk.Snapshot()
+        paintable.snapshot(snapshot, window.ficha_transfer.get_width(), window.ficha_transfer.get_height())
+        if (node := snapshot.to_node()) is None:
+            return -1
+        data = window.get_renderer().render_texture(node, None).save_to_png_bytes().get_data()
+        found = Image.open(io.BytesIO(data)).convert("RGBA")
+        return found.getpixel((6, found.height // 2))[3]
+    window.ficha_transfer.set_sensitive(True)
+    pump(lambda: window.ficha_transfer.get_width() > 0 and opacity() > 240, what="el botón activo")
+    window.ficha_transfer.set_sensitive(False)
+    pump(lambda: 0 <= opacity() < 90, what="que se apague el botón")
+    window._close_preview(None)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.75])
+def test_a_character_with_several_forms_has_a_chart_each_and_two_can_be_compared(open_window, scale):
+    settings.RPG_TRANSLATIONS.unlink(missing_ok=True)
+
+    def stats(code, health):
+        return rpgrecord.Statistics([rpgrecord.Stat(code, rpgrecord.RANKS[code]) for _n in range(7)], health,
+                                    karma=3 * rpgrecord.RANKS[code], resources="GD (10)")
+    record = rpgrecord.Record([rpgrecord.Member("THOR", stats("EX", 80), form="Original", others=[
+        rpgrecord.Form("Hela-Cursed", stats("TY", 999)), rpgrecord.Form("Alternate Future", stats("UN", 400))])])
+    gtk = window_module.Gtk.Settings.get_default()
+    before = gtk.get_property("gtk-xft-dpi")
+    gtk.set_property("gtk-xft-dpi", int(96 * 1024 * scale))
+    try:
+        window = open_window()
+        window._open_preview("Ficha de personaje", "", "catalog")
+        window._cat_load += 1
+        holder = window_module.Gtk.Box(orientation=window_module.Gtk.Orientation.VERTICAL)
+        window.cat_scroll.set_child(holder)
+        window._rpg_record(window._cat_load, holder, record, "MU7.pdf:109")
+        view = window._rpg_view
+
+        def fits():
+            settle()
+            needed = window.preview.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0]
+            assert needed <= window.preview.get_size_request()[0], needed
+        fits()
+        assert view.chart.steps == [5] * 7 and not view.chart.versus
+        assert "Excelente · EX 20" in chat_texts(view)
+        view.form_picker.set_selected(1)
+        pump(lambda: view.chart.steps == [3] * 7, what="el gráfico de la otra forma")
+        assert "Típico · TY 6" in chat_texts(view) and any(t.startswith("Revisar") for t in chat_texts(view))
+        view.versus_picker.set_selected(2)   # las demás: «Original» y «Alternate Future»
+        pump(lambda: view.chart.versus == [10] * 7, what="la comparación")
+        fits()
+        shown = chat_texts(view)
+        assert "Típico · TY 6\n┄ Sobrenatural · UN 100" in shown and "999\n┄ 400" in shown and "GD (10)" in shown
+        assert any("«Hela-Cursed»; en línea discontinua (┄), «Alternate Future»" in t for t in shown)
+        view.edit_button.emit("clicked")   # las correcciones, de la forma que se ve y solo de ella
+        settle()
+        view.stat_fields["health"].set_text("42")
+        view.save_button.emit("clicked")
+        settle()
+        assert any(t.startswith("42") for t in chat_texts(view))
+        view.form_picker.set_selected(0)
+        pump(lambda: view.chart.steps == [5] * 7, what="volver a la primera")
+        assert "42" not in " ".join(chat_texts(view)) and "80" in " ".join(chat_texts(view))
+        view.form_picker.set_selected(2)   # la que se comparaba pasa a verse: ya no se compara consigo misma
+        pump(lambda: view.chart.steps == [10] * 7 and not view.chart.versus, what="sin comparación")
+        window._close_preview(None)
+    finally:
+        gtk.set_property("gtk-xft-dpi", before)
+
+
+def test_a_landscape_plate_opens_in_a_window_of_its_shape(open_window, monkeypatch):
+    window = open_window()
+    monkeypatch.setattr(window_module.Window, "_screen_room", lambda _self: (1200, 800))
+    window._handbook_large("/libro.cbz", [(0, True)], 0, "Thor", lambda *_args: make_cover(1, (1600, 1000)))
+    viewer = window.page_viewer
+    pump(lambda: viewer.pages and not viewer._opening, what="la lámina")
+    settle()
+    page, view = viewer.pages[0], viewer.scroll
+    assert viewer.wanted[0] > viewer.wanted[1]
+    assert page.get_height() <= view.get_height() and view.get_height() - page.get_height() <= 40   # sin media vacía
+    viewer.close()
+
+
+def test_translating_a_record_does_not_move_the_scroll(open_window, monkeypatch):
+    settings.RPG_TRANSLATIONS.unlink(missing_ok=True)
+    go = threading.Event()
+
+    def fake(_command, _work, sections, _model):
+        go.wait(5)
+        return [handbook.Section(s.title, [(label, "ES " + value) for label, value in s.fields]) for s in sections]
+    monkeypatch.setattr(translate, "translate", fake)
+    monkeypatch.setattr(rpgrecordview, "spanish_interface", lambda: True)
+    stats = rpgrecord.Statistics([rpgrecord.Stat("EX", 20)] * 7, 80, 60)
+    record = rpgrecord.Record([rpgrecord.Member("THOR", stats, [("Real Name", "A long name " * 8)], {
+        "powers": [(f"P{number}", "Words of power. " * 12) for number in range(8)]})])
+    window = open_window()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    window._cat_load += 1
+    holder = window_module.Gtk.Box(orientation=window_module.Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    window.cat_scroll.get_child().set_vscroll_policy(window_module.Gtk.ScrollablePolicy.NATURAL)
+    window._rpg_record(window._cat_load, holder, record, "x:1")
+    view = window._rpg_view
+    scrolled = window.cat_scroll.get_vadjustment()
+
+    def calm():
+        for _turn in range(5):
+            settle()
+            time.sleep(0.06)
+    calm()
+    view.translate_button.grab_focus()   # como al pulsarlo con el ratón: la lista se desplaza hasta él
+    calm()
+    before = scrolled.get_value()
+    assert before > 300, before
+    view.translate_button.emit("clicked")
+    calm()
+    assert abs(scrolled.get_value() - before) <= 5, (before, scrolled.get_value())
+    go.set()
+    pump(lambda: "ES Words of power." in " ".join(chat_texts(view)), what="la traducción")
+    calm()
+    assert abs(scrolled.get_value() - before) <= 5, (before, scrolled.get_value())
+    original = next(button for button in all_of(view, window_module.Gtk.ToggleButton)
+                    if button.get_tooltip_text() == "Original")
+    original.grab_focus()
+    calm()
+    before = scrolled.get_value()
+    original.emit("clicked")   # tampoco con las banderas
+    calm()
+    assert abs(scrolled.get_value() - before) <= 5, (before, scrolled.get_value())
+    window._close_preview(None)
