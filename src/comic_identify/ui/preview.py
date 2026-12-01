@@ -93,6 +93,7 @@ class PreviewMixin:
         self.preview_stack = Gtk.Stack(vexpand=True, hhomogeneous=False)
         self.preview_stack.add_named(self._native_view(), "native")
         self.preview_stack.add_named(self._catalog_view(), "catalog")
+        self.preview_stack.add_named(self._local_view(), "local")
         self.preview.append(header)
         # la ficha que se ve ya es la elegida: se dice, y desde aquí se completan los metadatos las veces que haga falta
         self.ficha_used = Gtk.Box(spacing=10, visible=False, css_classes=["ficha-used"], margin_top=2, margin_bottom=4,
@@ -161,11 +162,11 @@ class PreviewMixin:
             self._update_normalize()
             return
         candidate = self.candidates[row.get_index()]
-        if candidate.path is not None:   # un archivo tuyo: la ficha que quede a la vista no se ofrece para usar
-            self._ficha_shown = None
         self.selected = candidate
         self._update_normalize()
-        if candidate.source == "ComicVine":
+        if candidate.path is not None:   # un archivo tuyo: qué tienes, en vez de una ficha de internet
+            self._show_local(candidate.path)
+        elif candidate.source == "ComicVine":
             self._show_native(candidate)
         elif candidate.source in CATALOG_SOURCES and candidate.extra.get("level") == "series" and (
                 self._is_single_issue(candidate) or self.number.get_text().strip()):

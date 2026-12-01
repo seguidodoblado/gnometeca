@@ -1,4 +1,6 @@
-from comic_identify.collection import SeriesReport, build_series, ranges
+from pathlib import Path
+
+from comic_identify.collection import SeriesReport, build_series, ranges, series_of, shelf
 
 FOLDER = "/c/Capitán Marvel 🇪🇸 [1999-2001] - Forum"
 
@@ -125,3 +127,17 @@ def test_tagging_a_series_does_not_shorten_its_name_when_it_owns_its_normalized_
     assert sorted(r.name for r in build_series(shared)) == ["Capitán Marvel Volumen 1", "Otra"]
     assert build_series([row("a.cbz", "Marvel Premiere", "1", "1", 1, "", 1, folder="/c/Sueltos")])[0].name == (
         "Marvel Premiere Volumen 1")
+
+
+def test_a_file_knows_its_series_and_which_numbers_are_there():
+    rows = [(f"/c/Thor/Thor {n:03}.cbz", "Thor", "1", str(n), 6, "", 1) for n in (1, 2, 5)]
+    rows.append(("/c/Thor/Thor 002 bis.cbz", "Thor", "1", "2", 6, "", 1))
+    report = series_of(build_series(rows), Path("/c/Thor/Thor 005.cbz"))
+    assert report.number_of["/c/Thor/Thor 005.cbz"] == 5 and report.paths[5] == "/c/Thor/Thor 005.cbz"
+    assert shelf(report, 5) == [1, 2, 3, 4, 5, 6] and report.missing == [3, 4, 6] and report.duplicated == [2]
+    assert 3 not in report.paths
+    assert series_of(build_series(rows), Path("/otra/x.cbz")) is None
+    long = build_series([(f"/c/L/L {n}.cbz", "L", "1", str(n), 500, "", 1) for n in range(1, 501)])[0]
+    assert shelf(long, 300, 200) == list(range(200, 400)) and shelf(long, 500, 200)[-1] == 500
+    assert shelf(long, None, 200)[0] == 1
+

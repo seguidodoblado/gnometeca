@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.45.0\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-12-01 00:53+0100\n"
+"POT-Creation-Date: 2026-12-01 01:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -159,7 +159,8 @@ msgid "Código de barras"
 msgstr ""
 
 #: src/comic_identify/catalogview.py:172 src/comic_identify/metaform.py:156
-#: src/comic_identify/ui/metadata.py:70 src/comic_identify/ui/results.py:129
+#: src/comic_identify/ui/localpanel.py:33 src/comic_identify/ui/metadata.py:70
+#: src/comic_identify/ui/results.py:129
 msgid "Serie"
 msgstr ""
 
@@ -168,12 +169,12 @@ msgid "País"
 msgstr ""
 
 #: src/comic_identify/catalogview.py:174 src/comic_identify/metaform.py:158
-#: src/comic_identify/ui/metadata.py:73
+#: src/comic_identify/ui/localpanel.py:34 src/comic_identify/ui/metadata.py:73
 msgid "Guion"
 msgstr ""
 
 #: src/comic_identify/catalogview.py:174 src/comic_identify/metaform.py:158
-#: src/comic_identify/ui/metadata.py:73
+#: src/comic_identify/ui/localpanel.py:34 src/comic_identify/ui/metadata.py:73
 msgid "Lápiz"
 msgstr ""
 
@@ -242,7 +243,8 @@ msgid "Páginas"
 msgstr ""
 
 #: src/comic_identify/catalogview.py:266 src/comic_identify/catalogview.py:295
-#: src/comic_identify/metaform.py:161 src/comic_identify/ui/metadata.py:72
+#: src/comic_identify/metaform.py:161 src/comic_identify/ui/localpanel.py:38
+#: src/comic_identify/ui/metadata.py:72
 msgid "Formato"
 msgstr ""
 
@@ -330,19 +332,22 @@ msgstr ""
 msgid "Título"
 msgstr ""
 
-#: src/comic_identify/chatapps.py:43 src/comic_identify/ui/preview.py:146
+#: src/comic_identify/chatapps.py:43 src/comic_identify/ui/localpanel.py:33
+#: src/comic_identify/ui/preview.py:147
 msgid "Número"
 msgstr ""
 
 #: src/comic_identify/chatapps.py:43 src/comic_identify/metaform.py:160
 #: src/comic_identify/sources.py:42 src/comic_identify/ui/catalog.py:496
-#: src/comic_identify/ui/metadata.py:70 src/comic_identify/ui/normalizers.py:99
+#: src/comic_identify/ui/localpanel.py:33 src/comic_identify/ui/metadata.py:70
+#: src/comic_identify/ui/normalizers.py:99
 #: src/comic_identify/ui/normalizers.py:365
 msgid "Editorial"
 msgstr ""
 
 #: src/comic_identify/chatapps.py:43 src/comic_identify/ui/identify.py:263
-#: src/comic_identify/ui/metadata.py:71 src/comic_identify/ui/preview.py:146
+#: src/comic_identify/ui/localpanel.py:33 src/comic_identify/ui/metadata.py:71
+#: src/comic_identify/ui/preview.py:147
 msgid "Año"
 msgstr ""
 
@@ -387,19 +392,19 @@ msgid ""
 "{USAGE}"
 msgstr ""
 
-#: src/comic_identify/collection.py:58
+#: src/comic_identify/collection.py:61
 msgid "mezcla"
 msgstr ""
 
-#: src/comic_identify/collection.py:58
+#: src/comic_identify/collection.py:61
 msgid "incompleta"
 msgstr ""
 
-#: src/comic_identify/collection.py:58
+#: src/comic_identify/collection.py:61
 msgid "sin total"
 msgstr ""
 
-#: src/comic_identify/collection.py:59
+#: src/comic_identify/collection.py:62
 msgid "completa"
 msgstr ""
 
@@ -781,7 +786,8 @@ msgstr ""
 msgid "Total alternativo"
 msgstr ""
 
-#: src/comic_identify/metaform.py:158 src/comic_identify/ui/metadata.py:341
+#: src/comic_identify/metaform.py:158 src/comic_identify/ui/localpanel.py:34
+#: src/comic_identify/ui/metadata.py:341
 msgid "Resumen"
 msgstr ""
 
@@ -1206,7 +1212,7 @@ msgstr ""
 msgid "{site} no ha respondido a tiempo. Vuelve a intentarlo."
 msgstr ""
 
-#: src/comic_identify/ui/catalog.py:218 src/comic_identify/ui/preview.py:218
+#: src/comic_identify/ui/catalog.py:218 src/comic_identify/ui/preview.py:221
 #, python-brace-format
 msgid "No se pudo consultar {site}: {error}"
 msgstr ""
@@ -1341,7 +1347,7 @@ msgstr ""
 msgid "Sin total indicado"
 msgstr ""
 
-#: src/comic_identify/ui/constants.py:88
+#: src/comic_identify/ui/constants.py:89
 msgid ""
 "Escribe un título para buscar, o abre, pega o arrastra un cómic (CBR/CBZ/"
 "CB7) o una imagen de portada."
@@ -2043,12 +2049,12 @@ msgid ""
 "metadatos nuevos)"
 msgstr ""
 
-#: src/comic_identify/ui/library.py:79
+#: src/comic_identify/ui/library.py:79 src/comic_identify/ui/localpanel.py:109
 #, python-brace-format
 msgid "{owned} de {total}"
 msgstr ""
 
-#: src/comic_identify/ui/library.py:80
+#: src/comic_identify/ui/library.py:80 src/comic_identify/ui/localpanel.py:110
 #, python-brace-format
 msgid "{report_owned_count} números (total sin indicar)"
 msgstr ""
@@ -2066,15 +2072,15 @@ msgstr ""
 msgid "faltan "
 msgstr ""
 
-#: src/comic_identify/ui/library.py:88
+#: src/comic_identify/ui/library.py:88 src/comic_identify/ui/localpanel.py:133
 msgid "números sueltos: no se buscan huecos sin el total"
 msgstr ""
 
-#: src/comic_identify/ui/library.py:90
+#: src/comic_identify/ui/library.py:90 src/comic_identify/ui/localpanel.py:137
 msgid "fuera de la serie: "
 msgstr ""
 
-#: src/comic_identify/ui/library.py:90
+#: src/comic_identify/ui/library.py:90 src/comic_identify/ui/localpanel.py:137
 msgid " (¿de otra serie?)"
 msgstr ""
 
@@ -2082,7 +2088,7 @@ msgstr ""
 msgid "repetidos: "
 msgstr ""
 
-#: src/comic_identify/ui/library.py:94
+#: src/comic_identify/ui/library.py:94 src/comic_identify/ui/localpanel.py:139
 #, python-brace-format
 msgid "{report_other} sin número entero"
 msgstr ""
@@ -2092,7 +2098,8 @@ msgstr ""
 msgid "metadatos {report_tagged}/{report_files}"
 msgstr ""
 
-#: src/comic_identify/ui/library.py:106 src/comic_identify/ui/results.py:176
+#: src/comic_identify/ui/library.py:106 src/comic_identify/ui/localpanel.py:87
+#: src/comic_identify/ui/results.py:176
 msgid "Abrir carpeta"
 msgstr ""
 
@@ -2183,6 +2190,108 @@ msgstr ""
 #: src/comic_identify/ui/library.py:188
 #, python-brace-format
 msgid "Error al indexar: {error}"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:23
+#: src/comic_identify/ui/localpanel.py:38
+#: src/comic_identify/ui/normalizers.py:96 src/comic_identify/ui/preview.py:147
+msgid "Nombre"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:23
+msgid "Estado"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:23
+msgid "El archivo ya no está ahí: vuelve a indexar tu colección."
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:26
+#, python-brace-format
+msgid "{count} página"
+msgid_plural "{count} páginas"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/comic_identify/ui/localpanel.py:31
+#, python-brace-format
+msgid "No se puede leer: {error}"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:36
+msgid "No tiene"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:37
+#, python-brace-format
+msgid "✓ Sí (faltan: {fields})"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:37
+msgid "✓ Sí"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:53
+msgid "Tu archivo"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:57
+msgid "Leyendo…"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:76
+msgid "Este archivo"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:78
+msgid "✓ Ya está"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:78
+msgid "No está"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:84
+msgid "Abrir este cómic"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:102
+msgid ""
+"No está en ninguna serie de tu índice. Se calcula con la última indexación "
+"de «Mi colección»."
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:107
+msgid ""
+"Hay varias series en la carpeta (números repetidos): no se comprueba qué "
+"falta."
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:111
+msgid "Tu serie"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:119
+msgid "No lo tienes"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:129
+#, python-brace-format
+msgid "Se muestran del {first} al {last}."
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:131
+#, python-brace-format
+msgid "Faltan: {numbers}"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:135
+#, python-brace-format
+msgid "Repetidos: {numbers}"
+msgstr ""
+
+#: src/comic_identify/ui/localpanel.py:140
+msgid "Según la última indexación de «Mi colección»."
 msgstr ""
 
 #: src/comic_identify/ui/metadata.py:71
@@ -2547,10 +2656,6 @@ msgid ""
 "deshacer desde Ajustes."
 msgstr ""
 
-#: src/comic_identify/ui/normalizers.py:96 src/comic_identify/ui/preview.py:146
-msgid "Nombre"
-msgstr ""
-
 #: src/comic_identify/ui/normalizers.py:96
 msgid "serie u OneShot"
 msgstr ""
@@ -2911,79 +3016,79 @@ msgstr ""
 msgid "Cerrar el panel"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:102
+#: src/comic_identify/ui/preview.py:103
 msgid "Ficha en uso"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:103
+#: src/comic_identify/ui/preview.py:104
 msgid "La que usa «Catalogar»"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:106
+#: src/comic_identify/ui/preview.py:107
 msgid "Completar metadatos…"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:128
+#: src/comic_identify/ui/preview.py:129
 msgid ""
 "Abre la ventana de metadatos con los datos de esta ficha; no se escribe nada "
 "hasta que lo confirmes"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:129
+#: src/comic_identify/ui/preview.py:130
 msgid "Abre antes un cómic CBR o CBZ, o elige uno de «Mi colección»"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:185 src/comic_identify/ui/preview.py:338
+#: src/comic_identify/ui/preview.py:188 src/comic_identify/ui/preview.py:341
 msgid "Ficha de Grand Comics Database"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:210
+#: src/comic_identify/ui/preview.py:213
 #, python-brace-format
 msgid "Consultando la ficha en {site}…"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:211
+#: src/comic_identify/ui/preview.py:214
 #, python-brace-format
 msgid "Buscando el nº {number} de «{series_title}» en {site}…"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:221
+#: src/comic_identify/ui/preview.py:224
 #, python-brace-format
 msgid ""
 "«{series_title}» no tiene el nº {number} en {site} (o no está catalogado "
 "todavía)."
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:221
+#: src/comic_identify/ui/preview.py:224
 msgid " Elige una de sus fichas en la lista."
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:280
+#: src/comic_identify/ui/preview.py:283
 #, python-brace-format
 msgid " · {candidate_similarity:.0%} de parecido con tu portada"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:281
+#: src/comic_identify/ui/preview.py:284
 #, python-brace-format
 msgid ""
 "Ficha de {candidate_source}: {candidate_title} · {candidate_subtitle}{match}"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:423
+#: src/comic_identify/ui/preview.py:426
 msgid "Ese número no está en tu índice de GCD: consultando su API pública…"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:439
+#: src/comic_identify/ui/preview.py:442
 #, python-brace-format
 msgid "No se pudo consultar la API pública de GCD: {problem}"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:448
+#: src/comic_identify/ui/preview.py:451
 #, python-brace-format
 msgid "Ficha de GCD: {candidate_title} · {candidate_subtitle}"
 msgstr ""
 
-#: src/comic_identify/ui/preview.py:471
+#: src/comic_identify/ui/preview.py:474
 msgid "Ficha de ComicVine"
 msgstr ""
 
@@ -3849,15 +3954,15 @@ msgstr ""
 msgid "No se pudo leer la página {index} de este archivo."
 msgstr ""
 
-#: src/comic_identify/ui/window.py:101
+#: src/comic_identify/ui/window.py:102
 msgid "Identificar"
 msgstr ""
 
-#: src/comic_identify/ui/window.py:103
+#: src/comic_identify/ui/window.py:104
 msgid "Mi colección"
 msgstr ""
 
-#: src/comic_identify/ui/window.py:104
+#: src/comic_identify/ui/window.py:105
 msgid "Ajustes"
 msgstr ""
 

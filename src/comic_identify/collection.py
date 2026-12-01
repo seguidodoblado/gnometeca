@@ -36,6 +36,9 @@ class SeriesReport:
     strays: list[int] = field(default_factory=list)          # números aislados o mayores que el total: ¿de otra serie?
     sparse: bool = False                                     # números sueltos, sin total: no se calculan huecos
     mixed: bool = False                                      # carpeta con varias series: los números no dicen nada
+    members: set[str] = field(default_factory=set)           # las rutas de sus archivos
+    paths: dict[int, str] = field(default_factory=dict)      # el archivo de cada número (el primero, si se repite)
+    number_of: dict[str, int] = field(default_factory=dict)  # y el número de cada archivo
 
     @property
     def total(self) -> int:
@@ -91,6 +94,22 @@ def _looks_normalized(folder_name: str) -> bool:
     return looks_normalized(parse_name(folder_name))
 
 
+def series_of(reports: Iterable[SeriesReport], path: Path) -> SeriesReport | None:
+    """La serie a la que pertenece un archivo; None si el índice no lo cuenta en ninguna."""
+    return next((report for report in reports if str(path) in report.members), None)
+
+
+def shelf(report: SeriesReport, current: int | None = None, limit: int = 200) -> list[int]:
+    """Los números que se enseñan en orden: los que tienes y, si se sabe que faltan, también esos. Con más de `limit`,
+    un tramo que rodea al que se mira."""
+    numbers = sorted(set(report.owned) | set(report.missing))
+    if len(numbers) <= limit:
+        return numbers
+    at = numbers.index(current) if current in numbers else 0
+    start = min(max(at - limit // 2, 0), len(numbers) - limit)
+    return numbers[start:start + limit]
+
+
 def build_series(rows: Iterable[tuple]) -> list[SeriesReport]:
     """Agrupa las filas de `Library.series_rows()` en series y calcula lo que falta de cada una."""
     groups: dict[tuple[str, str, str], list[tuple]] = defaultdict(list)
@@ -121,14 +140,17 @@ def build_series(rows: Iterable[tuple]) -> list[SeriesReport]:
             title = f"{name} Volumen {volume}" if volume.isdigit() else name
         report = SeriesReport(folder, title)
         seen: dict[int, int] = defaultdict(int)
-        for path, _series, _volume, number, count, category, tagged in members:
+        for path, _series, _volume, number, count, category, tagged in sorted(members, key=lambda m: natural_key(m[0])):
             report.files += 1
+            report.members.add(path)
             report.tagged += 1 if tagged else 0
             report.category = report.category or category
             report.count = max(report.count or 0, count or 0) or None
             text = number if number.isdigit() else ("" if number else detect_number(Path(path).stem)[0])
             if text.isdigit():
                 seen[int(text)] += 1
+                report.paths.setdefault(int(text), path)
+                report.number_of[path] = int(text)
             else:
                 report.other += 1
         report.owned = sorted(seen)

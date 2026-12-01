@@ -17,6 +17,7 @@ from comic_identify import assistant, chatapps, gcstar, handbook, settings, tran
 from comic_identify.catalogview import marvel_view
 from comic_identify.comicinfo import read_info
 from comic_identify.identify import Candidate
+from comic_identify.library import Library
 from comic_identify.personajes import Character
 from comic_identify.ui import settings as settings_ui
 from comic_identify.ui import window as window_module
@@ -661,6 +662,51 @@ def test_character_wikipedia_and_comicvine_data_are_drawn_as_tables(open_window)
     window._show_native(Candidate("Alf", "ComicVine", number="3", year="1988"))
     assert [window.native_values[key].get_text() for key in ("name", "year", "issue")] == ["Alf", "1988", "#3"]
     window._close_preview(None)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.5])
+def test_a_local_result_shows_your_series_and_that_file(open_window, tmp_path, scale):
+    folder = tmp_path / "Thor Volumen 1 🇪🇸 [1976-1986] (1983-1986) - Forum"
+    folder.mkdir()
+    files = []
+    for number in (1, 3, 40):
+        files.append(folder / f"Thor {number:03}.cbz")
+        with zipfile.ZipFile(files[-1], "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(number)))
+            archive.writestr("ComicInfo.xml", f"<ComicInfo><Series>Thor</Series><Number>{number}</Number>"
+                                              "<Count>49</Count></ComicInfo>")
+    Library(settings.LIBRARY_DB).index([tmp_path], lambda *_args: None, threading.Event())
+    gtk = window_module.Gtk.Settings.get_default()
+    before = gtk.get_property("gtk-xft-dpi")
+    gtk.set_property("gtk-xft-dpi", int(96 * 1024 * scale))
+    try:
+        window = open_window()
+        window._show_candidates([Candidate("Thor 003", "Mi colección", path=files[1])])
+        window.results.select_row(window.results.get_row_at_index(0))
+        pump(lambda: bool(getattr(window, "local_numbers", {})), what="la serie")
+        settle()
+        assert window.preview_stack.get_visible_child_name() == "local" and not window.use_ficha.get_visible()
+        shown = chat_texts(window.local_box)
+        assert "Tu serie · 3 de 49" in shown and "Thor 003.cbz" in shown
+        assert any("Faltan: 2, 4-39, 41-49" in text for text in shown)
+        assert any(text.startswith("✓ Sí (faltan: Año") for text in shown)
+        assert any(text.startswith("CBZ · 1 página") for text in shown)
+        have = [number for number, button in window.local_numbers.items() if button.get_sensitive()]
+        assert have == [1, 3, 40] and len(window.local_numbers) == 49
+        assert window.local_numbers[3].has_css_class("suggested-action")
+        needed = window.preview.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0]
+        assert needed <= window.preview.get_size_request()[0], needed
+
+        window.local_numbers[40].emit("clicked")   # se mira, no se abre ni se elige
+        pump(lambda: "Thor 040.cbz" in chat_texts(window.local_box), what="el otro archivo")
+        settle()
+        assert window.local_numbers[40].has_css_class("suggested-action")
+        assert window.source_file is None and window.selected.path == files[1]
+        window.local_open.emit("clicked")
+        pump(lambda: window.source_file == files[2] and not window.busy, what="que se abra")
+        settle()
+    finally:
+        gtk.set_property("gtk-xft-dpi", before)
 
 
 @pytest.mark.parametrize("scale", [1.0, 1.25, 1.5])

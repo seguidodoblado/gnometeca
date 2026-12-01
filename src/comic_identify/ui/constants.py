@@ -77,6 +77,7 @@ CSS = b"""
 .handbook-flag { min-width: 36px; font-size: 1.25em; padding-top: 2px; padding-bottom: 2px; }
 .handbook-flag:not(:checked) label { opacity: 0.4; }
 .handbook-edit { border-radius: 999px; padding-left: 14px; padding-right: 14px; }
+.shelf-number { min-width: 0; padding: 2px 0; }
 .ficha-used { background-color: alpha(#33a852, 0.13); border: 1px solid alpha(#33a852, 0.55); border-radius: 8px;
               padding: 7px 8px 7px 12px; }
 .ficha-used-check { background-color: #2e8b47; color: white; border-radius: 999px; min-width: 22px; min-height: 22px;
