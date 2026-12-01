@@ -42,6 +42,9 @@ todo vive en tu equipo.
 - **Transfiere** el cómic catalogado a tu colección de [GCstar](https://www.gcstar.org/), con su portada.
 - **Copias de seguridad** verificadas de sus índices y ajustes, con restauración.
 - **Busca dónde comprar** el ejemplar y abre otras webs de cómic.
+- **Consulta personajes**: sus fichas de Universo Marvel y Wikipedia y, si los añades, las de tus *Official Handbook*
+  y tus libros del juego de rol de Marvel de TSR, con un buscador propio.
+- **Asistente de IA opcional** (con tu [OpenCode](https://opencode.ai)) para los cómics que ninguna fuente reconoce.
 
 ## Documentación
 
@@ -63,6 +66,12 @@ local es para tu uso personal.
 
 Los datos de [Comic Vine](https://comicvine.gamespot.com/) se obtienen a través de su API pública; sus términos de
 uso exigen enlazar de vuelta a su web en cualquier página que use sus datos.
+
+Los artículos de [Wikipedia](https://es.wikipedia.org/) se distribuyen bajo licencia CC BY-SA 4.0; el panel enlaza
+cada uno.
+
+La aplicación no incluye nada del *Official Handbook of the Marvel Universe* ni de los libros del juego de rol de
+TSR: solo lee los ejemplares que añadas tú, en tu equipo. Sus derechos son de sus titulares.
 
 ## Privacidad
 
@@ -97,6 +106,9 @@ everything lives on your own machine.
 - **Transfers** the cataloged comic to your [GCstar](https://www.gcstar.org/) collection, with its cover.
 - **Verified backups** of its indexes and settings, with restore.
 - **Finds where to buy** the issue and opens other comic websites.
+- **Looks up characters**: their Universo Marvel and Wikipedia pages and, if you add them, those in your *Official
+  Handbook* volumes and your TSR Marvel role-playing books, with its own search.
+- **Optional AI assistant** (using your [OpenCode](https://opencode.ai)) for comics no source recognizes.
 
 ## Documentation
 
@@ -118,6 +130,12 @@ The local database is for your personal use.
 
 Data from [Comic Vine](https://comicvine.gamespot.com/) is obtained through its public API; its terms of use
 require linking back to its website on any page that uses its data.
+
+[Wikipedia](https://es.wikipedia.org/) articles are distributed under the CC BY-SA 4.0 license; the panel links to
+each one.
+
+The application includes nothing from the *Official Handbook of the Marvel Universe* or the TSR role-playing books:
+it only reads the copies you add, on your own computer. Their rights belong to their holders.
 
 ## Privacy
 

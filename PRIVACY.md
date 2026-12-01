@@ -2,7 +2,7 @@
 
 ## 🇪🇸 Español
 
-Última actualización: 5 de octubre de 2026.
+Última actualización: 1 de diciembre de 2026.
 
 Comic Identify es una aplicación de escritorio de uso personal. No tiene servidor ni cuenta propios, y su
 autor no recibe ningún dato de quien la usa.
@@ -22,7 +22,8 @@ Todo queda en tu equipo, en los directorios XDG de usuario:
 
 - `~/.config/comic-identify/config.json`: ajustes y clave de ComicVine (en claro, protegido por permisos 600).
 - `~/.local/share/comic-identify/`: índices locales (colección, Grand Comics Database, Universo Marvel y
-  Tebeosfera), registros de deshacer y logotipos propios.
+  Tebeosfera), los índices de tu Handbook y de tus libros del juego de rol, sus traducciones y correcciones,
+  registros de deshacer y logotipos propios.
 - `~/.cache/comic-identify/`: logotipos e iconos descargados, caché del panel web y carpeta de trabajo del asistente.
 - Las copias de seguridad, en la carpeta que tú eliges.
 
@@ -78,7 +79,7 @@ Jose Antonio Seguido Doblado · jose.antonio.seguido@gmail.com
 
 ## 🇺🇸 English
 
-Last updated: October 5, 2026.
+Last updated: December 1, 2026.
 
 Comic Identify is a desktop application for personal use. It has no server or account of its own, and its
 author does not receive any data from the people who use it.
@@ -97,7 +98,8 @@ Everything stays on your computer, in the user's XDG directories:
 
 - `~/.config/comic-identify/config.json`: settings and ComicVine key (in clear text, protected by 600 permissions).
 - `~/.local/share/comic-identify/`: local indexes (collection, Grand Comics Database, Universo Marvel and
-  Tebeosfera), undo logs and your own logos.
+  Tebeosfera), the indexes of your Handbook and role-playing books, their translations and corrections, undo logs
+  and your own logos.
 - `~/.cache/comic-identify/`: downloaded logos and icons, web panel cache and the assistant's working folder.
 - Backups, in the folder you choose.
 
