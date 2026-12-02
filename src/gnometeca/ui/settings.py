@@ -58,8 +58,8 @@ class SettingsMixin:
         about = Gtk.AboutDialog(
             transient_for=self, modal=True, program_name="Gnometeca", version=__version__,
             logo_icon_name="gnometeca", authors=[f"{AUTHOR} <{AUTHOR_EMAIL}>"], copyright=f"© 2026 {AUTHOR}",
-            comments=(_("Identifica un cómic a partir de su portada, normaliza los nombres de archivos y carpetas y "
-                        "escribe metadatos ComicInfo.xml.") + "\n\n"
+            comments=(_("Identifica y cataloga cómics, normaliza los nombres de archivos y carpetas, escribe metadatos "
+                        "ComicInfo.xml y consulta fichas de personajes.") + "\n\n"
                       + _("Proyecto independiente: no está afiliado ni respaldado por el Proyecto GNOME ni por la "
                           "Fundación GNOME.")),
             website=REPO_URL, website_label=REPO_URL.removeprefix("https://"),

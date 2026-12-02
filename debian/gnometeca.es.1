@@ -1,23 +1,23 @@
-.TH COMIC\-IDENTIFY 1 "" "gnometeca @VERSION@"
+.TH GNOMETECA 1 "" "gnometeca @VERSION@"
 .SH NOMBRE
-comic\-identify \- identifica un cómic a partir de su portada y gestiona una colección de cómics digitales
+gnometeca \- identifica un cómic a partir de su portada, gestiona una colección de cómics digitales y consulta personajes
 .SH SINOPSIS
-.B comic\-identify
+.B gnometeca
 .br
-.B comic\-identify
+.B gnometeca
 .I portada
 .br
-.B comic\-identify buscar
+.B gnometeca buscar
 .I título
 .RI [ número ]
 .br
-.B comic\-identify
+.B gnometeca
 .RB { \-V | \-\-version }
 .br
-.B comic\-identify
+.B gnometeca
 .RB { \-h | \-\-help }
 .SH DESCRIPCIÓN
-.B comic\-identify
+.B gnometeca
 es una aplicación GTK para gestionar una colección de cómics digitales. Identifica un
 cómic por su portada o su título (Grand Comics Database, Universo Marvel, Tebeosfera,
 código de barras, ComicVine y comparación visual de portadas), normaliza los nombres de
@@ -29,15 +29,15 @@ la propia sesión del usuario.
 Sin argumentos abre la interfaz gráfica. Las órdenes de texto nunca abren una ventana.
 .SH ÓRDENES
 .TP
-.B comic\-identify
+.B gnometeca
 Abre la aplicación.
 .TP
-.BI comic\-identify " portada"
+.BI gnometeca " portada"
 Abre la aplicación con esa portada cargada.
 .I portada
 puede ser un archivo de imagen o un cómic CBR o CBZ.
 .TP
-.BI "comic\-identify buscar " título " [" número ]
+.BI "gnometeca buscar " título " [" número ]
 Busca en el índice local de la Grand Comics Database e imprime un resultado por línea con el
 formato
 .IR "título | subtítulo | URL" .
@@ -67,13 +67,13 @@ no encontró el índice de la Grand Comics Database.
 Orden desconocida o falta un argumento.
 .SH ARCHIVOS
 Los archivos se guardan en los directorios XDG, dentro de un subdirectorio
-.IR comic\-identify .
+.IR gnometeca .
 .TP
-.I $XDG_CONFIG_HOME/comic\-identify/config.json
+.I $XDG_CONFIG_HOME/gnometeca/config.json
 Ajustes del usuario (clave de ComicVine y carpetas de la colección). Por defecto
 .IR ~/.config .
 .TP
-.I $XDG_DATA_HOME/comic\-identify/
+.I $XDG_DATA_HOME/gnometeca/
 Índices locales (\fIgcd_es.db\fR, \fIuniversomarvel.db\fR, \fItebeosfera.db\fR,
 \fIlibrary.db\fR), registros (\fIrenames.log\fR, \fImetadata.log\fR, \fIgcstar.log\fR)
 y los logotipos propios del usuario en \fIlogos/\fR. Por defecto
@@ -90,6 +90,6 @@ Directorio base de índices, registros y logotipos.
 .BR unrar (1),
 .BR zbarimg (1)
 .PP
-Página del proyecto: https://github.com/seguidodoblado/comic\-identify
+Página del proyecto: https://github.com/seguidodoblado/gnometeca
 .SH AUTOR
 Jose Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>

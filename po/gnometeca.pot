@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnometeca 0.45.0\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-12-02 11:21+0100\n"
+"POT-Creation-Date: 2026-12-02 11:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3840,8 +3840,8 @@ msgstr ""
 
 #: src/gnometeca/ui/settings.py:61
 msgid ""
-"Identifica un cómic a partir de su portada, normaliza los nombres de "
-"archivos y carpetas y escribe metadatos ComicInfo.xml."
+"Identifica y cataloga cómics, normaliza los nombres de archivos y carpetas, "
+"escribe metadatos ComicInfo.xml y consulta fichas de personajes."
 msgstr ""
 
 #: src/gnometeca/ui/settings.py:63

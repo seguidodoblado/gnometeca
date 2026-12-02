@@ -1,23 +1,23 @@
-.TH COMIC\-IDENTIFY 1 "" "gnometeca @VERSION@"
+.TH GNOMETECA 1 "" "gnometeca @VERSION@"
 .SH NAME
-comic\-identify \- identify a comic from its cover and manage a digital comic collection
+gnometeca \- identify a comic from its cover, manage a digital comic collection and look up characters
 .SH SYNOPSIS
-.B comic\-identify
+.B gnometeca
 .br
-.B comic\-identify
+.B gnometeca
 .I cover
 .br
-.B comic\-identify buscar
+.B gnometeca buscar
 .I title
 .RI [ number ]
 .br
-.B comic\-identify
+.B gnometeca
 .RB { \-V | \-\-version }
 .br
-.B comic\-identify
+.B gnometeca
 .RB { \-h | \-\-help }
 .SH DESCRIPTION
-.B comic\-identify
+.B gnometeca
 is a GTK application to manage a collection of digital comics. It identifies a comic
 by its cover or title (Grand Comics Database, Universo Marvel, Tebeosfera, barcode,
 ComicVine and visual cover comparison), normalizes file names, writes
@@ -28,15 +28,15 @@ uses the user's own session.
 Without arguments it opens the graphical interface. Text commands never open a window.
 .SH COMMANDS
 .TP
-.B comic\-identify
+.B gnometeca
 Open the application.
 .TP
-.BI comic\-identify " cover"
+.BI gnometeca " cover"
 Open the application with that cover loaded.
 .I cover
 can be an image file or a CBR or CBZ comic file.
 .TP
-.BI "comic\-identify buscar " title " [" number ]
+.BI "gnometeca buscar " title " [" number ]
 Search the local Grand Comics Database index and print one result per line as
 .IR "title | subtitle | URL" .
 Print
@@ -65,14 +65,14 @@ found no Grand Comics Database index.
 Unknown command or missing argument.
 .SH FILES
 Files are kept under the XDG directories, in a
-.I comic\-identify
+.I gnometeca
 subdirectory.
 .TP
-.I $XDG_CONFIG_HOME/comic\-identify/config.json
+.I $XDG_CONFIG_HOME/gnometeca/config.json
 User settings (ComicVine key and collection folders). Defaults to
 .IR ~/.config .
 .TP
-.I $XDG_DATA_HOME/comic\-identify/
+.I $XDG_DATA_HOME/gnometeca/
 Local indexes (\fIgcd_es.db\fR, \fIuniversomarvel.db\fR, \fItebeosfera.db\fR,
 \fIlibrary.db\fR), logs (\fIrenames.log\fR, \fImetadata.log\fR, \fIgcstar.log\fR)
 and the user's own logos in \fIlogos/\fR. Defaults to
@@ -89,6 +89,6 @@ Base directory for indexes, logs and logos.
 .BR unrar (1),
 .BR zbarimg (1)
 .PP
-Project page: https://github.com/seguidodoblado/comic\-identify
+Project page: https://github.com/seguidodoblado/gnometeca
 .SH AUTHOR
 Jose Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>

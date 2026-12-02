@@ -23,7 +23,7 @@
 
 <p align="center">
   Identifica y cataloga tu colección de cómics digitales (CBR, CBZ, CB7) por portada o por título, con
-  Grand Comics Database, Universo Marvel, Tebeosfera y ComicVine.
+  Grand Comics Database, Universo Marvel, Tebeosfera y ComicVine, y consulta fichas de personajes.
 </p>
 
 <p align="center">
@@ -94,7 +94,7 @@ Este proyecto se distribuye bajo la GNU General Public License, versión 3 o pos
 
 <p align="center">
   Identify and catalog your digital comic collection (CBR, CBZ, CB7) by cover or by title, with
-  Grand Comics Database, Universo Marvel, Tebeosfera and ComicVine.
+  Grand Comics Database, Universo Marvel, Tebeosfera and ComicVine, and look up character records.
 </p>
 
 <p align="center">
