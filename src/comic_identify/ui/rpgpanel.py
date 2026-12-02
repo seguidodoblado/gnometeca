@@ -142,12 +142,9 @@ class RpgMixin:
             self._cat_character_name(box, handbook.display_name(entry.name))
             box.append(self._cat_text(Path(volume.path).stem, "dim-label"))   # de qué libro sale
             # tu imagen y, al lado, la miniatura de sus páginas: la ficha no se alarga con ellas
-            media = MediaRow(self, volume.path, entry.pages, entry.name, handbook.display_name(entry.name))
+            media = MediaRow(self, volume.path, entry.pages, entry.name, handbook.display_name(entry.name),
+                             on_edit=lambda v=volume, e=entry: self._open_workshop(v.path, list(e.pages)))
             box.append(media)
-            edit = icon_button(("document-edit-symbolic",), _("Editar en el taller"), halign=Gtk.Align.START,
-                               tooltip_text=_("Corrige a mano esta ficha: personajes, formas, datos, textos, español e imágenes"))
-            edit.connect("clicked", lambda _b, v=volume, e=entry: self._open_workshop(v.path, list(e.pages)))
-            box.append(edit)
             record = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             record.append(Gtk.Label(label=_("Leyendo la ficha…"), xalign=0, css_classes=["dim-label"]))
             box.append(record)

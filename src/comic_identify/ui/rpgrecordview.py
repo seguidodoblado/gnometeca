@@ -60,10 +60,10 @@ def rank_name(rank: str) -> str:
 def verdict(statistics: Statistics) -> tuple[str, str]:
     """(qué decir de la comprobación, su estilo)."""
     if statistics.checks:
-        return _("✓ Las sumas de salud y karma cuadran."), "success"
+        return _("✓ Las sumas de salud y karma cuadran."), "taller-good"
     if statistics.unsummable:
         return _("No se puede comprobar: el libro no da una cifra fija de salud o de karma."), "dim-label"
-    return _("Revisar: faltan valores o las sumas no cuadran. Compruébalo en la página."), "warning"
+    return _("Revisar: faltan valores o las sumas no cuadran. Compruébalo en la página."), "taller-bad"
 
 
 def section_names() -> dict[str, str]:
@@ -100,10 +100,12 @@ def _shown_stat(stat) -> str:
                                         else stat.rank) if part)
 
 
-def _statistics_table(statistics: Statistics, versus: Statistics | None = None):
-    """Con `versus`, cada dato distinto lleva debajo el de la forma con la que se compara."""
+def _statistics_table(statistics: Statistics, versus: Statistics | None = None, heading: bool = True):
+    """Con `versus`, cada dato distinto lleva debajo el de la forma con la que se compara. `heading`: el título dentro de
+    la tabla; si ya va en el apartado plegable que la contiene, sobra."""
     table = MetaTable()
-    table.head(meta_cell(_("Características"), "meta-heading"))
+    if heading:
+        table.head(meta_cell(_("Características"), "meta-heading"))
     names = ability_names()
     for at, (letter, stat) in enumerate(zip(ABILITIES, statistics.abilities, strict=True)):
         shown = _shown_stat(stat)
@@ -212,6 +214,7 @@ class RecordView(Gtk.Box):
         self.on_shown = on_shown   # se le dice qué personaje y forma se ven (para tu imagen)
         self.fixed = record.fixed
         self.original, self.editing, self.problem = False, False, ""
+        self.folds: dict[str, bool] = {}   # qué apartados has abierto o cerrado
         self.members = [member for member in record.members if member.statistics or member.background or member.texts]
         # su puesto en la ficha entera, que es con el que se guardan las imágenes
         self.positions = [at for at, member in enumerate(record.members)
@@ -335,17 +338,19 @@ class RecordView(Gtk.Box):
         if statistics is not None:
             chart = RankChart(statistics, ability_names(), versus)
             self.chart = chart
-            self.holder.append(chart_with_scale(chart))
+            inside = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=4)
+            inside.append(chart_with_scale(chart))
             if versus is not None:
-                self.holder.append(_text(_("En color, «{shown}»; en línea discontinua (┄), «{other}».").format(
+                inside.append(_text(_("En color, «{shown}»; en línea discontinua (┄), «{other}».").format(
                     shown=self.form_names(forms)[self.form], other=self.form_names(forms)[self.versus]),
                     "rank-caption"))
-            self.holder.append(_statistics_table(statistics, versus))
+            inside.append(_statistics_table(statistics, versus, heading=False))
             message, style = verdict(statistics)
-            self.holder.append(_text(message, style))
+            inside.append(_text(message, style))
             if any(stat.deduced for stat in statistics.abilities):
-                self.holder.append(_text(_("* La cifra no se leyó bien: sale de la suma del juego y coincide con su "
-                                           "rango."), "dim-label"))
+                inside.append(_text(_("* La cifra no se leyó bien: sale de la suma del juego y coincide con su "
+                                      "rango."), "dim-label"))
+            self.holder.append(self._fold(_("Características"), inside, True))
         self._append_actions(original, spanish is not None, complete)
         if self.problem:
             self.holder.append(_text(_("No se ha podido traducir: {problem}").format(problem=self.problem),
@@ -394,22 +399,29 @@ class RecordView(Gtk.Box):
         for source, section in zip(original, shown, strict=True):
             if source.title == "Background":
                 table = MetaTable()
-                table.head(meta_cell(_("Datos personales"), "meta-heading"))
                 for (label, _old), (_name, value) in zip(source.fields, section.fields, strict=True):
                     if len(value) > STACKED:
                         table.stacked(labels.get(label, label), _value(value))
                     else:
                         table.row(labels.get(label, label), _value(value or "—"), wrap_label=True)
-                self.holder.append(table.grid)
+                self.holder.append(self._fold(_("Datos personales"), table.grid, True))
                 continue
             pairs = [("" if subtitle == source.title else (name if self.fixed and not self.original else subtitle),
                       value)
                      for (subtitle, _old), (name, value) in zip(source.fields, section.fields, strict=True)]
-            title = Gtk.Label(label=titles[source.title], xalign=0, hexpand=True, css_classes=["meta-title"],
-                              margin_top=2, margin_bottom=2)
-            self.holder.append(Gtk.Separator())
-            self.holder.append(Gtk.Expander(label_widget=title, child=_text_table(pairs),
-                                            expanded=source.title in ("Powers", "Talents", "Contacts")))
+            self.holder.append(self._fold(titles[source.title], _text_table(pairs),
+                                          source.title in ("Powers", "Talents", "Contacts")))
+
+    def _fold(self, title: str, child, expanded: bool):
+        """Un apartado plegable, con su título. Lo que abres o cierras se recuerda aunque la ficha se redibuje (al
+        traducir o al editar)."""
+        label = Gtk.Label(label=title, xalign=0, hexpand=True, css_classes=["meta-title"], margin_top=2, margin_bottom=2)
+        expander = Gtk.Expander(label_widget=label, child=child, expanded=self.folds.get(title, expanded))
+        expander.connect("notify::expanded", lambda widget, _p: self.folds.__setitem__(title, widget.get_expanded()))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        box.append(Gtk.Separator())
+        box.append(expander)
+        return box
 
     def _language(self, original: bool):
         self.original = original

@@ -422,6 +422,17 @@ def menu_buttons(widget) -> list:
     return found
 
 
+def icon_buttons(widget, tooltip: str) -> list:
+    """Los botones de solo icono, que se buscan por la explicación que dan al pasar el ratón."""
+    found = [widget] if isinstance(widget, window_module.Gtk.Button) and (
+        widget.get_tooltip_text() or "").startswith(tooltip) else []
+    child = widget.get_first_child()
+    while child is not None:
+        found += icon_buttons(child, tooltip)
+        child = child.get_next_sibling()
+    return found
+
+
 def buttons(widget, label: str) -> list:
     found = []
     inner = getattr(widget, "label_widget", None)   # los de icono y texto
@@ -1966,13 +1977,13 @@ def test_your_pictures_head_the_record_one_for_each_form(open_window, app, tmp_p
             pump(lambda: seen() not in ("", old), what="la imagen")
             return seen()
         fits()
-        assert not seen() and not media.actions.get_visible()
+        assert not seen() and not media.change.get_visible() and not media.remove.get_visible()
         main = add("principal")
         fits()
         view.form_picker.set_selected(1)
         pump(lambda: media.form == 1, what="la otra forma")
         assert seen() == main and not media.remove.get_visible()   # sin la suya, la principal
-        assert media.change.get_child().get_text() == "Poner otra a esta forma"
+        assert media.change.get_tooltip_text() == "Poner otra imagen a esta forma"
         frog = add("rana")
         assert frog != main and media.remove.get_visible()
         fits()
@@ -2079,8 +2090,8 @@ def test_the_workshop_opens_from_the_record_marks_what_was_read_and_scans_the_re
     reads.clear()
 
     window._open_found_character(charsearch.Found("Alfa", rpg=["ALFA"]))   # desde la ficha
-    pump(lambda: buttons(window.cat_scroll, "Editar en el taller"), what="el botón")
-    buttons(window.cat_scroll, "Editar en el taller")[0].emit("clicked")
+    pump(lambda: icon_buttons(window.cat_scroll, "Editar en el taller"), what="el botón")
+    icon_buttons(window.cat_scroll, "Editar en el taller")[0].emit("clicked")
     shop = window.workshop
     pump(lambda: shop.current == 0 and shop.baseline is not None, what="el taller en esa ficha")
     assert shop.get_transient_for() is window and shop.rows.get_row_at_index(0).is_selected()
@@ -2323,3 +2334,40 @@ def test_chart_labels_never_cover_the_figure(app, ranks):
         tip_x, tip_y = rpgchart.spoke(index, 1, width / 2, height / 2 + 6, radius)
         assert not (x - 1 <= tip_x <= x + wide + 1 and y - 1 <= tip_y <= y + tall + 1)   # y sin tocar su punta
     holder.close()
+
+
+def test_record_characteristics_and_personal_data_fold_and_the_sums_are_coloured(open_window):
+    Gtk = window_module.Gtk
+
+    def draw(health):
+        stats = rpgrecord.Statistics([rpgrecord.Stat("EX", 20)] * 7, health, 60)
+        record = rpgrecord.Record([rpgrecord.Member("ANA", stats, [("Real Name", "Ana")], {
+            "powers": [("Leaping", "She leaps.")]})])
+        window = open_window()
+        window._open_preview("Ficha de personaje", "", "catalog")
+        window._cat_load += 1
+        holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        window.cat_scroll.set_child(holder)
+        window._rpg_record(window._cat_load, holder, record, "x:1")
+        settle()
+        return window, window._rpg_view
+
+    def folds(view):
+        return {chat_texts(expander.get_label_widget())[0]: expander for expander in all_of(view, Gtk.Expander)}
+
+    def verdict(view):
+        return next(label for label in labels(view) if label.get_text().startswith(("✓ Las sumas", "Revisar")))
+    window, view = draw(80)
+    assert verdict(view).has_css_class("taller-good")   # cuadran: en verde, como en el taller
+    sections = folds(view)
+    assert {"Características", "Datos personales", "Poderes"} <= set(sections)
+    assert sections["Características"].get_expanded() and sections["Datos personales"].get_expanded()
+    sections["Características"].set_expanded(False)
+    sections["Datos personales"].set_expanded(False)
+    view.redraw()   # al traducir o editar, la ficha se dibuja otra vez: lo plegado sigue plegado
+    settle()
+    sections = folds(view)
+    assert not sections["Características"].get_expanded() and not sections["Datos personales"].get_expanded()
+    window._close_preview(None)
+    _window, view = draw(99)
+    assert verdict(view).has_css_class("taller-bad") and not verdict(view).has_css_class("taller-good")

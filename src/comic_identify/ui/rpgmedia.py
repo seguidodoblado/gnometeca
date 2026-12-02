@@ -7,7 +7,7 @@ from threading import Thread
 from .. import rpg, rpgfixes, rpgimages
 from ..i18n import _, ngettext
 from ..settings import RPG_INDEX
-from .widgets import Gdk, Gio, GLib, Gtk, later, release_focus
+from .widgets import Gdk, Gio, GLib, Gtk, later, pick_icon, release_focus
 
 IMAGE_ROOM = (236, 320)     # lo más que ocupa tu imagen en el panel
 THUMB_ROOM = (104, 146)     # y la miniatura de la primera página
@@ -58,7 +58,8 @@ def accept_drop(widget, take):
 class MediaRow(Gtk.Box):
     """`index`: tu rpg.json, donde queda anotada la imagen. `show_slot` la cambia al elegir personaje o forma."""
 
-    def __init__(self, window, path: str, pages: list[int], name: str, title: str, index: Path = RPG_INDEX):
+    def __init__(self, window, path: str, pages: list[int], name: str, title: str, index: Path = RPG_INDEX,
+                 on_edit=None):
         super().__init__(spacing=10, halign=Gtk.Align.CENTER)
         self.window, self.path, self.pages, self.entry_name, self.title = window, path, list(pages), name, title
         self.index, self.member, self.form = index, 0, 0
@@ -67,16 +68,21 @@ class MediaRow(Gtk.Box):
         self.image_button = Gtk.Button(css_classes=["media-card"], halign=Gtk.Align.CENTER)
         self.image_button.connect("clicked", self._pressed)
         mine.append(self.image_button)
-        self.actions = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
-        self.change = Gtk.Button(label=_("Cambiar"), css_classes=["flat"])
-        self.change.set_child(Gtk.Label(label=_("Cambiar"), wrap=True, max_width_chars=16,
-                                        justify=Gtk.Justification.CENTER))
-        self.change.connect("clicked", lambda _b: self._choose())
-        self.remove = Gtk.Button(label=_("Quitar"), css_classes=["flat"],
-                                 tooltip_text=_("Quita la imagen de la ficha; tu archivo no se borra"))
-        self.remove.connect("clicked", lambda _b: self._set(""))
-        self.actions.append(self.change)
-        self.actions.append(self.remove)
+        # tres iconos pequeños bajo la imagen, con su explicación al pasar el ratón: ocupan poco y no ensanchan el panel
+        self.actions = Gtk.Box(spacing=2, halign=Gtk.Align.CENTER)
+
+        def icon(names, tip, action):
+            button = Gtk.Button(icon_name=pick_icon(*names), css_classes=["flat"], tooltip_text=tip)
+            button.connect("clicked", lambda _b: action())
+            self.actions.append(button)
+            return button
+        self.change = icon(("insert-image-symbolic", "document-open-symbolic"), _("Cambiar la imagen"), self._choose)
+        self.remove = icon(("user-trash-symbolic", "edit-delete-symbolic"),
+                           _("Quita la imagen de la ficha; tu archivo no se borra"), lambda: self._set(""))
+        self.edit = icon(("document-edit-symbolic",),
+                         _("Editar en el taller: corrige a mano esta ficha (personajes, formas, datos, textos, español "
+                           "e imágenes)"), lambda: on_edit() if on_edit is not None else None)
+        self.edit.set_visible(on_edit is not None)
         mine.append(self.actions)
         self.problem = Gtk.Label(wrap=True, max_width_chars=26, css_classes=["warning"], visible=False)
         mine.append(self.problem)
@@ -143,10 +149,12 @@ class MediaRow(Gtk.Box):
                                      valign=Gtk.Align.START))
             self.image_button.set_child(content)
             self.image_button.set_tooltip_text(_("Elige una imagen tuya para este personaje"))
-        self.actions.set_visible(texture is not None)
-        # en una forma que enseña la principal, «Cambiar» le pone la suya y no hay nada propio que quitar
-        self.change.get_child().set_text(_("Cambiar") if self.own or not form else _("Poner otra a esta forma"))
+        # en una forma que enseña la principal, cambiar le pone la suya y no hay nada propio que quitar
+        self.change.set_visible(texture is not None)
+        self.change.set_tooltip_text(_("Cambiar la imagen") if self.own or not form
+                                     else _("Poner otra imagen a esta forma"))
         self.remove.set_visible(self.own)
+        self.actions.set_visible(any(button.get_visible() for button in (self.change, self.remove, self.edit)))
 
     def _pressed(self, _button):
         if self.shown is None:

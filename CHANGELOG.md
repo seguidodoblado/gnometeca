@@ -31,6 +31,9 @@ en este archivo.
 
 ### Añadido
 
+- **«Características» y «Datos personales» se pliegan** como el resto de apartados de la ficha del juego de rol, y lo que abres o cierras se recuerda cuando la ficha se redibuja (al traducir o editar).
+- **La frase de las sumas, en color:** «✓ Las sumas de salud y karma cuadran» en verde y el aviso de «Revisar» en el color de aviso, igual que en el taller.
+- **Imagen del personaje: tres iconos pequeños debajo** (cambiar, quitar y editar en el taller), con su explicación al pasar el ratón, en vez de tres botones con texto que ocupaban más y ensanchaban el panel.
 - **Taller: la popularidad es un campo numérico** que sube y baja con + y −, y admite negativos (los villanos). Si no la tocas, queda como estaba (también sin dato).
 - **Taller: «Recursos» con deslizador**, como las características, porque es un valor más de la escala. Se guarda como en el libro («GD (10)»); un texto que no es de la escala (como «Varies») se respeta.
 - **Taller: salud y karma se calculan solos** al editar las características (salud: F, A, S y E; karma: R, I y P). La comprobación de las sumas sigue ahí: si escribes otra cifra, se respeta como excepción y se avisa; si vacías el campo, vuelve a lo automático.
