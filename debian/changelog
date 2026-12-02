@@ -1,3 +1,20 @@
+gnometeca (1.1.0-1) noble; urgency=medium
+
+  * Extract a character picture from the book's PDF or from your own
+    image, with manual retouching (zoom, eraser, restore, "only white");
+    pictures are now stored as WebP, existing ones can be converted and
+    unused ones moved to the trash.
+  * Role-playing records: Spanish names in the workshop and search in
+    both languages; round edit and translate buttons; a stats help
+    window; known records and thumbnails appear at once.
+  * The right panel can take the whole centre; the workshop can be
+    maximized; Handbook pages are drawn sharp.
+  * Fix the slow, frozen close, backups made on every close and carrying
+    unused pictures (5 automatic copies are kept now), and a crash when
+    widening the right panel to the limit.
+
+ -- José Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>  Wed, 02 Dec 2026 18:20:29 +0100
+
 gnometeca (1.0.0-1) noble; urgency=medium
 
   * The application is renamed Gnometeca (formerly Comic Identify):

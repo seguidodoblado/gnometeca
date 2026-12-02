@@ -5,6 +5,8 @@ en este archivo.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-02
+
 ### Cambiado
 
 - La nota de cómo se calculan la salud y el karma, en una sola frase.
