@@ -143,11 +143,12 @@ class HandbookMixin:
             return
         pages = []
         for volume, entry in found:
-            self._cat_character_name(box, handbook.display_name(entry.name))
+            header = self._cat_character_name(box, handbook.display_name(entry.name))
             holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             holder.append(Gtk.Label(label=_("Cargando las páginas…"), xalign=0, css_classes=["dim-label"]))
             box.append(holder)
             record = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            record.name_header, record.english_name = header, handbook.display_name(entry.name)   # para el nombre en español
             record.append(Gtk.Label(label=_("Leyendo la ficha…"), xalign=0, css_classes=["dim-label"]))
             box.append(record)
             originals = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -184,16 +185,28 @@ class HandbookMixin:
                 except handbook.HandbookError:
                     known = []
                 # la ficha del libro, para tus correcciones: su nombre y sus páginas
-                self._handbook_ids[translate.Translations.key(known)] = f"{entry.name}:{','.join(map(str, entry.pages))}"
+                ident = f"{entry.name}:{','.join(map(str, entry.pages))}"
+                self._handbook_ids[translate.Translations.key(known)] = ident
+                self._handbook_raw[ident] = known
                 later(self._handbook_record, load, record, known)
         Thread(target=run, daemon=True).start()
 
     def _handbook_record(self, load: int, holder, sections: list, original: bool = False, problem: str = "",
                          editing: bool = False):
         """La ficha con nuestro diseño: una tabla por apartado. Con la aplicación en español, los apartados, las
-        etiquetas y los valores comunes salen ya traducidos; el resto, cuando se lo pides a tu asistente."""
+        etiquetas y los valores comunes salen ya traducidos; el resto, cuando se lo pides a tu asistente. Tus
+        correcciones del inglés se aplican antes que nada, sobre lo que se leyó del libro."""
         if load != self._cat_load:
             return
+        ident = self._handbook_ids.get(translate.Translations.key(sections), "")
+        raw = self._handbook_raw.get(ident, sections)   # lo leído, sin tus correcciones
+        store = translate.Translations(HANDBOOK_TRANSLATIONS)
+        fixed = store.original_edits(ident) if ident else {}
+        if fixed:
+            sections = translate.with_edits(raw, raw, fixed)
+            self._handbook_ids[translate.Translations.key(sections)] = ident   # la ficha corregida se reconoce igual
+        else:
+            sections = raw
         self._handbook_view = (load, holder, sections)   # la ficha a la vista: ahí se pinta una traducción al llegar
         self._handbook_editing = holder if editing else None
         release_focus(holder)
@@ -204,34 +217,44 @@ class HandbookMixin:
                                          "dim-label"))
             return
         spanish, complete, automatic, edits = None, False, None, {}
-        ident = self._handbook_ids.get(translate.Translations.key(sections), "")
         if spanish_interface():
-            saved = translate.Translations(HANDBOOK_TRANSLATIONS)
-            automatic = saved.get(sections)
+            automatic = store.get(sections)
             complete = automatic is not None or not glossary.pending(sections)
             automatic = automatic or glossary.localize(sections)
-            edits = saved.edits(ident)
+            edits = store.edits(ident)
             spanish = translate.with_edits(sections, automatic, edits)
+        self.show_character_name(holder, store.name(ident) if ident else "", original or spanish is None)
         shown = sections if original or spanish is None else spanish
-        if spanish is not None and not editing:
+        if not editing:
             bar = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)   # las banderas y, a su lado, «Editar»
-            bar.append(self._handbook_language(load, holder, sections, original))
+            if spanish is not None:
+                bar.append(self._handbook_language(load, holder, sections, original))
+            edit = icon_button(("document-edit-symbolic",), _("Editar"), css_classes=["handbook-edit"],
+                               tooltip_text=_("Corrige a mano lo que se haya leído mal en el libro o la traducción, y "
+                                              "pon el nombre en español"))
+            edit.connect("clicked", lambda _b: self._handbook_record(load, holder, sections, original, editing=True))
+            bar.append(edit)
             holder.append(bar)
-            if not original:
-                edit = icon_button(("document-edit-symbolic",), _("Editar"), css_classes=["handbook-edit"],
-                                   tooltip_text=_("Corrige a mano la traducción o lo que se haya leído mal"))
-                edit.connect("clicked", lambda _b: self._handbook_record(load, holder, sections, editing=True))
-                bar.append(edit)
-                if not complete:
-                    holder.append(self._handbook_translate_button(load, holder, sections))
+            if spanish is not None and not original and not complete:
+                holder.append(self._handbook_translate_button(load, holder, sections))
         problem = problem or self._handbook_problems.get(translate.Translations.key(sections), "")
         if problem and not editing:
             holder.append(self._cat_text(_("No se ha podido traducir: {problem}").format(problem=problem), "warning"))
         entries: dict[str, Gtk.TextView] = {}
         names = iter(translate.fields(sections))
-        buttons = self._handbook_edit_buttons(load, holder, sections, ident, automatic, entries) if editing else None
+        english = original or spanish is None   # lo que se corrige: el inglés del libro o la traducción
+        name_entry = None
+        if editing and not english:   # el nombre del personaje, en español
+            name_entry = Gtk.Entry(text=store.name(ident), hexpand=True, placeholder_text=_("Nombre en español"))
+        buttons = (self._handbook_edit_buttons(load, holder, sections, raw, ident, automatic, entries, name_entry,
+                                               english) if editing else None)
         if buttons is not None:
             holder.append(buttons)
+        if name_entry is not None:
+            row = Gtk.Box(spacing=8)
+            row.append(Gtk.Label(label=_("Nombre en español"), xalign=0))
+            row.append(name_entry)
+            holder.append(row)
         for section in shown:
             table = self._cat_table(section.title)
             for label, value in section.fields:
@@ -250,32 +273,48 @@ class HandbookMixin:
             holder.append(table.grid)
         self.handbook_entries = entries
         if editing:   # al final también, para no tener que subir en una ficha larga
-            holder.append(self._handbook_edit_buttons(load, holder, sections, ident, automatic, entries))
+            holder.append(self._handbook_edit_buttons(load, holder, sections, raw, ident, automatic, entries,
+                                                      name_entry, english))
             return
         note = _("Texto leído automáticamente de la página: puede tener errores. La original está debajo.")
         if shown is spanish and not complete:
             note += " " + _("Lo que sigue en inglés es lo que no se repite de una ficha a otra.")
         elif shown is spanish and glossary.pending(sections):
             note += " " + _("La traducción la ha hecho tu asistente y puede no ser fiel.")
-        if shown is spanish and edits:
+        count = len(edits) if shown is spanish else len(fixed)
+        if count:
             note += " " + ngettext("Con {count} dato corregido por ti.", "Con {count} datos corregidos por ti.",
-                                   len(edits)).format(count=len(edits))
+                                   count).format(count=count)
         holder.append(self._cat_text(note, "dim-label"))
 
-    def _handbook_edit_buttons(self, load: int, holder, sections: list, ident: str, automatic: list, entries: dict):
+    def _handbook_edit_buttons(self, load: int, holder, sections: list, raw: list, ident: str, automatic: list,
+                               entries: dict, name_entry=None, english: bool = False):
+        """Guardar, cancelar y quitar tus correcciones. `english`: corriges lo leído del libro; si no, la traducción
+        (y el nombre en español)."""
         def close():
-            self._handbook_record(load, holder, sections)
+            self._handbook_record(load, holder, sections, original=english)
 
         def save(_button):
             typed = {}
             for name, view in entries.items():
                 buffer = view.get_buffer()
                 typed[name] = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False).strip()
-            translate.Translations(HANDBOOK_TRANSLATIONS).edit(ident, sections, automatic, typed)
+            store = translate.Translations(HANDBOOK_TRANSLATIONS)
+            if english:
+                store.edit_original(ident, raw, typed)
+            else:
+                store.edit(ident, sections, automatic, typed)
+                if name_entry is not None:
+                    store.set_name(ident, name_entry.get_text())
             close()
 
         def restore(_button):
-            translate.Translations(HANDBOOK_TRANSLATIONS).forget_edits(ident)
+            store = translate.Translations(HANDBOOK_TRANSLATIONS)
+            if english:
+                store.forget_original_edits(ident)
+            else:
+                store.forget_edits(ident)
+                store.set_name(ident, "")
             close()
         box = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
         keep = Gtk.Button(label=_("Guardar cambios"), css_classes=["suggested-action"])
@@ -284,9 +323,10 @@ class HandbookMixin:
         cancel.connect("clicked", lambda _b: close())
         box.append(keep)
         box.append(cancel)
-        if translate.Translations(HANDBOOK_TRANSLATIONS).edits(ident):
+        store = translate.Translations(HANDBOOK_TRANSLATIONS)
+        if store.original_edits(ident) if english else (store.edits(ident) or store.name(ident)):
             undo = Gtk.Button(label=_("Quitar mis correcciones"), tooltip_text=_(
-                "Vuelve a lo leído y traducido automáticamente"))
+                "Vuelve a lo leído y traducido automáticamente") if not english else _("Vuelve a lo leído del libro"))
             undo.connect("clicked", restore)
             box.append(undo)
         return box

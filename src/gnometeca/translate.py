@@ -228,6 +228,48 @@ class Translations:
     def forget_edits(self, record: str) -> None:
         self._set_edits(record, {})
 
+    # ---- Lo que corriges del inglés y el nombre en español --------------------------------
+    # También ligados a la ficha del libro. Tus correcciones del inglés se aplican antes que nada (por eso, si cambia el
+    # inglés, la traducción automática se pide de nuevo; la tuya, a cada dato, no se pierde).
+    def original_edits(self, record: str) -> dict[str, str]:
+        found = self.known.get("original_edits", {}).get(record, {})
+        return dict(found) if isinstance(found, dict) else {}
+
+    def edit_original(self, record: str, original: Sequence[Section], typed: dict[str, str]) -> None:
+        """Guarda lo que difiere del texto leído (`original`, sin tus cambios) y olvida lo que has vuelto a dejar igual."""
+        edits = self.original_edits(record)
+        read = {key: value for key, (_label, value) in zip(fields(original), flat(original), strict=True)}
+        for key, value in typed.items():
+            if value == read.get(key):
+                edits.pop(key, None)
+            else:
+                edits[key] = value
+        self._set_original_edits(record, edits)
+
+    def forget_original_edits(self, record: str) -> None:
+        self._set_original_edits(record, {})
+
+    def _set_original_edits(self, record: str, edits: dict[str, str]) -> None:
+        every = self.known.setdefault("original_edits", {})
+        if edits:
+            every[record] = edits
+        else:
+            every.pop(record, None)
+        self._save()
+
+    def name(self, record: str) -> str:
+        """El nombre del personaje en español, si lo has puesto."""
+        found = self.known.get("names", {}).get(record, "")
+        return found if isinstance(found, str) else ""
+
+    def set_name(self, record: str, text: str) -> None:
+        names = self.known.setdefault("names", {})
+        if text.strip():
+            names[record] = text.strip()
+        else:
+            names.pop(record, None)
+        self._save()
+
     def _set_edits(self, record: str, edits: dict[str, str]) -> None:
         every = self.known.setdefault("edits", {})
         if edits:

@@ -38,6 +38,7 @@ from ..universomarvel import (
 from . import webfilter
 from .constants import (
     ASSISTANT_WIDTH,
+    COVER_WIDTH,
     GCD_HOST,
     GCD_SITE,
     GCSTAR_ICONS,
@@ -351,6 +352,60 @@ class PreviewMixin:
         left_minimum = self.body.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
         return max(MIN_PANEL_WIDTH, min(wanted, screen - left_minimum - PANEL_FRAME))
 
+    def _layout_changed(self):
+        """Has movido un divisor: pasado un momento (sin guardar a cada píxel), se recuerda el ancho que dejaste."""
+        if self._placing:
+            return
+        if self._layout_timer:
+            GLib.source_remove(self._layout_timer)
+        self._layout_timer = GLib.timeout_add(400, self._remember_layout)
+
+    def _remember_layout(self) -> bool:
+        self._layout_timer = 0
+        cover = self.body.get_start_child().get_width()
+        self.settings.cover_width = cover if cover > COVER_WIDTH + 16 else 0   # cerca del de serie, no se guarda nada
+        if self.preview.get_visible() and self._panel_page:
+            panel = self.preview.get_width()
+            if panel > self.preview.get_size_request()[0] + 16:   # a unos píxeles del de serie, es el de serie
+                self.settings.panel_widths[self._panel_page] = panel
+            else:
+                self.settings.panel_widths.pop(self._panel_page, None)
+        try:
+            self.settings.save()
+        except OSError:
+            pass   # el ancho es una comodidad: si no se puede guardar, se queda para esta sesión
+        return False
+
+    def _widen_panel(self, page: str):
+        """Al abrir un panel, el divisor se coloca donde lo dejaste la última vez (si fue más ancho que el de serie)."""
+        if self._widen_timer:   # una apertura anterior que aún no había colocado el divisor: ya no vale
+            GLib.source_remove(self._widen_timer)
+            self._widen_timer = 0
+        wanted = self.settings.panel_widths.get(page, 0)
+        if wanted <= self.preview.get_size_request()[0]:
+            return
+        tries = [0]
+
+        def place() -> bool:
+            tries[0] += 1
+            total, shown = self.panel_paned.get_width(), self.preview.get_width()
+            if not self.preview.get_visible():
+                self._widen_timer = 0
+                return False
+            if total <= 0 or shown <= 0:   # la ventana aún está creciendo para dar sitio al panel
+                if tries[0] < 40:
+                    return True
+                self._widen_timer = 0
+                return False
+            handle = total - self.body.get_width() - shown
+            room = total - self.body.measure(Gtk.Orientation.HORIZONTAL, -1)[0] - handle
+            self._placing = True
+            self.panel_paned.set_position(total - handle - max(shown, min(wanted, room)))
+            self._placing = False
+            self._widen_timer = 0
+            return False
+        self._widen_timer = GLib.timeout_add(50, place)
+
     def _resize_for_panel(self, delta: int):
         """La ventana crece o se encoge lo que el panel, pero nunca pasa del ancho de la pantalla y, si está maximizada
         o a pantalla completa, no se toca: el panel se reparte el ancho que ya hay."""
@@ -377,6 +432,7 @@ class PreviewMixin:
             self._resize_for_panel(width - self._panel_width)
         self._panel_width = width
         self.preview.set_size_request(width, -1)
+        self._widen_panel(page)
         self.preview_title.set_text(title)
         self.preview_link.set_uri(url or GCD_SITE)
         self.preview_link.set_visible(bool(url))

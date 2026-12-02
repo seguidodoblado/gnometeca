@@ -55,6 +55,8 @@ class Settings:
     assistant_personality: str = ""  # con qué personalidad responde; se añade al primer mensaje
     assistant_icon: str = ""        # imagen elegida para sus botones; el archivo no se copia. Vacío: el icono de Uatu
     translate_model: str = ""       # modelo para traducir las fichas del Handbook; vacío: el mismo del panel
+    cover_width: int = 0            # ancho que has dado a la columna de la portada, arrastrando; 0: el de serie
+    panel_widths: dict = field(default_factory=dict)   # ídem del panel derecho, por tipo de panel (ficha, asistente…)
 
     @property
     def shown_name(self) -> str:
@@ -66,7 +68,8 @@ class Settings:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return cls()
-        return cls(str(data.get("api_key", "")), [str(f) for f in data.get("folders", [])],
+        widths = data.get("panel_widths")
+        loaded = cls(str(data.get("api_key", "")), [str(f) for f in data.get("folders", [])],
                    str(data.get("pattern") or cls.pattern),
                    str(data.get("prompt") or cls.prompt), str(data.get("gcstar_path", "")),
                    str(data.get("backup_dir", "")), _positive(data.get("backup_keep"), cls.backup_keep),
@@ -77,6 +80,10 @@ class Settings:
                    min(_positive(data.get("assistant_opacity"), cls.assistant_opacity), 100),
                    str(data.get("assistant_name", "")), str(data.get("assistant_personality", "")),
                    str(data.get("assistant_icon", "")), str(data.get("translate_model", "")))
+        loaded.cover_width = _positive(data.get("cover_width"), 0)
+        loaded.panel_widths = ({str(page): _positive(width, 0) for page, width in widths.items()
+                                if _positive(width, 0)} if isinstance(widths, dict) else {})
+        return loaded
 
     def save(self, path: Path = CONFIG_FILE) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -91,5 +98,6 @@ class Settings:
                        "assistant_background": self.assistant_background,
                        "assistant_opacity": self.assistant_opacity, "assistant_name": self.assistant_name,
                        "assistant_personality": self.assistant_personality,
-                       "assistant_icon": self.assistant_icon, "translate_model": self.translate_model},
+                       "assistant_icon": self.assistant_icon, "translate_model": self.translate_model,
+                       "cover_width": self.cover_width, "panel_widths": self.panel_widths},
                       handle, indent=2)

@@ -7,6 +7,7 @@ en este archivo.
 
 ### Corregido
 
+- **Aire entre la lupa y el texto en los buscadores:** el texto empezaba pegado al icono (en el buscador de personajes, por ejemplo).
 - **Las etiquetas de los niveles altos tapaban el gráfico:** «CL5000 5000» y «SHY 200» son anchas y, al empujarlas hacia dentro para que cupieran, cubrían parte de la figura. Ahora el gráfico se ajusta a lo que miden las etiquetas, que quedan siempre fuera y separadas de su punta, y en los Class la etiqueta es solo «CL5000».
 - **La leyenda de la escala cuenta los 16 niveles:** decía que solo había 10 y no llegaba más allá de «Sobrenatural». Ahora muestra siempre, en tres grupos (corriente, más allá y cósmica), desde Endeble hasta Class 5000, con su descripción, y cada nivel tiene su color: los Shift en tonos de rosa y los Class, más fuertes, en tonos de morado, de claro a oscuro.
 - **La escala de valores ya no empuja la tabla de características:** pasa a un cuadro que se despliega con el botón ⓘ de la esquina del gráfico (en la ficha y en el taller), de modo que gráfico y tabla se ven a la vez.
@@ -31,6 +32,8 @@ en este archivo.
 
 ### Añadido
 
+- **El nombre del personaje, también en español, y el inglés se corrige desde la ficha:** en las fichas del Handbook y del juego de rol, «Editar» sale también con el original a la vista (🇺🇸), sin pasar por el taller: se corrige lo leído del libro y se guarda solo lo que cambia. En la vista en español, «Editar» añade el campo «Nombre en español», que sale arriba con el del libro debajo. La traducción automática parte del inglés ya corregido, y tus correcciones en español no se pierden.
+- **Paneles móviles:** la columna de la portada y el panel de la derecha tienen un divisor que se arrastra para ensancharlos a costa del centro; el ancho que dejas se recuerda por tipo de panel y vuelve a su sitio al arrastrarlo al de serie. La fila de búsqueda ya no impone su ancho (se desplaza si no cabe).
 - **«Características» y «Datos personales» se pliegan** como el resto de apartados de la ficha del juego de rol, y lo que abres o cierras se recuerda cuando la ficha se redibuja (al traducir o editar).
 - **La frase de las sumas, en color:** «✓ Las sumas de salud y karma cuadran» en verde y el aviso de «Revisar» en el color de aviso, igual que en el taller.
 - **Imagen del personaje: tres iconos pequeños debajo** (cambiar, quitar y editar en el taller), con su explicación al pasar el ratón, en vez de tres botones con texto que ocupaban más y ensanchaban el panel.

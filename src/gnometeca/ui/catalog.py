@@ -752,13 +752,34 @@ class CatalogPanelMixin:
                        margin_start=8, margin_end=14)
 
     def _cat_character_name(self, box, title: str):
-        """«Aaron Stack / Hombre Máquina»: el primer nombre en grande y los demás debajo."""
-        name, *others = title.split(" / ")
+        """«Aaron Stack / Hombre Máquina»: el primer nombre en grande y los demás debajo. Devuelve la cabecera, para
+        poder cambiarla si el personaje tiene nombre en español."""
         header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self._fill_character_name(header, title)
+        box.append(header)
+        return header
+
+    def _fill_character_name(self, header, title: str, english: str = ""):
+        """`english`: el nombre del libro, que queda debajo cuando arriba va el que has puesto en español."""
+        while (child := header.get_first_child()) is not None:
+            header.remove(child)
+        name, *others = title.split(" / ")
+        if english:
+            others = [english.replace(" / ", " · "), *others]
         header.append(self._cat_text(name, "char-name"))
         if others:
             header.append(self._cat_text(" · ".join(others), "dim-label"))
-        box.append(header)
+
+    def show_character_name(self, holder, spanish: str, original: bool):
+        """El nombre de la cabecera de `holder`: el español si lo hay y se ve la traducción; si no, el del libro."""
+        header = getattr(holder, "name_header", None)
+        if header is None:
+            return
+        english = holder.english_name
+        if spanish and not original:
+            self._fill_character_name(header, spanish, english)
+        else:
+            self._fill_character_name(header, english)
 
     def _cat_section_title(self, box, title: str):
         box.append(Gtk.Separator(margin_top=6))

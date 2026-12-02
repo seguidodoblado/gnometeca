@@ -161,3 +161,47 @@ def test_a_reply_that_corrects_itself_gives_its_first_good_list():
     with pytest.raises(TranslationError):
         from_json('["Frank", "sin el número"]\n["Solo uno"]', wanted)
 
+
+
+def _sections():
+    from gnometeca.handbook import Section
+    return [Section("Background", [("Real Name", "Emil Blonsky"), ("Occupation", "Spy")]),
+            Section("Powers", [("Leaping", "Great leaps")])]
+
+
+def test_the_spanish_name_is_kept_per_record_and_emptying_it_forgets_it(tmp_path):
+    store = Translations(tmp_path / "es.json")
+    assert store.name("x:1") == ""
+    store.set_name("x:1", "  Abominación ")
+    assert Translations(tmp_path / "es.json").name("x:1") == "Abominación"   # recortado y en disco
+    assert Translations(tmp_path / "es.json").name("otra:2") == ""
+    store.set_name("x:1", "")
+    assert Translations(tmp_path / "es.json").name("x:1") == ""
+    assert "names" in store.known and "x:1" not in store.known["names"]
+
+
+def test_english_corrections_apply_before_everything_and_only_store_what_differs(tmp_path):
+    store = Translations(tmp_path / "es.json")
+    read = _sections()
+    store.edit_original("x:1", read, {"Background/Real Name": "Emil Blonsky", "Background/Occupation": "Spy, criminal"})
+    assert store.original_edits("x:1") == {"Background/Occupation": "Spy, criminal"}   # lo igual no se guarda
+    fixed = with_edits(read, read, store.original_edits("x:1"))
+    assert fixed[0].fields == [("Real Name", "Emil Blonsky"), ("Occupation", "Spy, criminal")]
+    assert read[0].fields[1] == ("Occupation", "Spy")   # lo leído no se toca
+    assert Translations.key(fixed) != Translations.key(read)   # el inglés cambió: se traduce de nuevo
+    store.edit_original("x:1", read, {"Background/Occupation": "Spy"})   # volver a lo leído lo quita
+    assert store.original_edits("x:1") == {}
+    store.edit_original("x:1", read, {"Background/Occupation": "Otro"})
+    store.forget_original_edits("x:1")
+    assert Translations(tmp_path / "es.json").original_edits("x:1") == {}
+
+
+def test_your_spanish_corrections_survive_an_english_correction(tmp_path):
+    """Las correcciones en español van por dato y ficha, no por el texto leído: corregir el inglés no las pierde."""
+    store = Translations(tmp_path / "es.json")
+    read = _sections()
+    store.edit("x:1", read, read, {"Powers/Leaping": "Saltos enormes"})
+    store.edit_original("x:1", read, {"Background/Occupation": "Spy, criminal"})
+    fixed = with_edits(read, read, store.original_edits("x:1"))
+    shown = with_edits(fixed, fixed, store.edits("x:1"))
+    assert dict(shown[1].fields)["Leaping"] == "Saltos enormes" and dict(shown[0].fields)["Occupation"] == "Spy, criminal"

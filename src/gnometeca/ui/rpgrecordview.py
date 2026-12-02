@@ -208,10 +208,11 @@ class RecordView(Gtk.Box):
     para tus correcciones, aunque la página se lea otro día de otra forma. Con varios personajes o formas, un
     desplegable para elegir cuál se ve."""
 
-    def __init__(self, window, record: Record, ident: str, on_shown=None):
+    def __init__(self, window, record: Record, ident: str, on_shown=None, on_name=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.window, self.ident = window, ident
         self.on_shown = on_shown   # se le dice qué personaje y forma se ven (para tu imagen)
+        self.on_name = on_name     # y el nombre en español de ese personaje (vacío si no lo has puesto), y si ves el original
         self.fixed = record.fixed
         self.original, self.editing, self.problem = False, False, ""
         self.folds: dict[str, bool] = {}   # qué apartados has abierto o cerrado
@@ -296,7 +297,9 @@ class RecordView(Gtk.Box):
             self.holder.remove(child)
         member: Member = self.members[self.index]
         saved = self._saved()
-        original = sections(member)
+        self.raw = sections(member)   # lo leído del libro, sin tus correcciones del inglés
+        fixed = saved.original_edits(self.member_ident)
+        original = translate.with_edits(self.raw, self.raw, fixed) if fixed else self.raw
         spanish, complete, automatic = None, False, None
         if spanish_interface() and original:
             automatic = saved.get(original)
@@ -315,6 +318,8 @@ class RecordView(Gtk.Box):
         self.form = min(self.form, max(0, len(forms) - 1))
         if self.on_shown is not None:
             self.on_shown(self.positions[self.index], self.form)
+        if self.on_name is not None:
+            self.on_name(saved.name(self.member_ident), self.original or spanish is None)
         read_statistics = forms[self.form].statistics if forms else None
         statistics = read_statistics
         if statistics is not None and not self.original:
@@ -382,11 +387,11 @@ class RecordView(Gtk.Box):
                 button.connect("clicked", lambda _b, w=wanted: self._language(w))
                 box.append(button)
             bar.append(box)
-        if not self.original:
-            self.edit_button = icon_button(("document-edit-symbolic",), _("Editar"), css_classes=["handbook-edit"],
-                                           tooltip_text=_("Corrige a mano lo que se haya leído o traducido mal"))
-            self.edit_button.connect("clicked", lambda _b: self._set_editing(True))
-            bar.append(self.edit_button)
+        self.edit_button = icon_button(("document-edit-symbolic",), _("Editar"), css_classes=["handbook-edit"],
+                                       tooltip_text=_("Corrige a mano lo que se haya leído mal en el libro o la "
+                                                      "traducción, y pon el nombre en español"))
+        self.edit_button.connect("clicked", lambda _b: self._set_editing(True))
+        bar.append(self.edit_button)
         self.holder.append(bar)
         if translatable and not complete and not self.original:
             self.holder.append(self._translate_button(original))
@@ -493,8 +498,16 @@ class RecordView(Gtk.Box):
         ranks = ["", *RANKS]
         self.stat_fields: dict = {}
         self.text_fields: dict = {}
+        self.name_field = None
         self.holder.append(self._editor_buttons(member, original, base))
-        if statistics is not None:
+        if not self.original:   # el nombre en español y las características son de la vista en español
+            row = Gtk.Box(spacing=8)
+            self.name_field = Gtk.Entry(text=self._saved().name(self.member_ident), hexpand=True,
+                                        placeholder_text=_("Nombre en español"))
+            row.append(Gtk.Label(label=_("Nombre en español"), xalign=0))
+            row.append(self.name_field)
+            self.holder.append(row)
+        if statistics is not None and not self.original:
             table = MetaTable()
             table.head(meta_cell(_("Características"), "meta-heading"))
             names = ability_names()
@@ -545,14 +558,21 @@ class RecordView(Gtk.Box):
         box.append(keep)
         box.append(cancel)
         saved = self._saved()
-        if saved.edits(self.member_ident) or saved.edits(self.stats_ident):
-            undo = Gtk.Button(label=_("Quitar mis correcciones"), tooltip_text=_(
-                "Vuelve a lo leído y traducido automáticamente"))
+        mine = (saved.original_edits(self.member_ident) if self.original else
+                saved.edits(self.member_ident) or saved.edits(self.stats_ident) or saved.name(self.member_ident))
+        if mine:
+            undo = Gtk.Button(label=_("Quitar mis correcciones"), tooltip_text=(
+                _("Vuelve a lo leído del libro") if self.original else
+                _("Vuelve a lo leído y traducido automáticamente")))
 
             def restore(_button):
                 again = self._saved()
-                again.forget_edits(self.member_ident)
-                again.forget_edits(self.stats_ident)
+                if self.original:
+                    again.forget_original_edits(self.member_ident)
+                else:
+                    again.forget_edits(self.member_ident)
+                    again.forget_edits(self.stats_ident)
+                    again.set_name(self.member_ident, "")
                 self._set_editing(False)
             undo.connect("clicked", restore)
             box.append(undo)
@@ -564,8 +584,14 @@ class RecordView(Gtk.Box):
         for name, view in self.text_fields.items():
             buffer = view.get_buffer()
             typed[name] = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False).strip()
+        if self.original:   # corriges el inglés leído: se guarda lo que difiere del libro
+            saved.edit_original(self.member_ident, self.raw, typed)
+            self._set_editing(False)
+            return
         if typed:
             saved.edit(self.member_ident, original, base, typed)
+        if self.name_field is not None:
+            saved.set_name(self.member_ident, self.name_field.get_text())
         if member.statistics is not None and self.stat_fields:
             ranks, read, edits = ["", *RANKS], member.forms[self.form].statistics, {}
             for at, letter in enumerate(ABILITIES):

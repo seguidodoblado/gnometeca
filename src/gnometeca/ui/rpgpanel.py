@@ -139,13 +139,14 @@ class RpgMixin:
             return
         records = []
         for volume, entry in found:
-            self._cat_character_name(box, handbook.display_name(entry.name))
+            header = self._cat_character_name(box, handbook.display_name(entry.name))
             box.append(self._cat_text(Path(volume.path).stem, "dim-label"))   # de qué libro sale
             # tu imagen y, al lado, la miniatura de sus páginas: la ficha no se alarga con ellas
             media = MediaRow(self, volume.path, entry.pages, entry.name, handbook.display_name(entry.name),
                              on_edit=lambda v=volume, e=entry: self._open_workshop(v.path, list(e.pages)))
             box.append(media)
             record = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            record.name_header, record.english_name = header, handbook.display_name(entry.name)   # nombre en español
             record.append(Gtk.Label(label=_("Leyendo la ficha…"), xalign=0, css_classes=["dim-label"]))
             box.append(record)
             records.append((record, volume, entry, media))
@@ -186,7 +187,8 @@ class RpgMixin:
             return
         while (child := holder.get_first_child()) is not None:
             holder.remove(child)
-        self._rpg_view = RecordView(self, record, ident, media.show_slot if media is not None else None)
+        self._rpg_view = RecordView(self, record, ident, media.show_slot if media is not None else None,
+                                    lambda name, original: self.show_character_name(holder, name, original))
         holder.append(self._rpg_view)
 
     def _rpg_other(self, character: str, queries: list[str]):

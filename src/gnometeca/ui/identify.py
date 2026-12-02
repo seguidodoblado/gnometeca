@@ -70,13 +70,21 @@ class IdentifyMixin:
         controls = self._identify_controls()
         cover = self._identify_cover_column()
         side = self._identify_search_side()
-        body = self.body = Gtk.Box(spacing=12, margin_end=12)   # aire entre esto y el panel de la derecha
-        body.append(cover)
-        body.append(side)
-        paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, vexpand=True, shrink_start_child=False,
-                          shrink_end_child=False, resize_end_child=False)
+        # dos divisores que se arrastran: la columna de la portada, a la izquierda, y el panel, a la derecha; ganan
+        # ancho a costa del centro, hasta lo mínimo que este necesita
+        body = self.body = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, wide_handle=True, margin_end=12,
+                                     shrink_start_child=False, shrink_end_child=False, resize_start_child=False)
+        body.set_start_child(cover)
+        body.set_end_child(side)
+        if self.settings.cover_width > COVER_WIDTH:
+            body.set_position(self.settings.cover_width)
+        body.connect("notify::position", lambda *_args: self._layout_changed())
+        paned = self.panel_paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, vexpand=True, wide_handle=True,
+                                             shrink_start_child=False, shrink_end_child=False,
+                                             resize_end_child=False)
         paned.set_start_child(body)
         paned.set_end_child(self._preview_panel())
+        paned.connect("notify::position", lambda *_args: self._layout_changed())
         for widget in (controls, self._chat_bar(), self.status, self.search_progress, paned):
             page.append(widget)
         drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
@@ -248,6 +256,10 @@ class IdentifyMixin:
         refine = self._identify_search_fields(self._identify_external_menu())
         scroll = self._identify_results()
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        # con desplazamiento horizontal: la fila de búsqueda ya no impone su ancho y el centro puede ceder sitio a los
+        # paneles de los lados; solo si de verdad no cabe, sale una barra
+        refine = Gtk.ScrolledWindow(child=refine, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC,
+                                    vscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True)
         side.append(refine)
         side.append(scroll)
         return side

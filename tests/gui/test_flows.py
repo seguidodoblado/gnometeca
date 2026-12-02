@@ -855,7 +855,7 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
         flags = [b for f in ("🇪🇸", "🇺🇸") for b in buttons(view, f)]
         flags[1].emit("clicked")
         settle()
-        assert "a tester" in chat_texts(view) and not buttons(view, "Editar")
+        assert "a tester" in chat_texts(view) and buttons(view, "Editar")   # el original también se puede corregir
         buttons(view, "🇪🇸")[0].emit("clicked")
         settle()
         view.edit_button.emit("clicked")
@@ -1095,7 +1095,7 @@ def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_windo
     flag("Original").emit("clicked")
     settle()
     assert {"Biographical data", "Real name", "None", "Jean-Paul"} <= set(chat_texts(window.cat_scroll))
-    assert not buttons(window.cat_scroll, "Editar")   # el original no se edita
+    assert buttons(window.cat_scroll, "Editar")   # el original también se corrige, sin entrar en el taller
     flag("En español").emit("clicked")
     settle()
     # corregir a mano: mandan tus cambios, se guardan y el original no se toca
@@ -2371,3 +2371,183 @@ def test_record_characteristics_and_personal_data_fold_and_the_sums_are_coloured
     window._close_preview(None)
     _window, view = draw(99)
     assert verdict(view).has_css_class("taller-bad") and not verdict(view).has_css_class("taller-good")
+
+
+def test_search_entries_leave_room_between_the_magnifier_and_the_text(open_window):
+    window = open_window()
+    window.characters_button.emit("clicked")
+    settle()
+    entry = window.characters_entry
+    pump(lambda: entry.get_width() > 0, what="que se dibuje el buscador")
+    icon = entry.get_first_child()
+    text = icon.get_next_sibling()
+    _ok, icon_box = icon.compute_bounds(entry)
+    _ok, text_box = text.compute_bounds(entry)
+    assert text_box.get_x() - (icon_box.get_x() + icon_box.get_width()) >= 8   # no pegado a la lupa
+    window._close_preview(None)
+
+
+def test_the_side_panels_can_be_dragged_wider_and_remember_their_width(open_window):
+    from gnometeca.ui.constants import COVER_WIDTH
+    Gtk = window_module.Gtk
+    window = open_window()
+    assert isinstance(window.body, Gtk.Paned) and isinstance(window.panel_paned, Gtk.Paned)   # los dos divisores
+    pump(lambda: window.body.get_start_child().get_width() > 0, what="que se dibuje la ventana")
+    assert window.body.get_wide_handle() and window.panel_paned.get_wide_handle()
+    # la columna de la portada, a la izquierda: se ensancha a costa del centro y queda recordada
+    window.body.set_position(COVER_WIDTH + 150)
+    pump(lambda: settings.Settings.load().cover_width >= COVER_WIDTH + 140, what="que se guarde el ancho")
+    # el panel, a la derecha
+    window.characters_button.emit("clicked")
+    settle()
+    pump(lambda: window.preview.get_width() > 0 and window.panel_paned.get_width() > window.preview.get_width() + 300,
+         what="el panel abierto")
+    default = window.preview.get_width()
+    window.panel_paned.set_position(window.panel_paned.get_position() - 180)   # arrastrar el divisor hacia la izquierda
+    pump(lambda: settings.Settings.load().panel_widths.get("characters", 0) >= default + 170, what="que se guarde el panel")
+    assert window.preview.get_width() >= default + 170
+    # cerrado y vuelto a abrir, el panel recupera el ancho que le diste
+    window._close_preview(None)
+    settle()
+    window.characters_button.emit("clicked")
+    pump(lambda: window.preview.get_width() >= default + 170 and not window._widen_timer,
+         what="que se recupere el ancho elegido")
+    # y se puede volver al de serie arrastrando de vuelta: deja de recordarse
+    window.panel_paned.set_position(window.panel_paned.get_position() + 180)
+    pump(lambda: "characters" not in settings.Settings.load().panel_widths, what="que se olvide el ancho")
+    window._close_preview(None)
+
+
+def _handbook_with_one_entry(open_window, tmp_path, monkeypatch):
+    for path in (settings.HANDBOOK_TRANSLATIONS, settings.HANDBOOK_INDEX, settings.RECORDS_DB):   # sin lo de otras pruebas
+        path.unlink(missing_ok=True)
+    monkeypatch.setattr(handbook, "read_record", lambda *_args: [handbook.Section(
+        "Biographical data", [("Real name", "Jean-Paul"), ("Dual identity", "None")])])
+    book = tmp_path / "handbook.cbz"
+    with zipfile.ZipFile(book, "w") as archive:
+        data = io.BytesIO()
+        make_cover(1, (600, 900)).save(data, "JPEG")
+        archive.writestr("p0.jpg", data.getvalue())
+    window = open_window()
+    window._cat_character, window._cat_titles = ("Estrella del Norte", [], []), []
+    status = book.stat()
+    window._handbook_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
+                                          [handbook.Entry("NORTHSTAR", [1], 0)]))
+    window._cat_set_source("Wikipedia")
+    window._cat_show_handbook(["NORTHSTAR"])
+    pump(lambda: "Jean-Paul" in chat_texts(window.cat_scroll), what="la ficha leída")
+    settle()
+    return window
+
+
+def test_handbook_name_in_spanish_and_english_corrections_without_the_workshop(open_window, tmp_path, monkeypatch):
+    Gtk = window_module.Gtk
+    window = _handbook_with_one_entry(open_window, tmp_path, monkeypatch)
+    store = translate.Translations(settings.HANDBOOK_TRANSLATIONS)
+    assert store.name("NORTHSTAR:1") == "" and "Northstar" in chat_texts(window.cat_scroll)
+
+    def name_entry():
+        return next(e for e in all_of(window.cat_scroll, Gtk.Entry) if e.get_placeholder_text() == "Nombre en español")
+
+    def edit_and_save(field: str | None = None, text: str = "", name: str | None = None):
+        buttons(window.cat_scroll, "Editar")[0].emit("clicked")
+        settle()
+        if field is not None:
+            window.handbook_entries[field].get_buffer().set_text(text)
+        if name is not None:
+            name_entry().set_text(name)
+        buttons(window.cat_scroll, "Guardar cambios")[0].emit("clicked")
+        settle()
+    # el nombre del personaje, en español: arriba el tuyo y, debajo, el del libro
+    edit_and_save(name="Estrella Boreal")
+    assert translate.Translations(settings.HANDBOOK_TRANSLATIONS).name("NORTHSTAR:1") == "Estrella Boreal"
+    shown = chat_texts(window.cat_scroll)
+    assert shown.index("Estrella Boreal") < shown.index("Northstar")
+    # con el original a la vista, el nombre del libro
+    buttons(window.cat_scroll, "🇺🇸")[0].emit("clicked")
+    settle()
+    assert "Estrella Boreal" not in chat_texts(window.cat_scroll) and "Northstar" in chat_texts(window.cat_scroll)
+    # y el inglés se corrige desde ahí, sin taller: se guarda solo lo que cambia y lo leído no se toca
+    assert not [e for e in all_of(window.cat_scroll, Gtk.Entry) if e.get_placeholder_text() == "Nombre en español"]
+    edit_and_save("Biographical data/Real name", "Jean-Pierre")
+    assert "Jean-Pierre" in chat_texts(window.cat_scroll) and "Jean-Paul" not in chat_texts(window.cat_scroll)
+    assert translate.Translations(settings.HANDBOOK_TRANSLATIONS).original_edits("NORTHSTAR:1") == {
+        "Biographical data/Real name": "Jean-Pierre"}
+    buttons(window.cat_scroll, "🇪🇸")[0].emit("clicked")   # la traducción parte del inglés ya corregido
+    settle()
+    assert "Jean-Pierre" in chat_texts(window.cat_scroll) and "Estrella Boreal" in chat_texts(window.cat_scroll)
+    # quitar las correcciones del inglés devuelve lo leído; las del español (y el nombre) son otras
+    buttons(window.cat_scroll, "🇺🇸")[0].emit("clicked")
+    settle()
+    buttons(window.cat_scroll, "Editar")[0].emit("clicked")
+    settle()
+    buttons(window.cat_scroll, "Quitar mis correcciones")[0].emit("clicked")
+    settle()
+    assert "Jean-Paul" in chat_texts(window.cat_scroll)
+    assert translate.Translations(settings.HANDBOOK_TRANSLATIONS).name("NORTHSTAR:1") == "Estrella Boreal"
+    buttons(window.cat_scroll, "🇪🇸")[0].emit("clicked")
+    settle()
+    buttons(window.cat_scroll, "Editar")[0].emit("clicked")
+    settle()
+    buttons(window.cat_scroll, "Quitar mis correcciones")[0].emit("clicked")
+    settle()
+    assert translate.Translations(settings.HANDBOOK_TRANSLATIONS).name("NORTHSTAR:1") == ""
+    assert "Estrella Boreal" not in chat_texts(window.cat_scroll)
+    window._close_preview(None)
+
+
+def test_role_playing_record_spanish_name_and_english_corrections_without_the_workshop(open_window):
+    Gtk = window_module.Gtk
+    settings.RPG_TRANSLATIONS.unlink(missing_ok=True)
+    stats = rpgrecord.Statistics([rpgrecord.Stat("EX", 20)] * 7, 80, 60)
+    record = rpgrecord.Record([rpgrecord.Member("THOR", stats, [("Real Name", "Donald Blake"),
+                                                               ("Occupation", "Physician")],
+                                                {"powers": [("Flight", "He flies.")]})])
+    window = open_window()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    window._cat_load += 1
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)   # la cabecera con el nombre, como la de la ficha
+    window._fill_character_name(header, "Thor")
+    holder.name_header, holder.english_name = header, "Thor"
+    window.cat_scroll.set_child(holder)
+    window._rpg_record(window._cat_load, holder, record, "MU1.pdf:3")
+    settle()
+    view = window._rpg_view
+    assert chat_texts(header) == ["Thor"]
+
+    def store():
+        return translate.Translations(settings.RPG_TRANSLATIONS)
+
+    def edit(name=None, field_part=None, text=""):
+        buttons(view, "Editar")[0].emit("clicked")
+        settle()
+        if name is not None:
+            next(e for e in all_of(view, Gtk.Entry) if e.get_placeholder_text() == "Nombre en español").set_text(name)
+        if field_part is not None:
+            key = next(k for k in view.text_fields if field_part in k)
+            view.text_fields[key].get_buffer().set_text(text)
+        buttons(view, "Guardar cambios")[0].emit("clicked")
+        settle()
+    edit(name="Thor el Poderoso")   # el nombre en español: arriba el tuyo y debajo el del libro
+    assert store().name("MU1.pdf:3:0") == "Thor el Poderoso" and chat_texts(header) == ["Thor el Poderoso", "Thor"]
+    buttons(view, "🇺🇸")[0].emit("clicked")   # con el original a la vista, el nombre del libro
+    settle()
+    assert chat_texts(header) == ["Thor"]
+    assert not [e for e in all_of(view, Gtk.Entry) if e.get_placeholder_text() == "Nombre en español"]
+    edit(field_part="Occupation", text="Doctor")   # el inglés se corrige desde la ficha, sin taller
+    assert "Doctor" in chat_texts(view) and "Physician" not in chat_texts(view)
+    assert store().original_edits("MU1.pdf:3:0") == {"Background/Occupation": "Doctor"}
+    assert store().edits("MU1.pdf:3:0") == {}   # y no se mezcla con las correcciones del español
+    buttons(view, "🇪🇸")[0].emit("clicked")
+    settle()
+    assert chat_texts(header)[0] == "Thor el Poderoso"
+    buttons(view, "🇺🇸")[0].emit("clicked")
+    settle()
+    buttons(view, "Editar")[0].emit("clicked")
+    settle()
+    buttons(view, "Quitar mis correcciones")[0].emit("clicked")
+    settle()
+    assert "Physician" in chat_texts(view) and store().original_edits("MU1.pdf:3:0") == {}
+    assert store().name("MU1.pdf:3:0") == "Thor el Poderoso"   # quitar lo del inglés no toca el nombre
+    window._close_preview(None)

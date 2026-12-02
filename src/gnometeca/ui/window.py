@@ -106,8 +106,10 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixi
         self._handbook_view = None          # la ficha del Handbook que se dibujó la última
         self._handbook_editing = None       # la que se está editando
         self._handbook_ids: dict = {}       # texto leído -> qué ficha del libro es
+        self._handbook_raw: dict = {}       # y al revés: el texto leído de cada ficha, sin tus correcciones del inglés
         self.assistant_box = None   # la conversación del panel, mientras hay sesión
         self._panel_width = PREVIEW_WIDTH
+        self._placing, self._layout_timer, self._widen_timer = False, 0, 0   # divisores: si lo mueve el programa o tú
         notebook = self.notebook = Gtk.Notebook()
         for page, icons, title in ((self._identify_page(), ("edit-find", "system-search"), _("Identificar")),
                                    (self._library_page(), ("folder-documents", "view-grid", "emblem-documents"),
