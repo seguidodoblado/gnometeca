@@ -2127,3 +2127,19 @@ def test_the_scan_reads_several_entries_at_once_and_can_be_stopped(open_window, 
     pump(lambda: not shop._scanning, timeout=20, what="que se detenga")
     assert len(shop.categories) < 8 and "detenida" in shop.scan_note.get_text()
     shop.destroy()
+
+
+def test_transparent_image_keeps_its_transparency(tmp_path):
+    """Una imagen con fondo transparente no se pinta sobre blanco: se ve el fondo del tema."""
+    from comic_identify.ui import rpgmedia
+    image = Image.new("RGBA", (40, 40), (0, 0, 0, 0))
+    image.paste((200, 30, 30, 255), (20, 0, 40, 40))
+    source = tmp_path / "personaje.png"
+    image.save(source)
+    texture = rpgmedia.texture_from(source, (40, 40))
+    shown = Image.open(io.BytesIO(texture.save_to_png_bytes().get_data())).convert("RGBA")
+    assert shown.getpixel((5, 20))[3] == 0      # el fondo sigue siendo transparente
+    assert shown.getpixel((30, 20))[3] == 255   # y el personaje, opaco
+    flat = Image.new("RGB", (40, 40), (10, 120, 10))
+    flat.save(tmp_path / "foto.jpg")
+    assert rpgmedia.texture_from(tmp_path / "foto.jpg", (40, 40)) is not None

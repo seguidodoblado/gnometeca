@@ -7,6 +7,7 @@ en este archivo.
 
 ### Corregido
 
+- **Imágenes con fondo transparente:** se guardaban bien (PNG) pero se enseñaban sobre un recuadro blanco, que en el tema oscuro desentonaba; ahora conservan la transparencia en la ficha, el taller y la vista grande.
 - **«No es este personaje: buscar otro»** ya salta de línea: con la letra grande ensanchaba el panel.
 - **«Traducir» ya no te sube arriba:** al pulsarlo en una ficha de personaje (y con las banderas o «Editar»), la lista saltaba al principio de la ficha; ahora se queda donde estaba.
 - **Fichas del juego de rol compartidas o partidas:** el primer personaje toma el nombre de la franja si la página no lo escribe, y la historia que encabeza una página vuelve a ser suya (Thor, que comparte páginas con Beta Ray Thor). Ya no se pierden los poderes por una marca del escaneo delante de su título, y los avisos remiten a las páginas, que están arriba.

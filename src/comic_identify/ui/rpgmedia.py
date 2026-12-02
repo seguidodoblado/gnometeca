@@ -1,5 +1,6 @@
 """Lo que encabeza una ficha del juego de rol: tu imagen del personaje (y de cada una de sus formas) y, al lado, la
 miniatura de sus páginas, que abre todas en la ventana grande."""
+import io
 from pathlib import Path
 from threading import Thread
 
@@ -13,20 +14,23 @@ THUMB_ROOM = (104, 146)     # y la miniatura de la primera página
 
 
 def texture_from(path: Path, room: tuple[int, int]):
-    """La imagen reducida para que quepa en `room`; None si no se puede leer."""
-    from .handbook import _texture  # aquí: la pestaña del Handbook no se carga al importar esta
+    """La imagen reducida para que quepa en `room`; None si no se puede leer.
+
+    Si tiene fondo transparente se conserva (PNG): se ve el del tema, claro u oscuro."""
     try:
         from PIL import Image
         with Image.open(path) as opened:
-            image = opened.convert("RGB") if opened.mode not in ("RGB", "RGBA") else opened.copy()
+            transparent = opened.mode in ("RGBA", "LA", "PA") or "transparency" in opened.info
+            image = opened.convert("RGBA" if transparent else "RGB")
     except (OSError, ValueError):
         return None
     image.thumbnail(room)
-    if image.mode == "RGBA":   # sobre blanco: lo transparente no se pinta de negro
-        flat = Image.new("RGB", image.size, "white")
-        flat.paste(image, mask=image.getchannel("A"))
-        image = flat
-    return _texture(image, max(room))
+    buffer = io.BytesIO()
+    if transparent:
+        image.save(buffer, "PNG")
+    else:
+        image.save(buffer, "JPEG", quality=90)
+    return Gdk.Texture.new_from_bytes(GLib.Bytes.new(buffer.getvalue()))
 
 
 def image_filters():
