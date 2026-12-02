@@ -335,9 +335,19 @@ class ImageExtractor(Gtk.Window):
         tools = Gtk.Box(css_classes=["linked"])
         self.erase_tool = Gtk.ToggleButton(label=_("Borrar"), active=True, hexpand=True)
         self.restore_tool = Gtk.ToggleButton(label=_("Recuperar"), group=self.erase_tool, hexpand=True)
-        self.erase_tool.connect("toggled", lambda button: setattr(self.canvas, "erase", button.get_active()))
+        self.erase_tool.connect("toggled", lambda _b: self._tool_changed())
         tools.append(self.erase_tool)
         tools.append(self.restore_tool)
+        self.only_white = Gtk.CheckButton(label=_("Solo blanco"), tooltip_text=_(
+            "El pincel solo borra lo que es del color del papel: puedes pasar por encima del contorno sin comértelo"))
+        self.white_tolerance = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, imagecut.MAX_TOLERANCE, 1)
+        self.white_tolerance.set_value(imagecut.TOLERANCE)
+        self.white_tolerance.set_draw_value(True)
+        self.white_controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, visible=False)
+        self.white_controls.append(Gtk.Label(label=_("Tolerancia del blanco"), xalign=0))
+        self.white_controls.append(self.white_tolerance)
+        self.only_white.connect("toggled", lambda _b: self._tool_changed())
+        self.white_tolerance.connect("value-changed", lambda _s: self._tool_changed())
         self.brush = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, MAX_BRUSH, 1)
         self.brush.set_value(BRUSH)
         self.brush.set_draw_value(True)
@@ -346,14 +356,24 @@ class ImageExtractor(Gtk.Window):
         self.undo_button.connect("clicked", lambda _b: self.canvas.undo())
         discard = Gtk.Button(label=_("Volver a la zona (descarta los retoques)"))
         discard.get_child().set_wrap(True)
+        discard.get_child().set_max_width_chars(28)   # en una línea ensancharía la columna a costa del lienzo
         discard.connect("clicked", lambda _b: self._leave_retouch())
         help_text = Gtk.Label(label=_("La rueda mueve la imagen; con Mayús, hace zoom. El botón izquierdo pinta y el "
                                       "derecho la arrastra."),
                               xalign=0, wrap=True, max_width_chars=34, css_classes=["dim-label"])
-        for widget in (tools, Gtk.Label(label=_("Tamaño del pincel"), xalign=0), self.brush, self.undo_button,
+        for widget in (tools, self.only_white, self.white_controls,
+                       Gtk.Label(label=_("Tamaño del pincel"), xalign=0), self.brush, self.undo_button,
                        discard, help_text):
             box.append(widget)
         return box
+
+    def _tool_changed(self):
+        """Borrar o recuperar, y si al borrar solo cuenta el blanco (recuperar no filtra nada)."""
+        erasing = self.erase_tool.get_active()
+        self.only_white.set_sensitive(erasing)
+        self.white_controls.set_visible(erasing and self.only_white.get_active())
+        self.canvas.erase = erasing
+        self.canvas.only_paper = round(self.white_tolerance.get_value()) if self.only_white.get_active() else None
 
     def _brush_size(self, size: float):
         self.canvas.brush = size
@@ -398,7 +418,8 @@ class ImageExtractor(Gtk.Window):
         self.background_controls.set_visible(False)
         self.brush_controls.set_visible(True)
         self.stack.set_visible_child_name("retouch")
-        self.canvas.brush, self.canvas.erase = self.brush.get_value(), self.erase_tool.get_active()
+        self.canvas.brush = self.brush.get_value()
+        self._tool_changed()
         self.canvas.show(retouch)
         self.hint.set_text(_("Pinta sobre la imagen lo que sobre; con «Recuperar», lo que falte."))
         self.status.set_text("")

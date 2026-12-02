@@ -29,6 +29,7 @@ from .constants import RANK_PALETTE
 from .rpgchart import RankChart
 from .uatu import PREFERRED_MODEL
 from .widgets import (
+    Gdk,
     GLib,
     Gtk,
     MetaTable,
@@ -55,6 +56,15 @@ def rank_name(rank: str) -> str:
             "RM": _("Notable"), "IN": _("Increíble"), "AM": _("Asombroso"), "MN": _("Monstruoso"),
             "UN": _("Sobrenatural"), "SHX": "Shift X", "SHY": "Shift Y", "SHZ": "Shift Z", "CL1000": "Class 1000",
             "CL3000": "Class 3000", "CL5000": "Class 5000"}.get(rank, "")
+
+
+# como vienen en los libros: de aquí salen las siglas (no se traducen)
+RANK_ENGLISH = {"FE": "Feeble", "PR": "Poor", "TY": "Typical", "GD": "Good", "EX": "Excellent", "RM": "Remarkable",
+                "IN": "Incredible", "AM": "Amazing", "MN": "Monstrous", "UN": "Unearthly", "SHX": "Shift X",
+                "SHY": "Shift Y", "SHZ": "Shift Z", "CL1000": "Class 1000", "CL3000": "Class 3000",
+                "CL5000": "Class 5000"}
+ABILITY_ENGLISH = dict(zip(ABILITIES, ("Fighting", "Agility", "Strength", "Endurance", "Reason", "Intuition", "Psyche"),
+                           strict=True))
 
 
 def verdict(statistics: Statistics) -> tuple[str, str]:
@@ -160,28 +170,76 @@ def scale_table():
     for number, (rank, value) in enumerate(RANKS.items(), 1):
         if number in groups:
             table.full(meta_cell(groups[number], "meta-title"))
-        key = meta_cell(f"{number} · {rank_name(rank)}\n{rank} {value}", "meta-key", "rank-key",
+        name, english = rank_name(rank), RANK_ENGLISH[rank]
+        code = f"{rank} {value}" if english == name else f"{english} · {rank} {value}"   # de dónde sale la sigla
+        key = meta_cell(f"{number} · {name}\n{code}", "meta-key", "rank-key",
                         f"rank-{min(number, RANK_COLORS)}")
         table.full_row(key, meta_cell(rank_scope(rank), "meta-value", "rank-scope", hexpand=True))
     table.grid.add_css_class("rank-table")
     return table.grid
 
 
-def chart_with_scale(chart: RankChart) -> Gtk.Widget:
-    """El gráfico con un ⓘ en su esquina, como los de Ajustes, que despliega la escala de valores. Va en un cuadro flotante y no
-    debajo: así no empuja la tabla de características, y gráfico y tabla se ven a la vez."""
+def _plain(text: str, style: str = ""):
+    """Un párrafo que no se puede seleccionar: el que sí, al abrirse la ventana recibe el foco y sale todo marcado."""
+    return Gtk.Label(label=text, xalign=0, wrap=True, max_width_chars=60, css_classes=[style] if style else [])
+
+
+def sums_table(statistics: Statistics | None = None):
+    """De dónde salen la salud y el karma; con `statistics`, las cuentas de esa ficha."""
+    names = ability_names()
+    table = MetaTable()
+    for title, letters, total in ((_("Salud"), ABILITIES[:4], statistics.health if statistics else None),
+                                  (_("Karma"), ABILITIES[4:], statistics.karma if statistics else None)):
+        parts = [names[letter] if names[letter] == ABILITY_ENGLISH[letter]
+                 else f"{names[letter]} ({ABILITY_ENGLISH[letter]}, {letter})" for letter in letters]
+        text = " + ".join(parts)
+        numbers = ([statistics.abilities[ABILITIES.index(letter)].number for letter in letters]
+                   if statistics else [None])
+        if all(number is not None for number in numbers):
+            line = f"{' + '.join(str(number) for number in numbers)} = {sum(numbers)}"
+            if total is not None and total != sum(numbers):
+                line += " " + _("(la ficha dice {total})").format(total=total)
+            text += "\n" + _("En esta ficha: {sum}").format(sum=line)
+        table.row(title, meta_cell(text, "meta-value", hexpand=True))
+    return table.grid
+
+
+class ScaleWindow(Gtk.Window):
+    """La ayuda de las características: cómo se calculan salud y karma, y la escala entera con sus nombres."""
+
+    def __init__(self, parent, rings: int, statistics: Statistics | None = None):
+        super().__init__(title=_("Escala de valores"), transient_for=parent, default_width=640, default_height=720)
+        content = self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=14,
+                                         margin_bottom=14, margin_start=14, margin_end=14)
+        content.append(_plain(_("Cómo se calculan la salud y el karma"), "heading"))
+        content.append(sums_table(statistics))
+        content.append(_plain(_("Se suman las cifras de cada característica, no el número de su nivel. Alguna ficha da "
+                                "otra cifra o «Varies»: es una excepción del libro."), "dim-label"))
+        content.append(_plain(_("La escala"), "heading"))
+        content.append(_plain(_("Hay {levels} niveles. El gráfico dibuja {rings} anillos, del 1 en el centro hacia fuera, "
+                                "y se amplía solo si el personaje llega más lejos de «Sobrenatural».").format(
+            levels=len(RANKS), rings=rings), "dim-label"))
+        content.append(scale_table())
+        self.set_child(Gtk.ScrolledWindow(child=content, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", lambda _c, value, *_a: self.close() or True if value == Gdk.KEY_Escape else False)
+        self.add_controller(keys)
+
+
+def chart_with_scale(chart: RankChart, statistics: Statistics | None = None) -> Gtk.Widget:
+    """El gráfico con un ⓘ en su esquina, como los de Ajustes, que abre la ayuda en su propia ventana: se puede tener
+    al lado de la ficha, y ni la empuja ni la tapa."""
     overlay = Gtk.Overlay(child=chart, halign=Gtk.Align.CENTER)
-    content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=8, margin_bottom=8,
-                      margin_start=8, margin_end=8)
-    content.append(_text(_("Hay {levels} niveles. El gráfico dibuja {rings} anillos, del 1 en el centro hacia fuera, y se "
-                           "amplía solo si el personaje llega más lejos de «Sobrenatural».").format(
-        levels=len(RANKS), rings=chart.rings), "rank-caption"))
-    content.append(scale_table())
-    scroll = Gtk.ScrolledWindow(child=content, propagate_natural_height=True, propagate_natural_width=True,
-                                max_content_height=460, hscrollbar_policy=Gtk.PolicyType.NEVER)
-    button = Gtk.MenuButton(icon_name=pick_icon("dialog-information-symbolic"), halign=Gtk.Align.END,
-                            valign=Gtk.Align.START, tooltip_text=_("Escala de valores"),
-                            popover=Gtk.Popover(child=scroll), has_frame=False)
+    button = Gtk.Button(icon_name=pick_icon("dialog-information-symbolic"), halign=Gtk.Align.END,
+                        valign=Gtk.Align.START, tooltip_text=_("Escala de valores"), has_frame=False)
+
+    def open_help(_button):
+        root = button.get_root()
+        if (previous := getattr(root, "scale_window", None)) is not None:
+            previous.close()   # una sola, y con las cifras de lo que se está viendo
+        root.scale_window = ScaleWindow(root, chart.rings, statistics)
+        root.scale_window.present()
+    button.connect("clicked", open_help)
     overlay.add_overlay(button)
     overlay.scale_button = button
     return overlay
@@ -344,7 +402,7 @@ class RecordView(Gtk.Box):
             chart = RankChart(statistics, ability_names(), versus)
             self.chart = chart
             inside = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=4)
-            inside.append(chart_with_scale(chart))
+            inside.append(chart_with_scale(chart, statistics))
             if versus is not None:
                 inside.append(_text(_("En color, «{shown}»; en línea discontinua (┄), «{other}».").format(
                     shown=self.form_names(forms)[self.form], other=self.form_names(forms)[self.versus]),

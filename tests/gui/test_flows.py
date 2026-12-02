@@ -816,16 +816,27 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
         assert "Voluntad ?" in view.chart.get_tooltip_text()
         shown = chat_texts(view)
         assert {"Excelente · EX 20", "No se ha podido leer", "Datos personales", "Ana"} <= set(shown)
-        scale_button = next(w for w in menu_buttons(view) if w.get_tooltip_text() == "Escala de valores")
-        scale = labels(scale_button.get_popover().get_child())
-        assert scale and not any(label.get_mapped() for label in scale)   # cerrada: no ocupa sitio ni empuja la tabla
-        popover = [label.get_text() for label in scale]
+        assert "1 · Endeble\nFeeble · FE 2" not in shown   # la escala no está en la ficha: no empuja la tabla
+        icon_buttons(view, "Escala de valores")[0].emit("clicked")
+        settle()
+        help_window = window.scale_window
+        assert help_window.get_visible() and help_window.get_title() == "Escala de valores"
+        popover = [label.get_text() for label in labels(help_window.content)]
+        assert not any(label.get_selectable() for label in labels(help_window.content))   # nada sale ya marcado
         assert ("Hay 16 niveles. El gráfico dibuja 10 anillos, del 1 en el centro hacia fuera, y se amplía solo si el "
                 "personaje llega más lejos de «Sobrenatural».") in popover
-        assert "1 · Endeble\nFE 2" in popover and "10 · Sobrenatural\nUN 100" in popover
+        assert "1 · Endeble\nFeeble · FE 2" in popover and "10 · Sobrenatural\nUnearthly · UN 100" in popover
         assert "16 · Class 5000\nCL5000 5000" in popover   # la leyenda no se corta donde llega el personaje
         assert {"Escala corriente", "Más allá de la escala corriente", "Escala cósmica"} <= set(popover)
-        assert "Lo normal en una persona adulta." in shown
+        assert "Cómo se calculan la salud y el karma" in popover
+        sums = [text for text in popover if text.startswith(("Lucha (Fighting, F)", "Razón (Reason, R)"))]
+        assert len(sums) == 2 and "Resistencia (Endurance, E)" in sums[0] and "Voluntad (Psyche, P)" in sums[1]
+        assert "En esta ficha:" in sums[0] and "En esta ficha:" not in sums[1]   # al karma le falta una cifra
+        assert "Lo normal en una persona adulta." in popover
+        icon_buttons(view, "Escala de valores")[0].emit("clicked")   # otra pulsación no apila ventanas
+        settle()
+        assert not help_window.get_visible() and window.scale_window.get_visible()
+        window.scale_window.close()
         classes = {label.get_text(): [c for c in label.get_css_classes() if c.startswith("rank-")]
                    for label in labels(view)}
         assert classes["Excelente · EX 20"] == ["rank-5"]   # cada valor, del color de su nivel
@@ -2686,7 +2697,7 @@ def test_the_cut_can_be_retouched_by_hand_with_zoom_and_brush(open_window, tmp_p
     canvas = extractor.canvas
     pump(lambda: canvas.get_width() > 0 and not canvas._fit_pending, what="el lienzo")
     assert extractor.stack.get_visible_child_name() == "retouch" and extractor.brush_controls.get_visible()
-    assert canvas.get_width() > extractor.get_width() * 0.55   # el sitio es para la imagen
+    assert canvas.get_width() > extractor.get_width() * 0.5   # el sitio es para la imagen (con cualquier letra)
     assert not extractor.background_controls.get_visible() and not extractor.undo_button.get_sensitive()
     # zoom: lo que hay bajo el ratón no se mueve
     fitted, spot = canvas.zoom, canvas.to_image(100, 120)
@@ -2711,6 +2722,36 @@ def test_the_cut_can_be_retouched_by_hand_with_zoom_and_brush(open_window, tmp_p
     saved = Image.open(rpgimages.path(index, done[0])).convert("RGBA")
     assert saved.getpixel((saved.width // 2, saved.height // 2))[3] == 0   # el retoque, guardado
     assert saved.getpixel((saved.width // 2, saved.height // 4))[3] == 255
+
+
+def test_only_white_in_the_retouch_spares_the_outline(open_window, tmp_path, monkeypatch):
+    from gnometeca.ui.extractor import ImageExtractor
+    _fake_pdf(monkeypatch)
+    window = open_window()
+    extractor = ImageExtractor(window, str(tmp_path / "libro.pdf"), [3], "Thor", lambda _n: None, tmp_path / "r.json")
+    extractor.present()
+    pump(lambda: all(extractor.images), what="la página")
+    extractor.selector.select((0.1, 0.05, 0.9, 0.95))
+    pump(lambda: extractor.retouch_button.get_sensitive(), what="la vista previa")
+    extractor.retouch_button.emit("clicked")
+    pump(lambda: extractor.retouch is not None, what="el retoque")
+    work, canvas = extractor.retouch, extractor.canvas
+    assert canvas.only_paper is None and not extractor.white_controls.get_visible()
+    extractor.only_white.set_active(True)
+    assert canvas.only_paper == 40 and extractor.white_controls.get_visible()
+    extractor.white_tolerance.set_value(55)
+    assert canvas.only_paper == 55
+    tall = work.size[1]
+    row = tall // 2
+    ink = next(x for x in range(work.size[0]) if work.colors[row, x].max() < 30)   # el contorno, a media altura
+    extractor.brush.set_value(40)
+    before = work.alpha[row, ink + 1]
+    canvas.paint([(ink - 10, row), (ink + 40, row)])   # un trazo que cruza el contorno hacia dentro
+    assert work.alpha[row, ink + 1] == before > 240              # la tinta se salva, tal como estaba
+    assert work.alpha[row, ink + 30] == 0                        # el blanco de dentro, borrado
+    extractor.restore_tool.set_active(True)   # recuperar no filtra: la casilla se apaga mientras tanto
+    assert not extractor.only_white.get_sensitive() and not extractor.white_controls.get_visible()
+    extractor.close()
 
 
 def test_leaving_the_retouch_goes_back_to_the_selection(open_window, tmp_path, monkeypatch):

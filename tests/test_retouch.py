@@ -53,3 +53,39 @@ def test_a_brush_off_the_picture_does_nothing_and_on_the_edge_is_clipped():
 def test_the_cut_and_its_result_must_have_the_same_size():
     with pytest.raises(ValueError):
         retouch.Retouch(Image.new("RGB", (10, 10)), Image.new("RGBA", (11, 10)))
+
+
+def _half_paper():
+    """Mitad papel de escaneo (crema) y mitad tinta roja."""
+    original = Image.new("RGB", (100, 80), (250, 246, 236))
+    original.paste((200, 30, 40), (50, 0, 100, 80))
+    original.paste((250, 246, 236), (95, 0, 100, 80))   # el borde, de papel por los cuatro lados
+    return retouch.Retouch(original, original.convert("RGBA"))
+
+
+def test_only_white_erases_the_paper_under_the_brush_and_nothing_else():
+    work = _half_paper()
+    work.begin()
+    work.stroke((20, 40), (80, 40), 6, erase=True, only_paper=40)
+    assert alpha(work, (30, 40)) == 0 and alpha(work, (49, 40)) == 0       # el papel, hasta la línea misma
+    assert alpha(work, (50, 40)) == 255 and alpha(work, (75, 40)) == 255   # la tinta, intacta aunque se pase por encima
+    assert alpha(work, (30, 60)) == 255                                    # y lo que el pincel no toca
+
+
+def test_the_white_tolerance_decides_how_far_from_the_paper_still_counts():
+    work = make()                                          # todo rojo: el borde no es papel, «blanco» es el blanco puro
+    assert list(work.paper) == [255, 255, 255]
+    original = Image.new("RGB", (40, 40), (252, 252, 250))
+    original.paste((225, 225, 222), (10, 10, 30, 30))      # un cerco gris claro
+    work = retouch.Retouch(original, original.convert("RGBA"))
+    work.stroke((20, 20), (20, 20), 5, erase=True, only_paper=10)
+    assert alpha(work, (20, 20)) == 255
+    work.stroke((20, 20), (20, 20), 5, erase=True, only_paper=40)
+    assert alpha(work, (20, 20)) == 0
+
+
+def test_restoring_ignores_only_white():
+    work = _half_paper()
+    work.stroke((75, 40), (75, 40), 6, erase=True)
+    work.stroke((75, 40), (75, 40), 6, erase=False, only_paper=40)
+    assert alpha(work, (75, 40)) == 255

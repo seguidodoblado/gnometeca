@@ -22,6 +22,7 @@ class RetouchCanvas(Gtk.DrawingArea):
         self.on_painted, self.on_zoomed = on_painted, on_zoomed
         self.retouch: Retouch | None = None
         self.brush, self.erase = 12.0, True      # radio en píxeles del recorte, y si borra o recupera
+        self.only_paper: int | None = None       # al borrar, solo lo que se parece al papel, hasta esta tolerancia
         self.zoom, self.offset = 1.0, (0.0, 0.0)
         self._fit_pending = False
         self._pointer: tuple[float, float] | None = None
@@ -86,7 +87,7 @@ class RetouchCanvas(Gtk.DrawingArea):
         self.on_painted()
 
     def _stroke(self, start, end):
-        if (area := self.retouch.stroke(start, end, self.brush, self.erase)) is not None:
+        if (area := self.retouch.stroke(start, end, self.brush, self.erase, self.only_paper)) is not None:
             self._refresh(area)
             self.queue_draw()
 

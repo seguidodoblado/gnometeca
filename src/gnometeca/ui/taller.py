@@ -300,7 +300,7 @@ class FormEditor(Gtk.Box):
     def draw(self, statistics: r.Statistics):
         clear(self.chart_holder)
         self.chart = RankChart(statistics, ability_names())
-        self.chart_holder.append(chart_with_scale(self.chart))
+        self.chart_holder.append(chart_with_scale(self.chart, statistics))
 
     def _tidy(self, entry):
         if (stat := model.parse_ability(entry.get_text())) is not None:
