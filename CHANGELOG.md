@@ -5,6 +5,31 @@ en este archivo.
 
 ## [Unreleased]
 
+### Corregido
+
+- **Las pestañas de personajes y formas del taller se veían como «…»**: ahora enseñan su nombre.
+- **El panel derecho crecía un poco cada vez que cambiabas de fuente** en una ficha de personaje, si lo habías ensanchado.
+- **Los divisores de los paneles laterales ahora se ven**, y se resaltan al pasar el ratón.
+
+### Cambiado
+
+- **Las relaciones de apariciones del Manual salen una por párrafo**, con el título y el número en negrita.
+- **Se puede volver a traducir**: en las fichas el botón «文A» sigue ahí cuando ya hay traducción, y en el taller se rehace un bloque o, previa confirmación, la ficha entera.
+- **«Personajes» es siempre solo su icono**, con el nombre al pasar el ratón.
+- **Todas las fichas se traducen de serie con Google, sin clave ni asistente** (ComicVine, Manual, Rol y taller); en Ajustes → Traducción puedes volver a tu asistente.
+- **Los poderes de las fichas de ComicVine salen en casillas**, ordenados y contados, en vez de en un párrafo de comas.
+- **La imagen de personaje ya no crece al ensanchar el panel.**
+- **«Traducir», en las fichas de ComicVine, es el botón redondo** de las demás fichas.
+- **Las imágenes de personaje de las fuentes web se ven más nítidas** (de ComicVine se pide una de más tamaño) y **al pulsarlas se abren en grande**.
+- **Cada forma de un personaje tiene también nombre en español** (en el taller, bajo el nombre de la forma), que se ve en la ficha en español; «Traducir lo que falta» lo propone. Una primera forma sin nombre se llama «Base».
+- **El taller se abre desde un botón azul grande con una llave**, bajo la miniatura del PDF, y ya no con un lápiz bajo la imagen.
+- El título del taller y el apartado de Ajustes ya no nombran TSR.
+- **«Traducir lo que falta», en el taller, es el botón redondo de traducir** de las fichas.
+- **«Buscar en ComicVine» y «Buscar fuera» quedan en su icono**, con el nombre al pasar el ratón: más sitio para el título.
+- **Los Handbooks pasan a llamarse «Manual»** en la aplicación, y la sección del juego de rol, «Rol».
+- **Las fuentes de una ficha de personaje, en dos grupos bien distintos:** «En la web», con el marco a trazos, y «En tu equipo», resaltado.
+- El icono del juego de rol, un dado de diez caras, con las caras macizas para que se distinga mejor en pequeño.
+
 ## [1.1.0] - 2026-12-02
 
 ### Cambiado

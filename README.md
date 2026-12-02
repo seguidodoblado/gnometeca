@@ -47,7 +47,7 @@ todo vive en tu equipo.
 - **Busca dónde comprar** el ejemplar y abre otras webs de cómic.
 - **Consulta personajes**: sus fichas de Universo Marvel y Wikipedia y, si los añades, las de tus *Official Handbook*
   y tus libros del juego de rol de Marvel de TSR (con un taller para corregir sus fichas a mano, poner su nombre también en español y una imagen a cada
-  personaje, sacada de tus páginas y retocada), y los de ComicVine, con un buscador propio.
+  personaje, sacada de tus páginas y retocada), y los de ComicVine (las fichas en inglés se traducen con Google, sin clave, o con tu asistente), con un buscador propio.
 - **Asistente de IA opcional** (con tu [OpenCode](https://opencode.ai)) para los cómics que ninguna fuente reconoce.
 
 ## Documentación
@@ -118,7 +118,7 @@ everything lives on your own machine.
 - **Finds where to buy** the issue and opens other comic websites.
 - **Looks up characters**: their Universo Marvel and Wikipedia pages and, if you add them, those in your *Official
   Handbook* volumes and your TSR Marvel role-playing books (with a workshop to correct their entries by hand and their name in Spanish too, plus a picture for each character, cut from your pages and retouched), and
-  those from ComicVine, with its own search.
+  those from ComicVine (records in English are translated with Google, with no key, or with your assistant), with its own search.
 - **Optional AI assistant** (using your [OpenCode](https://opencode.ai)) for comics no source recognizes.
 
 ## Documentation

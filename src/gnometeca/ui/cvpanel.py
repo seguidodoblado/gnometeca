@@ -4,7 +4,8 @@ import time
 from pathlib import Path
 from threading import Thread
 
-from .. import assistant, cvcharacters, translate, wikipedia
+from .. import cvcharacters, translate, wikipedia
+from ..gcd import fold
 from ..handbook import Section as Record
 from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
@@ -109,14 +110,14 @@ class ComicVineCharactersMixin:
         if wanted:
             Thread(target=run, daemon=True).start()
 
-    def _cv_image(self, key: str, url: str):
+    def _cv_image(self, key: str, url: str, side: int = cvcharacters.IMAGE_SIDE):
         """Desde un hilo. Sin esa imagen, la ficha vale igual."""
         from .catalog import ERRORS, new_client
         try:
             with self._cat_lock:
                 if "ComicVine" not in self._cat_clients:
                     self._cat_clients["ComicVine"] = new_client("ComicVine")
-                return self._cat_clients["ComicVine"].image(key, url) if url else None
+                return self._cat_clients["ComicVine"].image(key, url, side) if url else None
         except ERRORS:
             return None
 
@@ -130,7 +131,8 @@ class ComicVineCharactersMixin:
         def work(client):
             character = client.character(key, ident)
             try:
-                image = client.image(key, character.hit.image) if character.hit.image else None
+                url = character.hit.large or character.hit.image
+                image = client.image(key, url, cvcharacters.PORTRAIT_SIDE) if url else None
             except Exception:  # noqa: BLE001 - sin imagen la ficha vale igual
                 image = None
             return character, image
@@ -146,7 +148,10 @@ class ComicVineCharactersMixin:
         load = self._cat_load
         box = self._cat_character_box()
         self._cat_character_name(box, hit.name)
-        if image and (picture := self._cat_portrait(image)) is not None:
+        large = hit.large or hit.image
+        if image and (picture := self._cat_portrait(
+                image, hit.name, lambda: self._cv_image(self.settings.api_key.strip(), large,
+                                                        cvcharacters.LARGE_SIDE))) is not None:
             box.append(picture)
         facts = self._cat_table("")
         aliases = ", ".join(hit.aliases[:ALIASES]) + ("…" if len(hit.aliases) > ALIASES else "")
@@ -160,6 +165,7 @@ class ComicVineCharactersMixin:
         if character.powers:
             summary.append(("li", "Powers: " + ", ".join(character.powers)))
         ficha = _Ficha(load)
+        ficha.name = hit.name   # para que no se traduzca
         if summary:   # el resumen y cada apartado se traducen por separado, pero se piden de una vez
             ficha.add(summary, Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=8))
         box.append(ficha.bar)
@@ -217,7 +223,27 @@ class ComicVineCharactersMixin:
         release_focus(unit.body)
         while (child := unit.body.get_first_child()) is not None:
             unit.body.remove(child)
-        self._cat_blocks(unit.body, blocks[1:] if unit.title is not None else blocks)
+        shown = blocks[1:] if unit.title is not None else list(blocks)
+        powers = next((at for at, (kind, text) in enumerate(unit.blocks)
+                       if unit.title is None and kind == "li" and text.startswith("Powers: ")), None)
+        if powers is None:
+            self._cat_blocks(unit.body, shown)
+            return
+        self._cat_blocks(unit.body, shown[:powers])
+        self._cv_powers(unit.body, shown[powers][1])
+        self._cat_blocks(unit.body, shown[powers + 1:])
+
+    def _cv_powers(self, box, text: str):
+        """«Poderes: a, b, c»: cada uno en su casilla, por orden alfabético, en vez de un párrafo de comas."""
+        title, _colon, rest = text.partition(":")
+        names = sorted({name.strip() for name in rest.split(",") if name.strip()}, key=fold)
+        box.append(Gtk.Label(label=f"{title.strip()} ({len(names)})", xalign=0, css_classes=["heading"]))
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=4, row_spacing=4,
+                           min_children_per_line=1, max_children_per_line=6, css_classes=["cv-powers"])
+        for name in names:
+            flow.append(Gtk.Label(label=name, wrap=True, max_width_chars=18, xalign=0, selectable=True,
+                                  css_classes=["power-chip"]))
+        box.append(flow)
 
     def _cv_render(self, ficha):
         """La barra (banderas y «Traducir» o «Detener») y, debajo, cada apartado."""
@@ -240,7 +266,7 @@ class ComicVineCharactersMixin:
                 sensitive=ficha.key not in self._cv_stop)
             stop.connect("clicked", lambda _b: self._cv_halt(ficha))
             row.append(stop)
-        elif done < len(parts) and not ficha.original:
+        elif parts and not ficha.original:
             row.append(self._cv_translate_button(ficha, parts, done))
         if row.get_first_child() is not None:
             ficha.bar.append(row)
@@ -250,7 +276,7 @@ class ComicVineCharactersMixin:
             ficha.bar.append(self._cat_text(_("No se ha podido traducir: {problem}").format(problem=problem),
                                             "warning"))
         if done and not ficha.original:
-            note = _("Traducción automática de tu asistente: puede no ser fiel.")
+            note = _("Traducción automática: puede no ser fiel.")
             if done < len(parts):
                 note += " " + _("Lo que sigue en inglés aún no se ha traducido.")
             ficha.bar.append(self._cat_text(note, "dim-label"))
@@ -258,7 +284,7 @@ class ComicVineCharactersMixin:
     def _cv_progress(self, key: str):
         """Cuántas partes lleva y cuánto tiempo desde que lo pediste: una parte puede tardar minutos, y así se ve que
         sigue en marcha. Solo cambia este texto: la ficha no se redibuja cada segundo."""
-        name = self.settings.shown_name
+        name = self._translator_name()
         label = self._cat_text("", "dim-label")
         label.set_selectable(False)
 
@@ -294,17 +320,17 @@ class ComicVineCharactersMixin:
         self._cv_render(ficha)
 
     def _cv_translate_button(self, ficha, parts: list, done: int):
-        name = self.settings.shown_name
         model = self.settings.translate_model or self.settings.assistant_model or PREFERRED_MODEL
-        tip = _("Envía al modelo «{model}» de tu asistente los textos de esta ficha de ComicVine. La traducción se "
-                "guarda en tu equipo").format(model=model)
+        google = self.settings.translator == "google"
+        tip = (_("Envía a Google los textos de esta ficha de ComicVine. La traducción se guarda en tu equipo") if google
+               else _("Envía al modelo «{model}» de tu asistente los textos de esta ficha de ComicVine. La traducción "
+                      "se guarda en tu equipo").format(model=model))
+        again = done == len(parts)      # todo traducido: se pide de nuevo
+        done = 0 if again else done
         left = len(parts) - done
         if left > 1:
             tip += ". " + _("Quedan {count} partes, una petición cada una; puedes detenerlo.").format(count=left)
-        label = Gtk.Label(label=_("Traducir con {name}").format(name=name), wrap=True,
-                          wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=24)
-        button = Gtk.Button(child=label, tooltip_text=tip)
-        button.label_widget = label
+        button = self._round_translate_button(tip, again)
 
         def go(_button):
             if ficha.key in self._cv_jobs:
@@ -315,7 +341,8 @@ class ComicVineCharactersMixin:
             self._cv_problems.pop(ficha.key, None)
             self._cv_render(ficha)
             work = Path(GLib.get_user_cache_dir()) / "gnometeca" / "translate"
-            Thread(target=self._cv_translate, args=(ficha.key, parts, work, model), daemon=True).start()
+            job = self._translation_job(model, [ficha.name])
+            Thread(target=self._cv_translate, args=(ficha.key, parts, work, job, again), daemon=True).start()
         button.connect("clicked", go)
         return button
 
@@ -323,17 +350,17 @@ class ComicVineCharactersMixin:
         self._cv_stop.add(ficha.key)
         self._cv_render(ficha)
 
-    def _cv_translate(self, key: str, parts: list, work: Path, model: str):
+    def _cv_translate(self, key: str, parts: list, work: Path, job, again: bool = False):
         """En un hilo, en el orden en que se leen. Cada parte se guarda al llegar: si una falla o lo detienes, las
         anteriores no se pierden."""
         problem = ""
         for number, part in enumerate(parts):
             if key in self._cv_stop:
                 break
-            if translate.Translations(COMICVINE_TRANSLATIONS).get(part) is not None:
+            if not again and translate.Translations(COMICVINE_TRANSLATIONS).get(part) is not None:
                 continue
             try:
-                found = translate.translate(list(assistant.AGENT_COMMAND), work, part, model)
+                found = job(work, part)
             except translate.TranslationError as error:
                 problem = str(error)
                 break
@@ -373,6 +400,7 @@ class _Ficha:
 
     def __init__(self, load: int):
         self.load, self.original, self.units = load, False, []
+        self.name = ""      # el del personaje
         self.bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
 
     def add(self, blocks: list, body, title=None) -> _Unit:

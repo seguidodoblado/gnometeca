@@ -59,6 +59,7 @@ from .constants import (
     RPG_ICONS,
     SOURCE_STYLES,
 )
+from .pageviewer import FixedImage, PageViewer
 from .widgets import (
     Gdk,
     GLib,
@@ -136,19 +137,20 @@ class CatalogPanelMixin:
         self._cat_titles: list[str] = []
         # centradas en el panel: primero las webs y, tras una línea, tus libros (esas solo si los has añadido)
         self.cat_sources = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, visible=False)
-        self.cat_web_sources = Gtk.Box(css_classes=["linked"])
-        self.cat_book_sources = Gtk.Box(css_classes=["linked"])
+        web, books = Gtk.Box(css_classes=["linked"]), Gtk.Box(css_classes=["linked"])
+        # cada grupo con su rótulo y su marco: lo de la web (a trazos) no se confunde con tus libros
+        self.cat_web_sources = self._source_group(_("En la web"), web, "sources-web")
+        self.cat_book_sources = self._source_group(_("En tu equipo"), books, "sources-local")
         self.cat_source_line = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL, margin_top=4, margin_bottom=4)
         self._cat_source_buttons: dict[str, Gtk.ToggleButton] = {}
-        for source, group in (("Universo Marvel", self.cat_web_sources), ("Wikipedia", self.cat_web_sources),
-                              ("ComicVine", self.cat_web_sources), ("Handbook", self.cat_book_sources),
-                              ("Juego de rol", self.cat_book_sources)):   # un personaje puede tener datos en varias
+        for source, group in (("Universo Marvel", web), ("Wikipedia", web), ("ComicVine", web), ("Handbook", books),
+                              ("Juego de rol", books)):   # un personaje puede tener datos en varias
             # con el icono de la fuente y su nombre al pasar el ratón: con texto no cabían
             own = {"Handbook": HANDBOOK_ICONS, "Juego de rol": RPG_ICONS}.get(source)
             image = (Gtk.Image(icon_name=pick_icon(*own), pixel_size=22) if own else
                      self._icon({"Wikipedia": WIKIPEDIA_HOST, "ComicVine": COMICVINE_HOST}.get(source) or
                                 SOURCE_STYLES[source][0], 22))
-            shown = _("Juego de rol") if source == "Juego de rol" else source
+            shown = {"Handbook": _("Manual"), "Juego de rol": _("Rol")}.get(source, source)
             button = Gtk.ToggleButton(child=image, tooltip_text=shown, width_request=46)
             if self._cat_source_buttons:
                 button.set_group(self._cat_source_buttons["Universo Marvel"])
@@ -158,7 +160,8 @@ class CatalogPanelMixin:
         for widget in (self.cat_web_sources, self.cat_source_line, self.cat_book_sources):
             self.cat_sources.append(widget)
         self._cat_from_search = False
-        back = self.cat_back = Gtk.Button(icon_name=pick_icon("go-previous-symbolic"), tooltip_text=_("Volver al cómic"))
+        back = self.cat_back = Gtk.Button(icon_name=pick_icon("go-previous-symbolic"), tooltip_text=_("Volver al cómic"),
+                                          valign=Gtk.Align.END, margin_bottom=5)   # a la altura de los iconos
         back.connect("clicked", lambda _b: self._cat_return())
         self.cat_character_bar = Gtk.CenterBox(visible=False)   # fija: no se desplaza con la ficha
         self.cat_character_bar.set_start_widget(back)
@@ -182,6 +185,14 @@ class CatalogPanelMixin:
         for credit in self.cat_credits.values():   # fija al pie: la fuente se ve siempre, sin desplazarse
             view.append(credit)
         return view
+
+    def _source_group(self, caption: str, buttons, css_class: str):
+        group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        group.append(Gtk.Label(label=caption, css_classes=["meta-title"]))
+        frame = Gtk.Box(halign=Gtk.Align.CENTER, css_classes=[css_class])
+        frame.append(buttons)
+        group.append(frame)
+        return group
 
     def _licensed_credit(self, source: str, url: str, caption: str, license_url: str):
         """Wikipedia y GCD piden, además de nombrarlos, decir con qué licencia se reutiliza lo suyo."""
@@ -696,7 +707,7 @@ class CatalogPanelMixin:
         self._cat_titles.append(page.title)
         box = self._cat_character_box()
         self._cat_character_name(box, page.title)
-        if image and (picture := self._cat_portrait(image)) is not None:
+        if image and (picture := self._cat_portrait(image, page.title)) is not None:
             box.append(picture)
             if page.image_page:   # cada imagen tiene su autor y su licencia: están en su página
                 box.append(Gtk.LinkButton(uri=page.image_page, label=_("Autor y licencia"),
@@ -816,15 +827,28 @@ class CatalogPanelMixin:
         picture.set_size_request(*COVER_SIZE)
         return picture
 
-    def _cat_portrait(self, data: bytes):
-        """La imagen principal de un personaje, arriba y centrada: reducida de antemano, para que ocupe justo lo que
-        mide (apaisada o vertical) sin dejar huecos."""
-        picture = self._cat_picture(thumbnail_bytes(data, PORTRAIT_SIDE) or data)
-        if picture is not None:
-            picture.set_size_request(-1, -1)
-            picture.set_can_shrink(False)   # si puede encoger, en la zona con desplazamiento se queda en alto 0
-            picture.set_halign(Gtk.Align.CENTER)
-        return picture
+    def _cat_portrait(self, data: bytes, title: str = "", larger=None):
+        """La imagen principal de un personaje, arriba y centrada: nunca pasa de `PORTRAIT_SIDE`, por ancho que sea el
+        panel, y al pulsarla se abre en grande. `larger()`: desde un hilo, la misma con más detalle (o None)."""
+        try:   # al doble de píxeles de lo que ocupa: nítida en pantallas escaladas
+            texture = Gdk.Texture.new_from_bytes(GLib.Bytes.new(thumbnail_bytes(data, PORTRAIT_SIDE * 2) or data))
+        except GLib.Error:
+            return None
+        image = FixedImage(texture)   # un Gtk.Picture crece de alto con el ancho que le den
+        image.show_at(min(1.0, PORTRAIT_SIDE / max(image.size)))
+        button = Gtk.Button(child=image, halign=Gtk.Align.CENTER, css_classes=["flat", "portrait-open"],
+                            tooltip_text=_("Ver la imagen en grande"))
+        button.connect("clicked", lambda _b: self._cat_enlarge(data, title or self.preview_title.get_text(), larger))
+        return button
+
+    def _cat_enlarge(self, data: bytes, title: str, larger):
+        def load():
+            found = (larger() if larger is not None else None) or data
+            try:
+                return [Gdk.Texture.new_from_bytes(GLib.Bytes.new(found))]
+            except GLib.Error:
+                return []
+        self.page_viewer = PageViewer(self, title, self._screen_room(), load)
 
     def _cat_draw_character(self, page: str, character, images: list[tuple[bytes, str]]):
         """Nombre; la imagen y, debajo, sus datos; el aviso de la web; las secciones y, al final, las demás imágenes."""
@@ -832,7 +856,7 @@ class CatalogPanelMixin:
         self._cat_titles.append(character.title)
         box = self._cat_character_box()
         self._cat_character_name(box, character.title)
-        if images and (picture := self._cat_portrait(images[0][0])) is not None:
+        if images and (picture := self._cat_portrait(images[0][0], character.title)) is not None:
             box.append(picture)
         if character.facts:
             facts = self._cat_table("")

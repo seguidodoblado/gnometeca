@@ -13,14 +13,14 @@ from ..universomarvel import (
     decode,
 )
 from .constants import CHARACTER_ICONS, HANDBOOK_ICONS, RPG_ICONS
-from .widgets import GLib, Gtk, Pango, icon_button, later, pick_icon
+from .widgets import GLib, Gtk, Pango, later, pick_icon
 
 
 class CharacterSearchMixin:
     def _character_button(self):
-        """«Personajes», junto a «Buscar fuera». Con el panel abierto se queda en su icono."""
-        button = icon_button(CHARACTER_ICONS, _("Personajes"), tooltip_text=_(
-            "Busca un personaje en tu Handbook, tus libros del juego de rol y Universo Marvel"))
+        """«Personajes», junto a «Buscar fuera»: solo su icono, con el nombre al pasar el ratón."""
+        button = Gtk.Button(icon_name=pick_icon(*CHARACTER_ICONS), tooltip_text=_("Personajes") + "\n" + _(
+            "Busca un personaje en tu Manual, tus libros del juego de rol y Universo Marvel"))
         button.connect("clicked", lambda _b: self._show_character_search())
         self.characters_button = button
         return button
@@ -137,10 +137,10 @@ class CharacterSearchMixin:
         if hit.marvel:
             line.append(self._source_mark(self._icon("fichas.universomarvel.com", 18), "Universo Marvel"))
         if hit.handbook:
-            line.append(self._source_mark(Gtk.Image(icon_name=pick_icon(*HANDBOOK_ICONS), pixel_size=18), "Handbook"))
+            line.append(self._source_mark(Gtk.Image(icon_name=pick_icon(*HANDBOOK_ICONS), pixel_size=18), _("Manual")))
         if hit.rpg:
             line.append(self._source_mark(Gtk.Image(icon_name=pick_icon(*RPG_ICONS), pixel_size=18),
-                                          _("Juego de rol")))
+                                          _("Rol")))
         button = Gtk.Button(child=line, tooltip_text=hit.name)
         button.connect("clicked", lambda _b: self._open_found_character(hit))
         return button

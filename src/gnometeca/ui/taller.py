@@ -10,19 +10,20 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock, Thread
 
-from .. import assistant, handbook, rpg, rpgfixes, rpgimages, translate
+from .. import assistant, gtranslate, handbook, rpg, rpgfixes, rpgimages, translate
 from .. import rpgrecord as r
 from .. import rpgworkshop as model
 from ..gcd import fold
-from ..i18n import _
+from ..i18n import _, spanish_interface
 from ..naming import FLAGS
 from ..settings import RECORDS_DB, RPG_INDEX, RPG_TRANSLATIONS, Settings
+from .constants import TRANSLATE_ICONS
 from .pageviewer import PagesArea, zoom_bar
 from .rpgchart import RankChart
 from .rpgmedia import accept_drop, image_filters, texture_from
 from .rpgrecordview import ability_names, background_names, chart_with_scale
 from .uatu import PREFERRED_MODEL
-from .widgets import Gdk, Gio, GLib, Gtk, Pango, later
+from .widgets import Gdk, Gio, GLib, Gtk, Pango, later, pick_icon
 
 
 def marks() -> dict[str, str]:
@@ -80,6 +81,19 @@ def wheel_scrolls(widget):
         return True
     wheel.connect("scroll", scroll)
     widget.add_controller(wheel)
+
+
+def tab_label(text: str, limit: int):
+    label = Gtk.Label(ellipsize=Pango.EllipsizeMode.END, max_width_chars=limit)
+    name_tab(label, text, limit)
+    return label
+
+
+def name_tab(label, text: str, limit: int):
+    """Sin un mínimo, en una pestaña que se puede desplazar el nombre se queda en «…»."""
+    label.set_text(text)
+    label.set_width_chars(min(len(text), limit))
+    label.set_tooltip_text(text)
 
 
 class TextBox(Gtk.TextView):
@@ -175,25 +189,29 @@ class FormEditor(Gtk.Box):
         grid = Gtk.Grid(column_spacing=8, row_spacing=4)
         self.name = Gtk.Entry(text=form.name, hexpand=True, placeholder_text=_("Cómo se llama esta versión, si hay varias"),
                               tooltip_text=_("Distingue las formas de un personaje en su pestaña y en el gráfico: por "
-                                             "ejemplo, «Original» o «Hela-Cursed». Con una sola, puede quedar vacío."))
+                                             "ejemplo, «Original» o «Hela-Cursed». Sin nombre, la primera es «Base»."))
         grid.attach(Gtk.Label(label=_("Nombre de la forma"), xalign=0), 0, 0, 1, 1)
         grid.attach(self.name, 1, 0, 3, 1)
+        self.es_name = Gtk.Entry(text=form.es_name, hexpand=True, tooltip_text=_(
+            "Es el que se ve en la ficha en español"))
+        grid.attach(Gtk.Label(label=_("Nombre en español"), xalign=0), 0, 1, 1, 1)
+        grid.attach(self.es_name, 1, 1, 3, 1)
         self.abilities, self.sliders = [], []
         self._syncing = False   # el deslizador escribe el texto o el texto mueve el deslizador, nunca los dos a la vez
         self._filling = False   # la suma está escribiendo salud o karma: no es una cifra tuya
         names = ability_names()
         for at, (letter, stat) in enumerate(zip(r.ABILITIES, form.statistics.abilities, strict=True)):
-            slider, entry = self._ranked_row(grid, at + 1, names[letter], model.ability_text(stat))
+            slider, entry = self._ranked_row(grid, at + 2, names[letter], model.ability_text(stat))
             self.abilities.append(entry)
             self.sliders.append(slider)
         # los recursos son un valor más de la escala: «GD (10)» en el libro, «GD 10» aquí
         resources = form.statistics.resources
         found = r.stat(resources) if resources else None
         self.resources_text = model.ability_text(found) if found is not None and found.rank else resources
-        self.resources_slider, self.resources = self._ranked_row(grid, len(r.ABILITIES) + 1, _("Recursos"),
+        self.resources_slider, self.resources = self._ranked_row(grid, len(r.ABILITIES) + 2, _("Recursos"),
                                                                  self.resources_text)
         self.fields = {}
-        below = len(r.ABILITIES) + 2
+        below = len(r.ABILITIES) + 3
         for at, (name, title) in enumerate((("health", _("Salud")), ("karma", _("Karma")))):
             value = getattr(form.statistics, name)
             if value is None and form.statistics.unsummable:
@@ -358,6 +376,12 @@ class FormEditor(Gtk.Box):
         self.report.set_css_classes(["taller-good" if good else "taller-bad"])
 
 
+def name_form_tab(label, editor, number: int):
+    """La pestaña de una forma: en español si la interfaz lo está y le has puesto nombre."""
+    spanish = editor.es_name.get_text().strip() if spanish_interface() else ""
+    name_tab(label, model.form_label(spanish or editor.name.get_text().strip(), number), 16)
+
+
 class MemberEditor(Gtk.Box):
     """El panel de un personaje: su nombre, sus formas, sus datos personales y sus textos."""
 
@@ -385,9 +409,11 @@ class MemberEditor(Gtk.Box):
         self.forms: list[FormEditor] = []
         for form in member.forms:
             editor = FormEditor(workshop, form, member.image if self.forms else "")
-            label = Gtk.Label(label=form.name or _("Forma {number}").format(number=len(self.forms) + 1), max_width_chars=16,
-                              ellipsize=Pango.EllipsizeMode.END)
-            editor.name.connect("changed", lambda e, shown=label: shown.set_text(e.get_text() or _("Forma")))
+            label = tab_label("", 16)
+            place = len(self.forms)
+            name_form_tab(label, editor, place)
+            for entry in (editor.name, editor.es_name):
+                entry.connect("changed", lambda _e, shown=label, of=editor, at=place: name_form_tab(shown, of, at))
             self.forms_book.append_page(editor, label)
             self.forms.append(editor)
         actions = Gtk.Box(spacing=6)
@@ -437,6 +463,11 @@ class MemberEditor(Gtk.Box):
                 es_heading = Gtk.Entry(text=es_title, hexpand=True, placeholder_text=_("Subtítulo en español"))
                 top.append(both(heading, es_heading))
                 tools = column(valign=Gtk.Align.START)
+                again = Gtk.Button(icon_name=pick_icon(*TRANSLATE_ICONS), halign=Gtk.Align.CENTER,
+                                   css_classes=["circular", "handbook-edit"],
+                                   tooltip_text=_("Volver a traducir este bloque"))
+                again.connect("clicked", lambda _b, s=section, i=index: workshop.translate_block(number, s, i))
+                tools.append(again)
                 tools.append(self._mover(section, index))
                 tools.append(button("✕", lambda s=section, i=index: workshop.remove_block(number, s, i),
                                     _("Quitar este bloque")))
@@ -478,11 +509,12 @@ class MemberEditor(Gtk.Box):
                 if any(title or text for title, text in spanish):
                     es_texts[section] = spanish
         es_background = {label: box.text for label, box in self.background_es.items() if box.text}
-        forms = [r.Form(editor.name.get_text().strip(), editor.statistics(), editor.picture.name_of_image)
-                 for editor in self.forms]
+        forms = [r.Form(editor.name.get_text().strip(), editor.statistics(), editor.picture.name_of_image,
+                        editor.es_name.get_text().strip()) for editor in self.forms]
         found = r.Member(self.name.get_text().strip(), forms[0].statistics if forms else None, background, texts,
                          es_background, es_texts, forms[0].name if forms else "", forms[1:],
-                         forms[0].image if forms else self.picture.name_of_image, self.es_name.get_text().strip())
+                         forms[0].image if forms else self.picture.name_of_image, self.es_name.get_text().strip(),
+                         forms[0].es_name if forms else "")
         return found
 
 
@@ -491,7 +523,7 @@ class Workshop(Gtk.Window):
 
     def __init__(self, parent, index: Path = RPG_INDEX, records: Path = RECORDS_DB, on_saved=None):
         # sin «transient_for»: a una ventana dependiente el escritorio no le deja maximizarse
-        super().__init__(title=_("Taller de fichas (TSR)"), application=parent.get_application() if parent else None)
+        super().__init__(title=_("Taller de fichas"), application=parent.get_application() if parent else None)
         self.set_default_size(1800, 980)
         self.parent_window, self.on_saved = parent, on_saved
         self.records = records
@@ -592,10 +624,17 @@ class Workshop(Gtk.Window):
         for widget in (self.save_button, self.next_button, self.revert_button):
             self.actions.append(widget)
         language = Gtk.Box(spacing=6)
-        self.translate_button = button(_("Traducir lo que falta"), self.translate_missing)
+        # el mismo botón redondo «文A» de las fichas; el nombre y lo que hace, al pasar el ratón
+        self.translate_button = Gtk.Button(icon_name=pick_icon(*TRANSLATE_ICONS), css_classes=["circular", "handbook-edit"],
+                                           valign=Gtk.Align.CENTER, tooltip_text=_("Traducir lo que falta"))
+        self.translate_button.connect("clicked", lambda _b: self.translate_missing())
         self.stop_button = button(_("Detener"), self.stop_translating, visible=False)
         self.translation = Gtk.Label(xalign=0, wrap=True, hexpand=True, css_classes=["dim-label"])
-        for widget in (self.translate_button, self.stop_button, self.translation):
+        self.again_button = Gtk.Button(icon_name=pick_icon("view-refresh-symbolic"),
+                                       css_classes=["circular", "handbook-edit"], valign=Gtk.Align.CENTER,
+                                       tooltip_text=_("Volver a traducir toda la ficha"))
+        self.again_button.connect("clicked", lambda _b: self.retranslate())
+        for widget in (self.translate_button, self.again_button, self.stop_button, self.translation):
             language.append(widget)
         self.language_bar = language
         for widget in (self.title_label, self.status, language, self.members_bar, self.book, self.unsaved,
@@ -856,15 +895,56 @@ class Workshop(Gtk.Window):
         found = getattr(self.parent_window, "settings", None) or Settings.load()
         return found.translate_model or found.assistant_model or PREFERRED_MODEL
 
+    @property
+    def with_google(self) -> bool:
+        found = getattr(self.parent_window, "settings", None) or Settings.load()
+        return found.translator == "google"
+
     def translate_missing(self):
-        number = self.current
-        if number is None or self.baseline is None or number in self._translating:
+        if self._can_translate():
+            self._request(model.pending(self.collect()))
+
+    def translate_block(self, number: int, section: str, index: int):
+        """Vuelve a traducir un bloque. Queda sin guardar."""
+        if self._can_translate():
+            self._request(model.of_block(self.collect(), number, section, index), again=True)
+
+    def retranslate(self):
+        """Toda la ficha de nuevo, previa confirmación. Antes hay que guardar: así cerrar sin guardar la deja como
+        estaba y no se pierde nada más."""
+        if not self._can_translate():
             return
-        wanted = model.pending(self.collect())
+        if self.dirty:
+            self.status.set_text(_("Guarda antes tus cambios: así podrás descartar la traducción nueva sin perderlos."))
+            return
+        dialog = Gtk.AlertDialog(
+            message=_("¿Volver a traducir toda la ficha con {name}?").format(
+                name="Google" if self.with_google else self.model_name),
+            detail=_("Sustituye todo el español de la ficha, también lo que hayas escrito a mano. Queda sin guardar: si "
+                     "no te convence, cierra sin guardar."),
+            buttons=[_("Cancelar"), _("Volver a traducir")], cancel_button=0, default_button=0)
+        asked = self.current
+
+        def answered(source, result):
+            try:
+                chosen = source.choose_finish(result)
+            except GLib.Error:
+                return
+            if chosen == 1 and self.current == asked and self._can_translate():
+                self._request(model.everything(self.collect()), again=True)
+        dialog.choose(self, None, answered)
+
+    def _can_translate(self) -> bool:
+        return self.current is not None and self.baseline is not None and self.current not in self._translating
+
+    def _request(self, wanted: list, again: bool = False):
+        number = self.current
         if not wanted:
             self.translation.set_text(_("No falta nada por traducir."))
             return
         parts, name = model.chunks(wanted), self.model_name
+        google, failed = self.with_google, set()
+        names = [member.name for member in self.collect().members if member.name]
         self._translating[number] = (time.monotonic(), 0, len(parts))
         self._stop.discard(number)
         work = Path(GLib.get_user_cache_dir()) / "gnometeca" / "translate"
@@ -876,11 +956,16 @@ class Workshop(Gtk.Window):
                     break
                 section = handbook.Section("Ficha", [(label, english) for _where, label, english in part])
                 try:
-                    found = translate.translate(list(assistant.AGENT_COMMAND), work, [section], name)
+                    found = (gtranslate.translate([section], [n for n in names if n], failed=failed) if google else
+                             translate.translate(list(assistant.AGENT_COMMAND), work, [section], name))
                 except translate.TranslationError as error:
                     problem = str(error)
                     break
-                later(self._translated_part, number, part, [value for _label, value in found[0].fields], at + 1)
+                # lo que Google no devolvió bien sigue pendiente: no se da por traducido el inglés
+                got = [(item, value) for item, (_label, value) in zip(part, found[0].fields, strict=True)
+                       if item[2] not in failed]
+                later(self._translated_part, number, [item for item, _value in got], [value for _item, value in got],
+                      at + 1, again)
             later(self._translation_ended, number, problem)
         self._translation_status()
         GLib.timeout_add_seconds(1, self._clock, number)
@@ -891,19 +976,20 @@ class Workshop(Gtk.Window):
             self._stop.add(self.current)
             self._translation_status()
 
-    def _translated_part(self, number: int, part: list, values: list, done: int):
+    def _translated_part(self, number: int, part: list, values: list, done: int, again: bool = False):
         started, _before, total = self._translating[number]
         self._translating[number] = (started, done, total)
-        self._arrived.setdefault(number, []).append((part, values))
+        self._arrived.setdefault(number, []).append((part, values, again))
         if number == self.current and self.baseline is not None:
             self._place_translations()
         self._translation_status()
 
     def _place_translations(self):
-        """Pone lo llegado en los huecos de la ficha abierta, sin tocar lo que hayas escrito. Queda por guardar."""
+        """Pone lo llegado en los huecos de la ficha abierta, sin tocar lo que hayas escrito (salvo lo que has pedido
+        volver a traducir). Queda por guardar."""
         arrived = self._arrived.pop(self.current, [])
         if arrived:
-            self._change(lambda record: [model.apply_translation(record, part, values) for part, values in arrived])
+            self._change(lambda record: [model.apply_translation(record, part, values, again) for part, values, again in arrived])
 
     def _translation_ended(self, number: int, problem: str):
         self._translating.pop(number, None)
@@ -930,6 +1016,7 @@ class Workshop(Gtk.Window):
         self.stop_button.set_visible(running is not None)
         self.stop_button.set_sensitive(self.current not in self._stop)
         self.translate_button.set_sensitive(running is None)
+        self.again_button.set_sensitive(running is None)
         if running is not None:
             started, done, total = running
             minutes, seconds = divmod(int(time.monotonic() - started), 60)
@@ -941,8 +1028,11 @@ class Workshop(Gtk.Window):
             self.translation.set_text(_("Sin versión en español: {count}").format(count=left) if left else
                                      _("Las dos versiones, completas."))
             self.translate_button.set_tooltip_text(
-                _("Envía a tu modelo «{model}» solo el texto en inglés que no tiene versión en español (nunca las páginas ni "
-                  "las imágenes), para que lo repases").format(model=self.model_name))
+                _("Traducir lo que falta") + "\n" + (
+                    _("Envía a Google solo el texto en inglés que no tiene versión en español (nunca las páginas ni las "
+                      "imágenes), para que lo repases") if self.with_google else
+                    _("Envía a tu modelo «{model}» solo el texto en inglés que no tiene versión en español (nunca las "
+                      "páginas ni las imágenes), para que lo repases").format(model=self.model_name)))
 
     # ---- El editor -------------------------------------------------------------------------
     def _show(self, record: r.Record, member: int = 0, form: int = 0):
@@ -952,9 +1042,8 @@ class Workshop(Gtk.Window):
             self.book.remove_page(0)
         for number, found in enumerate(record.members):
             editor = MemberEditor(self, number, found, form if number == member else 0)
-            label = Gtk.Label(label=found.name or _("Personaje {number}").format(number=number + 1), max_width_chars=18,
-                              ellipsize=Pango.EllipsizeMode.END)
-            editor.name.connect("changed", lambda e, shown=label: shown.set_text(e.get_text() or _("Personaje")))
+            label = tab_label(found.name or _("Personaje {number}").format(number=number + 1), 18)
+            editor.name.connect("changed", lambda e, shown=label: name_tab(shown, e.get_text() or _("Personaje"), 18))
             self.book.append_page(editor, label)
             self.editors.append(editor)
         if record.members:
@@ -1015,6 +1104,7 @@ class Workshop(Gtk.Window):
             member.image = forms[0].image if forms else gone.image
             member.statistics = forms[0].statistics if forms else None
             member.form = forms[0].name if forms else ""
+            member.es_form = forms[0].es_name if forms else ""
             member.others = forms[1:]
         self._change(remove, form=max(0, at - 1))
 

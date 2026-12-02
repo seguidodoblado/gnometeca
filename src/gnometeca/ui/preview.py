@@ -439,9 +439,12 @@ class PreviewMixin:
                 return False
             handle = total - self.body.get_width() - shown
             room = total - self.body.measure(Gtk.Orientation.HORIZONTAL, -1)[0] - handle
-            self._placing = True
-            self.panel_paned.set_position(total - handle - max(shown, min(wanted, room)))
-            self._placing = False
+            # se mueve el divisor solo lo que le falta al panel: calculando la posición desde cero, el margen del
+            # centro se sumaba cada vez y el panel crecía un poco al cambiar de fuente
+            if (missing := min(wanted, room) - shown) > 0:
+                self._placing = True
+                self.panel_paned.set_position(self.panel_paned.get_position() - missing)
+                self._placing = False
             self._widen_timer = 0
             return False
         self._widen_timer = GLib.timeout_add(50, place)
@@ -457,14 +460,12 @@ class PreviewMixin:
         self.set_default_size(max(width, WINDOW_WIDTH if delta < 0 else 0), self.get_height())
 
     def _open_preview(self, title: str, url: str, page: str, width: int = PREVIEW_WIDTH):
-        self._compact_search(page == "assistant")   # antes de medir: así el panel puede ser más ancho
         width = self._panel_room(width)
         if page == "assistant" and self.preview.get_visible() and self._panel_page not in ("", "assistant"):
             # tal como está ahora: la ficha puede haber cambiado su título después de abrirse
             self._before_assistant = (self.preview_title.get_text(), self.preview_link.get_uri(), self._panel_page,
                                       self._panel_width, self.preview_link.get_visible(), self._ficha_shown)
         self._panel_page = page
-        self.characters_button.label_widget.set_visible(False)   # junto a un panel no sobra sitio
         expanded = self._expanded is not None   # a todo el ancho se queda así al cambiar de página
         if not self.preview.get_visible():   # la ventana crece para no aplastar la lista
             self._resize_for_panel(width)
@@ -660,8 +661,6 @@ class PreviewMixin:
         self._panel_page, self._before_assistant = "", None
         self._set_shown_ficha(None)
         self.ficha_back.set_visible(False)
-        self._compact_search(False)
-        self.characters_button.label_widget.set_visible(True)
         self._cat_load += 1
         if self.preview.get_visible():
             self._resize_for_panel(-self._panel_width)

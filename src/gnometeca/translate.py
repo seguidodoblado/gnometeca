@@ -286,6 +286,11 @@ class Translations:
         for key in _twins(record):
             self.set_name(key, text)
 
+    @staticmethod
+    def form_key(member: str, form: int) -> str:
+        """Con qué se guarda el nombre en español de una forma de ese personaje."""
+        return f"{member}#{form}"
+
     def set_name(self, record: str, text: str) -> None:
         names = self.known.setdefault("names", {})
         if text.strip():

@@ -419,7 +419,7 @@ class Handbook:
             names = []
         found: dict[str, dict[str, None]] = {}
         for key_, name in names:
-            if isinstance(name, str) and name:
+            if isinstance(name, str) and name and not re.search(r"#\d+$", key_):   # esas son de formas
                 found.setdefault(self.name_owner(key_), {})[name] = None
         return lambda volume, entry: list(found.get(self.name_key(volume, entry), ()))
 

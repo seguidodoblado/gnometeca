@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 from threading import Thread
 
-from .. import assistant, glossary, translate
+from .. import glossary, translate
 from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
 from ..rpgrecord import (
@@ -24,6 +24,7 @@ from ..rpgrecord import (
 from ..rpgrecord import (
     stat as read_stat,
 )
+from ..rpgworkshop import form_label
 from ..settings import RPG_TRANSLATIONS
 from .constants import RANK_PALETTE
 from .rpgchart import RankChart
@@ -334,9 +335,10 @@ class RecordView(Gtk.Box):
         """Con qué se guardan tus correcciones de las características que se ven: la primera forma, como siempre."""
         return self._stats_ident(self.form)
 
-    @staticmethod
-    def form_names(forms: list) -> list[str]:
-        return [form.name or _("Forma {number}").format(number=number) for number, form in enumerate(forms, 1)]
+    def form_names(self, forms: list, spanish: bool) -> list[str]:
+        saved = self._saved()
+        return [form_label((spanish and saved.member_name(saved.form_key(self.member_ident, at))) or form.name, at)
+                for at, form in enumerate(forms)]
 
     def _form_row(self, label: str, names: list[str], selected: int, changed):
         row = Gtk.Box(spacing=8)
@@ -391,7 +393,7 @@ class RecordView(Gtk.Box):
         if statistics is not None and not self.original:
             statistics = corrected(statistics, saved.edits(self.stats_ident))
         if len(forms) > 1:
-            names = self.form_names(forms)
+            names = self.form_names(forms, spanish is not None and not self.original)
             self.form_picker = self._form_row(_("Forma:"), names, self.form, self._form_picked)
             if not self.editing:
                 others = [number for number in range(len(forms)) if number != self.form]
@@ -401,7 +403,9 @@ class RecordView(Gtk.Box):
         if self.editing:
             self._show_editor(member, original, base, shown, statistics)
             return
-        self._append_actions(original, spanish is not None, complete)   # arriba: los apartados van seguidos
+        # lo que escribiste en una ficha corregida se rehace en el taller, bloque a bloque: aquí no se toca
+        again = (complete and saved.get(original) is not None and not (member.es_background or member.es_texts))
+        self._append_actions(original, spanish is not None, complete, again)   # arriba: los apartados van seguidos
         versus = None
         if self.versus is not None and self.versus < len(forms):
             versus = forms[self.versus].statistics
@@ -413,8 +417,9 @@ class RecordView(Gtk.Box):
             inside = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=4)
             inside.append(chart_with_scale(chart, statistics))
             if versus is not None:
+                shown_names = self.form_names(forms, spanish is not None and not self.original)
                 inside.append(_text(_("En color, «{shown}»; en línea discontinua (┄), «{other}».").format(
-                    shown=self.form_names(forms)[self.form], other=self.form_names(forms)[self.versus]),
+                    shown=shown_names[self.form], other=shown_names[self.versus]),
                     "rank-caption"))
             inside.append(_statistics_table(statistics, versus, heading=False))
             message, style = verdict(statistics)
@@ -432,7 +437,7 @@ class RecordView(Gtk.Box):
             if not complete:
                 notes.append(_("Los textos siguen en inglés hasta que pidas su traducción."))
             elif glossary.pending(original) and missing_spanish(member):
-                notes.append(_("La traducción la ha hecho tu asistente y puede no ser fiel."))
+                notes.append(_("Traducción automática: puede no ser fiel."))
         corrections = 0 if self.original else (len(saved.edits(self.member_ident))
                                                + len(saved.edits(self.stats_ident)))
         if corrections:
@@ -441,7 +446,7 @@ class RecordView(Gtk.Box):
         if notes:
             self.holder.append(_text(" ".join(notes), "dim-label"))
 
-    def _append_actions(self, original: list, translatable: bool, complete: bool):
+    def _append_actions(self, original: list, translatable: bool, complete: bool, again: bool = False):
         bar = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
         if translatable:
             box = Gtk.Box(css_classes=["linked"])
@@ -457,8 +462,8 @@ class RecordView(Gtk.Box):
         self.edit_button.connect("clicked", lambda _b: self._set_editing(True))
         bar.append(self.edit_button)
         waiting = None
-        if translatable and not complete and not self.original:
-            translator, waiting = self._translate_button(original)
+        if translatable and (again or not complete) and not self.original:
+            translator, waiting = self._translate_button(original, again)
             bar.append(translator)
         self.holder.append(bar)
         if waiting is not None:
@@ -501,13 +506,15 @@ class RecordView(Gtk.Box):
         self.redraw()
 
     # ---- Traducir, solo cuando lo pides --------------------------------------------------
-    def _translate_button(self, original: list):
+    def _translate_button(self, original: list, again: bool = False):
         window = self.window
         model = window.settings.translate_model or window.settings.assistant_model or PREFERRED_MODEL
         job = translate.Translations.key(original)
-        button = window._round_translate_button(_(
+        tip = (_("Envía a Google los datos y textos de este personaje que siguen en inglés (no las páginas). La "
+                 "traducción se guarda en tu equipo") if window.settings.translator == "google" else _(
             "Envía al modelo «{model}» de tu asistente los datos y textos de este personaje que siguen en inglés (no "
             "las páginas). La traducción se guarda en tu equipo").format(model=model))
+        button = window._round_translate_button(tip, again)
         self.translate_button = button
         if job in window._rpg_jobs:   # en marcha, aunque hayas salido y vuelto: no se pide dos veces
             return button, window._show_translating(button, window._rpg_jobs, job)
@@ -520,9 +527,11 @@ class RecordView(Gtk.Box):
             self.redraw()
             work = Path(GLib.get_user_cache_dir()) / "gnometeca" / "translate"
 
+            translator = window._translation_job(model, [member.name for member in self.members if member.name])
+
             def run():
                 try:
-                    found, problem = translate.translate(list(assistant.AGENT_COMMAND), work, original, model), ""
+                    found, problem = translator(work, original), ""
                 except translate.TranslationError as error:
                     found, problem = None, str(error)
                 later(self._translated, job, original, found, problem)
@@ -624,6 +633,8 @@ class RecordView(Gtk.Box):
                     again.forget_edits(self.member_ident)
                     again.forget_edits(self.stats_ident)
                     again.set_member_name(self.member_ident, "")
+                    for at in range(len(member.forms)):
+                        again.set_member_name(again.form_key(self.member_ident, at), "")
                 self._set_editing(False)
             undo.connect("clicked", restore)
             box.append(undo)

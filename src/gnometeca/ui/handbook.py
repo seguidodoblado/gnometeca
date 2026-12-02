@@ -6,7 +6,7 @@ from threading import Thread
 
 import gi
 
-from .. import assistant, glossary, handbook, translate
+from .. import assistant, glossary, gtranslate, handbook, reflist, translate
 from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
 from ..settings import HANDBOOK_INDEX, HANDBOOK_TRANSLATIONS, RECORDS_DB
@@ -31,6 +31,13 @@ def _texture(image, side: int):
     buffer = io.BytesIO()
     image.save(buffer, "JPEG", quality=90)
     return Gdk.Texture.new_from_bytes(GLib.Bytes.new(buffer.getvalue()))
+
+
+def _appearances(intro: str, entries: list[tuple[str, str]]) -> str:
+    """Una entrada por párrafo, con su título y número destacados."""
+    escape = GLib.markup_escape_text
+    lines = [f"• <b>{escape(ref)}</b> {escape(said)}".rstrip() for ref, said in entries]
+    return "\n\n".join([escape(intro), *lines] if intro else lines)
 
 
 class Sheet(Gtk.Widget):
@@ -70,8 +77,8 @@ class HandbookMixin:
     # ---- Ajustes ---------------------------------------------------------------------------
     def _settings_handbook(self, page):
         """Tus archivos del Official Handbook y su índice."""
-        page = self._block(page, "Official Handbook of the Marvel Universe",
-                           _("Tu ejemplar, como fuente de fichas de personajes."), icons=HANDBOOK_ICONS, details=_(
+        page = self._block(page, _("Manual"),
+                           _("Tu ejemplar del Official Handbook of the Marvel Universe, como fuente de fichas de personajes."), icons=HANDBOOK_ICONS, details=_(
             "La aplicación no trae nada del libro: eliges tus archivos CBZ o CBR y en tu equipo se crea un índice "
             "leyendo el nombre que encabeza cada página (necesita tesseract). Tus archivos no se modifican ni se "
             "copian; si los mueves, vuelve a añadirlos."))
@@ -229,7 +236,7 @@ class HandbookMixin:
     def _handbook_record(self, load: int, holder, sections: list, original: bool = False, problem: str = "",
                          editing: bool = False):
         """La ficha con nuestro diseño: una tabla por apartado. Con la aplicación en español, los apartados, las
-        etiquetas y los valores comunes salen ya traducidos; el resto, cuando se lo pides a tu asistente. Tus
+        etiquetas y los valores comunes salen ya traducidos; el resto, cuando pides «Traducir». Tus
         correcciones del inglés se aplican antes que nada, sobre lo que se leyó del libro."""
         if load != self._cat_load:
             return
@@ -268,8 +275,9 @@ class HandbookMixin:
             edit.connect("clicked", lambda _b: self._handbook_record(load, holder, sections, original, editing=True))
             bar.append(edit)
             waiting = None
-            if spanish is not None and not original and not complete:
-                translator, waiting = self._handbook_translate_button(load, holder, sections)
+            again = spanish is not None and complete and store.get(sections) is not None
+            if spanish is not None and not original and (again or not complete):
+                translator, waiting = self._handbook_translate_button(load, holder, sections, again)
                 bar.append(translator)
             holder.append(bar)
             if waiting is not None:
@@ -303,6 +311,8 @@ class HandbookMixin:
                     entries[next(names)] = cell
                 else:
                     cell = self._cat_value(value)
+                    if found := reflist.split(value):
+                        cell.set_markup(_appearances(*found))
                 if len(value) > STACKED:   # un texto largo, a todo el ancho
                     table.stacked(label, cell)
                 else:
@@ -317,7 +327,7 @@ class HandbookMixin:
         if shown is spanish and not complete:
             note += " " + _("Lo que sigue en inglés es lo que no se repite de una ficha a otra.")
         elif shown is spanish and glossary.pending(sections):
-            note += " " + _("La traducción la ha hecho tu asistente y puede no ser fiel.")
+            note += " " + _("Traducción automática: puede no ser fiel.")
         count = len(edits) if shown is spanish else len(fixed)
         if count:
             note += " " + ngettext("Con {count} dato corregido por ti.", "Con {count} datos corregidos por ti.",
@@ -379,12 +389,25 @@ class HandbookMixin:
             box.append(button)
         return box
 
-    def _handbook_translate_button(self, load: int, holder, sections: list):
+    # ---- Con qué se traduce ----------------------------------------------------------------
+    def _translator_name(self) -> str:
+        return "Google" if self.settings.translator == "google" else self.settings.shown_name
+
+    def _translation_job(self, model: str, names=(), failed: set | None = None):
+        """`función(carpeta, apartados)` que traduce con lo elegido en Ajustes. Se pide en el hilo de la interfaz y se
+        llama desde otro. `names`: lo que Google no debe traducir."""
+        if self.settings.translator == "google":
+            return lambda _work, wanted: gtranslate.translate(wanted, list(names), failed=failed)
+        return lambda work, wanted: translate.translate(list(assistant.AGENT_COMMAND), work, wanted, model)
+
+    def _handbook_translate_button(self, load: int, holder, sections: list, again: bool = False):
         model = self.settings.translate_model or self.settings.assistant_model or PREFERRED_MODEL
         record = translate.Translations.key(sections)
-        button = self._round_translate_button(_(
+        tip = (_("Envía a Google los datos de esta ficha que siguen en inglés (no las páginas). La traducción se guarda "
+                 "en tu equipo") if self.settings.translator == "google" else _(
             "Envía al modelo «{model}» de tu asistente los datos de esta ficha que siguen en inglés (no las páginas). "
             "La traducción se guarda en tu equipo").format(model=model))
+        button = self._round_translate_button(tip, again)
         if record in self._handbook_jobs:   # ya está en marcha, aunque hayas salido y vuelto: no se pide dos veces
             return button, self._show_translating(button, self._handbook_jobs, record)
 
@@ -396,9 +419,11 @@ class HandbookMixin:
             self._handbook_record(load, holder, sections)
             work = Path(GLib.get_user_cache_dir()) / "gnometeca" / "translate"
 
+            job = self._translation_job(model)
+
             def run():
                 try:
-                    found = translate.translate(list(assistant.AGENT_COMMAND), work, sections, model)
+                    found = job(work, sections)
                 except translate.TranslationError as error:
                     later(self._handbook_translated, sections, None, str(error))
                 else:
@@ -413,15 +438,17 @@ class HandbookMixin:
         return Gtk.Button(icon_name=pick_icon("document-edit-symbolic"), css_classes=["circular", "handbook-edit"],
                           valign=Gtk.Align.CENTER, tooltip_text=_("Editar") + ": " + tip)
 
-    def _round_translate_button(self, detail: str):
-        title = _("Traducir con {name}").format(name=self.settings.shown_name)
+    def _round_translate_button(self, detail: str, again: bool = False):
+        """`again`: ya está traducido y se pide de nuevo; sustituye a lo anterior si llega bien."""
+        wording = _("Volver a traducir con {name}") if again else _("Traducir con {name}")
+        title = wording.format(name=self._translator_name())
         return Gtk.Button(icon_name=pick_icon(*TRANSLATE_ICONS), css_classes=["circular", "handbook-edit"],
                           valign=Gtk.Align.CENTER, tooltip_text=f"{title}: {detail}")
 
     def _show_translating(self, button, jobs: dict, job: str):
         """El botón, apagado y girando; devuelve el rótulo con el tiempo que lleva, para ponerlo debajo: tarda, y así
         se ve que sigue en marcha."""
-        name = self.settings.shown_name
+        name = self._translator_name()
         caption = Gtk.Label(wrap=True, max_width_chars=34, justify=Gtk.Justification.CENTER, css_classes=["dim-label"])
         button.set_child(Gtk.Spinner(spinning=True))
         button.set_sensitive(False)
@@ -475,7 +502,7 @@ class HandbookMixin:
     def _handbook_picker(self, box, character: str, queries: list[str]):
         """Sin coincidencia segura (el libro está en inglés): se busca y se elige a mano, y queda recordado."""
         self.handbook_search = self._name_picker(
-            box, self._handbook(), _("Elige la ficha de «{name}» en tu Handbook (está en inglés). Tu elección se "
+            box, self._handbook(), _("Elige la ficha de «{name}» en tu Manual (está en inglés). Tu elección se "
                                      "recordará.").format(name=character), queries,
             lambda name: self._handbook_chosen(character, name))
 

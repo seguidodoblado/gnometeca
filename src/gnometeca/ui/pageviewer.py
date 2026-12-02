@@ -34,6 +34,9 @@ class _Page(Gtk.Widget):
         snapshot.append_texture(self.texture, area)
 
 
+FixedImage = _Page   # y para quien quiera una imagen que ni crezca con el sitio ni dependa de sus píxeles
+
+
 class PagesArea(Gtk.ScrolledWindow):
     """Las páginas, una debajo de otra: se mueven con la rueda, arrastrando o con las teclas, y con Mayús la rueda hace
     zoom hacia el ratón."""

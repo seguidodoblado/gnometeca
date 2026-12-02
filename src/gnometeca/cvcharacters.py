@@ -21,6 +21,8 @@ MARVEL = "Marvel"
 MIN_INTERVAL = 1.0          # segundos entre peticiones: ComicVine bloquea a quien va deprisa
 CACHE_SECONDS = 30 * 24 * 3600
 IMAGE_SIDE = 400
+PORTRAIT_SIDE = 600         # la de la ficha, al doble de lo que ocupa: se ve nítida en pantallas escaladas
+LARGE_SIDE = 1600           # y la que se abre en grande
 CHUNK = 5000                # caracteres por petición de traducción: una historia entera no cabe en una
 _BLOCK_TAGS = {"p": "p", "li": "li", "h3": "h", "h4": "h", "h5": "h"}
 _SKIPPED = {"table", "figure", "figcaption", "script", "style"}
@@ -37,6 +39,7 @@ class Hit:
     appearances: int = 0
     image: str = ""
     url: str = ""
+    large: str = ""     # la misma imagen con más detalle, para la ficha y para verla en grande
 
 
 @dataclass
@@ -110,7 +113,9 @@ def parse_hit(data: dict) -> Hit:
                str((data.get("publisher") or {}).get("name") or ""),
                [line.strip() for line in str(data.get("aliases") or "").splitlines() if line.strip()],
                str(data.get("deck") or "").strip(), int(data.get("count_of_issue_appearances") or 0),
-               str(image.get("small_url") or image.get("thumb_url") or ""), str(data.get("site_detail_url") or ""))
+               str(image.get("small_url") or image.get("thumb_url") or ""), str(data.get("site_detail_url") or ""),
+               str(image.get("super_url") or image.get("screen_url") or image.get("medium_url")
+                   or image.get("small_url") or ""))
 
 
 def parse_character(data: dict) -> Character:
@@ -191,18 +196,19 @@ class ComicVineCharacters:
     def character(self, api_key: str, ident: int) -> Character:
         return self._cached(f"character:{ident}", lambda: self._client(api_key).character(ident), parse_character)
 
-    def image(self, api_key: str, url: str) -> bytes | None:
+    def image(self, api_key: str, url: str, side: int = IMAGE_SIDE) -> bytes | None:
         """Reducida y guardada. Solo de los servidores de ComicVine, y sin enviarles la clave."""
         parts = urllib.parse.urlparse(url)
         host = parts.hostname or ""
         if parts.scheme != "https" or not (host == IMAGE_HOST or host.endswith("." + IMAGE_HOST)):
             return None
-        if (known := self.cache.get_cover(url)) is not None:
+        stored = url if side == IMAGE_SIDE else f"{url}#{side}"
+        if (known := self.cache.get_cover(stored)) is not None:
             return known
         self._wait()
-        small = thumbnail_bytes(self._client(api_key).download(url), IMAGE_SIDE)
+        small = thumbnail_bytes(self._client(api_key).download(url), side)
         if small is not None:
-            self.cache.store_cover(url, small)
+            self.cache.store_cover(stored, small)
         return small
 
 

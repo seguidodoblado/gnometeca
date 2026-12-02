@@ -94,6 +94,7 @@ class Form:
     name: str
     statistics: Statistics
     image: str = ""   # tu imagen de esta forma (ver rpgimages); se guarda aparte de la ficha
+    es_name: str = ""   # cómo se llama en español; se guarda con las traducciones, como el del personaje
 
 
 @dataclass
@@ -111,11 +112,12 @@ class Member:
     others: list[Form] = field(default_factory=list)         # y las demás
     image: str = ""                                          # la imagen de la primera forma, o del personaje
     es_name: str = ""     # su nombre en español mientras se edita; se guarda con las traducciones, no en la ficha
+    es_form: str = ""     # y el de la primera forma
 
     @property
     def forms(self) -> list[Form]:
         """Todas sus formas, la primera la de `statistics`. Vacío si no tiene características."""
-        return [] if self.statistics is None else [Form(self.form, self.statistics, self.image), *self.others]
+        return [] if self.statistics is None else [Form(self.form, self.statistics, self.image, self.es_form), *self.others]
 
 
 @dataclass

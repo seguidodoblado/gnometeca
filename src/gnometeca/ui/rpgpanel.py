@@ -6,7 +6,7 @@ from threading import Thread
 from .. import handbook, rpg, rpgfixes, rpgrecord
 from ..i18n import _, ngettext
 from ..settings import RECORDS_DB, RPG_INDEX
-from .constants import GCD_SITE, RPG_ICONS
+from .constants import GCD_SITE, RPG_ICONS, WORKSHOP_ICONS
 from .rpgmedia import MediaRow
 from .rpgrecordview import RecordView
 from .widgets import Gio, GLib, Gtk, Pango, icon_button, later, pick_icon
@@ -24,7 +24,7 @@ class RpgMixin:
     # ---- Ajustes ---------------------------------------------------------------------------
     def _settings_rpg(self, page):
         """Tus PDF del juego de rol y su índice."""
-        page = self._block(page, _("Juego de rol de Marvel (TSR)"),
+        page = self._block(page, _("Juego de rol de Marvel"),
                            _("Tus Gamer's Handbook, como fuente de fichas de personajes."), icons=RPG_ICONS, details=_(
             "La aplicación no trae nada de los libros: eliges tus PDF de Gamer's Handbook of the Marvel Universe y en "
             "tu equipo se crea un índice a partir de la hoja «Contents» de cada uno (necesita tesseract y "
@@ -36,7 +36,7 @@ class RpgMixin:
         self.rpg_add.connect("clicked", self._choose_rpg)
         self.rpg_progress = Gtk.ProgressBar(visible=False, show_text=True)
         self.rpg_info = Gtk.Label(xalign=0, wrap=True)
-        self.rpg_workshop = icon_button(("document-edit-symbolic",), _("Taller de fichas…"), halign=Gtk.Align.START,
+        self.rpg_workshop = icon_button(WORKSHOP_ICONS, _("Taller de fichas…"), halign=Gtk.Align.START,
                                         tooltip_text=_("Repasa y corrige a mano las fichas, con sus páginas al lado"))
         self.rpg_workshop.connect("clicked", lambda _b: self._open_workshop())
         for widget in (self.rpg_books, self.rpg_add, self.rpg_workshop, self.rpg_progress, self.rpg_info):

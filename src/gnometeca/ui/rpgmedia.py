@@ -7,6 +7,7 @@ from threading import Thread
 from .. import rpg, rpgfixes, rpgimages, thumbs
 from ..i18n import _, ngettext
 from ..settings import RPG_INDEX, RPG_THUMBS
+from .constants import WORKSHOP_ICONS
 from .widgets import Gdk, Gio, GLib, Gtk, later, pick_icon, release_focus
 
 IMAGE_ROOM = (236, 320)     # lo más que ocupa tu imagen en el panel
@@ -69,7 +70,7 @@ class MediaRow(Gtk.Box):
         self.image_button = Gtk.Button(css_classes=["media-card"], halign=Gtk.Align.CENTER)
         self.image_button.connect("clicked", self._pressed)
         mine.append(self.image_button)
-        # tres iconos pequeños bajo la imagen, con su explicación al pasar el ratón: ocupan poco y no ensanchan el panel
+        # iconos pequeños bajo la imagen, con su explicación al pasar el ratón: ocupan poco y no ensanchan el panel
         self.actions = Gtk.Box(spacing=2, halign=Gtk.Align.CENTER)
 
         def icon(names, tip, action):
@@ -85,10 +86,6 @@ class MediaRow(Gtk.Box):
                           _("Recortar o retocar esta imagen (se guarda como una nueva)"), self._recut)
         self.remove = icon(("user-trash-symbolic", "edit-delete-symbolic"),
                            _("Quita la imagen de la ficha; tu archivo no se borra"), lambda: self._set(""))
-        self.edit = icon(("document-edit-symbolic",),
-                         _("Editar en el taller: corrige a mano esta ficha (personajes, formas, datos, textos, español "
-                           "e imágenes)"), lambda: on_edit() if on_edit is not None else None)
-        self.edit.set_visible(on_edit is not None)
         mine.append(self.actions)
         self.problem = Gtk.Label(wrap=True, max_width_chars=26, css_classes=["warning"], visible=False)
         mine.append(self.problem)
@@ -104,7 +101,16 @@ class MediaRow(Gtk.Box):
         self.pdf_button = Gtk.Button(child=book, valign=Gtk.Align.START, css_classes=["media-card"],
                                      tooltip_text=_("Ver todas las páginas de esta ficha en grande"))
         self.pdf_button.connect("clicked", lambda _b: self._open_pages())
-        self.append(self.pdf_button)
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, valign=Gtk.Align.START)
+        side.append(self.pdf_button)
+        # el taller, aparte y bien a la vista: es la herramienta de la ficha, no un retoque de la imagen
+        self.edit = Gtk.Button(child=Gtk.Image(icon_name=pick_icon(*WORKSHOP_ICONS), pixel_size=32),
+                               css_classes=["circular", "workshop-open"], halign=Gtk.Align.CENTER,
+                               tooltip_text=_("Editar en el taller: corrige a mano esta ficha (personajes, formas, "
+                                              "datos, textos, español e imágenes)"), visible=on_edit is not None)
+        self.edit.connect("clicked", lambda _b: on_edit() if on_edit is not None else None)
+        side.append(self.edit)
+        self.append(side)
         self.show_slot(0, 0)
 
     def load_thumbnail(self):
@@ -161,7 +167,7 @@ class MediaRow(Gtk.Box):
         self.remove.set_visible(self.own)
         self.recut.set_visible(texture is not None)
         self.actions.set_visible(any(button.get_visible() for button in (self.change, self.extract, self.recut,
-                                                                        self.remove, self.edit)))
+                                                                        self.remove)))
 
     def _extract(self):
         """Una imagen del propio PDF: se abre la herramienta y lo que saques pasa a ser la imagen de lo que se ve."""

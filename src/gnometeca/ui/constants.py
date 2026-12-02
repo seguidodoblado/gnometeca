@@ -31,6 +31,7 @@ HANDBOOK_ICONS = ("gnometeca-handbook-symbolic", "accessories-dictionary-symboli
 GCSTAR_ICONS = ("gnometeca-gcstar-symbolic", "emblem-ok-symbolic")
 CHARACTER_ICONS = ("system-users-symbolic", "avatar-default-symbolic")
 RPG_ICONS = ("gnometeca-rpg-symbolic", "applications-games-symbolic")   # un dado de diez caras, dibujo propio
+WORKSHOP_ICONS = ("gnometeca-workshop-symbolic", "applications-engineering-symbolic")   # una llave, dibujo propio
 TRANSLATE_ICONS = ("gnometeca-translate-symbolic", "preferences-desktop-locale-symbolic")   # «文A», dibujo propio
 OPENCODE_SITE = "https://opencode.ai"
 ASSISTANT_WIDTH = 760   # caben las tablas de las respuestas
@@ -57,6 +58,15 @@ CSS = b"""
 .source-tebeosfera { background-color: #ef6c00; }
 .source-comicvine { background-color: #2e7d32; }
 .source-wikipedia { background-color: #455a64; }
+.side-paned > separator { min-width: 6px; background-image: none; background-color: alpha(currentColor, 0.18);
+                          border-radius: 3px; }   /* donde se arrastra para ensanchar: que se vea */
+.side-paned > separator:hover { background-color: @theme_selected_bg_color; }
+.sources-web { border: 2px dashed alpha(currentColor, 0.35); border-radius: 11px; padding: 3px; }
+.sources-local { border: 2px solid @theme_selected_bg_color; border-radius: 11px; padding: 3px;
+                 background-color: alpha(@theme_selected_bg_color, 0.08); }
+/* la fuente que se esta viendo, rellena: que se note mas que el marco de su grupo */
+.sources-web button:checked, .sources-local button:checked {
+    background-image: none; background-color: @theme_selected_bg_color; color: @theme_selected_fg_color; }
 /* fondo claro: un logotipo negro no se ve en el tema oscuro */
 .publisher-logo { background-color: rgba(255, 255, 255, 0.85); border-radius: 4px; padding: 2px 4px; }
 .settings-block { border: 1px solid alpha(currentColor, 0.22); border-radius: 8px; padding: 12px; }
@@ -102,6 +112,11 @@ entry.search > text { margin-left: 8px; }
 .ficha-used-check { background-color: #2e8b47; color: white; border-radius: 999px; min-width: 22px; min-height: 22px;
                     font-weight: bold; }
 .ficha-used-hint { font-size: 0.85em; opacity: 0.7; }
+button.workshop-open { min-width: 56px; min-height: 56px; padding: 0; background: #1c6fd1; color: white; }
+button.workshop-open:hover { background: #3584e4; }
+button.portrait-open { padding: 0; }
+.cv-powers > flowboxchild { padding: 0; }
+.power-chip { background-color: alpha(currentColor, 0.1); border-radius: 6px; padding: 3px 8px; }
 .taller-bad { color: #e5a50a; }
 .taller-good { color: #33d17a; }
 entry.taller-wrong { outline: 2px solid #e01b24; }

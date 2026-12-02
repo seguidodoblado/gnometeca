@@ -111,8 +111,10 @@ def _bare(data: dict) -> dict:
     for member in data["members"]:
         member.pop("image", None)
         member.pop("es_name", None)   # va con las traducciones
+        member.pop("es_form", None)
         for form in member.get("others", []):
             form.pop("image", None)
+            form.pop("es_name", None)
     return data
 
 

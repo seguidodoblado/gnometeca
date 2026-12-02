@@ -1,5 +1,6 @@
 """Lo que el taller de fichas hace sin interfaz: entender lo que se teclea, mover cosas entre personajes y decir en qué
 estado está cada ficha."""
+import copy
 import re
 
 from . import glossary, translate
@@ -110,6 +111,11 @@ def set_spanish(member: r.Member, section: str, spanish: list[tuple[str, str]]) 
         member.es_texts.pop(section, None)
 
 
+def form_label(name: str, number: int) -> str:
+    """Cómo se rotula la forma `number` (desde 0): su nombre y, si no tiene, «Base» la primera."""
+    return name or (_("Base") if not number else _("Forma {number}").format(number=number + 1))
+
+
 def prefill(member: r.Member, translated=None, edits: dict[str, str] | None = None) -> None:
     """Rellena el español vacío con lo que ya se sabe: lo que tradujo tu asistente en Gnometeca (`translated`),
     tus correcciones de entonces (`edits`) y los valores que se repiten de una ficha a otra."""
@@ -137,6 +143,8 @@ def pending(record: r.Record) -> list[tuple[tuple, str, str]]:
     """Lo que falta por traducir: (dónde va, etiqueta de contexto, texto en inglés)."""
     found = []
     for number, member in enumerate(record.members):
+        found += [((number, "form", at), "Nombre de una forma o transformación del personaje", form.name)
+                  for at, form in enumerate(member.forms) if form.name and not form.es_name]
         found += [((number, "background", label), label, value) for label, value in member.background
                   if value and not member.es_background.get(label)]
         for section, _title in r.TEXT_TITLES:
@@ -147,6 +155,21 @@ def pending(record: r.Record) -> list[tuple[tuple, str, str]]:
                 if text and not translated:
                     found.append(((number, section, at, 1), subtitle or section, text))
     return found
+
+
+def everything(record: r.Record) -> list[tuple[tuple, str, str]]:
+    """Todo lo que tiene inglés, esté traducido o no: para volver a traducirlo."""
+    blank = copy.deepcopy(record)
+    for member in blank.members:
+        member.es_background, member.es_texts, member.es_form = {}, {}, ""
+        for form in member.others:
+            form.es_name = ""
+    return pending(blank)
+
+
+def of_block(record: r.Record, number: int, section: str, index: int) -> list[tuple[tuple, str, str]]:
+    """El subtítulo y el texto de un bloque, para volver a traducirlo."""
+    return [item for item in everything(record) if item[0][:3] == (number, section, index)]
 
 
 def chunks(wanted: list, size: int = 5000) -> list[list]:
@@ -162,15 +185,21 @@ def chunks(wanted: list, size: int = 5000) -> list[list]:
     return found
 
 
-def apply_translation(record: r.Record, wanted: list, values: list[str]) -> int:
+def apply_translation(record: r.Record, wanted: list, values: list[str], again: bool = False) -> int:
     """Pone cada traducción en su sitio, solo si ahí sigue el mismo inglés y no hay ya nada escrito. Cuántas puso."""
     done = 0
-    available = {(where, english) for where, _label, english in pending(record)}
+    # `again`: sustituye lo que haya, siempre que el inglés siga siendo el mismo
+    available = {(where, english) for where, _label, english in (everything(record) if again else pending(record))}
     for (where, _label, english), value in zip(wanted, values, strict=True):
         if (where, english) not in available:
             continue
         member = record.members[where[0]]
-        if where[1] == "background":
+        if where[1] == "form":
+            if where[2]:
+                member.others[where[2] - 1].es_name = value
+            else:
+                member.es_form = value
+        elif where[1] == "background":
             member.es_background[where[2]] = value
         else:
             _number, section, at, part = where
@@ -230,13 +259,22 @@ def name_slots(record: r.Record, ident: str) -> list[tuple[r.Member, str]]:
 def read_names(record: r.Record, saved, ident: str) -> None:
     for member, key in name_slots(record, ident):
         member.es_name = saved.member_name(key)
+        member.es_form = saved.member_name(saved.form_key(key, 0))
+        for at, form in enumerate(member.others, 1):
+            form.es_name = saved.member_name(saved.form_key(key, at))
 
 
 def write_names(record: r.Record, before: r.Record, saved, ident: str) -> None:
     """Guarda los que hayan cambiado y olvida los de los puestos que ya no existen."""
-    now = name_slots(record, ident)
-    for member, key in now:
-        if member.es_name.strip() != saved.member_name(key):
-            saved.set_member_name(key, member.es_name)
-    for at in range(len(now), len(name_slots(before, ident))):
-        saved.set_member_name(f"{ident}:{at}", "")
+    def names(of: r.Record) -> dict[str, str]:
+        found = {}
+        for member, key in name_slots(of, ident):
+            found[key] = member.es_name.strip()
+            for at, form in enumerate(member.forms):
+                found[saved.form_key(key, at)] = form.es_name.strip()
+        return found
+
+    now = names(record)
+    for key in {*now, *names(before)}:   # las de puestos que ya no existen quedan vacías: se olvidan
+        if now.get(key, "") != saved.member_name(key):
+            saved.set_member_name(key, now.get(key, ""))

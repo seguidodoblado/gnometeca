@@ -22,6 +22,7 @@ from gnometeca import (
     chatapps,
     comicvine,
     gcstar,
+    gtranslate,
     handbook,
     pagelayout,
     rpg,
@@ -38,6 +39,7 @@ from gnometeca.ui import cvpanel, rpgchart, rpgrecordview, taller
 from gnometeca.ui import settings as settings_ui
 from gnometeca.ui import window as window_module
 from gnometeca.ui.constants import ASSISTANT_WIDTH, INITIAL_STATUS
+from gnometeca.ui.pageviewer import FixedImage
 from gnometeca.umficha import Ficha, Story, UsaRef
 from gnometeca.wikiarticle import WikiPage
 from gnometeca.wikipedia import Article, Found
@@ -103,6 +105,13 @@ def isolation(monkeypatch):
     assert not errors
 
 
+@pytest.fixture(autouse=True)
+def no_google(monkeypatch):
+    def refuse(*_args, **_more):
+        raise AssertionError("una prueba ha intentado llamar a Google")
+    monkeypatch.setattr(gtranslate, "request", refuse)
+
+
 @pytest.fixture
 def open_window(app, isolation):
     for path in (settings.CONFIG_FILE, settings.LIBRARY_DB, settings.METADATA_LOG, settings.GCSTAR_LOG, settings.RPG_INDEX):
@@ -113,6 +122,7 @@ def open_window(app, isolation):
         if values:
             settings.Settings(**values).save()
         window = window_module.Window(app)
+        window.settings.translator = "assistant"   # el de las pruebas, de pega; Google nunca se llama de verdad
         window.present()
         opened.append(window)
         settle()
@@ -723,7 +733,20 @@ def test_character_wikipedia_and_comicvine_data_are_drawn_as_tables(open_window)
     settle()
     assert {"Aaron Stack", "Especie", "Androide"} <= set(chat_texts(window.cat_scroll))
     # la altura mínima es la que recibe en la zona con desplazamiento: con 0, la imagen desaparece
-    assert [p.measure(window_module.Gtk.Orientation.VERTICAL, -1)[0] for p in pictures(window.cat_scroll)] == [200]
+    def portraits():
+        return all_of(window.cat_scroll, FixedImage)
+    vertical = window_module.Gtk.Orientation.VERTICAL
+    assert [p.measure(vertical, -1)[:2] for p in portraits()] == [(200, 200)]
+    assert [p.measure(vertical, 900)[:2] for p in portraits()] == [(200, 200)]   # por ancho que sea el panel, no crece
+
+    # al pulsarla, en grande; ocupa 300 puntos de lado aunque tenga más píxeles
+    portrait_button = portraits()[0].get_parent()
+    assert portrait_button.has_css_class("portrait-open")
+    assert portraits()[0].texture.get_width() == 600
+    portrait_button.emit("clicked")
+    pump(lambda: window.page_viewer.area.pages, what="la imagen en grande")
+    assert window.page_viewer.get_title() == "Aaron Stack"
+    window.page_viewer.close()
 
     page = WikiPage("Alf", facts=[("Creado por", "John Byrne"), ("", "Universo"), ("Raza", "Humano")])
     window._cat_draw_article(Article("Alf", "Un artículo.", ""), page, None)
@@ -751,11 +774,11 @@ def test_any_character_you_have_can_be_found_without_a_comic(open_window, tmp_pa
         window = open_window()
         window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
                                          [handbook.Entry("PUNISHER", [3, 4]), handbook.Entry("THOR", [5, 6])]))
-        assert window.characters_button.label_widget.get_visible()
+        assert window.characters_button.get_tooltip_text().startswith("Personajes\n")   # siempre solo el icono
         window.characters_button.emit("clicked")
         settle()
         assert window.preview_stack.get_visible_child_name() == "characters"
-        assert not window.characters_button.label_widget.get_visible()   # junto al panel, solo el icono
+        assert window.characters_button.get_icon_name()
         assert window.preview.measure(horizontal, -1)[0] <= window.preview.get_size_request()[0]
         window.characters_entry.set_text("punish")
         pump(lambda: window.characters_results.get_first_child() is not None and "Punisher" in chat_texts(
@@ -779,7 +802,7 @@ def test_any_character_you_have_can_be_found_without_a_comic(open_window, tmp_pa
         assert list(window.characters_missing) == ["handbook"]
         settle()
         row = window.characters_results.get_first_child()
-        assert [image.get_tooltip_text() for image in images(row)] == ["Juego de rol"]
+        assert [image.get_tooltip_text() for image in images(row)] == ["Rol"]
         row.emit("clicked")
         pump(lambda: len(pictures(window.cat_scroll)) >= 1, what="la miniatura del libro")
         settle()
@@ -790,7 +813,7 @@ def test_any_character_you_have_can_be_found_without_a_comic(open_window, tmp_pa
         assert window.preview_stack.get_visible_child_name() == "characters"
         assert window.characters_entry.get_text() == "punish"
         window._close_preview(None)
-        assert window.characters_button.label_widget.get_visible() and window.source_file is None
+        assert window.source_file is None
     finally:
         gtk.set_property("gtk-xft-dpi", before)
 
@@ -1029,7 +1052,7 @@ def test_the_character_bar_never_widens_the_panel(open_window, scale):
         assert needed <= window.preview.get_size_request()[0], needed
         sources = window._cat_source_buttons   # cada una con su icono; el nombre, al pasar el ratón
         assert [button.get_tooltip_text() for button in sources.values()] == [
-            "Universo Marvel", "Wikipedia", "ComicVine", "Handbook", "Juego de rol"]
+            "Universo Marvel", "Wikipedia", "ComicVine", "Manual", "Rol"]
         assert all(isinstance(button.get_child(), window_module.Gtk.Image) for button in sources.values())
         window._close_preview(None)
     finally:
@@ -1168,6 +1191,11 @@ def test_the_translation_model_has_its_own_selector(open_window, tmp_path, monke
     assert settings.Settings.load().translate_model == "fake/default"
     window.translate_list.set_selected(0)
     assert settings.Settings.load().translate_model == ""
+    window.translator_list.set_selected(0)
+    window.translator_list.set_selected(1)   # con tu asistente en vez de con Google
+    assert settings.Settings.load().translator == "assistant"
+    window.translator_list.set_selected(0)
+    assert settings.Settings.load().translator == "google"
     assert "session/prompt" not in (tmp_path / "acp.log").read_text()
 
 
@@ -1249,6 +1277,14 @@ def test_assistant_requirements_and_background_preview(open_window, tmp_path):
     assert not window.uatu_preview.get_visible()
 
 
+def test_workshop_tabs_never_shrink_to_an_ellipsis(open_window):
+    from gnometeca.ui.taller import name_tab, tab_label
+    label = tab_label("Eternity", 18)
+    assert label.get_text() == "Eternity" and label.get_width_chars() == 8
+    name_tab(label, "Un nombre larguísimo que no cabe", 18)
+    assert label.get_width_chars() == 18 and label.get_tooltip_text().startswith("Un nombre")
+
+
 def test_the_title_field_stays_readable_next_to_the_assistant(open_window):
     window = open_window()
 
@@ -1258,19 +1294,19 @@ def test_the_title_field_stays_readable_next_to_the_assistant(open_window):
         settle()
         return window.query.get_width()
 
-    def texts() -> list[str]:
-        return [label.get_text() for label in labels(window.query.get_parent()) if label.get_visible()]
-    assert {"Buscar en ComicVine", "Buscar fuera"} <= set(texts())
+    line = window.query.get_parent()
+    texts = {label.get_text() for label in labels(line) if label.get_visible()}
+    assert not {"Buscar en ComicVine", "Buscar fuera"} & texts   # solo sus iconos
+    tips, child = [], line.get_first_child()
+    while child is not None:
+        tips.append((child.get_tooltip_text() or "").split("\n")[0])
+        child = child.get_next_sibling()
+    assert {"Buscar en ComicVine", "Buscar fuera"} <= set(tips)   # y el nombre, al pasar el ratón
     window._open_preview("Uatu", "", "assistant", ASSISTANT_WIDTH)
     pump(lambda: window.preview.get_width() > 0, what="el panel")
     settle()
     assert title_width() >= 150, title_width()
-    assert not {"Buscar en ComicVine", "Buscar fuera"} & set(texts())   # solo sus iconos
-    window._open_preview("Una ficha", "", "native")   # con un panel normal, otra vez con texto
-    assert {"Buscar en ComicVine", "Buscar fuera"} <= set(texts())
-    window._open_preview("Uatu", "", "assistant", ASSISTANT_WIDTH)
     window._close_preview(None)
-    assert {"Buscar en ComicVine", "Buscar fuera"} <= set(texts())
 
 
 @pytest.mark.parametrize(("builder", "name"), [("build_tebeosfera_index", "tebeosfera"),
@@ -1335,6 +1371,8 @@ def test_a_comicvine_character_is_chosen_remembered_and_translated_by_section(op
 
     try:
         window = open_window()   # sin clave no se consulta nada
+        assert settings.Settings().translator == "google"   # de serie, sin necesitar asistente
+        window.settings.translator = "google"
         window._open_found_character(charsearch.Found("Titania"), source="ComicVine")
         assert "hace falta tu clave" in shown(window) and not asked
         window.settings.api_key = "clave"
@@ -1355,17 +1393,29 @@ def test_a_comicvine_character_is_chosen_remembered_and_translated_by_section(op
         expanders[1].set_expanded(True)
         settle()
         fits(window)
+        assert buttons(window.cat_scroll, "Traducir con Google")
+        window.settings.translator = "assistant"
+        window._cv_render(window.cv_ficha)
         def translators():
-            return [button for button in all_of(window.cat_scroll, window_module.Gtk.Button)
-                    if "Traducir con" in " ".join(chat_texts(button))]
+            return buttons(window.cat_scroll, "Traducir con Uatu")   # redondo, como en las demás fichas
         assert len(translators()) == 1   # uno para toda la ficha, no uno por apartado
         translators()[0].emit("clicked")
         pump(lambda: "ES She was born." in shown(window) and not window._cv_jobs, what="la traducción")
         assert sent == [["A wrestler.", "Powers: Super Strength"], ["Powers and Abilities", "Strong."],
                         ["Origin", "She was born."]]
         assert "Traducción automática" in shown(window) and "ES A wrestler." in shown(window)
+        chips = [w.get_text() for w in all_of(window.cat_scroll, window_module.Gtk.Label) if w.has_css_class("power-chip")]
+        assert chips == ["Super Strength"]   # cada poder, en su casilla
         assert [e.get_label_widget().get_text() for e in expanders] == ["ES Powers and Abilities", "ES Origin"]
         assert not translators()
+        assert buttons(window.cat_scroll, "Volver a traducir con Uatu")   # y se puede pedir de nuevo
+        first, sent[:] = list(sent), []
+        buttons(window.cat_scroll, "Volver a traducir con Uatu")[0].emit("clicked")
+        pump(lambda: len(sent) == 3 and not window._cv_jobs, what="la traducción repetida")
+        assert sent == first
+        expanders = all_of(window.cat_scroll, window_module.Gtk.Expander)
+        expanders[1].set_expanded(True)
+        settle()
         expanders[0].set_expanded(True)   # abierto después: ya sale traducido, sin repetir el título dentro
         fits(window)
         assert shown(window).count("ES Powers and Abilities") <= 2 and "ES Strong." in shown(window)
@@ -2444,6 +2494,14 @@ def test_the_side_panels_can_be_dragged_wider_and_remember_their_width(open_wind
     window.characters_button.emit("clicked")
     pump(lambda: window.preview.get_width() >= default + 170 and not window._widen_timer,
          what="que se recupere el ancho elegido")
+    # volver a abrir la página que ya se ve (al cambiar de fuente en una ficha) no lo hace crecer cada vez
+    settle()
+    width = window.preview.get_width()
+    for _again in range(3):
+        window._open_preview(window.preview_title.get_text(), "", "characters")
+        pump(lambda: not window._widen_timer, what="que se coloque el divisor")
+        settle()
+        assert window.preview.get_width() == width
     # y se puede volver al de serie arrastrando de vuelta: deja de recordarse
     window.panel_paned.set_position(window.panel_paned.get_position() + 180)
     pump(lambda: "characters" not in settings.Settings.load().panel_widths, what="que se olvide el ancho")
@@ -2674,6 +2732,7 @@ def test_the_extractor_opens_from_the_record_and_from_the_workshop(open_window, 
     status = book.stat()
     window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3, 4])]))
     media = rpgmedia.MediaRow(window, str(book), [3, 4], "THOR", "Thor", index)
+    assert not media.edit.get_visible() and media.edit.get_parent() is media.pdf_button.get_parent()   # el taller, bajo el PDF
     assert media.extract.get_visible() and media.actions.get_visible()   # sin imagen, es lo que más falta
     assert media.extract.get_tooltip_text().startswith("Extraer una imagen")
     media.extract.emit("clicked")

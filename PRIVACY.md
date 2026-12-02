@@ -53,22 +53,29 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
   además a la aplicación elegida en el enlace que la abre, antes de que lo envíes. Pegar y enviar lo haces tú.
 - **Tu Official Handbook**, si lo añades, se lee y se enseña solo en tu equipo: el índice (nombres y números de
   página, con la ruta de tus archivos) se guarda en tu carpeta de datos. No se envía nada, salvo que pulses «Traducir»:
-  entonces los datos de esa ficha que sigan en inglés (no sus páginas) van al modelo de tu asistente, y la traducción se guarda en tu
+  entonces los datos de esa ficha que sigan en inglés (no sus páginas) van al traductor elegido, y la traducción se guarda en tu
   carpeta de datos.
 - **Tus libros del juego de rol (PDF)**, si los añades, se leen y se enseñan solo en tu equipo: el índice (nombres y
   números de página, con la ruta de tus archivos) se guarda en tu carpeta de datos y no se envía nada, salvo que pulses «Traducir» en una ficha: entonces los datos y textos de ese personaje que sigan
-  en inglés (no las páginas) van al modelo de tu asistente. La traducción y tus correcciones se guardan en tu carpeta.
+  en inglés (no las páginas) van al traductor elegido. La traducción y tus correcciones se guardan en tu carpeta.
 - **Lo leído de las fichas de tus libros** (Handbook y juego de rol) se guarda en tu carpeta de datos, en
   `records.db`, para no leerlas cada vez. No sale de tu equipo ni va en las copias de seguridad.
-- **«Traducir lo que falta», en el taller de fichas,** envía al modelo de tu asistente solo el texto en inglés que no
+- **«Traducir lo que falta», en el taller de fichas,** envía al traductor elegido solo el texto en inglés que no
   tiene versión en español, por partes y solo cuando lo pulsas; nunca las páginas ni las imágenes.
 - **«Revisar todas»** lee tus libros en tu equipo, sin internet ni modelo.
 - **Las fichas corregidas**, si las hay, van dentro del índice de tus libros del juego de rol (`rpg.json`) y de las
   copias de seguridad, y contienen texto de los libros. La aplicación no las envía a nadie.
 - **Tus imágenes de las fichas** se copian a `rpg-images/`, en tu carpeta de datos (en formato WebP), y las que usa alguna ficha van en
   las copias de seguridad. Las que ya no usa ninguna puedes mandarlas a la papelera en Ajustes. No salen de tu equipo.
-- **Los textos de ComicVine** solo se envían al modelo de tu asistente si pulsas «Traducir» en la ficha: viajan sus
-  textos (resumen, poderes e historia), por partes, hasta que termina o lo detienes. La traducción se guarda en tu equipo.
+- **Los textos de ComicVine** solo se envían si pulsas «Traducir» en la ficha, a **Google** (la opción de serie, sin clave
+  ni cuenta) o al modelo de tu asistente, según elijas en Ajustes: viajan sus textos (resumen, poderes e historia), por
+  partes, hasta que termina o lo detienes. Con Google se usa la misma petición que hace la web de translate.google.com,
+  que ve tu dirección IP y se rige por sus condiciones; el nombre del personaje se sustituye por una marca para que no
+  se traduzca. La traducción se guarda en tu equipo.
+- **Con qué se traduce.** En el Manual, tus libros del juego de rol, el taller y ComicVine, «Traducir» usa de serie
+  **Google** (translate.google.com, sin clave ni cuenta) o, si lo eliges en Ajustes → Traducción, el modelo de tu
+  asistente. Con Google, el texto de la ficha (también el leído de tus libros, nunca las páginas ni las imágenes) sale
+  a Google solo cuando lo pulsas.
 - **El nombre y la personalidad** que pongas al asistente se guardan en tus ajustes y viajan con el primer mensaje al
   modelo que uses.
 - **El asistente de IA («Preguntar a Uatu») es opcional y usa tu propia sesión.** Si lo usas, la aplicación ejecuta tu
@@ -145,22 +152,29 @@ used when you ask for it, and requests go from your computer to:
   application in the link that opens it, before you send it. You do the pasting and sending.
 - **Your Official Handbook**, if you add it, is read and shown only on your computer: the index (names and page
   numbers, with your files' paths) is stored in your data folder. Nothing is sent unless you press "Translate": then
-  the data of that record still in English (not its pages) goes to your assistant's model, and the translation is stored in your
+  the data of that record still in English (not its pages) goes to the chosen translator, and the translation is stored in your
   data folder.
 - **Your role-playing books (PDF)**, if you add them, are read and shown only on your computer: the index (names and
   page numbers, with your files' paths) is stored in your data folder and nothing is sent unless you press "Translate" on a record: then that character's data and texts still in English
-  (not the pages) go to your assistant's model. The translation and your corrections are stored in your folder.
+  (not the pages) go to the chosen translator. The translation and your corrections are stored in your folder.
 - **What is read from your books' records** (Handbook and role-playing) is stored in your data folder, in
   `records.db`, so they aren't read every time. It doesn't leave your computer and isn't included in backups.
-- **"Translate what is missing", in the records workshop,** sends your assistant's model only the English text that
+- **"Translate what is missing", in the records workshop,** sends the chosen translator only the English text that
   has no Spanish version, in parts and only when you press it; never the pages or the pictures.
 - **"Review all"** reads your books on your computer, with no internet or model.
 - **Corrected entries**, if any, are stored inside your role-playing books index (`rpg.json`) and in backups, and
   contain text from the books. The application does not send them to anyone.
 - **Your pictures for the records** are copied to `rpg-images/`, in your data folder (as WebP); those used by a record are included in backups.
   Unused ones can be moved to the trash in Settings. They don't leave your computer.
-- **ComicVine texts** are only sent to your assistant's model if you press "Translate" on a page: its texts
-  (summary, powers and history) are sent in parts, until it finishes or you stop it. The translation is stored on your computer.
+- **ComicVine texts** are only sent if you press "Translate" on a page, to **Google** (the default, with no key or
+  account) or to your assistant's model, as you choose in Settings: its texts (summary, powers and history) are sent in
+  parts, until it finishes or you stop it. With Google the application makes the same request as the translate.google.com
+  website, which sees your IP address and applies its own terms; the character's name is replaced by a marker so that it
+  isn't translated. The translation is stored on your computer.
+- **What translates.** In the Handbook, your role-playing books, the workshop and ComicVine, "Translate" uses
+  **Google** by default (translate.google.com, with no key or account) or, if you choose it in Settings → Translation,
+  your assistant's model. With Google, the record's text (including what was read from your books, never the pages or
+  pictures) is sent to Google only when you press it.
 - **The name and personality** you give the assistant are stored in your settings and travel with the first message to
   the model you use.
 - **The AI assistant ("Ask Uatu") is optional and uses your own session.** If you use it, the application runs your

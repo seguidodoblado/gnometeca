@@ -378,7 +378,7 @@ class SettingsMixin:
             return self._show_probe(_("La prueba ha fallado: {problem}").format(problem=problem), "error")
         if not found:
             return self._show_probe(_("OpenCode responde, pero no ha dado ninguna lista de modelos."), "warning")
-        self.translate_models = found   # ya que se han pedido, también sirven para «Modelo para traducir»
+        self.translate_models = found   # ya que se han pedido, también sirven para el modelo de traducir
         self._show_translate_models()
         self._show_probe(ngettext("OpenCode responde y ofrece {count} modelo.",
                                   "OpenCode responde y ofrece {count} modelos.", len(found)).format(count=len(found)),
@@ -393,12 +393,22 @@ class SettingsMixin:
         self.opencode_info.set_visible(True)
 
     def _settings_translation(self, page):
-        """Con qué modelo se traducen las fichas del Handbook."""
-        page = self._block(page, _("Modelo para traducir"), _("El de «Traducir», en las fichas del Handbook."),
+        """Con qué modelo se traducen las fichas del Manual."""
+        page = self._block(page, _("Traducción"), _("Con qué traduce «Traducir» en las fichas."),
                            details=_(
-            "Para identificar portadas hace falta un modelo que vea imágenes; para traducir basta con texto, y puede "
+            "Google no necesita configurar nada; el modelo de abajo solo se usa con tu asistente. Para identificar portadas hace falta un modelo que vea imágenes; para traducir basta con texto, y puede "
             "convenir otro más rápido o más barato. «El mismo del panel» usa el que tengas elegido allí. La lista se "
             "pide a OpenCode sin enviar ningún mensaje al modelo."))
+        engine = Gtk.Box(spacing=8)
+        engine.append(Gtk.Label(label=_("Traducir con"), xalign=0, wrap=True, max_width_chars=18))
+        self.translator_list = Gtk.DropDown.new_from_strings(["Google", _("Tu asistente")])
+        self.translator_list.set_hexpand(True)
+        self.translator_list.set_selected(0 if self.settings.translator == "google" else 1)
+        self.translator_list.set_tooltip_text(_("Google no necesita clave ni asistente: al pulsar «Traducir» recibe el "
+                                                "texto de la ficha. No es un servicio garantizado"))
+        self.translator_list.connect("notify::selected", self._translator_picked)
+        page.append(engine)
+        engine.append(self.translator_list)
         line = Gtk.Box(spacing=8)
         self.translate_models: list[str] = []
         self._setting_translate = False
@@ -415,6 +425,10 @@ class SettingsMixin:
         page.append(line)
         page.append(self.translate_info)
         self._show_translate_models()
+
+    def _translator_picked(self, picker, _property):
+        self.settings.translator = "google" if picker.get_selected() == 0 else "assistant"
+        self.settings.save()
 
     def _show_translate_models(self):
         """La primera entrada es «el mismo del panel»; el elegido está siempre, aunque la lista no se haya cargado."""
@@ -642,7 +656,7 @@ class SettingsMixin:
         """Copias de seguridad."""
         page = self._block(page, _("Copias de seguridad"), _("Tus índices, ajustes y registros de deshacer, en un .zip."),
                            details=_("Copias de seguridad: guardan tus índices (colección y GCD), los ajustes, los registros de deshacer y lo de tu "
-            "Handbook (su índice, las traducciones y tus correcciones; los libros no) y el índice de tus libros del juego de rol "
+            "Manual (su índice, las traducciones y tus correcciones; los libros no) y el índice de tus libros del juego de rol "
             "en un .zip verificado. Se hace una automática al cerrar la aplicación (solo si algo ha cambiado) y "
             "las que quieras a mano. Las automáticas más antiguas se borran; las manuales, nunca. Ojo: el zip "
             "incluye tu clave de ComicVine."))

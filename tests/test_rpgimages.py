@@ -150,3 +150,42 @@ def test_spanish_names_follow_their_character_and_stay_out_of_the_record(tmp_pat
     book, where = setup(tmp_path / "datos")
     rpgfixes.Fixes(where).put(book, [3], "THOR", two, True)
     assert "es_name" not in where.read_text() and "Dos" not in where.read_text()
+
+
+def test_each_form_has_its_spanish_name_and_is_offered_for_translation(tmp_path):
+    saved = translate.Translations(tmp_path / "rpg-es.json")
+
+    def thor(first="", second=""):
+        return R.Record([R.Member("THOR", R.Statistics(), others=[R.Form("Hela-Cursed", R.Statistics(), es_name=second)],
+                                  es_form=first)])
+    wanted = [item for item in rpgworkshop.pending(thor()) if item[0][1] == "form"]
+    assert [english for _where, _label, english in wanted] == ["Hela-Cursed"]
+    record = thor()
+    assert rpgworkshop.apply_translation(record, wanted, ["Maldito por Hela"]) == 1
+    assert record.members[0].forms[1].es_name == "Maldito por Hela"
+    rpgworkshop.write_names(record, thor(), saved, "x.pdf:1:fixed")
+    again = thor()
+    rpgworkshop.read_names(again, saved, "x.pdf:1")   # vale sobre lo leído y sobre la ficha corregida
+    assert again.members[0].others[0].es_name == "Maldito por Hela" and not again.members[0].es_name
+    one = R.Record([R.Member("THOR", R.Statistics())])
+    rpgworkshop.write_names(one, record, saved, "x.pdf:1:fixed")   # quitada la forma, su nombre se olvida
+    assert not saved.names()
+    book, where = setup(tmp_path / "datos")
+    rpgfixes.Fixes(where).put(book, [3], "THOR", record, True)
+    assert "es_name" not in where.read_text() and "Maldito" not in where.read_text()
+    translate.Translations(where.with_name("rpg-es.json")).set_name("MU1.pdf:3:0#1", "Maldito por Hela")
+    assert rpg.Books(where).find(["Maldito por Hela"]) == []   # no es un nombre del personaje
+    assert rpgworkshop.form_label("", 0) == "Base" and rpgworkshop.form_label("", 1).endswith("2")
+
+
+def test_a_block_or_the_whole_record_can_be_translated_again():
+    def record():
+        return R.Record([R.Member("A", texts={"powers": [("Flight", "He flies.")], "history": [("", "Born.")]},
+                                  es_texts={"powers": [("Vuelo", "mal")], "history": [("", "Nacido.")]})])
+    one = record()
+    assert not rpgworkshop.pending(one) and len(rpgworkshop.everything(one)) == 3
+    wanted = rpgworkshop.of_block(one, 0, "powers", 0)
+    assert [english for _where, _label, english in wanted] == ["Flight", "He flies."]
+    assert one == record()   # pedirlo no borra nada: si falla, queda lo de antes
+    assert rpgworkshop.apply_translation(one, wanted, ["Volar", "Vuela."], True) == 2
+    assert one.members[0].es_texts == {"powers": [("Volar", "Vuela.")], "history": [("", "Nacido.")]}
