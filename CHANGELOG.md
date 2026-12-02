@@ -67,6 +67,7 @@ en este archivo.
 
 ### Cambiado
 
+- **La aplicación pasa a llamarse Gnometeca** (antes, Comic Identify): ya no es solo un identificador de cómics, sino un vademécum de personajes. Cambian el paquete y la orden (`gnometeca`), el módulo, el identificador de la aplicación, el icono y las carpetas del usuario. La primera vez que arranca, mueve `~/.config`, `~/.local/share` y `~/.cache` de `comic-identify` a `gnometeca` (sin copiar nada: tus índices, fichas, imágenes y clave siguen siendo los mismos archivos; si la carpeta nueva ya existe, no mezcla nada). Las copias de seguridad hechas con el nombre antiguo se siguen listando y restaurando. El paquete nuevo sustituye al antiguo (`Replaces`/`Conflicts: comic-identify`). La orden `comic-identify` desaparece.
 - **Enlaces sin flechas:** se reconocen por su color, sin «↗» ni «→» detrás.
 - **GCstar, con su icono:** la marca «✓ En GCstar» (bajo la portada y en los resultados de «Mi colección») es ahora el icono de GCstar en un solo color, con la explicación al pasar el ratón, y «Transferir a GCstar…» lo lleva también. En los créditos se cita a su autor.
 - **Ficha del Handbook:** el cambio entre la traducción y el original son dos banderas (🇪🇸 y 🇺🇸), con «Editar» a su lado, con su icono.

@@ -3,7 +3,7 @@ from contextlib import closing
 
 import pytest
 
-from comic_identify.gcd import GcdIndex, IssueDetails, build_index, credit_roles
+from gnometeca.gcd import GcdIndex, IssueDetails, build_index, credit_roles
 
 
 @pytest.fixture

@@ -2,8 +2,8 @@ import json
 from datetime import datetime
 from typing import ClassVar
 
-from comic_identify import cvcharacters as cv
-from comic_identify.universomarvel import UniversoMarvelIndex
+from gnometeca import cvcharacters as cv
+from gnometeca.universomarvel import UniversoMarvelIndex
 
 
 def hit(ident, name, publisher="Marvel", aliases="", **more):

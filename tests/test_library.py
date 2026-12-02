@@ -5,7 +5,7 @@ from pathlib import Path
 
 from conftest import jpeg, make_cover
 
-from comic_identify.library import Library, orphans
+from gnometeca.library import Library, orphans
 
 
 def _cbz(path: Path, seed: int) -> Path:
@@ -87,7 +87,7 @@ def test_forget_folder_removes_only_that_folder(tmp_path):
 def test_one_unreadable_file_does_not_abort_the_batch(tmp_path, monkeypatch):
     from PIL import Image
 
-    from comic_identify import library as library_module
+    from gnometeca import library as library_module
     for name, seed in (("a.cbz", 1), ("b.cbz", 2), ("c.cbz", 3)):
         _cbz(tmp_path / name, seed)
     real = library_module.read_cover
@@ -120,7 +120,7 @@ def test_failure_reasons_tell_the_cases_apart(tmp_path):
 
 
 def _tag(path: Path, **info) -> None:
-    from comic_identify.comicinfo import build_xml, write_xml
+    from gnometeca.comicinfo import build_xml, write_xml
     write_xml(path, build_xml(None, info))
 
 

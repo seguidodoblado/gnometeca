@@ -1,13 +1,13 @@
-from comic_identify.catalogview import character_markup, marvel_view
-from comic_identify.personajes import (
+from gnometeca.catalogview import character_markup, marvel_view
+from gnometeca.personajes import (
     CharacterRef,
     match_character,
     parse_character,
     parse_character_index,
     resolve_character,
 )
-from comic_identify.umficha import parse_ficha, split_characters
-from comic_identify.universomarvel import UniversoMarvelClient, UniversoMarvelIndex
+from gnometeca.umficha import parse_ficha, split_characters
+from gnometeca.universomarvel import UniversoMarvelClient, UniversoMarvelIndex
 
 URL = "https://fichas.universomarvel.com/personajes/index.html"
 INDEX_HTML = b"""<meta charset="UTF-8"><div class="barra-letras"><a href="#A">A</a></div><div class="indice-lista">

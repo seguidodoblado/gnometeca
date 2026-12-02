@@ -12,10 +12,10 @@ from pathlib import Path
 import pytest
 from conftest import jpeg, make_cover
 
-from comic_identify.comicinfo import build_xml, write_xml
-from comic_identify.covers import password_protected, read_cover
-from comic_identify.library import PROTECTED, Library
-from comic_identify.tools import no_password
+from gnometeca.comicinfo import build_xml, write_xml
+from gnometeca.covers import password_protected, read_cover
+from gnometeca.library import PROTECTED, Library
+from gnometeca.tools import no_password
 
 SRC = str(Path(__file__).resolve().parent.parent / "src")
 
@@ -66,8 +66,8 @@ def run_with_a_terminal(code: str, *args: str, seconds: float = 30) -> str:
 def test_a_protected_archive_never_waits_even_with_a_terminal(tmp_path, variant):
     archive = protected(tmp_path, *variant)
     code = ("import sys\nfrom pathlib import Path\n"
-            "from comic_identify.covers import read_cover, list_pages, password_protected\n"
-            "from comic_identify.library import read_meta\n"
+            "from gnometeca.covers import read_cover, list_pages, password_protected\n"
+            "from gnometeca.library import read_meta\n"
             "p = Path(sys.argv[1])\n"
             "pages = list_pages(p)\n"
             "print('RESULTADO', read_meta(p), read_cover(p), password_protected(p))\n")

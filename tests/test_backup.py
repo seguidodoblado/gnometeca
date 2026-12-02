@@ -5,8 +5,8 @@ from contextlib import closing
 
 import pytest
 
-from comic_identify import backup, settings
-from comic_identify.backup import (
+from gnometeca import backup, settings
+from gnometeca.backup import (
     AUTO,
     MANUAL,
     BackupError,
@@ -16,7 +16,7 @@ from comic_identify.backup import (
     restore,
     unchanged_since_last,
 )
-from comic_identify.settings import Settings
+from gnometeca.settings import Settings
 
 
 def _db(path, rows):
@@ -77,7 +77,7 @@ def test_two_backups_in_the_same_second_do_not_overwrite_each_other(data):
 def test_list_backups_newest_first_ignoring_what_is_not_a_backup(data):
     sources, dest = data
     old, new = create(dest, AUTO, sources), create(dest, MANUAL, sources)
-    (dest / "comic-identify-basura.zip").write_text("no es un zip")
+    (dest / "gnometeca-basura.zip").write_text("no es un zip")
     (dest / "otra-cosa.zip").write_bytes(b"")
     found = list_backups(dest)
     assert [info.path for info in found] == [new, old]
@@ -127,7 +127,7 @@ def test_restore_of_a_corrupt_backup_touches_nothing(data):
     sources, dest = data
     archive = create(dest, MANUAL, sources)
     _db(sources["library.db"], ["actual"])
-    corrupt = dest / "comic-identify-2000-01-01_00-00-00-manual.zip"
+    corrupt = dest / "gnometeca-2000-01-01_00-00-00-manual.zip"
     with zipfile.ZipFile(archive) as zipped, zipfile.ZipFile(corrupt, "w") as out:
         for name in zipped.namelist():
             out.writestr(name, b"MANIPULADO" if name == "renames.log" else zipped.read(name))
@@ -142,7 +142,7 @@ def test_restore_of_a_corrupt_backup_touches_nothing(data):
 def test_restore_ignores_unknown_names_in_the_zip_and_never_uses_them_as_paths(data, tmp_path):
     sources, dest = data
     archive = create(dest, MANUAL, sources)
-    sneaky = dest / "comic-identify-2001-01-01_00-00-00-manual.zip"
+    sneaky = dest / "gnometeca-2001-01-01_00-00-00-manual.zip"
     manifest = backup.read_manifest(archive)
     manifest["files"]["../../fuera.txt"] = {"sha256": "x"}
     with zipfile.ZipFile(archive) as zipped, zipfile.ZipFile(sneaky, "w") as out:
@@ -174,7 +174,7 @@ def test_restore_removes_leftover_journal_files_next_to_restored_databases(data)
 
 
 def test_not_a_backup_is_refused(tmp_path):
-    bad = tmp_path / "comic-identify-x.zip"
+    bad = tmp_path / "gnometeca-x.zip"
     bad.write_text("no es un zip")
     with pytest.raises(BackupError):
         restore(bad, {"config.json": tmp_path / "c.json"})

@@ -1,7 +1,7 @@
 import importlib
 import os
 
-import comic_identify
+import gnometeca
 
 
 def _reload(monkeypatch, value):
@@ -9,7 +9,7 @@ def _reload(monkeypatch, value):
         monkeypatch.delenv("GTK_IM_MODULE", raising=False)
     else:
         monkeypatch.setenv("GTK_IM_MODULE", value)
-    importlib.reload(comic_identify)
+    importlib.reload(gnometeca)
     return os.environ.get("GTK_IM_MODULE")
 
 

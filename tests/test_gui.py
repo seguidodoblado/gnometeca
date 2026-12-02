@@ -2,7 +2,7 @@
 
 Va aparte porque las rutas de `settings` se resuelven al importar el módulo: HOME y XDG tienen que ser ya los
 temporales cuando arranca el intérprete, y así las pruebas nunca tocan los datos ni el escritorio del usuario.
-Se omite si faltan las herramientas; con COMIC_IDENTIFY_REQUIRE_GUI=1 (la CI) esa falta es un fallo.
+Se omite si faltan las herramientas; con GNOMETECA_REQUIRE_GUI=1 (la CI) esa falta es un fallo.
 """
 import os
 import shutil
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def _unavailable(reason: str):
-    (pytest.fail if os.environ.get("COMIC_IDENTIFY_REQUIRE_GUI") else pytest.skip)(reason)
+    (pytest.fail if os.environ.get("GNOMETECA_REQUIRE_GUI") else pytest.skip)(reason)
 
 
 def test_gui_flows(tmp_path):
@@ -35,7 +35,7 @@ def test_gui_flows(tmp_path):
         env[variable] = str(path)
     for variable in ("WAYLAND_DISPLAY", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "GTK_IM_MODULE", "GTK_THEME"):
         env.pop(variable, None)
-    env.update(COMIC_IDENTIFY_GUI="1", LANGUAGE="es", GDK_BACKEND="x11", GSK_RENDERER="cairo",
+    env.update(GNOMETECA_GUI="1", LANGUAGE="es", GDK_BACKEND="x11", GSK_RENDERER="cairo",
                GSETTINGS_BACKEND="memory", GTK_A11Y="none", NO_AT_BRIDGE="1", GTK_USE_PORTAL="0",
                GIO_USE_VFS="local",
                PYTHONUSERBASE=site.getuserbase())   # al cambiar HOME no se pierde lo instalado con pip --user

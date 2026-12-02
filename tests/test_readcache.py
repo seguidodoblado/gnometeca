@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from comic_identify import handbook, rpgrecord
+from gnometeca import handbook, rpgrecord
 
 RPG = rpgrecord.Record([rpgrecord.Member(
     "LETHA", rpgrecord.Statistics([rpgrecord.Stat("EX", 20, True)] * 7, health=80, karma=60, resources="GD (10)"),

@@ -6,9 +6,9 @@ Gracias por tu interés en contribuir a este proyecto.
 
 ## Desarrollo
 
-Consulta la sección [Entorno de desarrollo](https://github.com/seguidodoblado/comic-identify/wiki/es-01-4-instalacion-configuracion#entorno-de-desarrollo)
+Consulta la sección [Entorno de desarrollo](https://github.com/seguidodoblado/gnometeca/wiki/es-01-4-instalacion-configuracion#entorno-de-desarrollo)
 de la wiki para preparar el entorno, y
-[Comprobaciones (para contribuir)](https://github.com/seguidodoblado/comic-identify/wiki/es-01-4-instalacion-configuracion#comprobaciones-para-contribuir)
+[Comprobaciones (para contribuir)](https://github.com/seguidodoblado/gnometeca/wiki/es-01-4-instalacion-configuracion#comprobaciones-para-contribuir)
 para saber qué debe pasar antes de abrir una pull request.
 
 ## Cambios
@@ -32,9 +32,9 @@ Thank you for your interest in contributing to this project.
 
 ## Development
 
-Consult the section [Development environment](https://github.com/seguidodoblado/comic-identify/wiki/en-01-4-installation-and-setup#development-environment)
+Consult the section [Development environment](https://github.com/seguidodoblado/gnometeca/wiki/en-01-4-installation-and-setup#development-environment)
 from the wiki to prepare the environment, and
-[Checks (to contribute)](https://github.com/seguidodoblado/comic-identify/wiki/en-01-4-installation-and-setup#checks-for-contributing)
+[Checks (to contribute)](https://github.com/seguidodoblado/gnometeca/wiki/en-01-4-installation-and-setup#checks-for-contributing)
 to know what should happen before opening a pull request.
 
 ## Changes

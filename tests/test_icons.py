@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from comic_identify.ui.icons import (
+from gnometeca.ui.icons import (
     FALLBACK_URL,
     MARKER,
     RETRY_AFTER,
@@ -108,6 +108,6 @@ def test_a_failure_before_the_fallback_existed_is_retried_but_a_new_one_is_not(t
 def test_the_own_icons_are_laid_out_as_an_icon_theme_and_packaged():
     """Fuera de «hicolor/symbolic» GTK no los recolorea: en el tema oscuro casi no se verían."""
     root = Path(__file__).resolve().parent.parent
-    icon = root / "src/comic_identify/assets/icons/hicolor/symbolic/apps/comic-identify-uatu-symbolic.svg"
+    icon = root / "src/gnometeca/assets/icons/hicolor/symbolic/apps/gnometeca-uatu-symbolic.svg"
     assert icon.is_file()
     assert "assets/icons/hicolor/symbolic/apps/*.svg" in (root / "pyproject.toml").read_text(encoding="utf-8")

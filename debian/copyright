@@ -1,13 +1,13 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: comic-identify
+Upstream-Name: gnometeca
 Upstream-Contact: Jose Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>
-Source: https://github.com/seguidodoblado/comic-identify
+Source: https://github.com/seguidodoblado/gnometeca
 
 Files: *
 Copyright: 2026 Jose Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>
 License: GPL-3+
 
-Files: src/comic_identify/assets/icons/hicolor/symbolic/apps/comic-identify-gcstar-symbolic.svg
+Files: src/gnometeca/assets/icons/hicolor/symbolic/apps/gnometeca-gcstar-symbolic.svg
 Copyright: Tian <tian@c-sait.net>
  2026 Jose Antonio Seguido Doblado <jose.antonio.seguido@gmail.com> (one-colour version)
 Comment: One-colour drawing of the icon of GCstar.

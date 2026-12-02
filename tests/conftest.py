@@ -11,10 +11,10 @@ import sqlite3
 import pytest
 from PIL import Image, ImageDraw
 
-from comic_identify.gcd import GcdIndex, build_index
+from gnometeca.gcd import GcdIndex, build_index
 
 # tests/gui solo se recoge dentro del entorno aislado que prepara test_gui.py
-collect_ignore = [] if os.environ.get("COMIC_IDENTIFY_GUI") else ["gui"]
+collect_ignore = [] if os.environ.get("GNOMETECA_GUI") else ["gui"]
 
 
 def make_cover(seed: int, size=(600, 900)) -> Image.Image:

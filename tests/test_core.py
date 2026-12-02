@@ -9,13 +9,13 @@ from conftest import jpeg, make_cover
 from PIL import Image
 from test_comicinfo import PAGES, needs_rar, rar_fixture
 
-from comic_identify import identify as pipeline
-from comic_identify.barcode import Barcode, parse_barcode
-from comic_identify.comicvine import ComicVineClient, ComicVineError
-from comic_identify.covers import cover_to_png, extract_cover, read_cover, thumbnail_bytes
-from comic_identify.hashing import dhash, dhash_variants, similarity
-from comic_identify.library import Library
-from comic_identify.settings import Settings
+from gnometeca import identify as pipeline
+from gnometeca.barcode import Barcode, parse_barcode
+from gnometeca.comicvine import ComicVineClient, ComicVineError
+from gnometeca.covers import cover_to_png, extract_cover, read_cover, thumbnail_bytes
+from gnometeca.hashing import dhash, dhash_variants, similarity
+from gnometeca.library import Library
+from gnometeca.settings import Settings
 
 
 def test_same_cover_survives_rescale_and_compression():
@@ -217,7 +217,7 @@ def test_read_cover_from_a_7z_archive_named_cbr(tmp_path):
 def test_list_and_read_pages_of_a_zip_in_natural_order(tmp_path):
     import zipfile
 
-    from comic_identify.covers import list_pages, read_page
+    from gnometeca.covers import list_pages, read_page
     comic = tmp_path / "a.cbr"                          # extensión de RAR, contenido ZIP
     with zipfile.ZipFile(comic, "w") as archive:
         for name in ("p10.jpg", "p2.jpg", "p1.jpg", "__MACOSX/p1.jpg", "notas.txt", "ComicInfo.xml"):

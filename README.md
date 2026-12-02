@@ -1,22 +1,22 @@
 <p align="center">
-  <img src="src/comic_identify/assets/comic-identify.svg" alt="Logotipo de Comic Identify" width="128">
+  <img src="src/gnometeca/assets/gnometeca.svg" alt="Logotipo de Gnometeca" width="128">
 </p>
 
-<h1 align="center">Comic Identify</h1>
+<h1 align="center">Gnometeca</h1>
 
 <p align="center">
-  <a href="https://github.com/seguidodoblado/comic-identify/releases"><img src="https://img.shields.io/github/v/release/seguidodoblado/comic-identify" alt="release"></a>
-  <a href="https://github.com/seguidodoblado/comic-identify/actions/workflows/ci.yml"><img src="https://github.com/seguidodoblado/comic-identify/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/seguidodoblado/comic-identify/actions/workflows/cd.yml"><img src="https://github.com/seguidodoblado/comic-identify/actions/workflows/cd.yml/badge.svg" alt="CD"></a>
-  <a href="https://github.com/seguidodoblado/comic-identify/blob/main/COPYING"><img src="https://img.shields.io/github/license/seguidodoblado/comic-identify" alt="license"></a>
-  <a href="https://github.com/seguidodoblado/comic-identify/commits/main/"><img src="https://img.shields.io/github/last-commit/seguidodoblado/comic-identify" alt="last commit"></a>
-  <a href="https://github.com/seguidodoblado/comic-identify/commits/main/"><img src="https://img.shields.io/github/commit-activity/t/seguidodoblado/comic-identify" alt="total commits"></a>
-  <a href="https://github.com/seguidodoblado/comic-identify/releases"><img src="https://img.shields.io/github/downloads/seguidodoblado/comic-identify/total" alt="downloads"></a>
-  <a href="https://github.com/seguidodoblado/comic-identify/stargazers"><img src="https://img.shields.io/github/stars/seguidodoblado/comic-identify?style=flat" alt="stars"></a>
-  <a href="https://github.com/seguidodoblado/comic-identify/issues"><img src="https://img.shields.io/github/issues/seguidodoblado/comic-identify" alt="issues"></a>
-  <a href="https://github.com/seguidodoblado/comic-identify"><img src="https://img.shields.io/github/languages/top/seguidodoblado/comic-identify" alt="language"></a>
+  <a href="https://github.com/seguidodoblado/gnometeca/releases"><img src="https://img.shields.io/github/v/release/seguidodoblado/gnometeca" alt="release"></a>
+  <a href="https://github.com/seguidodoblado/gnometeca/actions/workflows/ci.yml"><img src="https://github.com/seguidodoblado/gnometeca/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/seguidodoblado/gnometeca/actions/workflows/cd.yml"><img src="https://github.com/seguidodoblado/gnometeca/actions/workflows/cd.yml/badge.svg" alt="CD"></a>
+  <a href="https://github.com/seguidodoblado/gnometeca/blob/main/COPYING"><img src="https://img.shields.io/github/license/seguidodoblado/gnometeca" alt="license"></a>
+  <a href="https://github.com/seguidodoblado/gnometeca/commits/main/"><img src="https://img.shields.io/github/last-commit/seguidodoblado/gnometeca" alt="last commit"></a>
+  <a href="https://github.com/seguidodoblado/gnometeca/commits/main/"><img src="https://img.shields.io/github/commit-activity/t/seguidodoblado/gnometeca" alt="total commits"></a>
+  <a href="https://github.com/seguidodoblado/gnometeca/releases"><img src="https://img.shields.io/github/downloads/seguidodoblado/gnometeca/total" alt="downloads"></a>
+  <a href="https://github.com/seguidodoblado/gnometeca/stargazers"><img src="https://img.shields.io/github/stars/seguidodoblado/gnometeca?style=flat" alt="stars"></a>
+  <a href="https://github.com/seguidodoblado/gnometeca/issues"><img src="https://img.shields.io/github/issues/seguidodoblado/gnometeca" alt="issues"></a>
+  <a href="https://github.com/seguidodoblado/gnometeca"><img src="https://img.shields.io/github/languages/top/seguidodoblado/gnometeca" alt="language"></a>
   <a href="https://codetime.dev"><img alt="CodeTime Badge" src="https://shields.jannchie.com/endpoint?style=flat&color=0284c7&url=https%3A%2F%2Fcodetime.dev%2Fv3%2Fusers%2Fshield%3Fuid%3D36830"></a>
-  <a href="https://wakatime.com/badge/github/seguidodoblado/comic-identify"><img src="https://wakatime.com/badge/github/seguidodoblado/comic-identify.svg" alt="wakatime"></a>
+  <a href="https://wakatime.com/badge/github/seguidodoblado/gnometeca"><img src="https://wakatime.com/badge/github/seguidodoblado/gnometeca.svg" alt="wakatime"></a>
 </p>
 
 ## 🇪🇸 Español
@@ -27,11 +27,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="Captura de Comic Identify">
+  <img src="docs/screenshot.png" alt="Captura de Gnometeca">
 </p>
 
 Aplicación de escritorio (GTK 4 + PyGObject, interfaz en español e inglés), de uso personal: sin servidor ni cuenta,
 todo vive en tu equipo.
+
+> Antes se llamaba **Comic Identify**. Al instalar esta versión, tus ajustes, tus índices y tus fichas corregidas pasan
+> solos a la carpeta nueva, y las copias de seguridad hechas con el nombre antiguo siguen valiendo.
 
 - **Identifica** un cómic a partir de su portada o de su título, con Grand Comics Database (GCD), el catálogo de
   ediciones españolas de Marvel de [Universo Marvel](https://fichas.universomarvel.com/), el de toda la historieta
@@ -50,7 +53,7 @@ todo vive en tu equipo.
 ## Documentación
 
 Toda la documentación —instalación, guía de uso, especificaciones técnicas, solución de problemas y más— está en
-la **[wiki del proyecto](https://github.com/seguidodoblado/comic-identify/wiki)** (español e inglés).
+la **[wiki del proyecto](https://github.com/seguidodoblado/gnometeca/wiki)** (español e inglés).
 
 ## Datos de terceros
 
@@ -74,9 +77,12 @@ cada uno.
 La aplicación no incluye nada del *Official Handbook of the Marvel Universe* ni de los libros del juego de rol de
 TSR: solo lee los ejemplares que añadas tú, en tu equipo. Sus derechos son de sus titulares.
 
+Gnometeca es un proyecto independiente: no está afiliado ni respaldado por el Proyecto GNOME ni por la Fundación
+GNOME. Está hecho para el escritorio GNOME.
+
 ## Privacidad
 
-Comic Identify no tiene servidor ni cuenta propios y no recoge datos. Qué se guarda, dónde y con quién se comunica está en la **[política de privacidad](PRIVACY.md)**.
+Gnometeca no tiene servidor ni cuenta propios y no recoge datos. Qué se guarda, dónde y con quién se comunica está en la **[política de privacidad](PRIVACY.md)**.
 
 ## Licencia
 
@@ -92,11 +98,14 @@ Este proyecto se distribuye bajo la GNU General Public License, versión 3 o pos
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="Comic Identify screenshot">
+  <img src="docs/screenshot.png" alt="Gnometeca screenshot">
 </p>
 
 Desktop application (GTK 4 + PyGObject, interface in Spanish and English), for personal use: no server, no account,
 everything lives on your own machine.
+
+> It used to be called **Comic Identify**. When you install this version, your settings, indexes and corrected
+> records move on their own to the new folder, and backups made under the old name remain valid.
 
 - **Identifies** a comic from its cover or its title, with Grand Comics Database (GCD), the catalog of
   Spanish-language Marvel editions from [Universo Marvel](https://fichas.universomarvel.com/), the catalog of every
@@ -115,7 +124,7 @@ everything lives on your own machine.
 ## Documentation
 
 Full documentation —installation, usage guide, technical specifications, troubleshooting and more— is on the
-**[project wiki](https://github.com/seguidodoblado/comic-identify/wiki)** (Spanish and English).
+**[project wiki](https://github.com/seguidodoblado/gnometeca/wiki)** (Spanish and English).
 
 ## Third-party data
 
@@ -139,9 +148,12 @@ each one.
 The application includes nothing from the *Official Handbook of the Marvel Universe* or the TSR role-playing books:
 it only reads the copies you add, on your own computer. Their rights belong to their holders.
 
+Gnometeca is an independent project: it is not affiliated with or endorsed by the GNOME Project or the GNOME
+Foundation. It is made for the GNOME desktop.
+
 ## Privacy
 
-Comic Identify has no server or account of its own and does not collect data. What is stored, where, and who it talks to is in the **[privacy policy](PRIVACY.md#-english)**.
+Gnometeca has no server or account of its own and does not collect data. What is stored, where, and who it talks to is in the **[privacy policy](PRIVACY.md#-english)**.
 
 ## License
 

@@ -2,7 +2,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from comic_identify.sources import NAMES, search_url
+from gnometeca.sources import NAMES, search_url
 
 
 def _query(url: str) -> dict:
@@ -36,12 +36,12 @@ def test_errors():
 
 
 def test_every_source_has_a_host_for_its_icon():
-    from comic_identify.sources import SOURCES
+    from gnometeca.sources import SOURCES
     assert all(source.host and "/" not in source.host for source in SOURCES)
 
 
 def test_every_source_belongs_to_a_known_category_and_none_is_left_empty():
-    from comic_identify.sources import GROUPS, SOURCES
+    from gnometeca.sources import GROUPS, SOURCES
     assert all(source.category in GROUPS for source in SOURCES)
     assert all(any(source.category == category for source in SOURCES) for category in GROUPS)
     assert {s.name: s.category for s in SOURCES if s.category != "Generalistas"} == {
@@ -56,7 +56,7 @@ def test_publisher_and_year_narrow_the_search_when_given():
 
 
 def test_shops_build_search_urls_for_the_title_number_publisher_and_year():
-    from comic_identify.sources import SHOP_GROUPS, SHOPS, shop_url
+    from gnometeca.sources import SHOP_GROUPS, SHOPS, shop_url
     assert _query(shop_url("Editorial Ivrea", "Darwin's Game", "1"))["buscar"] == ["Darwin's Game 1"]
     assert _query(shop_url("Todocolección", "Spiderman", "34", "Panini", "2005")) == {"bu": ["Spiderman 34 Panini 2005"]}
     assert _query(shop_url("eBay.es", "Capitán Marvel", "1"))["_nkw"] == ["Capitán Marvel 1"]
@@ -71,7 +71,7 @@ def test_shops_build_search_urls_for_the_title_number_publisher_and_year():
 
 
 def test_shop_url_needs_a_title_and_a_known_shop_and_encodes_special_characters():
-    from comic_identify.sources import shop_url
+    from gnometeca.sources import shop_url
     with pytest.raises(ValueError):
         shop_url("Wallapop", "   ", "34")
     with pytest.raises(ValueError):

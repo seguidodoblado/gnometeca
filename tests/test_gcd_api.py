@@ -1,6 +1,6 @@
 import pytest
 
-from comic_identify.gcd_api import API, GcdApiClient, GcdApiError
+from gnometeca.gcd_api import API, GcdApiClient, GcdApiError
 
 ISSUE = {
     "series": f"{API}series/1/?format=json",

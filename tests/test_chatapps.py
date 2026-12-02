@@ -1,7 +1,7 @@
 from urllib.parse import unquote
 
-from comic_identify import chatapps
-from comic_identify.identify import Candidate
+from gnometeca import chatapps
+from gnometeca.identify import Candidate
 
 
 def test_only_the_installed_chat_apps_are_offered():
@@ -17,7 +17,7 @@ def test_the_message_carries_fields_and_a_few_candidates_but_no_paths(tmp_path):
     text = chatapps.message(("Alf", "1", "", ""), candidates)
     assert "Alf 4" in text and "Alf 5" not in text
     assert "Speed Demon #1 (Universo Marvel)" in text
-    assert "1997" in text and str(tmp_path) not in text and "carpeta-privada" not in text and "comic-identify buscar" not in text
+    assert "1997" in text and str(tmp_path) not in text and "carpeta-privada" not in text and "gnometeca buscar" not in text
 
 
 def test_each_app_gets_its_link_with_the_message_encoded():

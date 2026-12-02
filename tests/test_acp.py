@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from comic_identify.acp import AcpClient, prompt_content, select_options
-from comic_identify.chatmarkup import Table, Text, blocks, markup
+from gnometeca.acp import AcpClient, prompt_content, select_options
+from gnometeca.chatmarkup import Table, Text, blocks, markup
 
 FAKE = Path(__file__).with_name("fake_acp.py")
 

@@ -3,8 +3,8 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from comic_identify.comicvine import ComicVineClient, ComicVineError
-from comic_identify.originals import content_years, find_volumes
+from gnometeca.comicvine import ComicVineClient, ComicVineError
+from gnometeca.originals import content_years, find_volumes
 
 # Fechas de portada por (serie, número); el 9 no tiene fecha y el resto de números no existe.
 DATES = {(6458, "1"): "1999-11-01", (6458, "26"): "2001-12-01", (6458, "5"): "2000-03-01",

@@ -4,8 +4,8 @@ import shutil
 import pytest
 from PIL import Image, ImageDraw
 
-from comic_identify import rpg, rpgindex
-from comic_identify.handbook import Handbook, HandbookError
+from gnometeca import rpg, rpgindex
+from gnometeca.handbook import Handbook, HandbookError
 
 
 @pytest.mark.parametrize("read, name", [

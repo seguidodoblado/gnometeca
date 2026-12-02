@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from comic_identify import comicinfo
-from comic_identify.comicinfo import (
+from gnometeca import comicinfo
+from gnometeca.comicinfo import (
     MetadataError,
     archive_kind,
     build_xml,
@@ -267,7 +267,7 @@ def test_rar_without_the_rar_program_gives_a_clear_error(tmp_path, monkeypatch):
 @needs_rar
 @pytest.mark.parametrize("flavour", ["rar5", "rar4"])
 def test_pages_of_a_rar_can_be_listed_and_read_one_by_one(tmp_path, flavour):
-    from comic_identify.covers import list_pages, read_page
+    from gnometeca.covers import list_pages, read_page
     comic = rar_fixture(tmp_path, flavour)
     pages = list_pages(comic)
     assert pages[:2] == ["01.jpg", "02.jpg"] and len(pages) == 3

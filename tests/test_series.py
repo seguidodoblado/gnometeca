@@ -4,9 +4,9 @@ from pathlib import Path
 import pytest
 from conftest import jpeg, make_cover
 
-from comic_identify.gcd import SeriesInfo
-from comic_identify.library import Library
-from comic_identify.naming import (
+from gnometeca.gcd import SeriesInfo
+from gnometeca.library import Library
+from gnometeca.naming import (
     detect_number,
     number_width,
     pad_number,
@@ -14,7 +14,7 @@ from comic_identify.naming import (
     series_values,
     years_text,
 )
-from comic_identify.renamer import rename_series, undo_last
+from gnometeca.renamer import rename_series, undo_last
 
 
 def _series(tmp_path: Path, names: list[str], folder: str = "serie") -> Path:
@@ -140,7 +140,7 @@ def test_rename_series_validates_everything_before_touching_anything(tmp_path):
 def test_rename_series_rolls_back_the_files_if_the_folder_cannot_be_renamed(tmp_path, monkeypatch):
     import os
 
-    from comic_identify import renamer
+    from gnometeca import renamer
     folder = _series(tmp_path, ["A 1.cbz", "A 2.cbz"])
     real = os.rename
 

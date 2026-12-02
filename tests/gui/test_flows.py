@@ -15,7 +15,7 @@ import pytest
 from conftest import jpeg, make_cover
 from PIL import Image
 
-from comic_identify import (
+from gnometeca import (
     assistant,
     charsearch,
     chatapps,
@@ -28,18 +28,18 @@ from comic_identify import (
     settings,
     translate,
 )
-from comic_identify.catalogview import marvel_view
-from comic_identify.comicinfo import read_info
-from comic_identify.identify import Candidate
-from comic_identify.library import Library
-from comic_identify.personajes import Character, CharacterRef
-from comic_identify.ui import cvpanel, rpgchart, rpgrecordview, taller
-from comic_identify.ui import settings as settings_ui
-from comic_identify.ui import window as window_module
-from comic_identify.ui.constants import ASSISTANT_WIDTH, INITIAL_STATUS
-from comic_identify.umficha import Ficha, Story, UsaRef
-from comic_identify.wikiarticle import WikiPage
-from comic_identify.wikipedia import Article, Found
+from gnometeca.catalogview import marvel_view
+from gnometeca.comicinfo import read_info
+from gnometeca.identify import Candidate
+from gnometeca.library import Library
+from gnometeca.personajes import Character, CharacterRef
+from gnometeca.ui import cvpanel, rpgchart, rpgrecordview, taller
+from gnometeca.ui import settings as settings_ui
+from gnometeca.ui import window as window_module
+from gnometeca.ui.constants import ASSISTANT_WIDTH, INITIAL_STATUS
+from gnometeca.umficha import Ficha, Story, UsaRef
+from gnometeca.wikiarticle import WikiPage
+from gnometeca.wikipedia import Article, Found
 
 GCS = """<?xml version="1.0" encoding="UTF-8"?>
 <collection type="GCcomics" items="0" version="1.8.0">
@@ -75,7 +75,7 @@ def settle():
 @pytest.fixture(scope="session")
 def app():
     # Salvaguarda: sin el entorno aislado se escribiría sobre los ajustes reales
-    assert os.environ.get("COMIC_IDENTIFY_GUI") == "1"
+    assert os.environ.get("GNOMETECA_GUI") == "1"
     assert settings.CONFIG_FILE.is_relative_to(os.environ["XDG_CONFIG_HOME"])
     application = window_module.App()
     assert application.register(None)
@@ -963,7 +963,7 @@ def test_a_local_result_shows_your_series_and_that_file(open_window, tmp_path, s
         for there, text in ((True, "✓ Ya está"), (False, "No está")):   # con su icono solo cuando está, y siempre el texto
             cell = window._local_gcstar(there)
             assert chat_texts(cell) == [text]
-            assert [image.get_icon_name() for image in images(cell)] == (["comic-identify-gcstar-symbolic"] if there else [])
+            assert [image.get_icon_name() for image in images(cell)] == (["gnometeca-gcstar-symbolic"] if there else [])
         have = [number for number, button in window.local_numbers.items() if button.get_sensitive()]
         assert have == [1, 3, 40] and len(window.local_numbers) == 49
         assert window.local_numbers[3].has_css_class("suggested-action")
@@ -1023,9 +1023,9 @@ def test_settings_are_split_in_sections_behind_a_sidebar(open_window):
     assert "Wikipedia" in {label.get_text() for label in labels(pages["sources"])}
     # el dibujo propio del Handbook, en su recuadro y en los créditos, y el tema lo encuentra
     theme = window_module.Gtk.IconTheme.get_for_display(window.get_display())
-    assert theme.has_icon("comic-identify-handbook-symbolic")
+    assert theme.has_icon("gnometeca-handbook-symbolic")
     for name in ("sources", "credits"):
-        assert "comic-identify-handbook-symbolic" in [image.get_icon_name() for image in images(pages[name])], name
+        assert "gnometeca-handbook-symbolic" in [image.get_icon_name() for image in images(pages[name])], name
 
 
 def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_window, tmp_path, monkeypatch):
@@ -1823,7 +1823,7 @@ def test_the_workshop_corrects_a_record_that_the_application_then_shows(open_win
     assert saved.members[0].statistics.abilities[0] == rpgrecord.Stat("UN", 100)
     assert saved.members[1].statistics == readings[5].members[1].statistics
 
-    # y Comic Identify la enseña corregida
+    # y Gnometeca la enseña corregida
     monkeypatch.setattr(rpg, "page_image", lambda _path, page, _upright=False: make_cover(page, (600, 800)))
     window._open_found_character(charsearch.Found("Thor", rpg=["THOR"]))
     pump(lambda: "Ficha revisada y corregida a mano." in chat_texts(window.cat_scroll), what="la corregida")
@@ -1916,7 +1916,7 @@ def test_the_workshop_sliders_draw_the_chart_and_both_languages_are_edited(open_
     settle()
     assert shop.save(reviewed=True)
 
-    # en Comic Identify se ve en español sin pedir nada, con el original a un clic
+    # en Gnometeca se ve en español sin pedir nada, con el original a un clic
     monkeypatch.setattr(rpgrecordview, "spanish_interface", lambda: True)
     monkeypatch.setattr(rpg, "page_image", lambda _path, page, _upright=False: make_cover(page, (600, 800)))
     window._open_found_character(charsearch.Found("Odin", rpg=["ODIN"]))
@@ -2163,7 +2163,7 @@ def test_the_scan_reads_several_entries_at_once_and_can_be_stopped(open_window, 
 
 def test_transparent_image_keeps_its_transparency(tmp_path):
     """Una imagen con fondo transparente no se pinta sobre blanco: se ve el fondo del tema."""
-    from comic_identify.ui import rpgmedia
+    from gnometeca.ui import rpgmedia
     image = Image.new("RGBA", (40, 40), (0, 0, 0, 0))
     image.paste((200, 30, 30, 255), (20, 0, 40, 40))
     source = tmp_path / "personaje.png"
@@ -2282,8 +2282,8 @@ def test_every_level_of_the_scale_has_its_own_colour_in_two_families():
     """16 niveles, 16 colores: los Shift en rosas y los Class, más fuertes, en morados; cada familia, de claro a oscuro."""
     import colorsys
 
-    from comic_identify.ui.constants import RANK_PALETTE
-    from comic_identify.ui.rpgchart import level_color
+    from gnometeca.ui.constants import RANK_PALETTE
+    from gnometeca.ui.rpgchart import level_color
     assert len(RANK_PALETTE) == len(rpgrecord.RANKS) == 16
     assert len({color for color, _light in RANK_PALETTE}) == 16
     assert len({level_color(step) for step in range(1, 17)}) == 16
@@ -2318,7 +2318,7 @@ def test_workshop_popularity_is_a_number_that_goes_up_and_down(open_window, app,
 def test_chart_labels_never_cover_the_figure(app, ranks):
     """Las etiquetas con niveles altos («CL5000», «SHY 200») eran anchas y, empujadas hacia dentro para caber, tapaban
     la figura."""
-    from comic_identify.ui import rpgchart
+    from gnometeca.ui import rpgchart
     stats = rpgrecord.Statistics([rpgrecord.Stat(rank if rank != "CL" else f"CL{number}", number)
                                   for rank, number in ranks], 1, 1)
     chart = rpgchart.RankChart(stats, rpgrecordview.ability_names())

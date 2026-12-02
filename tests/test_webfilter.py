@@ -1,7 +1,7 @@
 import json
 import re
 
-from comic_identify.ui import webfilter
+from gnometeca.ui import webfilter
 
 
 def blocked(url: str) -> bool:

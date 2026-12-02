@@ -6,10 +6,10 @@ from contextlib import closing
 
 import pytest
 
-from comic_identify import umficha
-from comic_identify import universomarvel as um
-from comic_identify.umficha import Ficha, parse_ficha, parse_series_page
-from comic_identify.universomarvel import (
+from gnometeca import umficha
+from gnometeca import universomarvel as um
+from gnometeca.umficha import Ficha, parse_ficha, parse_series_page
+from gnometeca.universomarvel import (
     Entry,
     UniversoMarvelClient,
     UniversoMarvelError,
@@ -250,8 +250,8 @@ def test_a_long_series_downloads_only_the_subpage_that_holds_the_requested_numbe
 
 
 def test_issue_candidate_carries_the_edition_data_and_feeds_normalization_and_metadata():
-    from comic_identify.identify import marvel_issue_candidate
-    from comic_identify.naming import FLAGS, suggest_values
+    from gnometeca.identify import marvel_issue_candidate
+    from gnometeca.naming import FLAGS, suggest_values
     ficha = _ficha(NEW, "https://fichas.universomarvel.com/esp/alertap.html")
     ficha.title = "Alerta vol.2 n\xba 7"
     entry = Entry("Panini", "Series Regulares", "Alerta vol.2", "alerta_v2.html")
@@ -273,7 +273,7 @@ def test_issue_candidate_carries_the_edition_data_and_feeds_normalization_and_me
 
 
 def test_issue_candidate_for_a_special_without_number_or_volume_uses_the_catalog_title():
-    from comic_identify.identify import marvel_issue_candidate
+    from gnometeca.identify import marvel_issue_candidate
     ficha = _ficha(NEW, "https://fichas.universomarvel.com/esp/alertap.html")
     candidate = marvel_issue_candidate(Entry("Panini", "Especiales", "\xa1Alerta!", "esp/alertap.html"),
                                        umficha.SeriesIssue("\xa1Alerta!", "", "esp/alertap.html"), ficha)
@@ -281,7 +281,7 @@ def test_issue_candidate_for_a_special_without_number_or_volume_uses_the_catalog
 
 
 def test_translator_is_now_a_series_field_of_the_metadata_form():
-    from comic_identify.metaform import SERIES_FIELDS, series_changes
+    from gnometeca.metaform import SERIES_FIELDS, series_changes
     assert "Translator" in SERIES_FIELDS
     assert series_changes({"Translator": "  Ra\xfal Sastre "}, {})["Translator"] == "Ra\xfal Sastre"
 
@@ -296,7 +296,7 @@ def test_price_in_euros_converts_pesetas_at_the_official_rate_and_leaves_euros_a
 
 
 def test_issue_candidate_offers_isbn_over_barcode_and_the_cost_in_euros():
-    from comic_identify.identify import marvel_issue_candidate
+    from gnometeca.identify import marvel_issue_candidate
     ficha = _ficha(NEW, "https://fichas.universomarvel.com/esp/alertap.html")
     entry, issue = Entry("Panini", "S", "\xa1Alerta!", "esp/alertap.html"), umficha.SeriesIssue("g", "", "esp/alertap.html")
     candidate = marvel_issue_candidate(entry, issue, ficha)
@@ -325,7 +325,7 @@ def test_edition_notes_dedupes_repeated_usa_issues_and_is_empty_when_there_is_no
 
 
 def test_issue_candidate_carries_the_notes_block():
-    from comic_identify.identify import marvel_issue_candidate
+    from gnometeca.identify import marvel_issue_candidate
     ficha = _ficha(OLD)
     candidate = marvel_issue_candidate(Entry("Forum/Planeta", "S", "Alpha Flight vol.1", "aphff_v1.html"),
                                        umficha.SeriesIssue("g", "1", "esp/aphff101.html"), ficha)
@@ -416,7 +416,7 @@ def test_split_names():
 
 
 def test_issue_candidate_lists_its_usa_originals_and_the_spanish_page_for_the_credits_lookup():
-    from comic_identify.identify import marvel_issue_candidate
+    from gnometeca.identify import marvel_issue_candidate
     candidate = marvel_issue_candidate(Entry("Forum/Planeta", "S", "Alpha Flight vol.1", "aphff_v1.html"),
                                        umficha.SeriesIssue("g", "1", "esp/aphff101.html"), _ficha(OLD))
     assert json.loads(candidate.extra["UsaRefs"]) == [["usa/aphf1001.html", "Alpha Flight vol.1 #1"]]
@@ -445,7 +445,7 @@ def test_compose_notes_orders_usa_credits_and_comments_and_skips_empty_parts():
 
 
 def test_append_block_refreshes_a_previous_block_but_never_touches_hand_written_text():
-    from comic_identify.metaform import append_block
+    from gnometeca.metaform import append_block
     old = "Contenido original: 1983\nContenido USA:\n- A: https://x/a\nComentarios de la edici\xf3n:\n- algo"
     new = ("Contenido USA:\n- A: https://x/a\nCr\xe9ditos por historia (USA):\n- L1\nComentarios de la edici\xf3n:\n- algo")
     refreshed = append_block(old, new)
@@ -459,7 +459,7 @@ def test_append_block_refreshes_a_previous_block_but_never_touches_hand_written_
 def test_attach_cover_gives_a_thumbnail_and_the_same_kind_of_similarity_as_comicvine(tmp_path):
     from conftest import jpeg, make_cover
 
-    from comic_identify.identify import Candidate, attach_cover
+    from gnometeca.identify import Candidate, attach_cover
     mine = tmp_path / "mia.jpg"
     mine.write_bytes(jpeg(make_cover(1)))
     same, other = Candidate("a", "Universo Marvel"), Candidate("b", "Universo Marvel")
@@ -472,7 +472,7 @@ def test_attach_cover_gives_a_thumbnail_and_the_same_kind_of_similarity_as_comic
 def test_attach_cover_without_an_open_comic_or_with_bad_data_never_raises(tmp_path):
     from conftest import jpeg, make_cover
 
-    from comic_identify.identify import Candidate, attach_cover
+    from gnometeca.identify import Candidate, attach_cover
     lonely = Candidate("a", "Universo Marvel")
     attach_cover(lonely, jpeg(make_cover(1)), None)
     assert lonely.similarity is None and lonely.cover                              # sin portada abierta: solo la miniatura
@@ -502,7 +502,7 @@ def test_client_downloads_a_cover_once_and_refuses_what_is_not_an_image(tmp_path
     assert calls == [um.BASE + "esp/portadas/ok.jpg"]                              # una sola petici\xf3n
     from PIL import Image
 
-    from comic_identify.hashing import dhash_bytes, dhash_variants, similarity
+    from gnometeca.hashing import dhash_bytes, dhash_variants, similarity
     with Image.open(io.BytesIO(stored)) as small, Image.open(io.BytesIO(data)) as big:
         assert max(small.size) <= um.COVER_SIDE < max(big.size)                    # se guarda reducida
         assert similarity(dhash_variants(big), dhash_bytes(stored)) > 0.95         # y la huella sigue siendo la misma
@@ -541,7 +541,7 @@ def test_black_and_white_follows_the_ficha_colour_word(color, expected):
 
 def test_price_with_two_currencies_is_a_price_and_takes_the_euro_amount():
     """«395 ptas. - 2,37 €» (época del cambio) no es un formato: acababa en «Formato» en lugar de en el precio."""
-    from comic_identify.umficha import _PRICE
+    from gnometeca.umficha import _PRICE
     assert _PRICE.match("395 ptas. - 2,37 €")
     ficha = Ficha(price_text="395 ptas. - 2,37 €", year=2000)
     assert ficha.price == ("2,37", "€") and ficha.price_euros == "2.37"

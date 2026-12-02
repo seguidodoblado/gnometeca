@@ -1,8 +1,8 @@
 import sqlite3
 import urllib.error
 
-from comic_identify import tebeosfera as tb
-from comic_identify.catalogview import (
+from gnometeca import tebeosfera as tb
+from gnometeca.catalogview import (
     Collection,
     GcdSheet,
     chunks,
@@ -19,9 +19,9 @@ from comic_identify.catalogview import (
     tebeosfera_issues,
     tebeosfera_view,
 )
-from comic_identify.gcd import GcdHit, GcdStory, IssueDetails
-from comic_identify.tbficha import TbFicha
-from comic_identify.universomarvel import (
+from gnometeca.gcd import GcdHit, GcdStory, IssueDetails
+from gnometeca.tbficha import TbFicha
+from gnometeca.universomarvel import (
     _SCHEMA,
     Entry,
     Ficha,

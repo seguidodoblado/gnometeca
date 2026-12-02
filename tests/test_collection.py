@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from comic_identify.collection import SeriesReport, build_series, ranges, series_of, shelf
+from gnometeca.collection import SeriesReport, build_series, ranges, series_of, shelf
 
 FOLDER = "/c/Capitán Marvel 🇪🇸 [1999-2001] - Forum"
 

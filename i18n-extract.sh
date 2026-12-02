@@ -1,10 +1,10 @@
 #!/bin/sh
-# Regenera po/comic-identify.pot a partir del código fuente (textos envueltos en _() o ngettext())
+# Regenera po/gnometeca.pot a partir del código fuente (textos envueltos en _() o ngettext())
 # y actualiza las traducciones existentes (po/*.po) con las cadenas nuevas.
 # Ejecutar a mano cada vez que se añade o cambia un texto de la interfaz.
 set -eu
 base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-domain=comic-identify
+domain=gnometeca
 
 command -v xgettext >/dev/null 2>&1 || { echo "Falta xgettext (instala gettext)." >&2; exit 1; }
 command -v msgmerge >/dev/null 2>&1 || { echo "Falta msgmerge (instala gettext)." >&2; exit 1; }

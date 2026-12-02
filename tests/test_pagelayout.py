@@ -1,7 +1,7 @@
 import pytest
 
-from comic_identify import pagelayout as layout
-from comic_identify import rpg
+from gnometeca import pagelayout as layout
+from gnometeca import rpg
 
 SIZES = [(1000, 1400), (900, 1300), (1000, 1400)]
 
@@ -43,7 +43,7 @@ def test_the_first_books_go_before_the_updates():
 
 
 def test_a_saved_index_is_put_in_order_too(tmp_path):
-    from comic_identify import handbook
+    from gnometeca import handbook
     old = handbook.Handbook(tmp_path / "rpg.json")   # como se guardaba: por la primera ficha de cada libro
     for name, first in (("1989 Update.pdf", "AARDWOLF"), ("Volume 1.pdf", "ZEUS")):
         old.add(handbook.Volume(f"/libros/{name}", 1, 1, [handbook.Entry(first, [1]), handbook.Entry("THOR", [2])]))

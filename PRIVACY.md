@@ -4,7 +4,7 @@
 
 Última actualización: 1 de diciembre de 2026.
 
-Comic Identify es una aplicación de escritorio de uso personal. No tiene servidor ni cuenta propios, y su
+Gnometeca es una aplicación de escritorio de uso personal. No tiene servidor ni cuenta propios, y su
 autor no recibe ningún dato de quien la usa.
 
 ## Qué datos trata
@@ -20,11 +20,11 @@ autor no recibe ningún dato de quien la usa.
 
 Todo queda en tu equipo, en los directorios XDG de usuario:
 
-- `~/.config/comic-identify/config.json`: ajustes y clave de ComicVine (en claro, protegido por permisos 600).
-- `~/.local/share/comic-identify/`: índices locales (colección, Grand Comics Database, Universo Marvel y
+- `~/.config/gnometeca/config.json`: ajustes y clave de ComicVine (en claro, protegido por permisos 600).
+- `~/.local/share/gnometeca/`: índices locales (colección, Grand Comics Database, Universo Marvel y
   Tebeosfera), los índices de tu Handbook y de tus libros del juego de rol, sus traducciones y correcciones,
   registros de deshacer y logotipos propios.
-- `~/.cache/comic-identify/`: logotipos e iconos descargados, caché del panel web y carpeta de trabajo del asistente.
+- `~/.cache/gnometeca/`: logotipos e iconos descargados, caché del panel web y carpeta de trabajo del asistente.
 - Las copias de seguridad, en la carpeta que tú eliges.
 
 ## Con quién se comparte
@@ -70,13 +70,13 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
 - **El asistente de IA («Preguntar a Uatu») es opcional y usa tu propia sesión.** Si lo usas, la aplicación ejecuta tu
   OpenCode y le entrega un mensaje y la portada (su ruta y, si lo admite, la imagen). Lo que OpenCode envíe
   al proveedor del modelo se rige por sus políticas, no por esta. Qué puede hacer
-  el asistente y qué te pregunta antes lo decide su propia configuración, no Comic Identify.
+  el asistente y qué te pregunta antes lo decide su propia configuración, no Gnometeca.
 
 Las portadas de tus archivos no se envían a ningún servidor de la aplicación, que no existe.
 
 ## Cómo borrar tus datos
 
-Elimina `~/.config/comic-identify/`, `~/.local/share/comic-identify/` y `~/.cache/comic-identify/`, y las
+Elimina `~/.config/gnometeca/`, `~/.local/share/gnometeca/` y `~/.cache/gnometeca/`, y las
 copias de seguridad que hayas creado. Los metadatos `ComicInfo.xml` escritos en tus archivos se pueden deshacer
 desde Ajustes antes de borrar los registros. Desinstalar la aplicación no borra esos datos por sí solo.
 
@@ -94,7 +94,7 @@ Jose Antonio Seguido Doblado · jose.antonio.seguido@gmail.com
 
 Last updated: December 1, 2026.
 
-Comic Identify is a desktop application for personal use. It has no server or account of its own, and its
+Gnometeca is a desktop application for personal use. It has no server or account of its own, and its
 author does not receive any data from the people who use it.
 
 ## What data it handles
@@ -109,11 +109,11 @@ author does not receive any data from the people who use it.
 
 Everything stays on your computer, in the user's XDG directories:
 
-- `~/.config/comic-identify/config.json`: settings and ComicVine key (in clear text, protected by 600 permissions).
-- `~/.local/share/comic-identify/`: local indexes (collection, Grand Comics Database, Universo Marvel and
+- `~/.config/gnometeca/config.json`: settings and ComicVine key (in clear text, protected by 600 permissions).
+- `~/.local/share/gnometeca/`: local indexes (collection, Grand Comics Database, Universo Marvel and
   Tebeosfera), the indexes of your Handbook and role-playing books, their translations and corrections, undo logs
   and your own logos.
-- `~/.cache/comic-identify/`: downloaded logos and icons, web panel cache and the assistant's working folder.
+- `~/.cache/gnometeca/`: downloaded logos and icons, web panel cache and the assistant's working folder.
 - Backups, in the folder you choose.
 
 ## Who it is shared with
@@ -158,13 +158,13 @@ used when you ask for it, and requests go from your computer to:
 - **The AI assistant ("Ask Uatu") is optional and uses your own session.** If you use it, the application runs your
   OpenCode and hands it a message and the cover (its path and, if supported, the image). What OpenCode sends
   to the model provider is governed by their policies, not this one. What the assistant may do
-  and what it asks you first is decided by its own configuration, not by Comic Identify.
+  and what it asks you first is decided by its own configuration, not by Gnometeca.
 
 The covers of your files are not sent to any server of the application, which does not exist.
 
 ## How to delete your data
 
-Remove `~/.config/comic-identify/`, `~/.local/share/comic-identify/` and `~/.cache/comic-identify/`, and any
+Remove `~/.config/gnometeca/`, `~/.local/share/gnometeca/` and `~/.cache/gnometeca/`, and any
 backups you created. The `ComicInfo.xml` metadata written into your files can be undone from Settings before
 deleting the logs. Uninstalling the application does not delete that data by itself.
 

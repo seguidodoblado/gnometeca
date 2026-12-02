@@ -3,9 +3,9 @@ import types
 
 import pytest
 
-from comic_identify import universomarvel as um
-from comic_identify.identify import Candidate, search_marvel
-from comic_identify.universomarvel import (
+from gnometeca import universomarvel as um
+from gnometeca.identify import Candidate, search_marvel
+from gnometeca.universomarvel import (
     Entry,
     Fetcher,
     UniversoMarvelError,
@@ -143,7 +143,7 @@ def test_fetcher_waits_between_requests_and_identifies_itself(monkeypatch):
     assert fetcher.get("https://fichas.universomarvel.com/forum.html") == b"ok"
     fetcher.get("https://fichas.universomarvel.com/panini.html")
     assert len(slept) == 1 and 0 < slept[0] <= 100                        # la segunda petición esperó
-    assert sent[0].get_header("User-agent").startswith("comic-identify/")
+    assert sent[0].get_header("User-agent").startswith("gnometeca/")
 
 
 def test_fetcher_does_not_wait_before_the_first_request_on_a_freshly_booted_machine(monkeypatch):
@@ -191,8 +191,8 @@ def test_split_volume_and_ficha_title():
 
 
 def test_series_and_issue_candidates_are_told_apart_so_selecting_an_issue_never_reloads_it(index):
-    from comic_identify.identify import marvel_issue_candidate
-    from comic_identify.umficha import Ficha, SeriesIssue
+    from gnometeca.identify import marvel_issue_candidate
+    from gnometeca.umficha import Ficha, SeriesIssue
     series = search_marvel(index, "alerta")[0]
     assert series.extra["level"] == "series" and series.extra["page"] == "esp/alertaf.html"
     issue = marvel_issue_candidate(Entry("Forum/Planeta", "Especiales", "\xa1Alerta!", "esp/alertaf.html"),
@@ -208,8 +208,8 @@ def test_ficha_page_recognises_only_spanish_issue_pages_of_the_site():
 
 
 def test_series_listing_its_fichas_by_title_offers_them_as_candidates():
-    from comic_identify.identify import alternative_candidate
-    from comic_identify.umficha import SeriesIssue
+    from gnometeca.identify import alternative_candidate
+    from gnometeca.umficha import SeriesIssue
     entry = Entry("Forum/Planeta", "Series Regulares y Limitadas", "Amalgam vol.1", "amalgamf_v1.html")
     candidate = alternative_candidate(entry, SeriesIssue("AMALGAM VOL.1 - FORUM", "JLX", "esp/jlx1.html"))
     assert (candidate.title, candidate.extra["level"], candidate.extra["page"]) == (
@@ -217,8 +217,8 @@ def test_series_listing_its_fichas_by_title_offers_them_as_candidates():
 
 
 def test_ficha_reached_by_browsing_takes_its_publisher_from_the_ficha_itself():
-    from comic_identify.identify import marvel_issue_candidate, page_candidate
-    from comic_identify.umficha import Ficha, SeriesIssue
+    from gnometeca.identify import marvel_issue_candidate, page_candidate
+    from gnometeca.umficha import Ficha, SeriesIssue
     stub = page_candidate("AMALGAM", "esp/amalgambwagshif11.html")
     entry = Entry(stub.extra["index_publisher"], "", stub.title, stub.extra["page"])
     candidate = marvel_issue_candidate(entry, SeriesIssue("", "", entry.page), Ficha(title="Amalgam vol.1 n\xba 1", publisher="Forum"))
@@ -234,8 +234,8 @@ def test_every_publisher_of_the_web_has_its_own_index_page_and_a_named_edition()
 
 
 def test_a_ficha_opened_from_the_web_of_another_publisher_keeps_the_publisher_it_signs():
-    from comic_identify.identify import marvel_issue_candidate
-    from comic_identify.umficha import Ficha, SeriesIssue
+    from gnometeca.identify import marvel_issue_candidate
+    from gnometeca.umficha import Ficha, SeriesIssue
     entry = Entry("", "", "Capit\xe1n Am\xe9rica", "esp/capamsur105.html")
     issue = marvel_issue_candidate(entry, SeriesIssue("g", "5", "esp/capamsur105.html"),
                                    Ficha(title="Capit\xe1n Am\xe9rica n\xba 5", publisher="Surco"))

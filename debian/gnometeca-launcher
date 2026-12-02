@@ -1,0 +1,3 @@
+#!/bin/bash
+export PYTHONPATH=/usr/share/gnometeca
+exec -a gnometeca python3 -m gnometeca "$@"

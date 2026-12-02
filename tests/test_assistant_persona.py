@@ -1,5 +1,5 @@
-from comic_identify.assistant import in_character
-from comic_identify.settings import Settings
+from gnometeca.assistant import in_character
+from gnometeca.settings import Settings
 
 
 def test_without_choices_the_prompt_is_untouched():

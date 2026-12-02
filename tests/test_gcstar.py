@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from conftest import jpeg, make_cover
 
-import comic_identify.gcstar as gcstar_module
-from comic_identify.gcstar import (
+import gnometeca.gcstar as gcstar_module
+from gnometeca.gcstar import (
     GCstarError,
     Transferred,
     TransferResult,
@@ -260,7 +260,7 @@ def test_transfer_without_back_cover_and_without_a_matching_library_folder(scena
 
 def test_transfer_refuses_and_writes_nothing_if_gcstar_is_running(scenario, monkeypatch):
     comic, gcs, folders, log = scenario
-    import comic_identify.gcstar as gcstar_module
+    import gnometeca.gcstar as gcstar_module
     monkeypatch.setattr(gcstar_module, "is_running", lambda *a, **k: True)
     before = gcs.read_text(encoding="utf-8")
     with pytest.raises(GCstarError, match="abierto"):
@@ -272,7 +272,7 @@ def test_transfer_refuses_and_writes_nothing_if_gcstar_is_running(scenario, monk
 
 def test_transfer_rolls_back_the_cover_if_something_fails_afterwards(scenario, monkeypatch):
     comic, gcs, folders, log = scenario
-    import comic_identify.gcstar as gcstar_module
+    import gnometeca.gcstar as gcstar_module
     monkeypatch.setattr(gcstar_module, "build_item", lambda *a, **k: (_ for _ in ()).throw(ValueError("boom")))
     before = gcs.read_text(encoding="utf-8")
     with pytest.raises(ValueError, match="boom"):

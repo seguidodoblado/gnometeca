@@ -1,13 +1,13 @@
 import pytest
 
-from comic_identify import __version__, cli
-from comic_identify.assistant import build_prompt, prepare_workspace
-from comic_identify.settings import Settings
+from gnometeca import __version__, cli
+from gnometeca.assistant import build_prompt, prepare_workspace
+from gnometeca.settings import Settings
 
 
 def test_prompt_mentions_the_image_and_the_local_search():
     prompt = build_prompt("portada.png")
-    assert "@portada.png" in prompt and "comic-identify buscar" in prompt and "{" not in prompt
+    assert "@portada.png" in prompt and "gnometeca buscar" in prompt and "{" not in prompt
     for site in ("Tebeosfera", "Whakoom", "Panini.es", "Norma", "fichas.universomarvel.com", "Zona Negativa"):
         assert site in prompt
 
@@ -45,12 +45,12 @@ def test_dispatch_never_opens_the_gui_for_unknown_commands(tmp_path, capsys):
     for args in (["--help"], ["-h"], ["help"]):
         with pytest.raises(SystemExit) as exit_info:
             cli.dispatch(args)
-        assert exit_info.value.code == 0 and "comic-identify buscar" in capsys.readouterr().out
+        assert exit_info.value.code == 0 and "gnometeca buscar" in capsys.readouterr().out
 
     for args in (["--version"], ["-V"], ["version"]):    # imprime la versión y sale, sin abrir la interfaz
         with pytest.raises(SystemExit) as exit_info:
             cli.dispatch(args)
-        assert exit_info.value.code == 0 and capsys.readouterr().out == f"comic-identify {__version__}\n"
+        assert exit_info.value.code == 0 and capsys.readouterr().out == f"gnometeca {__version__}\n"
 
     for args in (["search", "batman"], ["--versión"], [str(tmp_path / "no_existe.png")], [str(cover), "otro"]):
         with pytest.raises(SystemExit) as exit_info:      # antes: abría la interfaz y duplicaba la ventana
@@ -70,7 +70,7 @@ def test_settings_keep_the_naming_pattern(tmp_path):
 
 
 def test_settings_keep_the_gcstar_path(tmp_path):
-    from comic_identify.assistant import PROMPT
+    from gnometeca.assistant import PROMPT
     file = tmp_path / "config.json"
     assert Settings.load(file).gcstar_path == ""
     Settings("k", [], "{nombre}", PROMPT, "/media/x/comics.gcs").save(file)
@@ -78,7 +78,7 @@ def test_settings_keep_the_gcstar_path(tmp_path):
 
 
 def test_prompt_is_configurable_and_falls_back_to_the_default():
-    from comic_identify.assistant import PROMPT, build_prompt
+    from gnometeca.assistant import PROMPT, build_prompt
     assert build_prompt("portada.png").count("@portada.png") == 1 and "{image}" not in build_prompt("portada.png")
     assert build_prompt("p.jpg", "Mira @{image} y dime la editorial") == "Mira @p.jpg y dime la editorial"
     assert build_prompt("p.jpg", "   ") == build_prompt("p.jpg", PROMPT)         # vacío: el de la aplicación
@@ -87,7 +87,7 @@ def test_prompt_is_configurable_and_falls_back_to_the_default():
 def test_settings_store_a_custom_prompt_but_not_the_default(tmp_path):
     import json
 
-    from comic_identify.assistant import PROMPT
+    from gnometeca.assistant import PROMPT
     file = tmp_path / "config.json"
     assert Settings.load(file).prompt == PROMPT
     Settings("k", [], "{nombre}", PROMPT).save(file)
@@ -101,7 +101,7 @@ def test_assistant_command_is_found_through_the_users_shell(tmp_path, monkeypatc
     menú; pasando por la shell interactiva sí, y el mensaje llega intacto (comillas, $, saltos de línea)."""
     import subprocess
 
-    from comic_identify.assistant import shell_argv
+    from gnometeca.assistant import shell_argv
     home = tmp_path / "home"
     (home / "bin").mkdir(parents=True)
     fake = home / "bin" / "fakecli"

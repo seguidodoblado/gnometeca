@@ -4,7 +4,7 @@ import zipfile
 import pytest
 from PIL import Image, ImageDraw
 
-from comic_identify.handbook import (
+from gnometeca.handbook import (
     Handbook,
     HandbookError,
     clean_header,

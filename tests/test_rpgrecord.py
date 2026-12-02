@@ -1,5 +1,5 @@
 """El texto de una ficha del juego de rol, con líneas inventadas aquí (nada de los libros)."""
-from comic_identify import rpgrecord as R
+from gnometeca import rpgrecord as R
 
 HERO = ["STATISTICS", "F AM(50)", "A EX(20)", "Ss GD(10)", "E EX(20)", "R TY(6)", "| EX(20)", "P TY(6)",
         "Health: 100", "Karma: 32", "Resources: PR(4)", "Popularity: 7", "BACKGROUND", "Real Name: Ana Pru-",
@@ -88,7 +88,7 @@ def test_a_history_in_the_middle_of_a_page_or_in_a_group_stays_with_whoever_it_f
 def _words(rows, labels=True, right=()):
     """Una página de mentira: cada fila de valores a 46 puntos de la anterior, con sus columnas a 290; debajo, «Health»
     y compañía. `right`: texto corriente de otra columna, a media altura entre filas."""
-    from comic_identify.rpgtables import Word
+    from gnometeca.rpgtables import Word
     found = []
     for at, row in enumerate(rows):
         for column, value in enumerate(row):
@@ -105,8 +105,8 @@ def _words(rows, labels=True, right=()):
 
 
 def test_a_table_with_several_forms_is_read_column_by_column():
-    from comic_identify import rpgtables
-    from comic_identify.rpgtables import Word
+    from gnometeca import rpgtables
+    from gnometeca.rpgtables import Word
     rows = [["UN (100)", "RM (30)"], *[["EX (20)", "TY (6)"]] * 6]
     words = _words(rows, [("Health:", ["160", "48"]), ("Karma:", ["60", "18"]), ("Resources:", ["so", "PR (4)"]),
                           ("Popularity:", ["50", "so"])], right=range(7))
@@ -124,8 +124,8 @@ def test_a_table_with_several_forms_is_read_column_by_column():
 
 
 def test_ordinary_pages_and_records_side_by_side_are_not_tables():
-    from comic_identify import rpgtables
-    from comic_identify.rpgtables import Word
+    from gnometeca import rpgtables
+    from gnometeca.rpgtables import Word
     one = _words([["EX (20)"]] * 7, [("Health:", ["80"])])
     assert rpgtables.tables(one) == []
     side = _words([["EX (20)", "TY (6)"]] * 7, [("Health:", ["80"])])
@@ -134,7 +134,7 @@ def test_ordinary_pages_and_records_side_by_side_are_not_tables():
 
 
 def test_the_forms_go_to_their_character_and_each_one_is_checked():
-    from comic_identify import rpgtables
+    from gnometeca import rpgtables
     record = R.parse([R.NEW_PAGE, "STATISTICS", "TALENTS", "A.", "BETA RAY THOR", *_block()], "THOR")
     good = rpgtables.Column("Original", ["EX (20)"] * 7, "80", "60", "", "50")
     wrong = rpgtables.Column("Hela-Cursed", ["TY (6)"] * 7, "200", "18", "PR (4)", "—10")
@@ -156,8 +156,8 @@ def test_a_speck_of_the_scan_does_not_hide_a_heading():
 
 
 def test_health_and_karma_written_in_one_line_go_to_each_form_in_turn():
-    from comic_identify import rpgtables
-    from comic_identify.rpgtables import Word
+    from gnometeca import rpgtables
+    from gnometeca.rpgtables import Word
     words = _words([["GD (10)", "TY (6)"]] * 7, [])
     below = 400 + 46 * 7
     for at, text in enumerate(["Health: I: 40; II: 24", "Karma: |: 30; II: 18", "Resources: RM(30)", "Popularity: 0"]):

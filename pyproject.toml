@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "comic-identify"
+name = "gnometeca"
 version = "0.45.0"
 description = "Identificación de cómics a partir de su portada"
 readme = "README.md"
@@ -13,12 +13,12 @@ dependencies = ["Pillow>=10", "numpy>=1.26"]
 gui = ["PyGObject>=3.42"]
 dev = ["pytest>=7", "ruff>=0.6"]
 [project.scripts]
-comic-identify = "comic_identify.__main__:main"
+gnometeca = "gnometeca.__main__:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-comic_identify = ["assets/*.svg", "assets/icons/hicolor/symbolic/apps/*.svg"]
+gnometeca = ["assets/*.svg", "assets/icons/hicolor/symbolic/apps/*.svg"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]

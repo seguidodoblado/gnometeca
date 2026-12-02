@@ -6,11 +6,11 @@ import pytest
 
 pytest.importorskip("gi")
 
-UI = Path(__file__).resolve().parent.parent / "src" / "comic_identify" / "ui"
+UI = Path(__file__).resolve().parent.parent / "src" / "gnometeca" / "ui"
 
 
 def test_window_module_imports():
-    window = pytest.importorskip("comic_identify.ui.window")
+    window = pytest.importorskip("gnometeca.ui.window")
     assert hasattr(window, "Window") and hasattr(window, "App") and callable(window.run_app)
 
 
@@ -18,7 +18,7 @@ def test_window_resolves_every_self_method():
     """Todo `self.método(...)` que usa algún módulo de la ventana existe en `Window` (o se asigna como atributo).
 
     Al repartir `Window` en mixins, un método que se quede en el sitio equivocado solo fallaría al usarlo."""
-    window = pytest.importorskip("comic_identify.ui.window")
+    window = pytest.importorskip("gnometeca.ui.window")
     called, assigned = {}, set()
     for path in UI.glob("*.py"):
         tree = ast.parse(path.read_text())

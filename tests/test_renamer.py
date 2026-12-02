@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from conftest import jpeg, make_cover
 
-from comic_identify.library import Library
-from comic_identify.renamer import rename_file, undo_last
+from gnometeca.library import Library
+from gnometeca.renamer import rename_file, undo_last
 
 
 def _cbz(path: Path, seed: int = 1) -> Path:

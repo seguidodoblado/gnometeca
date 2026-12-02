@@ -2,8 +2,8 @@ from dataclasses import replace
 
 import pytest
 
-from comic_identify.identify import Candidate
-from comic_identify.naming import (
+from gnometeca.identify import Candidate
+from gnometeca.naming import (
     DEFAULT_PATTERN,
     VARIABLES,
     Values,

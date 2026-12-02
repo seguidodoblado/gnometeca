@@ -9,15 +9,15 @@ import pytest
 from PIL import Image
 from test_tbficha import URL, page
 
-from comic_identify import tebeosfera as tb
-from comic_identify.identify import (
+from gnometeca import tebeosfera as tb
+from gnometeca.identify import (
     search_tebeosfera,
     tebeosfera_alternative,
     tebeosfera_entry,
     tebeosfera_issue_candidate,
     tebeosfera_page_candidate,
 )
-from comic_identify.naming import suggest_values
+from gnometeca.naming import suggest_values
 
 BASE = tb.BASE
 ROBOTS = f"User-agent: *\nDisallow: /adminpanel/$\nSitemap: {BASE}sitemap1.xml\nSitemap: {BASE}sitemap2.xml\nSitemap: {BASE}sitemap3.xml\n"
@@ -180,7 +180,7 @@ def test_fetcher_only_talks_to_tebeosfera_and_understands_gzip(monkeypatch):
     monkeypatch.setattr(tb.urllib.request, "urlopen", lambda request, timeout: (seen.append(request), Response(
         gzip.compress(b"<urlset/>"), "gzip"))[1])
     assert tb.Fetcher(min_interval=0).get(BASE + "sitemap1.xml") == b"<urlset/>"
-    assert seen[0].get_header("Accept-encoding") == "gzip" and "comic-identify" in seen[0].get_header("User-agent")
+    assert seen[0].get_header("Accept-encoding") == "gzip" and "gnometeca" in seen[0].get_header("User-agent")
     monkeypatch.setattr(tb.urllib.request, "urlopen", lambda request, timeout: Response(b"not gzip", "gzip"))
     with pytest.raises(tb.TebeosferaError):
         tb.Fetcher(min_interval=0).get(BASE + "sitemap1.xml")
@@ -256,7 +256,7 @@ def test_naming_suggests_a_spanish_edition_from_a_tebeosfera_candidate(index):
 
 
 def test_the_index_is_part_of_the_backups():
-    from comic_identify import backup
+    from gnometeca import backup
     assert "tebeosfera.db" in backup.default_sources()
 
 
@@ -267,7 +267,7 @@ def test_sitemap_numbers_with_no_collection_are_ignored():
 
 
 def test_results_are_ordered_collection_then_tebeosfera_then_universo_marvel_then_gcd():
-    from comic_identify.identify import Candidate
+    from gnometeca.identify import Candidate
     mixed = [Candidate("g", "GCD"), Candidate("m", "Universo Marvel"), Candidate("t", "Tebeosfera"),
              Candidate("c", "ComicVine"), Candidate("l", "Mi colección"), Candidate("t2", "Tebeosfera")]
     assert [c.title for c in sorted(mixed, key=lambda c: c.rank)] == ["l", "t", "t2", "m", "g", "c"]   # ComicVine, tras los catálogos

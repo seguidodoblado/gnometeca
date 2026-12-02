@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from conftest import make_cover
 
-from comic_identify import backup, handbook, rpg, rpgfixes, rpgimages, settings
-from comic_identify import rpgrecord as R
+from gnometeca import backup, handbook, rpg, rpgfixes, rpgimages, settings
+from gnometeca import rpgrecord as R
 
 
 def setup(folder):

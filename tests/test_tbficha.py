@@ -1,8 +1,8 @@
 import pytest
 
-from comic_identify import tbficha
-from comic_identify.metaform import append_block
-from comic_identify.tbficha import (
+from gnometeca import tbficha
+from gnometeca.metaform import append_block
+from gnometeca.tbficha import (
     TbFicha,
     parse_date,
     parse_ficha,

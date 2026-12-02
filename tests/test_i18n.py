@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from comic_identify import i18n
-from comic_identify.i18n import _, ngettext
+from gnometeca import i18n
+from gnometeca.i18n import _, ngettext
 
 ROOT = Path(__file__).resolve().parent.parent
 MO = i18n.LOCALE_DIR / "en" / "LC_MESSAGES" / f"{i18n.DOMAIN}.mo"
@@ -58,18 +58,18 @@ def test_translations_keep_the_placeholders_of_the_original():
 @needs_catalog
 def test_cli_help_follows_the_language_of_the_environment():
     env = {**os.environ, "LANGUAGE": "en", "LC_ALL": "C.UTF-8", "PYTHONPATH": str(i18n.LOCALE_DIR.parents[1])}
-    done = subprocess.run([sys.executable, "-m", "comic_identify", "--help"], capture_output=True, text=True, env=env, check=False)
+    done = subprocess.run([sys.executable, "-m", "gnometeca", "--help"], capture_output=True, text=True, env=env, check=False)
     assert done.returncode == 0 and "opens the application" in done.stdout
 
 
 def test_spanish_help_is_the_default_in_tests():
     env = {**os.environ, "LANGUAGE": "es", "PYTHONPATH": str(i18n.LOCALE_DIR.parents[1])}
-    done = subprocess.run([sys.executable, "-m", "comic_identify", "--help"], capture_output=True, text=True, env=env, check=False)
+    done = subprocess.run([sys.executable, "-m", "gnometeca", "--help"], capture_output=True, text=True, env=env, check=False)
     assert done.returncode == 0 and "abre la aplicación" in done.stdout
 
 
 def test_el_idioma_elegido_se_guarda_y_uno_desconocido_se_ignora(tmp_path):
-    from comic_identify.settings import Settings
+    from gnometeca.settings import Settings
     path = tmp_path / "config.json"
     assert Settings.load(path).language is None
     Settings(language="en").save(path)

@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from comic_identify.universomarvel import UniversoMarvelIndex
-from comic_identify.wikiarticle import parse_article
-from comic_identify.wikipedia import (
+from gnometeca.universomarvel import UniversoMarvelIndex
+from gnometeca.wikiarticle import parse_article
+from gnometeca.wikipedia import (
     Fetcher,
     WikipediaClient,
     WikipediaError,

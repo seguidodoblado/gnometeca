@@ -1,5 +1,5 @@
-from comic_identify.charsearch import search
-from comic_identify.personajes import CharacterRef
+from gnometeca.charsearch import search
+from gnometeca.personajes import CharacterRef
 
 
 def test_a_character_is_one_row_with_every_source_that_has_it():

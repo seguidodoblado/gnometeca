@@ -62,7 +62,7 @@ jobs:
 
       - name: pytest (interfaz)
         env:
-          COMIC_IDENTIFY_REQUIRE_GUI: "1"   # aquí, que falte algo es un fallo, no una omisión
+          GNOMETECA_REQUIRE_GUI: "1"   # aquí, que falte algo es un fallo, no una omisión
         run: /usr/bin/python3 -m pytest -q -rs tests/test_gui.py tests/test_ui_modules.py
 
   deb:
@@ -81,7 +81,7 @@ jobs:
         run: |
           ./build-deb.sh
           mkdir dist
-          cp ../comic-identify_*.deb dist/
+          cp ../gnometeca_*.deb dist/
 
       # Falla ante errores de lintian; los avisos (W) e informativos (I) solo se muestran.
       # El informe va al resumen del job aunque falle.
@@ -108,6 +108,6 @@ jobs:
       # El CD (cd.yml) descarga este artefacto por su nombre para publicarlo: si se cambia, cambiarlo allí también
       - uses: actions/upload-artifact@v7
         with:
-          name: comic-identify-deb
+          name: gnometeca-deb
           path: dist/*.deb
           if-no-files-found: error

@@ -3,7 +3,7 @@ name: CD
 # Al subir una etiqueta vX.Y.Z (solo la versión upstream, sin la revisión Debian):
 # 1. ejecuta el CI completo (ci.yml: tests, ruff, .deb y lintian) sobre el commit etiquetado;
 # 2. solo si el CI pasa, toma de él el .deb que ya construyó y pasó por lintian (artefacto
-#    comic-identify-deb, cuyo nombre tiene que coincidir con el de ci.yml) y deja una release en BORRADOR
+#    gnometeca-deb, cuyo nombre tiene que coincidir con el de ci.yml) y deja una release en BORRADOR
 #    con ese mismo .deb, las notas de debian/changelog, las notas autogeneradas de GitHub y el SHA-256.
 # Si el CI falla, no se crea nada. La release la revisas en GitHub y pulsas «Publish release».
 on:
@@ -46,7 +46,7 @@ jobs:
       - name: Descargar el .deb del CI
         uses: actions/download-artifact@v8
         with:
-          name: comic-identify-deb
+          name: gnometeca-deb
           path: dist
 
       # Notas: la entrada de esta versión de debian/changelog (la primera) + SHA-256.
@@ -77,7 +77,7 @@ jobs:
             gh release create "$GITHUB_REF_NAME" "$deb" \
               --draft \
               --verify-tag \
-              --title "comic-identify ${GITHUB_REF_NAME#v}" \
+              --title "gnometeca ${GITHUB_REF_NAME#v}" \
               --notes-file notes.md \
               --generate-notes
           fi

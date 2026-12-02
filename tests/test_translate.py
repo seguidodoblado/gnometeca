@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from comic_identify.glossary import canonical, localize, metric, pending
-from comic_identify.handbook import Section
-from comic_identify.translate import (
+from gnometeca.glossary import canonical, localize, metric, pending
+from gnometeca.handbook import Section
+from gnometeca.translate import (
     TranslationError,
     Translations,
     fields,

@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from comic_identify.metaform import (
+from gnometeca.metaform import (
     SERIES_FIELDS,
     FieldChange,
     describe_info,
@@ -15,7 +15,7 @@ from comic_identify.metaform import (
     split_header,
     suggest_fields,
 )
-from comic_identify.naming import DEFAULT_PATTERN, Values, detect_number, parse_name, render
+from gnometeca.naming import DEFAULT_PATTERN, Values, detect_number, parse_name, render
 
 
 def test_parse_name_is_the_inverse_of_render_for_the_default_pattern():
@@ -112,7 +112,7 @@ def test_describe_info_orders_translates_and_groups_the_date_and_category():
 
 
 def test_file_changes_adds_the_counted_pages_and_one_issue_extras_without_overriding_anything():
-    from comic_identify.metaform import file_changes
+    from gnometeca.metaform import file_changes
     changes = file_changes({"Series": "X"}, "", "3", "T", "", {}, pages=24, extra={"GTIN": " 977000559000400001 ",
                                                                                      "Title": "otro", "Empty": ""})
     assert changes["PageCount"] == "24" and changes["GTIN"] == "977000559000400001"
@@ -123,7 +123,7 @@ def test_file_changes_adds_the_counted_pages_and_one_issue_extras_without_overri
 
 
 def test_append_block_goes_below_existing_notes_once():
-    from comic_identify.metaform import append_block
+    from gnometeca.metaform import append_block
     block = "Contenido USA:\n- A #1: https://x/usa/a.html\nComentarios de la edici\xf3n:\n- Algo"
     once = append_block("Contenido original: 1985-1986", block)
     assert once == "Contenido original: 1985-1986\n" + block                   # debajo, en l\xednea aparte
@@ -134,7 +134,7 @@ def test_append_block_goes_below_existing_notes_once():
 
 
 def test_format_is_a_series_field_and_is_kept_or_cleared_like_the_others():
-    from comic_identify.metaform import SERIES_FIELDS, initial_form, series_changes
+    from gnometeca.metaform import SERIES_FIELDS, initial_form, series_changes
     assert "Format" in SERIES_FIELDS
     texts, baseline = initial_form([{"Format": "Grapa"}], {"Format": "Tomo tapa blanda"})
     assert texts["Format"] == "Grapa"                                    # lo que el archivo ya tiene manda

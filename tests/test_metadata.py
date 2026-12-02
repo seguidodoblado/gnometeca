@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 from test_comicinfo import needs_rar, rar_fixture
 
-from comic_identify import metadata
-from comic_identify.comicinfo import MetadataError, build_xml, read_info, read_xml, write_xml
-from comic_identify.library import Library
-from comic_identify.metadata import delete_info, undo_last, write_batch
+from gnometeca import metadata
+from gnometeca.comicinfo import MetadataError, build_xml, read_info, read_xml, write_xml
+from gnometeca.library import Library
+from gnometeca.metadata import delete_info, undo_last, write_batch
 
 
 def make_zip(path: Path, info: dict[str, str] | None = None) -> Path:
