@@ -173,19 +173,34 @@ class FormEditor(Gtk.Box):
                                                                  self.resources_text)
         self.fields = {}
         below = len(r.ABILITIES) + 2
-        for at, (name, title) in enumerate((("health", _("Salud")), ("karma", _("Karma")),
-                                            ("popularity", _("Popularidad")))):
+        for at, (name, title) in enumerate((("health", _("Salud")), ("karma", _("Karma")))):
             value = getattr(form.statistics, name)
-            if value is None and form.statistics.unsummable and name in ("health", "karma"):
+            if value is None and form.statistics.unsummable:
                 value = "Varies"
             entry = Gtk.Entry(text="" if value is None else str(value), width_chars=9, hexpand=True)
             entry.connect("changed", lambda _e, which=name: self._field_typed(which))
-            if name != "popularity":
-                entry.set_tooltip_text(_("Se calcula sola con las características. Escribe otra cifra para una "
-                                         "excepción; borra el campo para volver a lo automático."))
-            grid.attach(Gtk.Label(label=title, xalign=0), (at % 2) * 2, below + at // 2, 1, 1)
-            grid.attach(entry, (at % 2) * 2 + 1, below + at // 2, 1, 1)
+            entry.set_tooltip_text(_("Se calcula sola con las características. Escribe otra cifra para una "
+                                     "excepción; borra el campo para volver a lo automático."))
+            grid.attach(Gtk.Label(label=title, xalign=0), at * 2, below, 1, 1)
+            grid.attach(entry, at * 2 + 1, below, 1, 1)
             self.fields[name] = entry
+        # la popularidad es una cifra que sube y baja, y negativa para los villanos; sin dato, queda como estaba hasta
+        # que la toques
+        self.popularity_original = form.statistics.popularity or ""
+        try:
+            start = int(self.popularity_original.strip().replace("\u2212", "-"))
+        except ValueError:
+            start = 0
+        self.popularity_touched = False
+        self.popularity = Gtk.SpinButton.new_with_range(-1000, 1000, 1)
+        self.popularity.set_numeric(True)
+        self.popularity.set_width_chars(6)
+        self.popularity.set_hexpand(True)
+        self.popularity.set_value(start)
+        self.popularity.set_tooltip_text(_("Negativa para los villanos."))
+        self.popularity.connect("value-changed", self._popularity_moved)
+        grid.attach(Gtk.Label(label=_("Popularidad"), xalign=0), 0, below + 1, 1, 1)
+        grid.attach(self.popularity, 1, below + 1, 1, 1)
         sums = self._sums()   # sigue a la suma salvo que lo que había sea una excepción (otra cifra o un texto)
         self.follow = {name: self.fields[name].get_text() in ("", str(sums[name])) for name in ("health", "karma")}
         self.append(grid)
@@ -223,6 +238,10 @@ class FormEditor(Gtk.Box):
         numbers = [(model.parse_ability(entry.get_text()) or r.Stat()).number for entry in self.abilities]
         return {name: None if any(number is None for number in part) else sum(part)
                 for name, part in (("health", numbers[:4]), ("karma", numbers[4:]))}
+
+    def _popularity_moved(self, _spin):
+        self.popularity_touched = True
+        self.check(fill=False)
 
     def _field_typed(self, name: str):
         if not self._filling and name in self.follow:
@@ -295,11 +314,13 @@ class FormEditor(Gtk.Box):
         else:
             found = model.parse_ability(typed)
             resources = f"{found.rank} ({found.number})" if found is not None and found.rank else typed
-        return r.Statistics(abilities, health, karma, resources, self.fields["popularity"].get_text().strip(),
+        return r.Statistics(abilities, health, karma, resources,
+                            str(self.popularity.get_value_as_int()) if self.popularity_touched
+                            else self.popularity_original,
                             no_health or no_karma)
 
     def check(self, fill: bool = True):
-        if len(getattr(self, "fields", {})) < 3 or not hasattr(self, "follow") or not hasattr(self, "chart_holder"):
+        if len(getattr(self, "fields", {})) < 2 or not hasattr(self, "follow") or not hasattr(self, "chart_holder"):
             return
         if fill:
             self._autofill()

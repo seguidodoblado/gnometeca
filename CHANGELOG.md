@@ -7,6 +7,7 @@ en este archivo.
 
 ### Corregido
 
+- **Las etiquetas de los niveles altos tapaban el gráfico:** «CL5000 5000» y «SHY 200» son anchas y, al empujarlas hacia dentro para que cupieran, cubrían parte de la figura. Ahora el gráfico se ajusta a lo que miden las etiquetas, que quedan siempre fuera y separadas de su punta, y en los Class la etiqueta es solo «CL5000».
 - **La leyenda de la escala cuenta los 16 niveles:** decía que solo había 10 y no llegaba más allá de «Sobrenatural». Ahora muestra siempre, en tres grupos (corriente, más allá y cósmica), desde Endeble hasta Class 5000, con su descripción, y cada nivel tiene su color: los Shift en tonos de rosa y los Class, más fuertes, en tonos de morado, de claro a oscuro.
 - **La escala de valores ya no empuja la tabla de características:** pasa a un cuadro que se despliega con el botón ⓘ de la esquina del gráfico (en la ficha y en el taller), de modo que gráfico y tabla se ven a la vez.
 - **El taller se quedaba bloqueado al arrastrar un deslizador de características:** con el ratón el valor es fraccionario y GTK lo redondea sobre la marcha, y el deslizador y su texto se corregían el uno al otro sin parar (la memoria no dejaba de crecer). Ahora la sincronización está protegida en los dos sentidos.
@@ -30,6 +31,7 @@ en este archivo.
 
 ### Añadido
 
+- **Taller: la popularidad es un campo numérico** que sube y baja con + y −, y admite negativos (los villanos). Si no la tocas, queda como estaba (también sin dato).
 - **Taller: «Recursos» con deslizador**, como las características, porque es un valor más de la escala. Se guarda como en el libro («GD (10)»); un texto que no es de la escala (como «Varies») se respeta.
 - **Taller: salud y karma se calculan solos** al editar las características (salud: F, A, S y E; karma: R, I y P). La comprobación de las sumas sigue ahí: si escribes otra cifra, se respeta como excepción y se avisa; si vacías el campo, vuelve a lo automático.
 - **Taller de fichas del juego de rol:** se abre desde «Editar en el taller», en cada ficha de TSR, y desde Ajustes. Lista todas las fichas con sus páginas al lado (zoom con Mayús + rueda, arrastrar para moverse) y un panel por personaje: formas, características con deslizadores y gráfico en vivo, datos y textos en inglés y en español, imágenes por forma y tu traducción a mano. Guarda en cada ficha de `rpg.json`; Comic Identify la enseña en lugar de lo leído, y se conserva al añadir o quitar libros. Marca qué fichas tienen problemas según lo que ya se ha leído, y «Revisar todas» lee el resto en segundo plano (varias a la vez según los núcleos del equipo, sin internet ni modelo; se puede detener). «Traducir lo que falta» envía a tu asistente solo el texto en inglés que no tiene versión en español, nunca las páginas ni las imágenes, y solo cuando lo pulsas. Exportar crea un ZIP con el índice sin rutas y las imágenes; importar lo comprueba antes de usarlo.

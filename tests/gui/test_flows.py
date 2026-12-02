@@ -1497,8 +1497,8 @@ def test_the_chart_is_painted_in_bands_with_the_colours_of_the_legend(open_windo
     settle()
     image, bounds = painted()
     width, height = chart.get_width(), chart.get_height()
-    center_x, center_y = width / 2, height / 2 + 6   # como en el dibujo
-    radius = max(30.0, min(width / 2 - 78, height / 2 - 40))
+    center_x, center_y = width / 2, height / 2 + 6
+    radius = chart._fitted_radius(width, height, center_x, center_y)   # como en el dibujo
     angle = -math.pi / 2 + math.pi / 7   # entre dos puntas, lejos de los radios y de los rótulos
     for level in range(2, 11):
         far = radius * (level - 0.5) / 10 * math.cos(math.pi / 7)   # en mitad de su franja
@@ -1508,7 +1508,7 @@ def test_the_chart_is_painted_in_bands_with_the_colours_of_the_legend(open_windo
 
         def distance(index, got=got):
             return sum((a - b * 255) ** 2 for a, b in zip(got, rpgchart.level_color(index), strict=True))
-        assert min(range(1, 12), key=distance) == level, (level, got)
+        assert min(range(1, 17), key=distance) == level, (level, got)
 
 
 def test_the_large_window_stacks_the_pages_and_zooms_towards_the_mouse(open_window):
@@ -1720,8 +1720,10 @@ def test_translating_a_record_does_not_move_the_scroll(open_window, monkeypatch)
     calm()
     view.translate_button.grab_focus()   # como al pulsarlo con el ratón: la lista se desplaza hasta él
     calm()
+    scrolled.set_value(scrolled.get_upper() - scrolled.get_page_size())   # y bien abajo: no depende de lo que mida la ficha
+    calm()
     before = scrolled.get_value()
-    assert before > 300, before
+    assert before > 100, before
     view.translate_button.emit("clicked")
     calm()
     assert abs(scrolled.get_value() - before) <= 5, (before, scrolled.get_value())
@@ -2278,3 +2280,45 @@ def test_every_level_of_the_scale_has_its_own_colour_in_two_families():
     for steps in ((11, 12, 13), (14, 15, 16)):
         lightness = [colorsys.rgb_to_hls(*level_color(step))[1] for step in steps]
         assert lightness == sorted(lightness, reverse=True)   # cada familia se oscurece con el nivel
+
+
+def test_workshop_popularity_is_a_number_that_goes_up_and_down(open_window, app, tmp_path, monkeypatch):
+    Gtk = window_module.Gtk
+    form = _workshop_form(open_window, tmp_path, monkeypatch)
+    spin = form.popularity
+    assert isinstance(spin, Gtk.SpinButton) and spin.get_adjustment().get_lower() < 0   # negativa, para los villanos
+    assert form.statistics().popularity == ""   # sin tocarla, queda como estaba: sin dato, no un cero
+    spin.set_value(-40)
+    assert form.statistics().popularity == "-40"
+    spin.spin(Gtk.SpinType.STEP_FORWARD, 1)   # el + sube
+    assert form.statistics().popularity == "-39"
+    spin.spin(Gtk.SpinType.STEP_BACKWARD, 1)
+    spin.spin(Gtk.SpinType.STEP_BACKWARD, 1)   # y el - baja
+    assert form.statistics().popularity == "-41"
+    spin.set_value(0)
+    assert form.statistics().popularity == "0"   # un cero que has puesto tú sí cuenta
+
+
+@pytest.mark.parametrize("ranks", [
+    [("CL", 5000)] * 7,
+    [("SHY", 200), ("CL", 1000), ("EX", 20), ("SHX", 150), ("UN", 100), ("RM", 30), ("CL", 3000)],
+    [("EX", 20), ("EX", 20), ("UN", 100), ("UN", 100), ("AM", 50), ("EX", 20), ("IN", 40)]])
+def test_chart_labels_never_cover_the_figure(app, ranks):
+    """Las etiquetas con niveles altos («CL5000», «SHY 200») eran anchas y, empujadas hacia dentro para caber, tapaban
+    la figura."""
+    from comic_identify.ui import rpgchart
+    stats = rpgrecord.Statistics([rpgrecord.Stat(rank if rank != "CL" else f"CL{number}", number)
+                                  for rank, number in ranks], 1, 1)
+    chart = rpgchart.RankChart(stats, rpgrecordview.ability_names())
+    holder = window_module.Gtk.Window(child=chart)
+    holder.present()
+    pump(lambda: chart.get_width() > 0 and len([b for b in chart.badges if b]) == 7, what="que se dibuje el gráfico")
+    width, height = chart.get_width(), chart.get_height()
+    radius = chart._fitted_radius(width, height, width / 2, height / 2 + 6)
+    assert radius >= 60   # sigue siendo un gráfico legible
+    for index, badge in enumerate(chart.badges):
+        x, y, wide, tall = badge
+        assert 0 <= x and x + wide <= width and 0 <= y and y + tall <= height   # entera dentro del cuadro
+        tip_x, tip_y = rpgchart.spoke(index, 1, width / 2, height / 2 + 6, radius)
+        assert not (x - 1 <= tip_x <= x + wide + 1 and y - 1 <= tip_y <= y + tall + 1)   # y sin tocar su punta
+    holder.close()
