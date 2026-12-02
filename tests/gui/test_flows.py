@@ -1720,7 +1720,8 @@ def test_translating_a_record_does_not_move_the_scroll(open_window, monkeypatch)
     calm()
     view.translate_button.grab_focus()   # como al pulsarlo con el ratón: la lista se desplaza hasta él
     calm()
-    scrolled.set_value(scrolled.get_upper() - scrolled.get_page_size())   # y bien abajo: no depende de lo que mida la ficha
+    # a mitad del recorrido: ni depende de lo que mida la ficha ni del tope inferior, que se mueve si la ficha se encoge
+    scrolled.set_value((scrolled.get_upper() - scrolled.get_page_size()) / 2)
     calm()
     before = scrolled.get_value()
     assert before > 100, before
