@@ -50,13 +50,14 @@ from .widgets import (
     pick_icon,
     theme_state,
 )
+from .workshop import WorkshopMixin
 
 # como un tema de iconos (hicolor/symbolic/…): suelto en una carpeta, GTK no lo trata como simbólico y no toma el
 # color del tema
 ICONS = Path(__file__).resolve().parent.parent / "assets" / "icons"
 
 
-class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixin, ChatAppsMixin, ComicVineCharactersMixin, GcstarMixin, HandbookMixin, IdentifyMixin, LibraryMixin, LocalPanelMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, RpgMixin, SettingsMixin, ViewerMixin, Gtk.ApplicationWindow):
+class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixin, ChatAppsMixin, ComicVineCharactersMixin, GcstarMixin, HandbookMixin, IdentifyMixin, LibraryMixin, LocalPanelMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, RpgMixin, SettingsMixin, ViewerMixin, WorkshopMixin, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Comic Identify")
         self.set_default_size(WINDOW_WIDTH, WINDOW_HEIGHT)

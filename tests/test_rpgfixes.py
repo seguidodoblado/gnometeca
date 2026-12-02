@@ -1,5 +1,4 @@
 import json
-import sys
 import zipfile
 from pathlib import Path
 
@@ -7,9 +6,7 @@ import pytest
 
 from comic_identify import handbook, rpg, rpgfixes
 from comic_identify import rpgrecord as R
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-import fichas_model as model
+from comic_identify import rpgworkshop as model
 
 RECORD = R.Record([R.Member("", R.Statistics([R.Stat("EX", 20)] * 7, 80, 60), [("Real Name", "A")],
                             {"powers": [("P", "words")]}), R.Member("B", R.Statistics())])

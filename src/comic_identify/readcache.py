@@ -50,3 +50,16 @@ def cached(store: Path, kind: str, reader: int, path: str, pages: Sequence[int],
         except (sqlite3.Error, OSError):
             pass   # sin guardar, la ficha vale igual: se volverá a leer
     return result
+
+
+def read_all(store: Path, kind: str, reader: int) -> list[tuple[str, int, str, object]]:
+    """Lo ya guardado de ese tipo y de esta versión del lector: (ruta, tamaño del archivo, páginas, datos). Sirve para
+    saber cómo se leyó cada ficha sin volver a leerla. Una base que no se puede usar no da nada."""
+    try:
+        with _LOCK, closing(sqlite3.connect(store)) as db:
+            db.execute(_SCHEMA)
+            rows = db.execute("SELECT path, size, pages, data FROM records WHERE kind = ? AND reader = ?",
+                              (kind, reader)).fetchall()
+        return [(path, size, pages, json.loads(data)) for path, size, pages, data in rows]
+    except (sqlite3.Error, OSError, ValueError):
+        return []

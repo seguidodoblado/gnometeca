@@ -96,6 +96,13 @@ CSS = b"""
 .ficha-used-check { background-color: #2e8b47; color: white; border-radius: 999px; min-width: 22px; min-height: 22px;
                     font-weight: bold; }
 .ficha-used-hint { font-size: 0.85em; opacity: 0.7; }
+.taller-bad { color: #e5a50a; }
+.taller-good { color: #33d17a; }
+entry.taller-wrong { outline: 2px solid #e01b24; }
+.taller-es, .taller-es text { background-color: alpha(#33d17a, 0.09); }
+.taller-row-bad { color: #e5a50a; font-size: 0.8em; }
+.taller-done { color: #33d17a; }
+.taller-block { border: 1px solid alpha(currentColor, 0.2); border-radius: 6px; padding: 6px; }
 button.media-card { padding: 5px; border: 1px solid alpha(currentColor, 0.22); border-radius: 8px; background: none; }
 button.media-card:hover { background: alpha(currentColor, 0.07); }
 .ficha-gcstar { background-color: alpha(#3584e4, 0.13); border: 1px solid alpha(#3584e4, 0.55); border-radius: 8px;

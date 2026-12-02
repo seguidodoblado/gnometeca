@@ -56,6 +56,9 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
   en inglés (no las páginas) van al modelo de tu asistente. La traducción y tus correcciones se guardan en tu carpeta.
 - **Lo leído de las fichas de tus libros** (Handbook y juego de rol) se guarda en tu carpeta de datos, en
   `records.db`, para no leerlas cada vez. No sale de tu equipo ni va en las copias de seguridad.
+- **«Traducir lo que falta», en el taller de fichas,** envía al modelo de tu asistente solo el texto en inglés que no
+  tiene versión en español, por partes y solo cuando lo pulsas; nunca las páginas ni las imágenes.
+- **«Revisar todas»** lee tus libros en tu equipo, sin internet ni modelo.
 - **Las fichas corregidas**, si las hay, van dentro del índice de tus libros del juego de rol (`rpg.json`) y de las
   copias de seguridad, y contienen texto de los libros. La aplicación no las envía a nadie.
 - **Tus imágenes de las fichas** se copian a `rpg-images/`, en tu carpeta de datos, y van en las copias de
@@ -141,6 +144,9 @@ used when you ask for it, and requests go from your computer to:
   (not the pages) go to your assistant's model. The translation and your corrections are stored in your folder.
 - **What is read from your books' records** (Handbook and role-playing) is stored in your data folder, in
   `records.db`, so they aren't read every time. It doesn't leave your computer and isn't included in backups.
+- **"Translate what is missing", in the records workshop,** sends your assistant's model only the English text that
+  has no Spanish version, in parts and only when you press it; never the pages or the pictures.
+- **"Review all"** reads your books on your computer, with no internet or model.
 - **Corrected entries**, if any, are stored inside your role-playing books index (`rpg.json`) and in backups, and
   contain text from the books. The application does not send them to anyone.
 - **Your pictures for the records** are copied to `rpg-images/`, in your data folder, and are included in backups.

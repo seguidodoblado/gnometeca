@@ -134,10 +134,16 @@ class CatalogPanelMixin:
         view.append(self.cat_tabs)
         self._cat_character: tuple[str, list, list] = ("", [], [])   # nombre, índice y sus fichas de Universo Marvel
         self._cat_titles: list[str] = []
-        self.cat_sources = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.END, hexpand=True, visible=False)
+        # centradas en el panel: primero las webs y, tras una línea, tus libros (esas solo si los has añadido)
+        self.cat_sources = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, visible=False)
+        self.cat_web_sources = Gtk.Box(css_classes=["linked"])
+        self.cat_book_sources = Gtk.Box(css_classes=["linked"])
+        self.cat_source_line = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL, margin_top=4, margin_bottom=4)
         self._cat_source_buttons: dict[str, Gtk.ToggleButton] = {}
-        for source in ("Universo Marvel", "Wikipedia", "Handbook", "Juego de rol", "ComicVine"):   # un personaje puede tener datos en varias
-            # con el icono de la fuente y su nombre al pasar el ratón: con texto no cabían las tres
+        for source, group in (("Universo Marvel", self.cat_web_sources), ("Wikipedia", self.cat_web_sources),
+                              ("ComicVine", self.cat_web_sources), ("Handbook", self.cat_book_sources),
+                              ("Juego de rol", self.cat_book_sources)):   # un personaje puede tener datos en varias
+            # con el icono de la fuente y su nombre al pasar el ratón: con texto no cabían
             own = {"Handbook": HANDBOOK_ICONS, "Juego de rol": RPG_ICONS}.get(source)
             image = (Gtk.Image(icon_name=pick_icon(*own), pixel_size=22) if own else
                      self._icon({"Wikipedia": WIKIPEDIA_HOST, "ComicVine": COMICVINE_HOST}.get(source) or
@@ -148,13 +154,15 @@ class CatalogPanelMixin:
                 button.set_group(self._cat_source_buttons["Universo Marvel"])
             button.connect("clicked", lambda _b, s=source: self._cat_show_source(s))
             self._cat_source_buttons[source] = button
-            self.cat_sources.append(button)
+            group.append(button)
+        for widget in (self.cat_web_sources, self.cat_source_line, self.cat_book_sources):
+            self.cat_sources.append(widget)
         self._cat_from_search = False
         back = self.cat_back = Gtk.Button(icon_name=pick_icon("go-previous-symbolic"), tooltip_text=_("Volver al cómic"))
         back.connect("clicked", lambda _b: self._cat_return())
-        self.cat_character_bar = Gtk.Box(spacing=8, visible=False)   # fija: no se desplaza con la ficha
-        self.cat_character_bar.append(back)
-        self.cat_character_bar.append(self.cat_sources)
+        self.cat_character_bar = Gtk.CenterBox(visible=False)   # fija: no se desplaza con la ficha
+        self.cat_character_bar.set_start_widget(back)
+        self.cat_character_bar.set_center_widget(self.cat_sources)
         view.append(self.cat_character_bar)
         view.append(self.cat_scroll)
         view.append(Gtk.Separator())
@@ -607,6 +615,8 @@ class CatalogPanelMixin:
         self._cat_source_buttons["Handbook"].set_visible(book)
         game = bool(self._rpg().volumes)
         self._cat_source_buttons["Juego de rol"].set_visible(game)
+        self.cat_book_sources.set_visible(book or game)
+        self.cat_source_line.set_visible(book or game)   # la línea solo separa si hay libros
         self.cat_sources.set_visible(True)   # Wikipedia y ComicVine están siempre
         self.cat_character_bar.set_visible(True)
 

@@ -36,12 +36,16 @@ class RpgMixin:
         self.rpg_add.connect("clicked", self._choose_rpg)
         self.rpg_progress = Gtk.ProgressBar(visible=False, show_text=True)
         self.rpg_info = Gtk.Label(xalign=0, wrap=True)
-        for widget in (self.rpg_books, self.rpg_add, self.rpg_progress, self.rpg_info):
+        self.rpg_workshop = icon_button(("document-edit-symbolic",), _("Taller de fichas…"), halign=Gtk.Align.START,
+                                        tooltip_text=_("Repasa y corrige a mano las fichas, con sus páginas al lado"))
+        self.rpg_workshop.connect("clicked", lambda _b: self._open_workshop())
+        for widget in (self.rpg_books, self.rpg_add, self.rpg_workshop, self.rpg_progress, self.rpg_info):
             page.append(widget)
         self._refresh_rpg()
 
     def _refresh_rpg(self):
         self._refresh_character_search()
+        self.rpg_workshop.set_sensitive(bool(self._rpg().volumes))
         while (child := self.rpg_books.get_first_child()) is not None:
             self.rpg_books.remove(child)
         for volume in self._rpg().volumes:   # en el orden en que se enseñan: los manuales y después las actualizaciones
@@ -140,6 +144,10 @@ class RpgMixin:
             # tu imagen y, al lado, la miniatura de sus páginas: la ficha no se alarga con ellas
             media = MediaRow(self, volume.path, entry.pages, entry.name, handbook.display_name(entry.name))
             box.append(media)
+            edit = icon_button(("document-edit-symbolic",), _("Editar en el taller"), halign=Gtk.Align.START,
+                               tooltip_text=_("Corrige a mano esta ficha: personajes, formas, datos, textos, español e imágenes"))
+            edit.connect("clicked", lambda _b, v=volume, e=entry: self._open_workshop(v.path, list(e.pages)))
+            box.append(edit)
             record = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             record.append(Gtk.Label(label=_("Leyendo la ficha…"), xalign=0, css_classes=["dim-label"]))
             box.append(record)

@@ -2,8 +2,9 @@
 estado está cada ficha."""
 import re
 
-from comic_identify import glossary, translate
-from comic_identify import rpgrecord as r
+from . import glossary, translate
+from . import rpgrecord as r
+from .i18n import _
 
 # los datos personales que se ofrecen siempre; las otras formas de escribirlos solo si la ficha las trae
 LABELS = ("Real Name", "Occupation", "Legal Status", "Identity", "Other Known Aliases", "Place of Birth",
@@ -48,17 +49,18 @@ def sum_report(statistics: r.Statistics) -> tuple[bool, str]:
     """(si cuadra, qué decir) con las dos sumas a la vista."""
     numbers = [stat.number for stat in statistics.abilities]
     parts, good = [], True
-    for title, part, total in (("Salud", numbers[:4], statistics.health), ("Karma", numbers[4:], statistics.karma)):
+    for title, part, total in ((_("Salud"), numbers[:4], statistics.health), (_("Karma"), numbers[4:], statistics.karma)):
         if any(number is None for number in part):
-            parts.append(f"{title}: faltan características")
+            parts.append(_("{title}: faltan características").format(title=title))
             good = False
         elif total is None:
-            parts.append(f"{title}: las características suman {sum(part)}")
+            parts.append(_("{title}: las características suman {total}").format(title=title, total=sum(part)))
             good = False
         else:
             right = sum(part) == total
             good = good and right
-            parts.append(f"{title} {total} ✓" if right else f"{title} {total} ✗ (suman {sum(part)})")
+            parts.append(_("{title} {total} ✓").format(title=title, total=total) if right else
+                         _("{title} {total} ✗ (suman {real})").format(title=title, total=total, real=sum(part)))
     return good, " · ".join(parts)
 
 
@@ -179,6 +181,21 @@ def apply_translation(record: r.Record, wanted: list, values: list[str]) -> int:
             set_spanish(member, section, spanish)
         done += 1
     return done
+
+
+def categories(store, books) -> dict[str, str]:
+    """clave de la ficha -> cómo se leyó (ver `category`), de lo que ya está en la caché de lecturas."""
+    from . import readcache, rpgfixes
+    wanted = {rpgfixes.key(volume.path, volume.size, entry.pages) for volume, entry in books}
+    found = {}
+    for path, size, pages, data in readcache.read_all(store, "rpg", r.READER):
+        where = rpgfixes.key(path, size, [int(page) for page in pages.split(",") if page])
+        if where in wanted:
+            try:
+                found[where] = category(r._decode(data))
+            except (KeyError, TypeError, ValueError):
+                continue
+    return found
 
 
 def move_block(record: r.Record, source: int, section: str, index: int, target: int) -> None:

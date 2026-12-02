@@ -33,16 +33,13 @@ from comic_identify.comicinfo import read_info
 from comic_identify.identify import Candidate
 from comic_identify.library import Library
 from comic_identify.personajes import Character, CharacterRef
-from comic_identify.ui import cvpanel, rpgchart, rpgrecordview
+from comic_identify.ui import cvpanel, rpgchart, rpgrecordview, taller
 from comic_identify.ui import settings as settings_ui
 from comic_identify.ui import window as window_module
 from comic_identify.ui.constants import ASSISTANT_WIDTH, INITIAL_STATUS
 from comic_identify.umficha import Ficha, Story, UsaRef
 from comic_identify.wikiarticle import WikiPage
 from comic_identify.wikipedia import Article, Found
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-import taller_fichas
 
 GCS = """<?xml version="1.0" encoding="UTF-8"?>
 <collection type="GCcomics" items="0" version="1.8.0">
@@ -975,7 +972,7 @@ def test_the_character_bar_never_widens_the_panel(open_window, scale):
         assert needed <= window.preview.get_size_request()[0], needed
         sources = window._cat_source_buttons   # cada una con su icono; el nombre, al pasar el ratón
         assert [button.get_tooltip_text() for button in sources.values()] == [
-            "Universo Marvel", "Wikipedia", "Handbook", "Juego de rol", "ComicVine"]
+            "Universo Marvel", "Wikipedia", "ComicVine", "Handbook", "Juego de rol"]
         assert all(isinstance(button.get_child(), window_module.Gtk.Image) for button in sources.values())
         window._close_preview(None)
     finally:
@@ -1745,7 +1742,7 @@ def test_the_workshop_corrects_a_record_that_the_application_then_shows(open_win
     monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
     for stale in settings.RPG_INDEX.parent.glob("rpg.json.*"):
         stale.unlink()
-    shop = taller_fichas.Workshop(app, audit=tmp_path / "no.json")
+    shop = taller.Workshop(window)
     shop.present()
 
     def opened(number):
@@ -1806,7 +1803,7 @@ def test_the_workshop_corrects_a_record_that_the_application_then_shows(open_win
     clean = tmp_path / "limpio.json"
     clean.write_text(settings.RPG_INDEX.with_name("rpg.json.antes-del-taller").read_text())
     settings.RPG_INDEX.write_text(clean.read_text())
-    again = taller_fichas.Workshop(app, audit=tmp_path / "no.json")
+    again = taller.Workshop(window)
     again.import_file(tmp_path / "para-un-amigo.json")
     assert "1 nuevas" in again.status.get_text() and again.row_labels[0][0].get_text() == "✓"
     again.destroy()
@@ -1837,7 +1834,7 @@ def test_the_workshop_sliders_draw_the_chart_and_both_languages_are_edited(open_
         go.wait(10)
         return [handbook.Section("Ficha", [(label, "ES " + english) for label, english in parts[0].fields])]
     monkeypatch.setattr(translate, "translate", fake)
-    shop = taller_fichas.Workshop(app, audit=tmp_path / "no.json")
+    shop = taller.Workshop(window)
     shop.present()
     shop.open_entry(0)
     pump(lambda: shop.baseline is not None, what="la ficha")
@@ -1975,7 +1972,7 @@ def test_your_pictures_head_the_record_one_for_each_form(open_window, app, tmp_p
         assert seen() == main
 
         # el taller las ve, en su forma, y lo que cambies allí llega a la aplicación
-        shop = taller_fichas.Workshop(app, audit=tmp_path / "no.json")
+        shop = taller.Workshop(window)
         shop.present()
         shop.open_entry(0)
         pump(lambda: shop.baseline is not None, what="la ficha en el taller")
@@ -1994,3 +1991,139 @@ def test_your_pictures_head_the_record_one_for_each_form(open_window, app, tmp_p
         window._close_preview(None)
     finally:
         gtk.set_property("gtk-xft-dpi", before)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.75])
+def test_the_source_buttons_are_centred_and_the_line_only_appears_with_books(open_window, tmp_path, monkeypatch, scale):
+    settings.HANDBOOK_INDEX.unlink(missing_ok=True)   # sin libros de ninguna clase al empezar
+    gtk = window_module.Gtk.Settings.get_default()
+    before = gtk.get_property("gtk-xft-dpi")
+    gtk.set_property("gtk-xft-dpi", int(96 * 1024 * scale))
+    book = tmp_path / "MU1.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    try:
+        window = open_window()
+        window._open_preview("Ficha de personaje", "", "catalog")
+        window._cat_character, window._cat_titles = ("Thor", [], []), []
+        window._cat_set_source("Wikipedia")
+
+        def middle():
+            settle()
+            pump(lambda: window.cat_sources.get_width() > 0 and window.cat_character_bar.get_width() > 0,
+                 what="que se coloquen los botones")
+            bar, sources = window.cat_character_bar, window.cat_sources
+            bounds = sources.compute_bounds(bar)[1]
+            return bounds.get_x() + bounds.get_width() / 2, bar.get_width() / 2
+        found, wanted = middle()
+        assert abs(found - wanted) <= 3, (found, wanted)   # en el centro del panel, no a la derecha
+        assert not window.cat_book_sources.get_visible() and not window.cat_source_line.get_visible()
+        window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [1])]))
+        window._cat_set_source("Wikipedia")
+        found, wanted = middle()
+        assert abs(found - wanted) <= 3 and window.cat_source_line.get_visible()
+        order = []   # las webs primero, tras la línea tus libros
+        child = window.cat_sources.get_first_child()
+        while child is not None:
+            order.append(child)
+            child = child.get_next_sibling()
+        assert order == [window.cat_web_sources, window.cat_source_line, window.cat_book_sources]
+        pump(lambda: window.cat_web_sources.get_width() > 0 and window.cat_book_sources.get_width() > 0,
+             what="los dos grupos")
+        assert window.preview.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0] <= window.preview.get_size_request()[0]
+        window._close_preview(None)
+    finally:
+        gtk.set_property("gtk-xft-dpi", before)
+
+
+def test_the_workshop_opens_from_the_record_marks_what_was_read_and_scans_the_rest(open_window, tmp_path, monkeypatch):
+    for path in (settings.RECORDS_DB, settings.RPG_TRANSLATIONS):
+        path.unlink(missing_ok=True)
+    book = tmp_path / "MU2.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    good = rpgrecord.Statistics([rpgrecord.Stat("EX", 20)] * 7, 80, 60)
+    readings = {1: rpgrecord.Record([rpgrecord.Member("ALFA", good, [("Real Name", "A")])]),
+                3: rpgrecord.Record([rpgrecord.Member("BETA", background=[("Real Name", "B")])]),   # sin características
+                5: rpgrecord.Record([rpgrecord.Member("GAMMA", rpgrecord.Statistics([rpgrecord.Stat("EX", 20)] * 7, 1, 1))])}
+    reads = []
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, pages, **_more: reads.append(pages[0]) or readings[pages[0]])
+    monkeypatch.setattr(rpg, "page_image", lambda _path, page, _upright=False: make_cover(page, (600, 800)))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    window = open_window()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [
+        handbook.Entry("ALFA", [1]), handbook.Entry("BETA", [3]), handbook.Entry("GAMMA", [5])]))
+    assert window.rpg_workshop.get_sensitive()
+    rpgrecord.saved(settings.RECORDS_DB, str(book), [3], "BETA")   # BETA ya se había leído
+    reads.clear()
+
+    window._open_found_character(charsearch.Found("Alfa", rpg=["ALFA"]))   # desde la ficha
+    pump(lambda: buttons(window.cat_scroll, "Editar en el taller"), what="el botón")
+    buttons(window.cat_scroll, "Editar en el taller")[0].emit("clicked")
+    shop = window.workshop
+    pump(lambda: shop.current == 0 and shop.baseline is not None, what="el taller en esa ficha")
+    assert shop.get_transient_for() is window and shop.rows.get_row_at_index(0).is_selected()
+    pump(lambda: shop.row_labels[1][1].get_text() == "sin características", what="la marca de lo ya leído")
+    assert shop.row_labels[2][1].get_text() == "" and shop.categories   # GAMMA aún sin leer
+    first = len(reads)
+
+    shop.scan()   # el resto, en segundo plano
+    assert shop._scanning and "Detener" in shop.scan_button.get_label()
+    pump(lambda: not shop._scanning, what="la revisión")
+    assert shop.row_labels[2][1].get_text() == "en «Revisar»" and "terminada" in shop.scan_note.get_text()
+    assert reads.count(1) <= 1 and 3 not in reads[first:]   # lo ya leído no se vuelve a leer
+    shop.scan()
+    assert "Todas las fichas están leídas." == shop.scan_note.get_text()
+    shop.filter.set_selected(1)   # «Con problemas»
+    settle()
+    assert [shop.rows.get_row_at_index(n).get_mapped() for n in range(3)] == [False, True, True]
+
+    # al guardar, la ficha que estás viendo se pone al día
+    window._open_found_character(charsearch.Found("Alfa", rpg=["ALFA"]))
+    pump(lambda: window._rpg_view is not None and window._rpg_view.get_root() is window, what="la ficha")
+    shop.show_entry(str(book), [1])
+    pump(lambda: shop.current == 0 and shop.baseline is not None, what="alfa")
+    shop.editors[0].name.set_text("ALFA REVISADA")
+    assert shop.save(reviewed=True)
+    pump(lambda: "Ficha revisada y corregida a mano." in chat_texts(window.cat_scroll), what="la ficha actualizada")
+    shop.destroy()
+    window._close_preview(None)
+
+
+def test_the_scan_reads_several_entries_at_once_and_can_be_stopped(open_window, tmp_path, monkeypatch):
+    for path in (settings.RECORDS_DB,):
+        path.unlink(missing_ok=True)
+    book = tmp_path / "MU3.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window = open_window()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
+                                     [handbook.Entry(f"F{number}", [number]) for number in range(1, 9)]))
+    running, peak, lock = [0], [0], threading.Lock()
+
+    def slow(_path, pages, **_more):
+        with lock:
+            running[0] += 1
+            peak[0] = max(peak[0], running[0])
+        time.sleep(0.25)
+        with lock:
+            running[0] -= 1
+        return rpgrecord.Record([rpgrecord.Member(f"F{pages[0]}", background=[("Real Name", "x")])])
+    monkeypatch.setattr(rpgrecord, "read", slow)
+    monkeypatch.setattr(os, "cpu_count", lambda: 18)   # una máquina grande: tres a la vez
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    shop = taller.Workshop(window)
+    shop.present()
+    assert shop.scan_workers() == 3
+    shop.scan()
+    pump(lambda: not shop._scanning, timeout=20, what="la revisión")
+    assert peak[0] == 3 and len(shop.categories) == 8
+    monkeypatch.setattr(os, "cpu_count", lambda: 4)
+    assert shop.scan_workers() == 1   # una pequeña: de una en una
+    shop.categories.clear()
+    shop.scan()
+    shop.scan()   # pulsarlo de nuevo la detiene
+    assert "Deteniendo" in shop.scan_note.get_text()
+    pump(lambda: not shop._scanning, timeout=20, what="que se detenga")
+    assert len(shop.categories) < 8 and "detenida" in shop.scan_note.get_text()
+    shop.destroy()
