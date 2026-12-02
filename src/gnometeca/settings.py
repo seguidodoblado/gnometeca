@@ -46,7 +46,7 @@ class Settings:
     prompt: str = PROMPT   # primer mensaje al asistente; {image} es la portada
     gcstar_path: str = ""   # archivo .gcs de GCstar al que transferir cómics ya catalogados
     backup_dir: str = ""    # carpeta de las copias de seguridad; vacía: sin copias automáticas ni manuales
-    backup_keep: int = 10   # cuántas copias automáticas se conservan (las manuales no se borran solas)
+    backup_keep: int = 5    # cuántas copias automáticas se conservan (las manuales no se borran solas)
     dark_mode: bool | None = None   # tema elegido (True oscuro, False claro); None: el que tenga el sistema
     language: str | None = None     # idioma elegido ("es", "en"); None: el del sistema o $LANGUAGE
     assistant_model: str = ""       # el último modelo elegido en el panel

@@ -87,13 +87,14 @@ def test_the_zip_takes_the_pictures_to_another_computer_and_nothing_else(tmp_pat
 
 
 def test_backups_keep_the_pictures_and_bring_them_back_where_they_are_missing(tmp_path, monkeypatch):
-    _book, where = setup(tmp_path / "datos")
+    book, where = setup(tmp_path / "datos")
     monkeypatch.setattr(settings, "RPG_INDEX", where)
     for attribute in ("CONFIG_FILE", "LIBRARY_DB", "GCD_DB", "UNIVERSOMARVEL_DB", "TEBEOSFERA_DB", "RENAME_LOG",
                       "METADATA_LOG", "GCSTAR_LOG", "HANDBOOK_INDEX", "HANDBOOK_TRANSLATIONS", "RPG_TRANSLATIONS",
                       "COMICVINE_CHOICES", "COMICVINE_TRANSLATIONS"):
         monkeypatch.setattr(settings, attribute, tmp_path / "datos" / f"no-{attribute}")
     name = rpgimages.add(where, picture(tmp_path))
+    rpgfixes.Fixes(where).set_image(str(book), [3], "Hulk", 0, 0, name)   # solo se copian las que usa una ficha
     archive = backup.create(tmp_path / "copias", backup.MANUAL)
     stored = rpgimages.path(where, name)
     content = stored.read_bytes()

@@ -5,7 +5,9 @@ El nombre sale del contenido, así que la misma imagen no se guarda dos veces, y
 lo que diga un índice ajeno nunca se usa como ruta."""
 import hashlib
 import io
+import json
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -101,6 +103,33 @@ def checked(name: str, data: bytes) -> bool:
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         return False
     return True
+
+
+def referenced(index: Path, others: Iterable[Path] = ()) -> set[str] | None:
+    """Los nombres de imagen que menciona el índice `index` (y los `others` que existan). None si no se puede saber
+    (falta el índice o alguno no se entiende): entonces ninguna imagen se puede dar por sobrante."""
+    found: set[str] = set()
+    for at, source in enumerate((index, *others)):
+        try:
+            text = source.read_text(encoding="utf-8")
+            json.loads(text)
+        except FileNotFoundError:
+            if at == 0:
+                return None
+            continue
+        except (OSError, ValueError):
+            return None
+        found.update(match.group(0) for match in _NAME.finditer(text))
+    return found
+
+
+def unused(index: Path, others: Iterable[Path] = ()) -> list[Path] | None:
+    """Las imágenes guardadas que ya no usa ninguna ficha (None si no se puede saber)."""
+    used = referenced(index, others)
+    if used is None:
+        return None
+    return [found for found in sorted(folder(index).glob("*"))
+            if valid(found.name) and found.name not in used and found.is_file()]
 
 
 def slot(member: int, form: int) -> str:

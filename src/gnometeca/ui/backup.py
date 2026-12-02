@@ -3,15 +3,24 @@ import sys
 from pathlib import Path
 from threading import Thread
 
-from .. import __version__
+from .. import __version__, rpgimages, settings
 from .. import backup as backup_module
-from ..i18n import _
+from ..i18n import _, ngettext
 from .widgets import (
+    Gio,
     GLib,
     Gtk,
     icon_button,
     later,
 )
+
+
+def trash(path: Path) -> None:
+    Gio.File.new_for_path(str(path)).trash(None)
+
+
+def _megabytes(files: list[Path]) -> float:
+    return sum(found.stat().st_size for found in files if found.is_file()) / 1_000_000
 
 
 class BackupMixin:
@@ -74,6 +83,71 @@ class BackupMixin:
             return
         self._refresh_backup_info()
         self.backup_info.set_text(_("Copia guardada: {archive_name}. {get_text}").format(archive_name=archive.name, get_text=self.backup_info.get_text()))
+
+    # ---- Imágenes sin usar -------------------------------------------------------------------
+    @staticmethod
+    def _unused_pictures() -> list[Path] | None:
+        return rpgimages.unused(settings.RPG_INDEX, (settings.HANDBOOK_INDEX,))
+
+    def _refresh_pictures(self, done: str = ""):
+        found = self._unused_pictures()
+        self.pictures_button.set_sensitive(bool(found))
+        if found is None:
+            text = (_("No hay índice de tus libros del juego de rol, o no se entiende: no se toca ninguna imagen.")
+                    if rpgimages.folder(settings.RPG_INDEX).exists() else _("No hay imágenes sin usar."))
+        elif not found:
+            text = _("No hay imágenes sin usar.")
+        else:
+            text = ngettext("{count} imagen sin usar ({size:.1f} MB).", "{count} imágenes sin usar ({size:.1f} MB).",
+                            len(found)).format(count=len(found), size=_megabytes(found))
+        self.pictures_info.set_text(f"{done} {text}" if done else text)
+
+    def _pictures_in_use(self) -> bool:
+        """Con el taller o el extractor abiertos puede haber una imagen elegida que aún no está en ninguna ficha."""
+        return any(window is not None and window.get_visible()
+                   for window in (getattr(self, "workshop", None), getattr(self, "extractor", None)))
+
+    def _confirm_clean_pictures(self, _button):
+        if self._pictures_in_use():
+            self.pictures_info.set_text(_("Cierra antes el taller de fichas y la extracción de imágenes."))
+            return
+        found = self._unused_pictures()
+        if not found:
+            self._refresh_pictures()
+            return
+        dialog = Gtk.AlertDialog(
+            message=ngettext("¿Mandar {count} imagen sin usar a la papelera?",
+                             "¿Mandar {count} imágenes sin usar a la papelera?", len(found)).format(count=len(found)),
+            detail=_("Ocupan {size:.1f} MB y ninguna ficha las usa. Las que sí se usan no se tocan.").format(
+                size=_megabytes(found)),
+            buttons=[_("Cancelar"), _("A la papelera")], cancel_button=0, default_button=0, modal=True)
+
+        def chosen(source, result):
+            try:
+                answer = source.choose_finish(result)
+            except GLib.Error:
+                return   # se cerró sin elegir
+            if answer == 1:
+                self._clean_pictures(found)
+        dialog.choose(self, None, chosen)
+
+    def _clean_pictures(self, asked: list[Path]):
+        if self._pictures_in_use():
+            return
+        still = set(self._unused_pictures() or ())   # entre la pregunta y la respuesta puede haber cambiado
+        gone, problem = 0, ""
+        for picture in asked:
+            if picture not in still:
+                continue
+            try:
+                trash(picture)
+                gone += 1
+            except (GLib.Error, OSError) as error:
+                problem = str(error)
+        done = ngettext("{count} imagen a la papelera.", "{count} imágenes a la papelera.", gone).format(count=gone)
+        if problem:
+            done = _("{done} No se pudo con todas: {error}").format(done=done, error=problem)
+        self._refresh_pictures(done)
 
     def _auto_backup(self, _window) -> bool:
         """Al cerrar: una copia automática si algo ha cambiado desde la última. La ventana desaparece al momento y la

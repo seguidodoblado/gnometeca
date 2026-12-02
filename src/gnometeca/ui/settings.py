@@ -674,6 +674,22 @@ class SettingsMixin:
         for widget in (backup_line, keep_line, backup_buttons, self.backup_info):
             page.append(widget)
         self._refresh_backup_info()
+        self._settings_pictures(page.get_parent())
+
+    def _settings_pictures(self, page):
+        """Las imágenes de fichas que ya no usa ninguna."""
+        page = self._block(page, _("Imágenes sin usar"), _("Las que dejaste atrás al cambiar o quitar la imagen de una ficha."),
+                           details=_("Cada imagen que eliges, extraes o retocas se guarda en tu carpeta de datos. Cuando la "
+                                     "cambias o la quitas, la anterior se queda ahí. Las copias de seguridad ya no la incluyen; "
+                                     "aquí puedes mandarla a la papelera."))
+        self.pictures_button = icon_button(("user-trash-symbolic", "edit-delete-symbolic"),
+                                           _("Limpiar imágenes sin usar…"), halign=Gtk.Align.START)
+        self.pictures_button.connect("clicked", self._confirm_clean_pictures)
+        self.pictures_info = Gtk.Label(xalign=0, wrap=True)
+        page.append(self.pictures_button)
+        page.append(self.pictures_info)
+        page.connect("map", lambda _w: self._refresh_pictures())   # al día cada vez que se mira
+        self._refresh_pictures()
 
 
     # ---- Copias de seguridad ------------------------------------------------------------------

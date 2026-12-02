@@ -1,6 +1,7 @@
 """Flujos principales sobre la ventana real. No se ejecutan sueltos: los lanza tests/test_gui.py, que les da un
 servidor X, un bus D-Bus y un HOME temporales (así `pytest` nunca abre ventanas en el escritorio del usuario)."""
 import io
+import json
 import math
 import os
 import socket
@@ -2900,3 +2901,23 @@ def test_closing_with_nothing_new_to_copy_closes_at_once(open_window, app, tmp_p
     window.close()
     settle()
     assert window not in app.get_windows() and not window.closing
+
+
+def test_unused_pictures_are_counted_and_only_they_go_to_the_trash(open_window, monkeypatch):
+    from gnometeca.ui import backup as backup_ui
+    window = open_window()
+    folder = settings.RPG_INDEX.parent / "rpg-images"
+    folder.mkdir(parents=True, exist_ok=True)
+    for left in folder.glob("*"):
+        left.unlink()
+    used, old = folder / "0123456789abcdef.png", folder / "fedcba9876543210.png"
+    for picture in (used, old):
+        picture.write_bytes(b"x" * 1000)
+    settings.RPG_INDEX.write_text(json.dumps({"volumes": [], "chosen": {}, "kept": {"libro": {"images": {"0:0": used.name}}}}))
+    monkeypatch.setattr(backup_ui, "trash", lambda path: path.unlink())
+    window._refresh_pictures()
+    assert window.pictures_button.get_sensitive() and window.pictures_info.get_text().startswith("1 ")
+    window._clean_pictures([old, used])   # aunque se pidiera, la que se usa no se toca
+    assert used.is_file() and not old.exists() and not window.pictures_button.get_sensitive()
+    used.unlink()
+    settings.RPG_INDEX.unlink()

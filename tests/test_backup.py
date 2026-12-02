@@ -5,7 +5,7 @@ from contextlib import closing
 
 import pytest
 
-from gnometeca import backup, settings
+from gnometeca import backup, rpgimages, settings
 from gnometeca.backup import (
     AUTO,
     MANUAL,
@@ -186,9 +186,9 @@ def test_settings_keep_the_backup_options_and_fall_back_when_invalid(tmp_path):
     loaded = Settings.load(path)
     assert loaded.backup_dir == "/copias" and loaded.backup_keep == 4
     path.write_text('{"backup_keep": 0}')
-    assert Settings.load(path).backup_keep == 10
+    assert Settings.load(path).backup_keep == 5
     path.write_text('{"backup_keep": "mucho"}')
-    assert Settings.load(path).backup_keep == 10
+    assert Settings.load(path).backup_keep == 5
 
 
 def test_the_handbook_index_translations_and_corrections_are_backed_up():
@@ -209,3 +209,21 @@ def test_pictures_are_stored_as_they_are_and_the_rest_is_compressed(data, tmp_pa
         assert zipped.read("rpg-images/0123456789abcdef.png") == picture.read_bytes()
     assert kinds["rpg-images/0123456789abcdef.png"] == zipfile.ZIP_STORED
     assert kinds["library.db"] == kinds["config.json"] == zipfile.ZIP_DEFLATED
+
+
+def test_only_the_pictures_a_record_uses_are_copied_and_the_rest_are_found(tmp_path, monkeypatch):
+    index = tmp_path / "rpg.json"
+    monkeypatch.setattr(settings, "RPG_INDEX", index)
+    monkeypatch.setattr(settings, "HANDBOOK_INDEX", tmp_path / "handbook.json")
+    folder = tmp_path / "rpg-images"
+    folder.mkdir()
+    used, old = "0123456789abcdef.png", "fedcba9876543210.png"
+    for name in (used, old):
+        (folder / name).write_bytes(b"x")
+    # sin índice, o con uno que no se entiende, ninguna sobra
+    assert rpgimages.unused(index) is None and len(backup._pictures()) == 2
+    index.write_text("{roto")
+    assert rpgimages.unused(index) is None and len(backup._pictures()) == 2
+    index.write_text(json.dumps({"volumes": [], "kept": {"libro": {"images": {"0:0": used}}}}))
+    assert rpgimages.unused(index) == [folder / old]
+    assert list(backup._pictures()) == [f"rpg-images/{used}"]

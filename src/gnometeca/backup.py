@@ -26,7 +26,7 @@ PREFIX = "gnometeca-"
 LEGACY_PREFIX = "comic-identify-"   # las copias hechas cuando se llamaba Comic Identify siguen valiendo
 AUTO, MANUAL, RESTORE = "auto", "manual", "restaurar"
 KIND_LABELS = {AUTO: _("automática"), MANUAL: _("manual"), RESTORE: _("antes de restaurar")}
-DEFAULT_KEEP = 10
+DEFAULT_KEEP = 5
 _PACKED = (".png", ".jpg", ".jpeg")
 _STAMP = "%Y-%m-%d_%H-%M-%S"
 
@@ -66,10 +66,12 @@ def default_sources() -> dict[str, Path]:
 
 
 def _pictures() -> dict[str, Path]:
-    """Tus imágenes de las fichas del juego de rol, una a una."""
+    """Tus imágenes de las fichas del juego de rol, una a una: las que usa alguna ficha (los intentos anteriores que
+    quedaron en la carpeta no). Si los índices no se entienden, van todas."""
     folder = rpgimages.folder(settings.RPG_INDEX)
+    used = rpgimages.referenced(settings.RPG_INDEX, (settings.HANDBOOK_INDEX,))
     return {f"{rpgimages.FOLDER}/{found.name}": found for found in sorted(folder.glob("*"))
-            if rpgimages.valid(found.name) and found.is_file()}
+            if rpgimages.valid(found.name) and found.is_file() and (used is None or found.name in used)}
 
 
 def _picture_target(name: str) -> Path | None:

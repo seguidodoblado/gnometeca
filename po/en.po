@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnometeca 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-12-02 14:09+0100\n"
+"POT-Creation-Date: 2026-12-02 14:16+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -70,65 +70,65 @@ msgstr "manual"
 msgid "antes de restaurar"
 msgstr "before restoring"
 
-#: src/gnometeca/backup.py:100
+#: src/gnometeca/backup.py:102
 #, python-brace-format
 msgid "«{name}» no es una base de datos válida: {error}"
 msgstr "\"{name}\" is not a valid database: {error}"
 
-#: src/gnometeca/backup.py:102
+#: src/gnometeca/backup.py:104
 #, python-brace-format
 msgid "La base de datos «{name}» está dañada."
 msgstr "The database \"{name}\" is damaged."
 
-#: src/gnometeca/backup.py:112
+#: src/gnometeca/backup.py:114
 #, python-brace-format
 msgid "No se pudo copiar «{name}»: {error}"
 msgstr "Could not copy \"{name}\": {error}"
 
-#: src/gnometeca/backup.py:127
+#: src/gnometeca/backup.py:129
 #, python-brace-format
 msgid "«{name}» no es una copia válida: {error}"
 msgstr "\"{name}\" is not a valid backup: {error}"
 
-#: src/gnometeca/backup.py:129
+#: src/gnometeca/backup.py:131
 #, python-brace-format
 msgid "«{name}» no es una copia válida: manifiesto incompleto."
 msgstr "\"{name}\" is not a valid backup: incomplete manifest."
 
-#: src/gnometeca/backup.py:138
+#: src/gnometeca/backup.py:140
 #, python-brace-format
 msgid "La copia está dañada ({bad})."
 msgstr "The backup is damaged ({bad})."
 
-#: src/gnometeca/backup.py:142
+#: src/gnometeca/backup.py:144
 #, python-brace-format
 msgid "«{name}» no coincide con su SHA-256 en la copia."
 msgstr "\"{name}\" does not match its SHA-256 in the backup."
 
-#: src/gnometeca/backup.py:144
+#: src/gnometeca/backup.py:146
 #, python-brace-format
 msgid "La copia no se puede leer: {error}"
 msgstr "The backup cannot be read: {error}"
 
-#: src/gnometeca/backup.py:153
+#: src/gnometeca/backup.py:155
 msgid "Todavía no hay datos que copiar."
 msgstr "There is no data to back up yet."
 
-#: src/gnometeca/backup.py:191
+#: src/gnometeca/backup.py:193
 #, python-brace-format
 msgid "No se pudo escribir la copia en «{dest_dir}»: {error}"
 msgstr "Could not write the backup to \"{dest_dir}\": {error}"
 
-#: src/gnometeca/backup.py:248
+#: src/gnometeca/backup.py:250
 msgid "La copia no contiene ningún dato que restaurar."
 msgstr "The backup contains no data to restore."
 
-#: src/gnometeca/backup.py:259
+#: src/gnometeca/backup.py:261
 #, python-brace-format
 msgid "«{name}» está dañado en la copia (no coincide su SHA-256)."
 msgstr "\"{name}\" is damaged in the backup (its SHA-256 does not match)."
 
-#: src/gnometeca/backup.py:273
+#: src/gnometeca/backup.py:275
 #, python-brace-format
 msgid "No se pudo restaurar: {error}"
 msgstr "Could not restore: {error}"
@@ -988,8 +988,8 @@ msgstr "“{name}” cannot be found."
 msgid "«{name}» no trae ninguna corrección."
 msgstr "“{name}” contains no corrections."
 
-#: src/gnometeca/rpgimages.py:49 src/gnometeca/rpgimages.py:63
-#: src/gnometeca/rpgimages.py:66 src/gnometeca/tebeosfera.py:395
+#: src/gnometeca/rpgimages.py:51 src/gnometeca/rpgimages.py:65
+#: src/gnometeca/rpgimages.py:68 src/gnometeca/tebeosfera.py:395
 #: src/gnometeca/universomarvel.py:480 src/gnometeca/wikipedia.py:192
 #, python-brace-format
 msgid "«{image}» no es una imagen válida."
@@ -1161,60 +1161,123 @@ msgstr "Message saved."
 msgid "El mensaje estaba vacío y se usa el de la aplicación."
 msgstr "The message was empty and the application's one is used."
 
-#: src/gnometeca/ui/backup.py:27
+#: src/gnometeca/ui/backup.py:36
 msgid "Elige una carpeta para activar las copias."
 msgstr "Choose a folder to enable backups."
 
-#: src/gnometeca/ui/backup.py:31
+#: src/gnometeca/ui/backup.py:40
 msgid "Todavía no hay copias en esa carpeta."
 msgstr "There are no backups in that folder yet."
 
-#: src/gnometeca/ui/backup.py:34
+#: src/gnometeca/ui/backup.py:43
 msgid ""
 "{backups_count} copia(s). La última: {last_created:%d/%m/%Y %H:%M} ({get})."
 msgstr ""
 "{backups_count} backup(s). The latest: {last_created:%d/%m/%Y %H:%M} ({get})."
 
-#: src/gnometeca/ui/backup.py:37
+#: src/gnometeca/ui/backup.py:46
 msgid "Carpeta de las copias de seguridad"
 msgstr "Backups folder"
 
-#: src/gnometeca/ui/backup.py:56
+#: src/gnometeca/ui/backup.py:65
 msgid "Hay una indexación en marcha: espera a que termine para copiar."
 msgstr "An indexing is in progress: wait for it to finish before backing up."
 
-#: src/gnometeca/ui/backup.py:59
+#: src/gnometeca/ui/backup.py:68
 msgid "Copiando…"
 msgstr "Backing up…"
 
-#: src/gnometeca/ui/backup.py:73
+#: src/gnometeca/ui/backup.py:82
 #, python-brace-format
 msgid "No se pudo copiar: {error}"
 msgstr "Could not back up: {error}"
 
-#: src/gnometeca/ui/backup.py:76
+#: src/gnometeca/ui/backup.py:85
 #, python-brace-format
 msgid "Copia guardada: {archive_name}. {get_text}"
 msgstr "Backup saved: {archive_name}. {get_text}"
 
-#: src/gnometeca/ui/backup.py:115
+#: src/gnometeca/ui/backup.py:96
+msgid ""
+"No hay índice de tus libros del juego de rol, o no se entiende: no se toca "
+"ninguna imagen."
+msgstr ""
+"There is no index of your role-playing books, or it can't be read: no "
+"picture is touched."
+
+#: src/gnometeca/ui/backup.py:97 src/gnometeca/ui/backup.py:99
+msgid "No hay imágenes sin usar."
+msgstr "There are no unused pictures."
+
+#: src/gnometeca/ui/backup.py:101
+#, python-brace-format
+msgid "{count} imagen sin usar ({size:.1f} MB)."
+msgid_plural "{count} imágenes sin usar ({size:.1f} MB)."
+msgstr[0] "{count} unused picture ({size:.1f} MB)."
+msgstr[1] "{count} unused pictures ({size:.1f} MB)."
+
+#: src/gnometeca/ui/backup.py:112
+msgid "Cierra antes el taller de fichas y la extracción de imágenes."
+msgstr "Close the record workshop and the picture extraction first."
+
+#: src/gnometeca/ui/backup.py:119
+#, python-brace-format
+msgid "¿Mandar {count} imagen sin usar a la papelera?"
+msgid_plural "¿Mandar {count} imágenes sin usar a la papelera?"
+msgstr[0] "Move {count} unused picture to the trash?"
+msgstr[1] "Move {count} unused pictures to the trash?"
+
+#: src/gnometeca/ui/backup.py:121
+#, python-brace-format
+msgid ""
+"Ocupan {size:.1f} MB y ninguna ficha las usa. Las que sí se usan no se tocan."
+msgstr ""
+"They take up {size:.1f} MB and no record uses them. Pictures in use are left "
+"alone."
+
+#: src/gnometeca/ui/backup.py:123 src/gnometeca/ui/backup.py:223
+#: src/gnometeca/ui/extractor.py:212 src/gnometeca/ui/gcstar.py:164
+#: src/gnometeca/ui/handbook.py:324 src/gnometeca/ui/identify.py:579
+#: src/gnometeca/ui/library.py:167 src/gnometeca/ui/metadata.py:364
+#: src/gnometeca/ui/normalizers.py:145 src/gnometeca/ui/normalizers.py:244
+#: src/gnometeca/ui/normalizers.py:424 src/gnometeca/ui/rpgrecordview.py:608
+msgid "Cancelar"
+msgstr "Cancel"
+
+#: src/gnometeca/ui/backup.py:123
+msgid "A la papelera"
+msgstr "Move to trash"
+
+#: src/gnometeca/ui/backup.py:147
+#, python-brace-format
+msgid "{count} imagen a la papelera."
+msgid_plural "{count} imágenes a la papelera."
+msgstr[0] "{count} picture moved to the trash."
+msgstr[1] "{count} pictures moved to the trash."
+
+#: src/gnometeca/ui/backup.py:149
+#, python-brace-format
+msgid "{done} No se pudo con todas: {error}"
+msgstr "{done} Not all of them could be moved: {error}"
+
+#: src/gnometeca/ui/backup.py:189
 #, python-brace-format
 msgid "Copia de seguridad automática fallida: {error}"
 msgstr "Automatic backup failed: {error}"
 
-#: src/gnometeca/ui/backup.py:122
+#: src/gnometeca/ui/backup.py:196
 msgid "Hay una indexación en marcha: espera a que termine para restaurar."
 msgstr "An indexing is in progress: wait for it to finish before restoring."
 
-#: src/gnometeca/ui/backup.py:126
+#: src/gnometeca/ui/backup.py:200
 msgid "No hay copias que restaurar en esa carpeta."
 msgstr "There are no backups to restore in that folder."
 
-#: src/gnometeca/ui/backup.py:128
+#: src/gnometeca/ui/backup.py:202
 msgid "Restaurar una copia"
 msgstr "Restore a backup"
 
-#: src/gnometeca/ui/backup.py:134
+#: src/gnometeca/ui/backup.py:208
 msgid ""
 "Elige la copia. Antes de sustituir nada se comprueba que está íntegra y se "
 "guarda una copia del estado actual («antes de restaurar»), por si te "
@@ -1224,34 +1287,25 @@ msgstr ""
 "and a copy of the current state is saved (\"before restoring\"), in case you "
 "change your mind."
 
-#: src/gnometeca/ui/backup.py:149 src/gnometeca/ui/extractor.py:212
-#: src/gnometeca/ui/gcstar.py:164 src/gnometeca/ui/handbook.py:324
-#: src/gnometeca/ui/identify.py:579 src/gnometeca/ui/library.py:167
-#: src/gnometeca/ui/metadata.py:364 src/gnometeca/ui/normalizers.py:145
-#: src/gnometeca/ui/normalizers.py:244 src/gnometeca/ui/normalizers.py:424
-#: src/gnometeca/ui/rpgrecordview.py:608
-msgid "Cancelar"
-msgstr "Cancel"
-
-#: src/gnometeca/ui/backup.py:150
+#: src/gnometeca/ui/backup.py:224
 msgid "Restaurar"
 msgstr "Restore"
 
-#: src/gnometeca/ui/backup.py:165
+#: src/gnometeca/ui/backup.py:239
 msgid "Restaurando…"
 msgstr "Restoring…"
 
-#: src/gnometeca/ui/backup.py:176
+#: src/gnometeca/ui/backup.py:250
 #, python-brace-format
 msgid "No se ha restaurado nada: {error}"
 msgstr "Nothing was restored: {error}"
 
-#: src/gnometeca/ui/backup.py:193
+#: src/gnometeca/ui/backup.py:267
 #, python-brace-format
 msgid "Restaurado: {result_restored}. Estado anterior guardado en «{name}»."
 msgstr "Restored: {result_restored}. Previous state saved in \"{name}\"."
 
-#: src/gnometeca/ui/backup.py:193
+#: src/gnometeca/ui/backup.py:267
 msgid "ninguna copia (no había datos)"
 msgstr "no backup (there was no data)"
 
@@ -4478,7 +4532,7 @@ msgid "Oscuro"
 msgstr "Dark"
 
 #: src/gnometeca/ui/settings.py:244 src/gnometeca/ui/settings.py:261
-#: src/gnometeca/ui/settings.py:714
+#: src/gnometeca/ui/settings.py:730
 msgid "Sistema"
 msgstr "System"
 
@@ -4934,12 +4988,35 @@ msgstr "Back up now"
 msgid "Restaurar una copia…"
 msgstr "Restore a backup…"
 
-#: src/gnometeca/ui/settings.py:696
+#
+#: src/gnometeca/ui/settings.py:681
+msgid "Imágenes sin usar"
+msgstr "Unused pictures"
+
+#: src/gnometeca/ui/settings.py:681
+msgid "Las que dejaste atrás al cambiar o quitar la imagen de una ficha."
+msgstr "The ones left behind when you changed or removed a record's picture."
+
+#: src/gnometeca/ui/settings.py:682
+msgid ""
+"Cada imagen que eliges, extraes o retocas se guarda en tu carpeta de datos. "
+"Cuando la cambias o la quitas, la anterior se queda ahí. Las copias de "
+"seguridad ya no la incluyen; aquí puedes mandarla a la papelera."
+msgstr ""
+"Every picture you choose, extract or retouch is saved in your data folder. "
+"When you change or remove it, the old one stays there. Backups no longer "
+"include it; here you can move it to the trash."
+
+#: src/gnometeca/ui/settings.py:686
+msgid "Limpiar imágenes sin usar…"
+msgstr "Clean up unused pictures…"
+
+#: src/gnometeca/ui/settings.py:712
 #, python-brace-format
 msgid "Índice de GCD: {series} series y {issues} números."
 msgstr "GCD index: {series} series and {issues} issues."
 
-#: src/gnometeca/ui/settings.py:697
+#: src/gnometeca/ui/settings.py:713
 msgid ""
 " Es de una versión anterior y no trae los créditos, el género ni los "
 "personajes de cada número: vuelve a importar el volcado para tenerlos (tarda "
@@ -4949,7 +5026,7 @@ msgstr ""
 "characters of each issue: import the dump again to have them (it takes a few "
 "seconds)."
 
-#: src/gnometeca/ui/settings.py:700
+#: src/gnometeca/ui/settings.py:716
 msgid ""
 "El índice de GCD es de una versión anterior: vuelve a importar el volcado "
 "para actualizarlo (tarda unos segundos)."
@@ -4957,102 +5034,102 @@ msgstr ""
 "The GCD index is from an earlier version: import the dump again to update it "
 "(it takes a few seconds)."
 
-#: src/gnometeca/ui/settings.py:703
+#: src/gnometeca/ui/settings.py:719
 msgid "Todavía no has importado el volcado de GCD."
 msgstr "You have not imported the GCD dump yet."
 
-#: src/gnometeca/ui/settings.py:706
+#: src/gnometeca/ui/settings.py:722
 msgid "oscuro"
 msgstr "dark"
 
-#: src/gnometeca/ui/settings.py:706
+#: src/gnometeca/ui/settings.py:722
 msgid "claro"
 msgstr "light"
 
-#: src/gnometeca/ui/settings.py:707
+#: src/gnometeca/ui/settings.py:723
 msgid "elegido"
 msgstr "chosen"
 
-#: src/gnometeca/ui/settings.py:707
+#: src/gnometeca/ui/settings.py:723
 msgid "el del sistema"
 msgstr "the system's"
 
-#: src/gnometeca/ui/settings.py:708
+#: src/gnometeca/ui/settings.py:724
 #, python-brace-format
 msgid "Tema actual: {mode} ({origin})."
 msgstr "Current theme: {mode} ({origin})."
 
-#: src/gnometeca/ui/settings.py:715
+#: src/gnometeca/ui/settings.py:731
 #, python-brace-format
 msgid "Idioma actual: {language}."
 msgstr "Current language: {language}."
 
-#: src/gnometeca/ui/settings.py:722
+#: src/gnometeca/ui/settings.py:738
 msgid ""
 "Hay una indexación en marcha: espera a que termine para cambiar el idioma."
 msgstr ""
 "An indexing is in progress: wait for it to finish before changing the "
 "language."
 
-#: src/gnometeca/ui/settings.py:732
+#: src/gnometeca/ui/settings.py:748
 msgid ""
 "Hay una indexación en marcha: espera a que termine para cambiar el tema."
 msgstr ""
 "An indexing is in progress: wait for it to finish before changing the theme."
 
-#: src/gnometeca/ui/settings.py:762
+#: src/gnometeca/ui/settings.py:778
 #, python-brace-format
 msgid "Índice de Universo Marvel: {sum} series ("
 msgstr "Universo Marvel index: {sum} series ("
 
-#: src/gnometeca/ui/settings.py:765
+#: src/gnometeca/ui/settings.py:781
 msgid "Todavía no has descargado el índice de Universo Marvel."
 msgstr "You have not downloaded the Universo Marvel index yet."
 
-#: src/gnometeca/ui/settings.py:779 src/gnometeca/ui/settings.py:813
+#: src/gnometeca/ui/settings.py:795 src/gnometeca/ui/settings.py:829
 #, python-brace-format
 msgid "No se pudo descargar: {error}"
 msgstr "Could not download: {error}"
 
-#: src/gnometeca/ui/settings.py:796
+#: src/gnometeca/ui/settings.py:812
 #, python-brace-format
 msgid "Índice de Tebeosfera: {counts} colecciones y {counts_2} números."
 msgstr "Tebeosfera index: {counts} collections and {counts_2} issues."
 
-#: src/gnometeca/ui/settings.py:798
+#: src/gnometeca/ui/settings.py:814
 msgid "Todavía no has descargado el índice de Tebeosfera."
 msgstr "You have not downloaded the Tebeosfera index yet."
 
-#: src/gnometeca/ui/settings.py:827
+#: src/gnometeca/ui/settings.py:843
 msgid "Volcado SQLite de GCD"
 msgstr "GCD SQLite dump"
 
-#: src/gnometeca/ui/settings.py:830
+#: src/gnometeca/ui/settings.py:846
 msgid "Volcado de GCD"
 msgstr "GCD dump"
 
-#: src/gnometeca/ui/settings.py:844
+#: src/gnometeca/ui/settings.py:860
 #, python-brace-format
 msgid "No se pudo importar: {error}"
 msgstr "Could not import: {error}"
 
-#: src/gnometeca/ui/settings.py:852
+#: src/gnometeca/ui/settings.py:868
 msgid "Clave guardada."
 msgstr "Key saved."
 
-#: src/gnometeca/ui/settings.py:855
+#: src/gnometeca/ui/settings.py:871
 msgid "Colección de GCstar"
 msgstr "GCstar collection"
 
-#: src/gnometeca/ui/settings.py:857
+#: src/gnometeca/ui/settings.py:873
 msgid "Archivo .gcs de GCstar"
 msgstr "GCstar .gcs file"
 
-#: src/gnometeca/ui/settings.py:870
+#: src/gnometeca/ui/settings.py:886
 msgid "Ruta guardada."
 msgstr "Path saved."
 
-#: src/gnometeca/ui/settings.py:871
+#: src/gnometeca/ui/settings.py:887
 msgid ""
 "Ruta guardada (vacía): el botón «Transferir a GCstar…» queda desactivado."
 msgstr "Path saved (empty): the \"Transfer to GCstar…\" button stays disabled."
