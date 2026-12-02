@@ -25,7 +25,8 @@ Todo queda en tu equipo, en los directorios XDG de usuario:
 - `~/.local/share/gnometeca/`: índices locales (colección, Grand Comics Database, Universo Marvel y
   Tebeosfera), los índices de tu Handbook y de tus libros del juego de rol, sus traducciones y correcciones (también
   las del inglés leído y los nombres de personaje en español), registros de deshacer y logotipos propios.
-- `~/.cache/gnometeca/`: logotipos e iconos descargados, caché del panel web y carpeta de trabajo del asistente.
+- `~/.cache/gnometeca/`: logotipos e iconos descargados, caché del panel web, miniaturas de las páginas de tus fichas
+  y carpeta de trabajo del asistente.
 - Las copias de seguridad, en la carpeta que tú eliges.
 - Si venías de Comic Identify (el nombre anterior), la primera vez que arranca se mueven a estas carpetas las que se
   llamaban `comic-identify`: no se copia ni se envía nada.
@@ -117,7 +118,8 @@ Everything stays on your computer, in the user's XDG directories:
 - `~/.local/share/gnometeca/`: local indexes (collection, Grand Comics Database, Universo Marvel and
   Tebeosfera), the indexes of your Handbook and role-playing books, their translations and corrections (also the
   corrections of the English read and the characters' Spanish names), undo logs and your own logos.
-- `~/.cache/gnometeca/`: downloaded logos and icons, web panel cache and the assistant's working folder.
+- `~/.cache/gnometeca/`: downloaded logos and icons, web panel cache, thumbnails of your records' pages and the
+  assistant's working folder.
 - Backups, in the folder you choose.
 - If you came from Comic Identify (the previous name), the first time it starts the folders that were called
   `comic-identify` are moved to these ones: nothing is copied or sent.

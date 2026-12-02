@@ -5,9 +5,19 @@ en este archivo.
 
 ## [Unreleased]
 
+### Cambiado
+
+- **Las fichas del juego de rol ya conocidas salen al momento:** primero el texto que está en tu equipo (corregido o ya leído) y después las miniaturas, que ahora se guardan en la caché (unos 6 KB cada una; se rehacen solas) en vez de dibujarse del PDF cada vez (más de un segundo). «Leyendo el PDF por primera vez» solo sale cuando de verdad se lee.
+- **Editar y traducir, dos botones redondos junto a las banderas** en las fichas del Handbook y del juego de rol, el de traducir con su icono «文A»; en la del juego de rol la fila va encima de «Características», para que los apartados se vean seguidos.
+
+### Corregido
+
+- **El cierre tardaba varios segundos con la ventana congelada, y hacía una copia de seguridad cada vez:** los paneles móviles reescribían los ajustes al arrancar, así que siempre parecía haber cambios (y las copias automáticas antiguas se iban sustituyendo por otras casi iguales). Ahora los ajustes solo se guardan si algo cambia; cuando toca copiar, la ventana desaparece al momento y la copia termina por detrás; y la copia es más rápida (las imágenes no se recomprimen).
+- **Cierre al ensanchar el panel derecho hasta el tope:** la columna central podía quedar aplastada a unos píxeles y, en algunos equipos, la aplicación se atascaba y se cerraba dentro del controlador gráfico. El centro conserva ahora un ancho mínimo.
+
 ### Añadido
 
-- **La ayuda de las características es una ventana:** el botón ⓘ del gráfico abre una ventana (en la ficha y en el taller) que se puede tener al lado. Explica cómo se calculan la salud y el karma, con las cuentas de la ficha que estás viendo, y enseña la escala con la palabra inglesa de cada nivel junto a su sigla (Feeble · FE). Ya no sale ningún texto seleccionado al abrirla, como pasaba con el desplegable.
+- **La ayuda de las características es una ventana:** el botón ⓘ del gráfico abre una ventana (en la ficha y en el taller) que se puede tener al lado. Explica cómo se calculan la salud y el karma, con las cuentas de la ficha que estás viendo, y enseña la escala con la palabra inglesa de cada nivel junto a su sigla (Feeble · FE). Ya no sale ningún texto seleccionado al abrirla, como pasaba con el desplegable. Los sumandos van en negrita y la palabra inglesa, entre paréntesis y en cursiva.
 - **Retoque, «Solo blanco»:** con la casilla marcada, el pincel solo borra lo que es del color del papel de ese recorte (con su propia tolerancia), así que se puede pasar por encima del contorno y de los colores sin comérselos; útil en los huecos entre un brazo y el cuerpo.
 - **Retocar a mano el recorte:** tras elegir la zona, «Retocar a mano» abre el recorte en un lienzo grande, con zoom (rueda para mover, Mayús + rueda para ampliar, botón derecho para arrastrar) y un pincel de tamaño ajustable para borrar lo que sobre (los huecos entre un brazo y el cuerpo, que el borrado del fondo conserva) o recuperar lo que falte, con «Deshacer» (Ctrl+Z). Lo que se guarda es lo que ves.
 - **Extraer una imagen del PDF:** un icono nuevo bajo la imagen del personaje (y un botón «Extraer del PDF…» en el taller) abre las páginas de la ficha; arrastras un rectángulo sobre la figura y se guarda ese recorte, dibujado otra vez del PDF a 300 ppp. Con «Quitar el fondo» se borra el papel que toca el borde del recorte y se conserva el interior de la figura aunque sea del color del papel (no es un «Color a alfa», que dejaría solo el contorno); una tolerancia ajustable y una vista previa sobre cuadros de transparencia permiten comprobarlo antes de guardar, y se cierran los huecos pequeños del contorno para que el borrado no se cuele dentro.

@@ -26,6 +26,7 @@ COMICVINE_DB = _xdg("XDG_DATA_HOME", ".local/share") / "comicvine.db"   # fichas
 COMICVINE_CHOICES = _xdg("XDG_DATA_HOME", ".local/share") / "comicvine.json"   # el personaje elegido para cada nombre
 COMICVINE_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "comicvine-es.json"
 RECORDS_DB = _xdg("XDG_DATA_HOME", ".local/share") / "records.db"   # fichas ya leídas de tus libros
+RPG_THUMBS = _xdg("XDG_CACHE_HOME", ".cache") / "miniaturas"   # de las páginas de tus fichas; se rehacen solas
 HANDBOOK_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "handbook-es.json"   # fichas ya traducidas
 LOGO_DIR = _xdg("XDG_DATA_HOME", ".local/share") / "logos"   # logotipos que pone el propio usuario (ver logos.py)
 

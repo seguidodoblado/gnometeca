@@ -42,6 +42,7 @@ from ..universomarvel import (
 )
 from .constants import (
     ASSISTANT_ICONS,
+    CENTER_MIN_WIDTH,
     COMICVINE_HOST,
     COVER_WIDTH,
     FALLBACK_ICON,
@@ -255,7 +256,7 @@ class IdentifyMixin:
         """Columna central: búsqueda y resultados."""
         refine = self._identify_search_fields(self._identify_external_menu())
         scroll = self._identify_results()
-        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, width_request=CENTER_MIN_WIDTH)
         # con desplazamiento horizontal: la fila de búsqueda ya no impone su ancho y el centro puede ceder sitio a los
         # paneles de los lados; solo si de verdad no cabe, sale una barra
         refine = Gtk.ScrolledWindow(child=refine, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC,

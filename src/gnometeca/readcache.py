@@ -21,6 +21,20 @@ def _stamp(path: str) -> tuple[int, int] | None:
     return status.st_size, status.st_mtime_ns
 
 
+class _Unread(Exception):
+    """No está guardada (para `peek`)."""
+
+
+def peek(store: Path, kind: str, reader: int, path: str, pages: Sequence[int], decode: Callable[[object], object]):
+    """La ficha guardada de esas páginas, si la hay y vale; None si habría que leerla."""
+    def unread():
+        raise _Unread
+    try:
+        return cached(store, kind, reader, path, pages, unread, lambda _result: None, decode)
+    except _Unread:
+        return None
+
+
 def cached(store: Path, kind: str, reader: int, path: str, pages: Sequence[int], read: Callable[[], object],
            encode: Callable[[object], object], decode: Callable[[object], object]):
     """La ficha guardada de esas páginas o, si no vale, lo que devuelva `read()`, que se guarda. No se guarda una

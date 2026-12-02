@@ -8,7 +8,7 @@ from .. import assistant, glossary, handbook, translate
 from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
 from ..settings import HANDBOOK_INDEX, HANDBOOK_TRANSLATIONS, RECORDS_DB
-from .constants import GCD_SITE, HANDBOOK_ICONS
+from .constants import GCD_SITE, HANDBOOK_ICONS, TRANSLATE_ICONS
 from .pageviewer import PageViewer
 from .uatu import PREFERRED_MODEL
 from .widgets import Gdk, Gio, GLib, Gtk, Pango, icon_button, later, pick_icon, release_focus
@@ -229,14 +229,16 @@ class HandbookMixin:
             bar = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)   # las banderas y, a su lado, «Editar»
             if spanish is not None:
                 bar.append(self._handbook_language(load, holder, sections, original))
-            edit = icon_button(("document-edit-symbolic",), _("Editar"), css_classes=["handbook-edit"],
-                               tooltip_text=_("Corrige a mano lo que se haya leído mal en el libro o la traducción, y "
-                                              "pon el nombre en español"))
+            edit = self._round_edit_button()
             edit.connect("clicked", lambda _b: self._handbook_record(load, holder, sections, original, editing=True))
             bar.append(edit)
-            holder.append(bar)
+            waiting = None
             if spanish is not None and not original and not complete:
-                holder.append(self._handbook_translate_button(load, holder, sections))
+                translator, waiting = self._handbook_translate_button(load, holder, sections)
+                bar.append(translator)
+            holder.append(bar)
+            if waiting is not None:
+                holder.append(waiting)
         problem = problem or self._handbook_problems.get(translate.Translations.key(sections), "")
         if problem and not editing:
             holder.append(self._cat_text(_("No se ha podido traducir: {problem}").format(problem=problem), "warning"))
@@ -343,15 +345,13 @@ class HandbookMixin:
         return box
 
     def _handbook_translate_button(self, load: int, holder, sections: list):
-        name = self.settings.shown_name
         model = self.settings.translate_model or self.settings.assistant_model or PREFERRED_MODEL
         record = translate.Translations.key(sections)
-        button = Gtk.Button(label=_("Traducir con {name}").format(name=name), halign=Gtk.Align.CENTER, tooltip_text=_(
+        button = self._round_translate_button(_(
             "Envía al modelo «{model}» de tu asistente los datos de esta ficha que siguen en inglés (no las páginas). "
             "La traducción se guarda en tu equipo").format(model=model))
         if record in self._handbook_jobs:   # ya está en marcha, aunque hayas salido y vuelto: no se pide dos veces
-            self._handbook_waiting(button, record, name)
-            return button
+            return button, self._show_translating(button, self._handbook_jobs, record)
 
         def go(_button):
             if record in self._handbook_jobs:
@@ -370,21 +370,38 @@ class HandbookMixin:
                     later(self._handbook_translated, sections, found, "")
             Thread(target=run, daemon=True).start()
         button.connect("clicked", go)
-        return button
+        return button, None
 
-    def _handbook_waiting(self, button, record: str, name: str):
-        """El botón, apagado y con el tiempo que lleva: tarda, y así se ve que sigue en marcha."""
-        def show() -> bool:
-            if record not in self._handbook_jobs:
-                return False
-            minutes, seconds = divmod(int(time.monotonic() - self._handbook_jobs[record]), 60)
-            button.set_label(_("{name} está traduciendo… {time}").format(name=name, time=f"{minutes}:{seconds:02}"))
-            return button.get_parent() is not None
+    # ---- Los botones redondos de una ficha ---------------------------------------------------
+    def _round_edit_button(self):
+        tip = _("Corrige a mano lo que se haya leído mal en el libro o la traducción, y pon el nombre en español")
+        return Gtk.Button(icon_name=pick_icon("document-edit-symbolic"), css_classes=["circular", "handbook-edit"],
+                          valign=Gtk.Align.CENTER, tooltip_text=_("Editar") + ": " + tip)
+
+    def _round_translate_button(self, detail: str):
+        title = _("Traducir con {name}").format(name=self.settings.shown_name)
+        return Gtk.Button(icon_name=pick_icon(*TRANSLATE_ICONS), css_classes=["circular", "handbook-edit"],
+                          valign=Gtk.Align.CENTER, tooltip_text=f"{title}: {detail}")
+
+    def _show_translating(self, button, jobs: dict, job: str):
+        """El botón, apagado y girando; devuelve el rótulo con el tiempo que lleva, para ponerlo debajo: tarda, y así
+        se ve que sigue en marcha."""
+        name = self.settings.shown_name
+        caption = Gtk.Label(wrap=True, max_width_chars=34, justify=Gtk.Justification.CENTER, css_classes=["dim-label"])
+        button.set_child(Gtk.Spinner(spinning=True))
         button.set_sensitive(False)
         button.set_tooltip_text(_("Puede tardar varios minutos, según el modelo. Puedes seguir usando la aplicación: la "
                                   "traducción se guardará aunque salgas de la ficha."))
-        show()
-        GLib.timeout_add_seconds(1, show)
+
+        def tick() -> bool:
+            if job not in jobs:
+                return False
+            minutes, seconds = divmod(int(time.monotonic() - jobs[job]), 60)
+            caption.set_text(_("{name} está traduciendo… {time}").format(name=name, time=f"{minutes}:{seconds:02}"))
+            return caption.get_parent() is not None
+        tick()
+        GLib.timeout_add_seconds(1, tick)
+        return caption
 
     def _handbook_translated(self, sections: list, found: list | None, problem: str):
         record = translate.Translations.key(sections)

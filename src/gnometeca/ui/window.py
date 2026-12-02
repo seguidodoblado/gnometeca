@@ -72,6 +72,7 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixi
         self.busy = False
         self.cancel = Event()
         self.indexing = False
+        self.closing = False    # cerrada ya a la vista, terminando la copia de seguridad
         self.candidates: list[Candidate] = []
         self.library_matches: list[Candidate] = []   # dependen de la imagen, no del título
         self._quiet = False       # true mientras se escriben los campos por código
@@ -172,7 +173,8 @@ class App(Gtk.Application):
             gtk_settings.set_property("gtk-theme-name", theme_variant(theme_state["system"], chosen))
 
     def _window(self):
-        windows = self.get_windows()
+        # la que se está cerrando (oculta mientras acaba su copia de seguridad) no se resucita: otra nueva
+        windows = [window for window in self.get_windows() if not getattr(window, "closing", False)]
         window = windows[0] if windows else Window(self)
         window.present()
         return window

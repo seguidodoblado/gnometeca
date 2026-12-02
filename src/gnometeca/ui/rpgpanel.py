@@ -147,7 +147,7 @@ class RpgMixin:
             box.append(media)
             record = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             record.name_header, record.english_name = header, handbook.display_name(entry.name)   # nombre en español
-            record.append(Gtk.Label(label=_("Leyendo la ficha…"), xalign=0, css_classes=["dim-label"]))
+            record.append(Gtk.Label(label=_("Abriendo la ficha…"), xalign=0, css_classes=["dim-label"]))
             box.append(record)
             records.append((record, volume, entry, media))
         other = self._wrapped_button(_("No es este personaje: buscar otro"))
@@ -160,11 +160,8 @@ class RpgMixin:
         load = self._cat_load
 
         def run():
-            for _holder, _volume, _entry, media in records:
-                if load != self._cat_load:
-                    return   # ya se está viendo otra cosa: no se dibujan más páginas
-                media.load_thumbnail()
-            for target, volume, entry, media in records:   # el texto, después: tarda más
+            unread = []   # las que habrá que leer del PDF
+            for target, volume, entry, media in records:   # primero, el texto que ya está en tu equipo: es inmediato
                 if load != self._cat_load:
                     return
                 ident = f"{Path(volume.path).name}:{entry.pages[0]}"
@@ -175,12 +172,33 @@ class RpgMixin:
                 if known is not None:
                     ident += ":fixed"   # las correcciones de «Editar» eran de lo leído: no se aplican a esta
                 else:
-                    try:
-                        known = rpgrecord.saved(RECORDS_DB, volume.path, entry.pages, entry.name)
-                    except handbook.HandbookError:
-                        known = rpgrecord.Record()
+                    known = rpgrecord.peek(RECORDS_DB, volume.path, entry.pages)
+                if known is not None:
+                    later(self._rpg_record, load, target, known, ident, media)
+                else:
+                    unread.append((target, volume, entry, media, ident))
+                    later(self._rpg_reading, load, target)
+            for _holder, _volume, _entry, media in records:   # las miniaturas, guardadas salvo la primera vez
+                if load != self._cat_load:
+                    return   # ya se está viendo otra cosa: no se dibujan más páginas
+                media.load_thumbnail()
+            for target, volume, entry, media, ident in unread:   # y lo que tarda de verdad: leer el PDF
+                if load != self._cat_load:
+                    return
+                try:
+                    known = rpgrecord.saved(RECORDS_DB, volume.path, entry.pages, entry.name)
+                except handbook.HandbookError:
+                    known = rpgrecord.Record()
                 later(self._rpg_record, load, target, known, ident, media)
         Thread(target=run, daemon=True).start()
+
+    def _rpg_reading(self, load: int, holder):
+        if load != self._cat_load:
+            return
+        while (child := holder.get_first_child()) is not None:
+            holder.remove(child)
+        holder.append(Gtk.Label(label=_("Leyendo el PDF por primera vez: puede tardar unos segundos…"), xalign=0,
+                                wrap=True, max_width_chars=34, css_classes=["dim-label"]))
 
     def _rpg_record(self, load: int, holder, record, ident: str, media=None):
         if load != self._cat_load:

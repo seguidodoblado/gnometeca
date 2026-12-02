@@ -362,14 +362,18 @@ class PreviewMixin:
 
     def _remember_layout(self) -> bool:
         self._layout_timer = 0
+        before = (self.settings.cover_width, dict(self.settings.panel_widths))
         cover = self.body.get_start_child().get_width()
-        self.settings.cover_width = cover if cover > COVER_WIDTH + 16 else 0   # cerca del de serie, no se guarda nada
-        if self.preview.get_visible() and self._panel_page:
+        if cover > 0:   # antes de dibujarse no mide nada: no es que lo hayas dejado en el de serie
+            self.settings.cover_width = cover if cover > COVER_WIDTH + 16 else 0   # cerca del de serie, nada que guardar
+        if self.preview.get_visible() and self._panel_page and self.preview.get_width() > 0:
             panel = self.preview.get_width()
             if panel > self.preview.get_size_request()[0] + 16:   # a unos píxeles del de serie, es el de serie
                 self.settings.panel_widths[self._panel_page] = panel
             else:
                 self.settings.panel_widths.pop(self._panel_page, None)
+        if (self.settings.cover_width, self.settings.panel_widths) == before:
+            return False   # reescribir los ajustes sin cambios haría una copia de seguridad en cada cierre
         try:
             self.settings.save()
         except OSError:

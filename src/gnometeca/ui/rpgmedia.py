@@ -4,9 +4,9 @@ import io
 from pathlib import Path
 from threading import Thread
 
-from .. import rpg, rpgfixes, rpgimages
+from .. import rpg, rpgfixes, rpgimages, thumbs
 from ..i18n import _, ngettext
-from ..settings import RPG_INDEX
+from ..settings import RPG_INDEX, RPG_THUMBS
 from .widgets import Gdk, Gio, GLib, Gtk, later, pick_icon, release_focus
 
 IMAGE_ROOM = (236, 320)     # lo más que ocupa tu imagen en el panel
@@ -106,11 +106,10 @@ class MediaRow(Gtk.Box):
 
     def load_thumbnail(self):
         """Desde un hilo: dibujar la primera página tarda un momento."""
-        image = rpg.page_image(self.path, self.pages[0])
+        image = thumbs.get(RPG_THUMBS, self.path, self.pages[0], THUMB_ROOM, rpg.page_image)
         texture = None
         if image is not None:
             from .handbook import _texture
-            image.thumbnail(THUMB_ROOM)
             texture = _texture(image, max(THUMB_ROOM))
         later(self._thumbnail, texture)
 

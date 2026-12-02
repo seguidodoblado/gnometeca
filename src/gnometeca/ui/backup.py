@@ -75,18 +75,44 @@ class BackupMixin:
         self._refresh_backup_info()
         self.backup_info.set_text(_("Copia guardada: {archive_name}. {get_text}").format(archive_name=archive.name, get_text=self.backup_info.get_text()))
 
-    def _auto_backup(self, _window):
-        """Al cerrar: una copia automática si algo ha cambiado desde la última. Nunca impide cerrar."""
+    def _auto_backup(self, _window) -> bool:
+        """Al cerrar: una copia automática si algo ha cambiado desde la última. La ventana desaparece al momento y la
+        copia termina por detrás; la aplicación no sale hasta que está hecha. Nunca impide cerrar."""
+        if self.closing:
+            return True   # ya se está cerrando
         folder = self._backup_dir()
         if folder is None or self.indexing:
             return False
         try:
-            if not backup_module.unchanged_since_last(folder):
-                backup_module.create(folder, backup_module.AUTO, version=__version__)
-                backup_module.prune(folder, self.settings.backup_keep)
+            if backup_module.unchanged_since_last(folder):
+                return False
         except (backup_module.BackupError, OSError) as error:
-            print(_("Copia de seguridad automática fallida: {error}").format(error=error), file=sys.stderr)
-        return False
+            self._backup_failed(error)
+            return False
+        if self._layout_timer:   # un ancho recién movido, antes de copiar los ajustes
+            GLib.source_remove(self._layout_timer)
+            self._remember_layout()
+        self.closing = True
+        for other in Gtk.Window.list_toplevels():
+            if other is not self and other.get_transient_for() is self:
+                other.set_visible(False)
+        self.set_visible(False)
+        keep = self.settings.backup_keep
+
+        def run():
+            try:
+                backup_module.create(folder, backup_module.AUTO, version=__version__)
+                backup_module.prune(folder, keep)
+            except (backup_module.BackupError, OSError) as error:
+                self._backup_failed(error)
+            finally:
+                later(self.destroy)
+        Thread(target=run).start()   # no es «daemon»: aunque algo cierre antes el bucle, la copia se termina
+        return True
+
+    @staticmethod
+    def _backup_failed(error):
+        print(_("Copia de seguridad automática fallida: {error}").format(error=error), file=sys.stderr)
 
     def _open_restore(self, _button):
         folder = self._backup_dir()

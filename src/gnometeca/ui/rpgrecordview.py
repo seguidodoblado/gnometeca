@@ -34,7 +34,6 @@ from .widgets import (
     Gtk,
     MetaTable,
     Pango,
-    icon_button,
     later,
     meta_cell,
     pick_icon,
@@ -184,23 +183,33 @@ def _plain(text: str, style: str = ""):
     return Gtk.Label(label=text, xalign=0, wrap=True, max_width_chars=60, css_classes=[style] if style else [])
 
 
+def _markup(text: str) -> str:
+    return GLib.markup_escape_text(text)
+
+
 def sums_table(statistics: Statistics | None = None):
     """De dónde salen la salud y el karma; con `statistics`, las cuentas de esa ficha."""
     names = ability_names()
     table = MetaTable()
     for title, letters, total in ((_("Salud"), ABILITIES[:4], statistics.health if statistics else None),
                                   (_("Karma"), ABILITIES[4:], statistics.karma if statistics else None)):
-        parts = [names[letter] if names[letter] == ABILITY_ENGLISH[letter]
-                 else f"{names[letter]} ({ABILITY_ENGLISH[letter]}, {letter})" for letter in letters]
+        parts = []   # los sumandos en negrita; la palabra inglesa y su letra, entre paréntesis y en cursiva
+        for letter in letters:
+            part = f"<b>{_markup(names[letter])}</b>"
+            if names[letter] != ABILITY_ENGLISH[letter]:
+                part += f" <i>({_markup(ABILITY_ENGLISH[letter])}, {letter})</i>"
+            parts.append(part)
         text = " + ".join(parts)
         numbers = ([statistics.abilities[ABILITIES.index(letter)].number for letter in letters]
                    if statistics else [None])
         if all(number is not None for number in numbers):
-            line = f"{' + '.join(str(number) for number in numbers)} = {sum(numbers)}"
+            line = f"{' + '.join(f'<b>{number}</b>' for number in numbers)} = <b>{sum(numbers)}</b>"
             if total is not None and total != sum(numbers):
-                line += " " + _("(la ficha dice {total})").format(total=total)
-            text += "\n" + _("En esta ficha: {sum}").format(sum=line)
-        table.row(title, meta_cell(text, "meta-value", hexpand=True))
+                line += " " + _markup(_("(la ficha dice {total})")).format(total=total)
+            text += "\n" + _markup(_("En esta ficha: {sum}")).format(sum=line)
+        cell = meta_cell("", "meta-value", hexpand=True)
+        cell.set_markup(text)
+        table.row(title, cell)
     return table.grid
 
 
@@ -393,6 +402,7 @@ class RecordView(Gtk.Box):
         if self.editing:
             self._show_editor(member, original, base, shown, statistics)
             return
+        self._append_actions(original, spanish is not None, complete)   # arriba: los apartados van seguidos
         versus = None
         if self.versus is not None and self.versus < len(forms):
             versus = forms[self.versus].statistics
@@ -414,7 +424,6 @@ class RecordView(Gtk.Box):
                 inside.append(_text(_("* La cifra no se leyó bien: sale de la suma del juego y coincide con su "
                                       "rango."), "dim-label"))
             self.holder.append(self._fold(_("Características"), inside, True))
-        self._append_actions(original, spanish is not None, complete)
         if self.problem:
             self.holder.append(_text(_("No se ha podido traducir: {problem}").format(problem=self.problem),
                                      "warning"))
@@ -445,14 +454,16 @@ class RecordView(Gtk.Box):
                 button.connect("clicked", lambda _b, w=wanted: self._language(w))
                 box.append(button)
             bar.append(box)
-        self.edit_button = icon_button(("document-edit-symbolic",), _("Editar"), css_classes=["handbook-edit"],
-                                       tooltip_text=_("Corrige a mano lo que se haya leído mal en el libro o la "
-                                                      "traducción, y pon el nombre en español"))
+        self.edit_button = self.window._round_edit_button()
         self.edit_button.connect("clicked", lambda _b: self._set_editing(True))
         bar.append(self.edit_button)
-        self.holder.append(bar)
+        waiting = None
         if translatable and not complete and not self.original:
-            self.holder.append(self._translate_button(original))
+            translator, waiting = self._translate_button(original)
+            bar.append(translator)
+        self.holder.append(bar)
+        if waiting is not None:
+            self.holder.append(waiting)
 
     def _append_sections(self, original: list, shown: list):
         """Los datos personales en una tabla; cada apartado de texto, plegable. Los rótulos salen del original, que es lo
@@ -493,16 +504,14 @@ class RecordView(Gtk.Box):
     # ---- Traducir, solo cuando lo pides --------------------------------------------------
     def _translate_button(self, original: list):
         window = self.window
-        name = window.settings.shown_name
         model = window.settings.translate_model or window.settings.assistant_model or PREFERRED_MODEL
         job = translate.Translations.key(original)
-        button = Gtk.Button(label=_("Traducir con {name}").format(name=name), halign=Gtk.Align.CENTER, tooltip_text=_(
+        button = window._round_translate_button(_(
             "Envía al modelo «{model}» de tu asistente los datos y textos de este personaje que siguen en inglés (no "
             "las páginas). La traducción se guarda en tu equipo").format(model=model))
         self.translate_button = button
         if job in window._rpg_jobs:   # en marcha, aunque hayas salido y vuelto: no se pide dos veces
-            self._waiting(button, job, name)
-            return button
+            return button, window._show_translating(button, window._rpg_jobs, job)
 
         def go(_button):
             if job in window._rpg_jobs:
@@ -520,22 +529,7 @@ class RecordView(Gtk.Box):
                 later(self._translated, job, original, found, problem)
             Thread(target=run, daemon=True).start()
         button.connect("clicked", go)
-        return button
-
-    def _waiting(self, button, job: str, name: str):
-        """El botón, apagado y con el tiempo que lleva: tarda, y así se ve que sigue en marcha."""
-        jobs = self.window._rpg_jobs
-
-        def tick() -> bool:
-            if job not in jobs:
-                return False
-            seconds = int(time.monotonic() - jobs[job])
-            button.set_label(_("{name} está traduciendo… {time}").format(name=name,
-                                                                          time=f"{seconds // 60}:{seconds % 60:02}"))
-            return button.get_parent() is not None or seconds == 0
-        button.set_sensitive(False)
-        tick()
-        GLib.timeout_add_seconds(1, tick)
+        return button, None
 
     def _translated(self, job: str, original: list, found: list | None, problem: str):
         self.window._rpg_jobs.pop(job, None)

@@ -196,3 +196,16 @@ def test_the_handbook_index_translations_and_corrections_are_backed_up():
     assert sources["handbook.json"] == settings.HANDBOOK_INDEX
     assert sources["handbook-es.json"] == settings.HANDBOOK_TRANSLATIONS
     assert sources["rpg.json"] == settings.RPG_INDEX and sources["rpg-es.json"] == settings.RPG_TRANSLATIONS
+
+
+def test_pictures_are_stored_as_they_are_and_the_rest_is_compressed(data, tmp_path):
+    sources, dest = data
+    picture = tmp_path / "imagen.png"
+    picture.write_bytes(bytes(range(256)) * 400)
+    sources = {**sources, "rpg-images/0123456789abcdef.png": picture}
+    archive = create(dest, MANUAL, sources)
+    with zipfile.ZipFile(archive) as zipped:
+        kinds = {item.filename: item.compress_type for item in zipped.infolist()}
+        assert zipped.read("rpg-images/0123456789abcdef.png") == picture.read_bytes()
+    assert kinds["rpg-images/0123456789abcdef.png"] == zipfile.ZIP_STORED
+    assert kinds["library.db"] == kinds["config.json"] == zipfile.ZIP_DEFLATED

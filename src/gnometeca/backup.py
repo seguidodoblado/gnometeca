@@ -27,6 +27,7 @@ LEGACY_PREFIX = "comic-identify-"   # las copias hechas cuando se llamaba Comic 
 AUTO, MANUAL, RESTORE = "auto", "manual", "restaurar"
 KIND_LABELS = {AUTO: _("automática"), MANUAL: _("manual"), RESTORE: _("antes de restaurar")}
 DEFAULT_KEEP = 10
+_PACKED = (".png", ".jpg", ".jpeg")
 _STAMP = "%Y-%m-%d_%H-%M-%S"
 
 
@@ -173,7 +174,11 @@ def create(dest_dir: Path, kind: str, sources: Mapping[str, Path] | None = None,
             descriptor = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # lleva la clave de ComicVine
             with os.fdopen(descriptor, "wb") as handle, zipfile.ZipFile(handle, "w", zipfile.ZIP_DEFLATED) as zipped:
                 for name, path in staged.items():
-                    zipped.write(path, name)
+                    # las imágenes ya van comprimidas: recomprimirlas solo cuesta tiempo. El resto, deprisa: la copia se
+                    # hace al cerrar y apenas ocupa más
+                    packed = path.suffix.lower() in _PACKED
+                    zipped.write(path, name, compress_type=zipfile.ZIP_STORED if packed else zipfile.ZIP_DEFLATED,
+                                 compresslevel=None if packed else 1)
                 zipped.writestr(MANIFEST, json.dumps(manifest, indent=2, ensure_ascii=False))
             try:
                 _verify_archive(part)

@@ -455,6 +455,11 @@ def _decode(data: dict) -> Record:
     return Record(members)
 
 
+def peek(store: Path, path: str, pages: Sequence[int]) -> Record | None:
+    """La ficha si ya está leída y guardada; None si habría que leer el PDF."""
+    return readcache.peek(store, "rpg", READER, path, pages, _decode)
+
+
 def saved(store: Path, path: str, pages: Sequence[int], entry: str = "") -> Record:
     """La ficha, leída solo si no lo estaba ya."""
     return readcache.cached(store, "rpg", READER, path, pages, lambda: read(path, pages, entry=entry), _encode,

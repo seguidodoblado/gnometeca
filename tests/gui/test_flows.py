@@ -436,7 +436,10 @@ def icon_buttons(widget, tooltip: str) -> list:
 def buttons(widget, label: str) -> list:
     found = []
     inner = getattr(widget, "label_widget", None)   # los de icono y texto
-    if isinstance(widget, window_module.Gtk.Button) and label in (widget.get_label(), inner and inner.get_text()):
+    if isinstance(widget, window_module.Gtk.Button) and (
+            label in (widget.get_label(), inner and inner.get_text())
+            or widget.get_label() is None and inner is None
+            and (widget.get_tooltip_text() or "").startswith(label + ":")):   # y los redondos, solo con icono
         found.append(widget)
     child = widget.get_first_child()
     while child is not None:
@@ -832,6 +835,10 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
         sums = [text for text in popover if text.startswith(("Lucha (Fighting, F)", "Razón (Reason, R)"))]
         assert len(sums) == 2 and "Resistencia (Endurance, E)" in sums[0] and "Voluntad (Psyche, P)" in sums[1]
         assert "En esta ficha:" in sums[0] and "En esta ficha:" not in sums[1]   # al karma le falta una cifra
+        rich = next(label.get_label() for label in labels(help_window.content) if label.get_text() == sums[0])
+        assert "<b>Lucha</b> <i>(Fighting, F)</i>" in rich and "<b>Resistencia</b> <i>(Endurance, E)</i>" in rich
+        number = sums[0].split("En esta ficha: ")[1].split(" ")[0]
+        assert f"En esta ficha: <b>{number}</b> + " in rich   # y los sumandos de la cuenta, destacados
         assert "Lo normal en una persona adulta." in popover
         icon_buttons(view, "Escala de valores")[0].emit("clicked")   # otra pulsación no apila ventanas
         settle()
@@ -2402,6 +2409,8 @@ def test_the_side_panels_can_be_dragged_wider_and_remember_their_width(open_wind
     from gnometeca.ui.constants import COVER_WIDTH
     Gtk = window_module.Gtk
     window = open_window()
+    window.set_size_request(1800, 900)   # con sitio: el centro conserva su mínimo y aún queda para ensanchar
+    pump(lambda: window.get_width() >= 1750, what="la ventana ancha")
     assert isinstance(window.body, Gtk.Paned) and isinstance(window.panel_paned, Gtk.Paned)   # los dos divisores
     pump(lambda: window.body.get_start_child().get_width() > 0, what="que se dibuje la ventana")
     assert window.body.get_wide_handle() and window.panel_paned.get_wide_handle()
@@ -2770,3 +2779,124 @@ def test_leaving_the_retouch_goes_back_to_the_selection(open_window, tmp_path, m
     assert extractor.background_controls.get_visible() and not extractor.brush_controls.get_visible()
     pump(lambda: extractor.retouch_button.get_sensitive(), what="la vista previa de nuevo")
     extractor.close()
+
+
+def test_dragging_a_panel_to_the_end_never_crushes_the_centre(open_window):
+    from gnometeca.ui.constants import CENTER_MIN_WIDTH
+    window = open_window()
+    window.characters_button.emit("clicked")
+    settle()
+    pump(lambda: window.preview.get_width() > 0, what="el panel")
+    window.panel_paned.set_position(0)   # el divisor, arrastrado hasta el tope
+    window.body.set_position(5000)       # y la columna de la portada, también
+    for _turn in range(10):
+        settle()
+    pump(lambda: window.body.get_end_child().get_width() >= CENTER_MIN_WIDTH, what="que el centro conserve su mínimo")
+    window.body.set_position(0)
+    window._close_preview(None)
+
+
+def test_edit_and_translate_are_round_icons_beside_the_flags_above_the_sections(open_window, monkeypatch):
+    Gtk = window_module.Gtk
+    monkeypatch.setattr(rpgrecordview, "spanish_interface", lambda: True)
+    settings.RPG_TRANSLATIONS.unlink(missing_ok=True)
+    stats = rpgrecord.Statistics([rpgrecord.Stat("EX", 20)] * 7, 80, 60)
+    record = rpgrecord.Record([rpgrecord.Member("THOR", stats, [("Real Name", "Donald Blake")],
+                                                {"powers": [("Flight", "He flies far away.")]})])
+    window = open_window()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    window._cat_load += 1
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    window._rpg_record(window._cat_load, holder, record, "x:1")
+    settle()
+    view = window._rpg_view
+    edit, translator = buttons(view, "Editar")[0], buttons(view, "Traducir con Uatu")[0]
+    assert edit.get_parent() is translator.get_parent()   # en la fila de las banderas
+    assert all(button.has_css_class("circular") for button in (edit, translator))
+    assert translator.get_icon_name() == "gnometeca-translate-symbolic"
+    pump(lambda: edit.get_width() > 0, what="que se dibuje la fila")
+    assert edit.get_width() == edit.get_height()   # redondos de verdad
+    order = list(view.holder.observe_children())
+    sections = [widget for widget in order if all_of(widget, Gtk.Expander)]
+    assert order.index(edit.get_parent()) < order.index(sections[0])   # encima: los apartados, seguidos
+    assert order.index(sections[-1]) - order.index(sections[0]) == len(sections) - 1
+    window._close_preview(None)
+
+
+def test_a_known_record_shows_at_once_and_only_a_new_one_says_it_reads_the_pdf(open_window, tmp_path, monkeypatch):
+    settings.RECORDS_DB.unlink(missing_ok=True)
+    book = tmp_path / "MU1.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window = open_window()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("ODIN", [1])]))
+    read_go, thumb_go, reads = threading.Event(), threading.Event(), []
+
+    def read(_path, _pages, **_more):
+        reads.append(1)
+        read_go.wait(10)
+        return rpgrecord.Record([rpgrecord.Member("ODIN", background=[("Real Name", "Odin")],
+                                                  texts={"powers": [("Flight", "He flies.")]})])
+
+    def page(*_args):
+        thumb_go.wait(10)
+        return make_cover(1, (800, 1100))
+    monkeypatch.setattr(rpgrecord, "read", read)
+    monkeypatch.setattr(rpg, "page_image", page)
+    window._cat_character, window._cat_titles = ("Odin", [], []), []
+    window._cat_show_rpg(["ODIN"])
+    thumb_go.set()
+    pump(lambda: any(t.startswith("Leyendo el PDF por primera vez") for t in chat_texts(window.cat_scroll)),
+         what="el aviso de la primera lectura")
+    read_go.set()
+    pump(lambda: "Odin" in chat_texts(window.cat_scroll) and hasattr(window, "_rpg_view"), what="la ficha")
+    settle()
+    thumb_go.clear()   # la segunda vez, ni se lee el PDF ni se espera a la miniatura
+    window._cat_show_rpg(["ODIN"])
+    pump(lambda: any("Flight" in t for t in chat_texts(window.cat_scroll)), timeout=5, what="la ficha al momento")
+    assert len(reads) == 1 and not any(t.startswith("Leyendo el PDF") for t in chat_texts(window.cat_scroll))
+    thumb_go.set()
+    settle()
+    window._close_preview(None)
+
+
+def test_just_opening_the_window_does_not_rewrite_the_settings(open_window):
+    window = open_window(backup_keep=7)
+    written = settings.CONFIG_FILE.stat().st_mtime_ns
+    pump(lambda: window.body.get_start_child().get_width() > 0, what="que se dibuje")
+    for _turn in range(14):   # más que lo que tarda en recordar los anchos
+        settle()
+        time.sleep(0.08)
+    assert settings.CONFIG_FILE.stat().st_mtime_ns == written   # sin cambios, sin escribir: si no, copia en cada cierre
+
+
+def test_closing_hides_the_window_at_once_and_finishes_the_backup_behind(open_window, app, tmp_path, monkeypatch):
+    from gnometeca import backup
+    folder = tmp_path / "copias"
+    window = open_window(backup_dir=str(folder))
+    go, made = threading.Event(), []
+    real = backup.create
+
+    def slow(*args, **kwargs):
+        go.wait(10)
+        made.append(real(*args, **kwargs))
+        return made[-1]
+    monkeypatch.setattr(backup, "create", slow)
+    window.close()
+    # sin `settle`, que espera a los hilos: la copia sigue en marcha
+    assert window.closing and not window.get_visible() and not made and window in app.get_windows()
+    window.close()   # insistir no lanza otra copia
+    go.set()
+    pump(lambda: window not in app.get_windows(), what="que termine de cerrarse")
+    assert len(made) == 1 and made[0].is_file()
+
+
+def test_closing_with_nothing_new_to_copy_closes_at_once(open_window, app, tmp_path, monkeypatch):
+    from gnometeca import backup
+    window = open_window(backup_dir=str(tmp_path / "copias"))
+    monkeypatch.setattr(backup, "unchanged_since_last", lambda _folder: True)
+    monkeypatch.setattr(backup, "create", lambda *_a, **_k: pytest.fail("no había nada que copiar"))
+    window.close()
+    settle()
+    assert window not in app.get_windows() and not window.closing

@@ -31,10 +31,12 @@ HANDBOOK_ICONS = ("gnometeca-handbook-symbolic", "accessories-dictionary-symboli
 GCSTAR_ICONS = ("gnometeca-gcstar-symbolic", "emblem-ok-symbolic")
 CHARACTER_ICONS = ("system-users-symbolic", "avatar-default-symbolic")
 RPG_ICONS = ("gnometeca-rpg-symbolic", "applications-games-symbolic")   # un dado de diez caras, dibujo propio
+TRANSLATE_ICONS = ("gnometeca-translate-symbolic", "preferences-desktop-locale-symbolic")   # «文A», dibujo propio
 OPENCODE_SITE = "https://opencode.ai"
 ASSISTANT_WIDTH = 760   # caben las tablas de las respuestas
 MIN_PANEL_WIDTH = 420   # lo mínimo que se le deja al panel derecho si la pantalla no da para más
 PANEL_MARGIN = 8   # entre el separador y lo que enseña el panel derecho
+CENTER_MIN_WIDTH = 280   # lo que el centro conserva al ensanchar los paneles: aplastado del todo, GTK y el controlador gráfico fallan
 PANEL_FRAME = 40   # lo que ocupan el separador y los márgenes junto al panel derecho (~27 px), con holgura
 # Fuente de cada resultado -> (web de la que se toma el icono, clase CSS de su color)
 SOURCE_STYLES = {"GCD": (GCD_HOST, "source-gcd"), "Universo Marvel": ("fichas.universomarvel.com", "source-marvel"),
@@ -93,7 +95,7 @@ entry.search > text { margin-left: 8px; }
 .publisher-badge { background-color: alpha(currentColor, 0.12); border-radius: 9px; padding: 1px 9px; font-size: 0.85em; }
 .handbook-flag { min-width: 36px; font-size: 1.25em; padding-top: 2px; padding-bottom: 2px; }
 .handbook-flag:not(:checked) label { opacity: 0.4; }
-.handbook-edit { border-radius: 999px; padding-left: 14px; padding-right: 14px; }
+.handbook-edit { border-radius: 999px; min-width: 34px; min-height: 34px; padding: 0; }
 .shelf-number { min-width: 0; padding: 2px 0; }
 .ficha-used { background-color: alpha(#33a852, 0.13); border: 1px solid alpha(#33a852, 0.55); border-radius: 8px;
               padding: 7px 8px 7px 12px; }
