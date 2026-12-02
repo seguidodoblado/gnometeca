@@ -20,12 +20,15 @@ autor no recibe ningún dato de quien la usa.
 
 Todo queda en tu equipo, en los directorios XDG de usuario:
 
-- `~/.config/gnometeca/config.json`: ajustes y clave de ComicVine (en claro, protegido por permisos 600).
+- `~/.config/gnometeca/config.json`: ajustes, clave de ComicVine (en claro, protegido por permisos 600) y el ancho
+  que das a los paneles.
 - `~/.local/share/gnometeca/`: índices locales (colección, Grand Comics Database, Universo Marvel y
-  Tebeosfera), los índices de tu Handbook y de tus libros del juego de rol, sus traducciones y correcciones,
-  registros de deshacer y logotipos propios.
+  Tebeosfera), los índices de tu Handbook y de tus libros del juego de rol, sus traducciones y correcciones (también
+  las del inglés leído y los nombres de personaje en español), registros de deshacer y logotipos propios.
 - `~/.cache/gnometeca/`: logotipos e iconos descargados, caché del panel web y carpeta de trabajo del asistente.
 - Las copias de seguridad, en la carpeta que tú eliges.
+- Si venías de Comic Identify (el nombre anterior), la primera vez que arranca se mueven a estas carpetas las que se
+  llamaban `comic-identify`: no se copia ni se envía nada.
 
 ## Con quién se comparte
 
@@ -109,12 +112,15 @@ author does not receive any data from the people who use it.
 
 Everything stays on your computer, in the user's XDG directories:
 
-- `~/.config/gnometeca/config.json`: settings and ComicVine key (in clear text, protected by 600 permissions).
+- `~/.config/gnometeca/config.json`: settings, ComicVine key (in clear text, protected by 600 permissions) and the
+  width you give the panels.
 - `~/.local/share/gnometeca/`: local indexes (collection, Grand Comics Database, Universo Marvel and
-  Tebeosfera), the indexes of your Handbook and role-playing books, their translations and corrections, undo logs
-  and your own logos.
+  Tebeosfera), the indexes of your Handbook and role-playing books, their translations and corrections (also the
+  corrections of the English read and the characters' Spanish names), undo logs and your own logos.
 - `~/.cache/gnometeca/`: downloaded logos and icons, web panel cache and the assistant's working folder.
 - Backups, in the folder you choose.
+- If you came from Comic Identify (the previous name), the first time it starts the folders that were called
+  `comic-identify` are moved to these ones: nothing is copied or sent.
 
 ## Who it is shared with
 
