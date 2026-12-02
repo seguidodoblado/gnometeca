@@ -413,6 +413,15 @@ def pictures(widget) -> list:
     return found
 
 
+def menu_buttons(widget) -> list:
+    found = [widget] if isinstance(widget, window_module.Gtk.MenuButton) else []
+    child = widget.get_first_child()
+    while child is not None:
+        found += menu_buttons(child)
+        child = child.get_next_sibling()
+    return found
+
+
 def buttons(widget, label: str) -> list:
     found = []
     inner = getattr(widget, "label_widget", None)   # los de icono y texto
@@ -796,8 +805,15 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
         assert "Voluntad ?" in view.chart.get_tooltip_text()
         shown = chat_texts(view)
         assert {"Excelente · EX 20", "No se ha podido leer", "Datos personales", "Ana"} <= set(shown)
-        assert "Anillos del gráfico: del 1, en el centro, al 10, hacia fuera." in shown
-        assert "1 · Endeble\nFE 2" in shown and "10 · Sobrenatural\nUN 100" in shown
+        scale_button = next(w for w in menu_buttons(view) if w.get_tooltip_text() == "Escala de valores")
+        scale = labels(scale_button.get_popover().get_child())
+        assert scale and not any(label.get_mapped() for label in scale)   # cerrada: no ocupa sitio ni empuja la tabla
+        popover = [label.get_text() for label in scale]
+        assert ("Hay 16 niveles. El gráfico dibuja 10 anillos, del 1 en el centro hacia fuera, y se amplía solo si el "
+                "personaje llega más lejos de «Sobrenatural».") in popover
+        assert "1 · Endeble\nFE 2" in popover and "10 · Sobrenatural\nUN 100" in popover
+        assert "16 · Class 5000\nCL5000 5000" in popover   # la leyenda no se corta donde llega el personaje
+        assert {"Escala corriente", "Más allá de la escala corriente", "Escala cósmica"} <= set(popover)
         assert "Lo normal en una persona adulta." in shown
         classes = {label.get_text(): [c for c in label.get_css_classes() if c.startswith("rank-")]
                    for label in labels(view)}
@@ -1385,7 +1401,7 @@ def test_each_level_of_the_scale_is_painted_with_its_own_colour(open_window):
     window = open_window()
     window._open_preview("Ficha de personaje", "", "catalog")
     window._cat_load += 1
-    table = rpgrecordview.scale_table(11)
+    table = rpgrecordview.scale_table()
     window.cat_scroll.set_child(table)
 
     def colour(cell):
@@ -1398,7 +1414,9 @@ def test_each_level_of_the_scale_is_painted_with_its_own_colour(open_window):
         data = window.get_renderer().render_texture(node, None).save_to_png_bytes().get_data()
         return Image.open(io.BytesIO(data)).convert("RGB").getpixel((width - 4, height - 4))
 
-    keys = [table.get_child_at(0, row) for row in range(11)]
+    cells = (table.get_child_at(0, row) for row in range(19))   # los 16 niveles y los tres encabezados de grupo
+    keys = [cell for cell in cells if cell is not None and "rank-key" in cell.get_css_classes()]
+    assert len(keys) == 16
     values = rpgrecordview._statistics_table(rpgrecord.Statistics(
         [rpgrecord.Stat("MN", 75)] * 7, resources="GD (10)", health=66))
     both = window_module.Gtk.Box(orientation=window_module.Gtk.Orientation.VERTICAL)
@@ -1409,7 +1427,7 @@ def test_each_level_of_the_scale_is_painted_with_its_own_colour(open_window):
     pump(lambda: all(key.get_width() > 0 and colour(key) is not None for key in keys), what="que se pinte la tabla")
     settle()
     expected = ["90a4ae", "64b5f6", "4dd0c4", "81c784", "c5e066", "ffe14d", "ffbd45", "fb8c00", "e64a19", "b71c1c",
-                "6a1b9a"]
+                "f48fb1", "d81b60", "880e4f", "b39ddb", "7e57c2", "4527a0"]
     for key, wanted in zip(keys, expected, strict=True):
         painted = colour(key)
         assert all(abs(got - int(wanted[at:at + 2], 16)) <= 3 for got, at in zip(painted, (0, 2, 4), strict=True)), (
@@ -2143,3 +2161,120 @@ def test_transparent_image_keeps_its_transparency(tmp_path):
     flat = Image.new("RGB", (40, 40), (10, 120, 10))
     flat.save(tmp_path / "foto.jpg")
     assert rpgmedia.texture_from(tmp_path / "foto.jpg", (40, 40)) is not None
+
+def test_dragging_a_workshop_slider_does_not_loop(open_window, app, tmp_path, monkeypatch):
+    for path in (settings.RECORDS_DB, settings.RPG_TRANSLATIONS):
+        path.unlink(missing_ok=True)
+    book = tmp_path / "MU1.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window = open_window()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [
+        handbook.Entry("ODIN", [1]), handbook.Entry("LOKI", [2])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, pages, **_more: rpgrecord.Record([rpgrecord.Member(
+        "ODIN", background=[("Real Name", "Odin"), ("Occupation", "Monarch of Asgard")],
+        texts={"powers": [("Flight", "He flies."), ("", "More.")]})]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    go, sent = threading.Event(), []
+
+    def fake(_command, _work, parts, _model):
+        sent.append([english for _label, english in parts[0].fields])
+        go.wait(10)
+        return [handbook.Section("Ficha", [(label, "ES " + english) for label, english in parts[0].fields])]
+    monkeypatch.setattr(translate, "translate", fake)
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None, what="la ficha")
+    settle()
+    assert not shop.editors[0].forms and buttons(shop.editors[0], "+ Añadir características (gráfico)")
+    buttons(shop.editors[0], "+ Añadir características (gráfico)")[0].emit("clicked")
+    settle()
+    form = shop.editors[0].forms[0]
+    calls = {"n": 0}
+    original = taller.FormEditor.check
+
+    def counted(editor):
+        calls["n"] += 1
+        if calls["n"] > 50:   # sin la guardia son infinitas: así falla en vez de colgar la prueba
+            raise RuntimeError("el deslizador y su texto se corrigen sin parar")
+        return original(editor)
+    monkeypatch.setattr(taller.FormEditor, "check", counted)
+    for slider in form.sliders:   # un arrastre con el ratón da valores fraccionarios, que GTK redondea sobre la marcha
+        top = slider.get_adjustment().get_upper()
+        for value in [x / 4 for x in range(int(top * 4) + 1)] + [x / 4 for x in range(int(top * 4), -1, -1)]:
+            calls["n"] = 0
+            slider.set_value(value)
+            settle()
+            assert calls["n"] <= 10
+            assert slider.get_value() == round(slider.get_value())
+    assert form.abilities[0].get_text() == ""   # y acaba donde empezó
+
+
+def _workshop_form(open_window, tmp_path, monkeypatch):
+    for path in (settings.RECORDS_DB, settings.RPG_TRANSLATIONS):
+        path.unlink(missing_ok=True)
+    book = tmp_path / "MU1.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window = open_window()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("ODIN", [1])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, pages, **_more: rpgrecord.Record([rpgrecord.Member(
+        "ODIN", background=[("Real Name", "Odin")], texts={"powers": [("Flight", "He flies.")]})]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None, what="la ficha")
+    settle()
+    buttons(shop.editors[0], "+ Añadir características (gráfico)")[0].emit("clicked")
+    settle()
+    return shop.editors[0].forms[0]
+
+
+def test_workshop_resources_follow_the_scale_with_a_slider(open_window, app, tmp_path, monkeypatch):
+    form = _workshop_form(open_window, tmp_path, monkeypatch)
+    assert form.resources_slider.get_adjustment().get_upper() == form.sliders[0].get_adjustment().get_upper()
+    form.resources_slider.set_value(4)   # GD
+    assert form.resources.get_text() == "GD 10"
+    assert form.statistics().resources == "GD (10)"   # como lo escribe el libro
+    form.resources.set_text("rm")   # y teclear lo mueve
+    assert round(form.resources_slider.get_value()) == 6 and form.statistics().resources == "RM (30)"
+    form.resources.set_text("Varies")   # un texto que no es de la escala se respeta, sin marcarlo como error
+    assert form.statistics().resources == "Varies" and "taller-wrong" not in form.resources.get_css_classes()
+    assert not form.wrong
+
+
+def test_workshop_health_and_karma_add_up_by_themselves_unless_you_make_an_exception(
+        open_window, app, tmp_path, monkeypatch):
+    form = _workshop_form(open_window, tmp_path, monkeypatch)
+    for entry, text in zip(form.abilities, ("EX 20", "GD 10", "TY 6", "PR 4", "RM 30", "EX 20", "GD 10"), strict=True):
+        entry.set_text(text)
+    assert form.fields["health"].get_text() == "40" and form.fields["karma"].get_text() == "60"
+    assert "Salud 40 ✓" in form.report.get_text() and "Karma 60 ✓" in form.report.get_text()
+    form.abilities[3].set_text("EX 20")   # cambian las características: cambia la suma
+    assert form.fields["health"].get_text() == "56"
+    form.fields["health"].set_text("99")   # una excepción tuya: se respeta y la comprobación lo dice
+    form.abilities[0].set_text("GD 10")
+    assert form.fields["health"].get_text() == "99" and "Salud 99 ✗" in form.report.get_text()
+    assert form.fields["karma"].get_text() == "60"   # el karma no se tocó, sigue a la suma
+    form.fields["health"].set_text("")   # vaciarla devuelve lo automático
+    form.abilities[1].set_text("EX 20")
+    assert form.fields["health"].get_text() == "56"
+    assert form.statistics().health == 56
+
+
+def test_every_level_of_the_scale_has_its_own_colour_in_two_families():
+    """16 niveles, 16 colores: los Shift en rosas y los Class, más fuertes, en morados; cada familia, de claro a oscuro."""
+    import colorsys
+
+    from comic_identify.ui.constants import RANK_PALETTE
+    from comic_identify.ui.rpgchart import level_color
+    assert len(RANK_PALETTE) == len(rpgrecord.RANKS) == 16
+    assert len({color for color, _light in RANK_PALETTE}) == 16
+    assert len({level_color(step) for step in range(1, 17)}) == 16
+    shift, cosmic = (colorsys.rgb_to_hls(*level_color(step)) for step in (12, 15))
+    assert 0.88 < shift[0] < 0.98 and 0.68 < cosmic[0] < 0.78   # rosa y morado: dos tonos distintos
+    for steps in ((11, 12, 13), (14, 15, 16)):
+        lightness = [colorsys.rgb_to_hls(*level_color(step))[1] for step in steps]
+        assert lightness == sorted(lightness, reverse=True)   # cada familia se oscurece con el nivel

@@ -9,6 +9,7 @@ from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
 from ..rpgrecord import (
     ABILITIES,
+    HUMAN_STEPS,
     RANKS,
     TEXT_TITLES,
     Member,
@@ -27,10 +28,20 @@ from ..settings import RPG_TRANSLATIONS
 from .constants import RANK_PALETTE
 from .rpgchart import RankChart
 from .uatu import PREFERRED_MODEL
-from .widgets import GLib, Gtk, MetaTable, Pango, icon_button, later, meta_cell, release_focus
+from .widgets import (
+    GLib,
+    Gtk,
+    MetaTable,
+    Pango,
+    icon_button,
+    later,
+    meta_cell,
+    pick_icon,
+    release_focus,
+)
 
 STACKED = 60   # un dato más largo que esto va bajo su etiqueta
-RANK_COLORS = len(RANK_PALETTE)   # lo que va más allá de «Sobrenatural» comparte el último color
+RANK_COLORS = len(RANK_PALETTE)   # un color por nivel, hasta Class 5000
 
 
 def ability_names() -> dict[str, str]:
@@ -118,10 +129,6 @@ def _statistics_table(statistics: Statistics, versus: Statistics | None = None):
 
 def rank_scope(rank: str) -> str:
     """Hasta dónde llega un nivel, en pocas palabras. Es un resumen orientativo nuestro, no el texto de los libros."""
-    if rank.startswith("SH"):
-        return _("Más allá de la escala corriente: poder fuera de lo común incluso entre superhumanos.")
-    if rank.startswith("CL"):
-        return _("Escala cósmica: el terreno de las entidades más poderosas.")
     return {"FE": _("Muy por debajo de lo normal en una persona."),
             "PR": _("Algo por debajo de la media."),
             "TY": _("Lo normal en una persona adulta."),
@@ -131,18 +138,51 @@ def rank_scope(rank: str) -> str:
             "IN": _("En el límite de lo humano, o ya más allá."),
             "AM": _("Claramente sobrehumano."),
             "MN": _("Sobrehumano a gran escala: pocos llegan."),
-            "UN": _("Poder de otro mundo, que roza lo divino.")}.get(rank, "")
+            "UN": _("Poder de otro mundo, que roza lo divino."),
+            "SHX": _("El primer escalón por encima de lo sobrenatural: poder propio de seres de otro plano o de dioses "
+                     "menores."),
+            "SHY": _("Poder divino: el de los grandes dioses y de quienes se les acercan."),
+            "SHZ": _("El techo de lo que un solo ser puede hacer sin salir de la escala de los dioses; por encima solo "
+                     "quedan los cósmicos."),
+            "CL1000": _("Poder capaz de alterar un planeta entero."),
+            "CL3000": _("Poder capaz de afectar a un sistema estelar o a una galaxia."),
+            "CL5000": _("El máximo: poder capaz de remodelar el universo.")}.get(rank, "")
 
 
-def scale_table(rings: int):
-    """La leyenda del gráfico: cada anillo con su color, su nombre y su alcance."""
+def scale_table():
+    """La leyenda del gráfico: los 16 niveles con su color, su nombre y su alcance, en tres grupos. Se enseñan todos,
+    aunque el personaje no llegue tan lejos."""
     table = MetaTable()
-    for number, (rank, value) in enumerate(list(RANKS.items())[:rings], 1):
+    groups = {1: _("Escala corriente"), HUMAN_STEPS + 1: _("Más allá de la escala corriente"),
+              HUMAN_STEPS + 4: _("Escala cósmica")}
+    for number, (rank, value) in enumerate(RANKS.items(), 1):
+        if number in groups:
+            table.full(meta_cell(groups[number], "meta-title"))
         key = meta_cell(f"{number} · {rank_name(rank)}\n{rank} {value}", "meta-key", "rank-key",
                         f"rank-{min(number, RANK_COLORS)}")
         table.full_row(key, meta_cell(rank_scope(rank), "meta-value", "rank-scope", hexpand=True))
     table.grid.add_css_class("rank-table")
     return table.grid
+
+
+def chart_with_scale(chart: RankChart) -> Gtk.Widget:
+    """El gráfico con un ⓘ en su esquina, como los de Ajustes, que despliega la escala de valores. Va en un cuadro flotante y no
+    debajo: así no empuja la tabla de características, y gráfico y tabla se ven a la vez."""
+    overlay = Gtk.Overlay(child=chart, halign=Gtk.Align.CENTER)
+    content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=8, margin_bottom=8,
+                      margin_start=8, margin_end=8)
+    content.append(_text(_("Hay {levels} niveles. El gráfico dibuja {rings} anillos, del 1 en el centro hacia fuera, y se "
+                           "amplía solo si el personaje llega más lejos de «Sobrenatural».").format(
+        levels=len(RANKS), rings=chart.rings), "rank-caption"))
+    content.append(scale_table())
+    scroll = Gtk.ScrolledWindow(child=content, propagate_natural_height=True, propagate_natural_width=True,
+                                max_content_height=460, hscrollbar_policy=Gtk.PolicyType.NEVER)
+    button = Gtk.MenuButton(icon_name=pick_icon("dialog-information-symbolic"), halign=Gtk.Align.END,
+                            valign=Gtk.Align.START, tooltip_text=_("Escala de valores"),
+                            popover=Gtk.Popover(child=scroll), has_frame=False)
+    overlay.add_overlay(button)
+    overlay.scale_button = button
+    return overlay
 
 
 def _text_table(pairs: list):
@@ -295,11 +335,7 @@ class RecordView(Gtk.Box):
         if statistics is not None:
             chart = RankChart(statistics, ability_names(), versus)
             self.chart = chart
-            self.holder.append(chart)
-            self.holder.append(_text(_("Anillos del gráfico: del 1, en el centro, al {rings}, hacia fuera.").format(
-                rings=chart.rings), "rank-caption"))
-            self.scale = scale_table(chart.rings)
-            self.holder.append(self.scale)
+            self.holder.append(chart_with_scale(chart))
             if versus is not None:
                 self.holder.append(_text(_("En color, «{shown}»; en línea discontinua (┄), «{other}».").format(
                     shown=self.form_names(forms)[self.form], other=self.form_names(forms)[self.versus]),

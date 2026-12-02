@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: comic-identify 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-12-02 01:09+0100\n"
+"POT-Creation-Date: 2026-12-02 02:20+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -259,7 +259,7 @@ msgstr "Size"
 
 #: src/comic_identify/catalogview.py:271 src/comic_identify/ui/catalog.py:413
 #: src/comic_identify/ui/cvpanel.py:285 src/comic_identify/ui/handbook.py:298
-#: src/comic_identify/ui/rpgrecordview.py:338
+#: src/comic_identify/ui/rpgrecordview.py:374
 msgid "Original"
 msgid_plural "Originales"
 msgstr[0] "Original"
@@ -819,7 +819,7 @@ msgid "Resumen"
 msgstr "Summary"
 
 #: src/comic_identify/metaform.py:158 src/comic_identify/ui/metadata.py:73
-#: src/comic_identify/ui/rpgrecordview.py:60
+#: src/comic_identify/ui/rpgrecordview.py:71
 msgid "Notas"
 msgstr "Notes"
 
@@ -861,7 +861,7 @@ msgstr "Arc"
 msgid "Nº del arco"
 msgstr "Arc no."
 
-#: src/comic_identify/metaform.py:163 src/comic_identify/ui/rpgrecordview.py:70
+#: src/comic_identify/metaform.py:163 src/comic_identify/ui/rpgrecordview.py:81
 msgid "Grupo"
 msgstr "Group"
 
@@ -1012,16 +1012,16 @@ msgstr ""
 "Handbook?"
 
 #: src/comic_identify/rpgworkshop.py:52
-#: src/comic_identify/ui/rpgrecordview.py:105
-#: src/comic_identify/ui/rpgrecordview.py:464
-#: src/comic_identify/ui/taller.py:187
+#: src/comic_identify/ui/rpgrecordview.py:116
+#: src/comic_identify/ui/rpgrecordview.py:500
+#: src/comic_identify/ui/taller.py:176
 msgid "Salud"
 msgstr "Health"
 
 #: src/comic_identify/rpgworkshop.py:52
-#: src/comic_identify/ui/rpgrecordview.py:105
-#: src/comic_identify/ui/rpgrecordview.py:465
-#: src/comic_identify/ui/taller.py:187
+#: src/comic_identify/ui/rpgrecordview.py:116
+#: src/comic_identify/ui/rpgrecordview.py:501
+#: src/comic_identify/ui/taller.py:176
 msgid "Karma"
 msgstr "Karma"
 
@@ -1235,7 +1235,7 @@ msgstr ""
 #: src/comic_identify/ui/normalizers.py:145
 #: src/comic_identify/ui/normalizers.py:244
 #: src/comic_identify/ui/normalizers.py:424
-#: src/comic_identify/ui/rpgrecordview.py:495
+#: src/comic_identify/ui/rpgrecordview.py:531
 msgid "Cancelar"
 msgstr "Cancel"
 
@@ -1544,7 +1544,7 @@ msgstr "Missing some metadata"
 msgid "Sin total indicado"
 msgstr "No total given"
 
-#: src/comic_identify/ui/constants.py:122
+#: src/comic_identify/ui/constants.py:124
 msgid ""
 "Escribe un título para buscar, o abre, pega o arrastra un cómic (CBR/CBZ/"
 "CB7) o una imagen de portada."
@@ -1591,7 +1591,7 @@ msgstr[0] "{count} appearance"
 msgstr[1] "{count} appearances"
 
 #: src/comic_identify/ui/cvpanel.py:153
-#: src/comic_identify/ui/rpgrecordview.py:64
+#: src/comic_identify/ui/rpgrecordview.py:75
 msgid "Nombre real"
 msgstr "Real name"
 
@@ -1619,11 +1619,11 @@ msgid "Ver la ficha original en ComicVine"
 msgstr "See the original page on ComicVine"
 
 #: src/comic_identify/ui/cvpanel.py:183
-#: src/comic_identify/ui/rpgrecordview.py:60
+#: src/comic_identify/ui/rpgrecordview.py:71
 msgid "Historia"
 msgstr "History"
 
-#: src/comic_identify/ui/cvpanel.py:238 src/comic_identify/ui/taller.py:482
+#: src/comic_identify/ui/cvpanel.py:238 src/comic_identify/ui/taller.py:542
 #: src/comic_identify/ui/uatu.py:206
 msgid "Detener"
 msgstr "Stop"
@@ -1636,8 +1636,8 @@ msgstr ""
 "is kept"
 
 #: src/comic_identify/ui/cvpanel.py:250 src/comic_identify/ui/handbook.py:229
-#: src/comic_identify/ui/rpgrecordview.py:315
-#: src/comic_identify/ui/taller.py:783
+#: src/comic_identify/ui/rpgrecordview.py:351
+#: src/comic_identify/ui/taller.py:843
 #, python-brace-format
 msgid "No se ha podido traducir: {problem}"
 msgstr "Could not translate: {problem}"
@@ -1663,7 +1663,7 @@ msgid "{name} está traduciendo… {done} de {total} · {time}"
 msgstr "{name} is translating… {done} of {total} · {time}"
 
 #: src/comic_identify/ui/cvpanel.py:284 src/comic_identify/ui/handbook.py:297
-#: src/comic_identify/ui/rpgrecordview.py:336
+#: src/comic_identify/ui/rpgrecordview.py:372
 msgid "En español"
 msgstr "In Spanish"
 
@@ -1682,7 +1682,7 @@ msgid "Quedan {count} partes, una petición cada una; puedes detenerlo."
 msgstr "{count} parts left, one request each; you can stop it."
 
 #: src/comic_identify/ui/cvpanel.py:304 src/comic_identify/ui/handbook.py:309
-#: src/comic_identify/ui/rpgrecordview.py:388
+#: src/comic_identify/ui/rpgrecordview.py:424
 #, python-brace-format
 msgid "Traducir con {name}"
 msgstr "Translate with {name}"
@@ -1876,7 +1876,7 @@ msgid "No se ha podido leer el texto de esta ficha: abajo tienes sus páginas."
 msgstr "The text of this record could not be read: its pages are below."
 
 #: src/comic_identify/ui/handbook.py:221
-#: src/comic_identify/ui/rpgrecordview.py:345
+#: src/comic_identify/ui/rpgrecordview.py:381
 msgid "Editar"
 msgstr "Edit"
 
@@ -1898,12 +1898,12 @@ msgstr ""
 "What is still in English is what does not repeat from one record to another."
 
 #: src/comic_identify/ui/handbook.py:259
-#: src/comic_identify/ui/rpgrecordview.py:323
+#: src/comic_identify/ui/rpgrecordview.py:359
 msgid "La traducción la ha hecho tu asistente y puede no ser fiel."
 msgstr "The translation was made by your assistant and may not be faithful."
 
 #: src/comic_identify/ui/handbook.py:261
-#: src/comic_identify/ui/rpgrecordview.py:327
+#: src/comic_identify/ui/rpgrecordview.py:363
 #, python-brace-format
 msgid "Con {count} dato corregido por ti."
 msgid_plural "Con {count} datos corregidos por ti."
@@ -1911,17 +1911,17 @@ msgstr[0] "With {count} entry corrected by you."
 msgstr[1] "With {count} entries corrected by you."
 
 #: src/comic_identify/ui/handbook.py:281
-#: src/comic_identify/ui/rpgrecordview.py:492
+#: src/comic_identify/ui/rpgrecordview.py:528
 msgid "Guardar cambios"
 msgstr "Save changes"
 
 #: src/comic_identify/ui/handbook.py:288
-#: src/comic_identify/ui/rpgrecordview.py:501
+#: src/comic_identify/ui/rpgrecordview.py:537
 msgid "Quitar mis correcciones"
 msgstr "Remove my corrections"
 
 #: src/comic_identify/ui/handbook.py:289
-#: src/comic_identify/ui/rpgrecordview.py:502
+#: src/comic_identify/ui/rpgrecordview.py:538
 msgid "Vuelve a lo leído y traducido automáticamente"
 msgstr "Go back to what was read and translated automatically"
 
@@ -1935,7 +1935,7 @@ msgstr ""
 "assistant's model “{model}”. The translation is stored on your computer"
 
 #: src/comic_identify/ui/handbook.py:341
-#: src/comic_identify/ui/rpgrecordview.py:422
+#: src/comic_identify/ui/rpgrecordview.py:458
 #, python-brace-format
 msgid "{name} está traduciendo… {time}"
 msgstr "{name} is translating… {time}"
@@ -2496,7 +2496,7 @@ msgstr ""
 "There are no series yet: index the collection and write metadata or "
 "normalize the folder names."
 
-#: src/comic_identify/ui/library.py:127 src/comic_identify/ui/rpgmedia.py:71
+#: src/comic_identify/ui/library.py:127 src/comic_identify/ui/rpgmedia.py:75
 #: src/comic_identify/ui/settings.py:467 src/comic_identify/ui/settings.py:511
 #: src/comic_identify/ui/taller.py:110
 msgid "Quitar"
@@ -3419,7 +3419,7 @@ msgid ""
 msgstr ""
 "Undone a batch of {pairs_count} rename(s), the last one: {name} → {name_2}"
 
-#: src/comic_identify/ui/pageviewer.py:191 src/comic_identify/ui/taller.py:454
+#: src/comic_identify/ui/pageviewer.py:191 src/comic_identify/ui/taller.py:514
 msgid "Rueda o arrastrar: mover · Mayús + rueda: zoom"
 msgstr "Wheel or drag: move · Shift + wheel: zoom"
 
@@ -3607,22 +3607,22 @@ msgid "Por título; portada sin comparar"
 msgstr "By title; cover not compared"
 
 #
-#: src/comic_identify/ui/rpgmedia.py:33
+#: src/comic_identify/ui/rpgmedia.py:37
 msgid "Imágenes"
 msgstr "Images"
 
 #
-#: src/comic_identify/ui/rpgmedia.py:67 src/comic_identify/ui/rpgmedia.py:68
-#: src/comic_identify/ui/rpgmedia.py:144
+#: src/comic_identify/ui/rpgmedia.py:71 src/comic_identify/ui/rpgmedia.py:72
+#: src/comic_identify/ui/rpgmedia.py:148
 msgid "Cambiar"
 msgstr "Change"
 
 #
-#: src/comic_identify/ui/rpgmedia.py:72
+#: src/comic_identify/ui/rpgmedia.py:76
 msgid "Quita la imagen de la ficha; tu archivo no se borra"
 msgstr "Removes the picture from the record; your file is not deleted"
 
-#: src/comic_identify/ui/rpgmedia.py:85
+#: src/comic_identify/ui/rpgmedia.py:89
 #, python-brace-format
 msgid "PDF · {count} pág."
 msgid_plural "PDF · {count} págs."
@@ -3630,39 +3630,39 @@ msgstr[0] "PDF · {count} page"
 msgstr[1] "PDF · {count} pages"
 
 #
-#: src/comic_identify/ui/rpgmedia.py:89
+#: src/comic_identify/ui/rpgmedia.py:93
 msgid "Ver todas las páginas de esta ficha en grande"
 msgstr "See all the pages of this entry full size"
 
 #
-#: src/comic_identify/ui/rpgmedia.py:106
+#: src/comic_identify/ui/rpgmedia.py:110
 msgid "No se puede leer"
 msgstr "Cannot be read"
 
 #
-#: src/comic_identify/ui/rpgmedia.py:130
+#: src/comic_identify/ui/rpgmedia.py:134
 msgid "Ver la imagen en grande"
 msgstr "See the picture full size"
 
-#: src/comic_identify/ui/rpgmedia.py:134
+#: src/comic_identify/ui/rpgmedia.py:138
 msgid "+ Añadir imagen"
 msgstr "+ Add picture"
 
-#: src/comic_identify/ui/rpgmedia.py:137
+#: src/comic_identify/ui/rpgmedia.py:141
 msgid "o arrastra un archivo aquí"
 msgstr "or drag a file here"
 
 #
-#: src/comic_identify/ui/rpgmedia.py:141
+#: src/comic_identify/ui/rpgmedia.py:145
 msgid "Elige una imagen tuya para este personaje"
 msgstr "Choose a picture of your own for this character"
 
-#: src/comic_identify/ui/rpgmedia.py:144
+#: src/comic_identify/ui/rpgmedia.py:148
 msgid "Poner otra a esta forma"
 msgstr "Give this form its own"
 
 #
-#: src/comic_identify/ui/rpgmedia.py:171 src/comic_identify/ui/taller.py:145
+#: src/comic_identify/ui/rpgmedia.py:175 src/comic_identify/ui/taller.py:145
 msgid "Imagen del personaje"
 msgstr "Character picture"
 
@@ -3744,223 +3744,272 @@ msgstr ""
 "Choose the record for “{name}” in your role-playing books (they are in "
 "English). Your choice will be remembered."
 
-#: src/comic_identify/ui/rpgrecordview.py:37
+#: src/comic_identify/ui/rpgrecordview.py:48
 msgid "Lucha"
 msgstr "Fighting"
 
-#: src/comic_identify/ui/rpgrecordview.py:37
+#: src/comic_identify/ui/rpgrecordview.py:48
 msgid "Agilidad"
 msgstr "Agility"
 
-#: src/comic_identify/ui/rpgrecordview.py:37
+#: src/comic_identify/ui/rpgrecordview.py:48
 msgid "Fuerza"
 msgstr "Strength"
 
-#: src/comic_identify/ui/rpgrecordview.py:37
+#: src/comic_identify/ui/rpgrecordview.py:48
 msgid "Resistencia"
 msgstr "Endurance"
 
-#: src/comic_identify/ui/rpgrecordview.py:37
+#: src/comic_identify/ui/rpgrecordview.py:48
 msgid "Razón"
 msgstr "Reason"
 
-#: src/comic_identify/ui/rpgrecordview.py:37
+#: src/comic_identify/ui/rpgrecordview.py:48
 msgid "Intuición"
 msgstr "Intuition"
 
-#: src/comic_identify/ui/rpgrecordview.py:38
+#: src/comic_identify/ui/rpgrecordview.py:49
 msgid "Voluntad"
 msgstr "Psyche"
 
-#: src/comic_identify/ui/rpgrecordview.py:43
+#: src/comic_identify/ui/rpgrecordview.py:54
 msgid "Endeble"
 msgstr "Feeble"
 
-#: src/comic_identify/ui/rpgrecordview.py:43
+#: src/comic_identify/ui/rpgrecordview.py:54
 msgid "Pobre"
 msgstr "Poor"
 
-#: src/comic_identify/ui/rpgrecordview.py:43
+#: src/comic_identify/ui/rpgrecordview.py:54
 msgid "Típico"
 msgstr "Typical"
 
-#: src/comic_identify/ui/rpgrecordview.py:43
+#: src/comic_identify/ui/rpgrecordview.py:54
 msgid "Bueno"
 msgstr "Good"
 
-#: src/comic_identify/ui/rpgrecordview.py:43
+#: src/comic_identify/ui/rpgrecordview.py:54
 msgid "Excelente"
 msgstr "Excellent"
 
-#: src/comic_identify/ui/rpgrecordview.py:44
+#: src/comic_identify/ui/rpgrecordview.py:55
 msgid "Notable"
 msgstr "Remarkable"
 
-#: src/comic_identify/ui/rpgrecordview.py:44
+#: src/comic_identify/ui/rpgrecordview.py:55
 msgid "Increíble"
 msgstr "Incredible"
 
-#: src/comic_identify/ui/rpgrecordview.py:44
+#: src/comic_identify/ui/rpgrecordview.py:55
 msgid "Asombroso"
 msgstr "Amazing"
 
-#: src/comic_identify/ui/rpgrecordview.py:44
+#: src/comic_identify/ui/rpgrecordview.py:55
 msgid "Monstruoso"
 msgstr "Monstrous"
 
-#: src/comic_identify/ui/rpgrecordview.py:45
+#: src/comic_identify/ui/rpgrecordview.py:56
 msgid "Sobrenatural"
 msgstr "Unearthly"
 
-#: src/comic_identify/ui/rpgrecordview.py:52
+#: src/comic_identify/ui/rpgrecordview.py:63
 msgid "✓ Las sumas de salud y karma cuadran."
 msgstr "✓ The health and karma sums add up."
 
-#: src/comic_identify/ui/rpgrecordview.py:54
+#: src/comic_identify/ui/rpgrecordview.py:65
 msgid ""
 "No se puede comprobar: el libro no da una cifra fija de salud o de karma."
 msgstr "Cannot be checked: the book gives no fixed health or karma figure."
 
-#: src/comic_identify/ui/rpgrecordview.py:55
+#: src/comic_identify/ui/rpgrecordview.py:66
 msgid ""
 "Revisar: faltan valores o las sumas no cuadran. Compruébalo en la página."
 msgstr ""
 "To check: values are missing or the sums do not add up. Check it on the page."
 
-#: src/comic_identify/ui/rpgrecordview.py:59
+#: src/comic_identify/ui/rpgrecordview.py:70
 msgid "Poderes"
 msgstr "Powers"
 
-#: src/comic_identify/ui/rpgrecordview.py:59
+#: src/comic_identify/ui/rpgrecordview.py:70
 msgid "Talentos"
 msgstr "Talents"
 
-#: src/comic_identify/ui/rpgrecordview.py:59
+#: src/comic_identify/ui/rpgrecordview.py:70
 msgid "Contactos"
 msgstr "Contacts"
 
-#: src/comic_identify/ui/rpgrecordview.py:60
+#: src/comic_identify/ui/rpgrecordview.py:71
 msgid "Interpretación"
 msgstr "Role-playing"
 
-#: src/comic_identify/ui/rpgrecordview.py:64
+#: src/comic_identify/ui/rpgrecordview.py:75
 msgid "Ocupación"
 msgstr "Occupation"
 
-#: src/comic_identify/ui/rpgrecordview.py:64
+#: src/comic_identify/ui/rpgrecordview.py:75
 msgid "Situación legal"
 msgstr "Legal status"
 
-#: src/comic_identify/ui/rpgrecordview.py:65
+#: src/comic_identify/ui/rpgrecordview.py:76
 msgid "Identidad"
 msgstr "Identity"
 
-#: src/comic_identify/ui/rpgrecordview.py:65
+#: src/comic_identify/ui/rpgrecordview.py:76
 msgid "Otros alias"
 msgstr "Other known aliases"
 
-#: src/comic_identify/ui/rpgrecordview.py:66
+#: src/comic_identify/ui/rpgrecordview.py:77
 msgid "Lugar de nacimiento"
 msgstr "Place of birth"
 
-#: src/comic_identify/ui/rpgrecordview.py:66
+#: src/comic_identify/ui/rpgrecordview.py:77
 msgid "Estado civil"
 msgstr "Marital status"
 
-#: src/comic_identify/ui/rpgrecordview.py:67
+#: src/comic_identify/ui/rpgrecordview.py:78
 msgid "Parientes conocidos"
 msgstr "Known relatives"
 
-#: src/comic_identify/ui/rpgrecordview.py:67
+#: src/comic_identify/ui/rpgrecordview.py:78
 msgid "Base de operaciones"
 msgstr "Base of operations"
 
-#: src/comic_identify/ui/rpgrecordview.py:68
+#: src/comic_identify/ui/rpgrecordview.py:79
 msgid "Grupos anteriores"
 msgstr "Past group affiliations"
 
-#: src/comic_identify/ui/rpgrecordview.py:69
+#: src/comic_identify/ui/rpgrecordview.py:80
 msgid "Grupo actual"
 msgstr "Present group affiliation"
 
-#: src/comic_identify/ui/rpgrecordview.py:86
+#: src/comic_identify/ui/rpgrecordview.py:97
 msgid "No se ha podido leer"
 msgstr "Could not be read"
 
-#: src/comic_identify/ui/rpgrecordview.py:87
+#: src/comic_identify/ui/rpgrecordview.py:98
 msgid "Rango por revisar"
 msgstr "Rank to check"
 
-#: src/comic_identify/ui/rpgrecordview.py:95
-#: src/comic_identify/ui/rpgrecordview.py:451
+#: src/comic_identify/ui/rpgrecordview.py:106
+#: src/comic_identify/ui/rpgrecordview.py:487
 msgid "Características"
 msgstr "Abilities"
 
-#: src/comic_identify/ui/rpgrecordview.py:105
-#: src/comic_identify/ui/rpgrecordview.py:466
-#: src/comic_identify/ui/taller.py:187
+#: src/comic_identify/ui/rpgrecordview.py:116
+#: src/comic_identify/ui/rpgrecordview.py:502
+#: src/comic_identify/ui/taller.py:172
 msgid "Recursos"
 msgstr "Resources"
 
-#: src/comic_identify/ui/rpgrecordview.py:106
-#: src/comic_identify/ui/rpgrecordview.py:467
-#: src/comic_identify/ui/taller.py:188
+#: src/comic_identify/ui/rpgrecordview.py:117
+#: src/comic_identify/ui/rpgrecordview.py:503
+#: src/comic_identify/ui/taller.py:177
 msgid "Popularidad"
 msgstr "Popularity"
 
-#: src/comic_identify/ui/rpgrecordview.py:122
-msgid ""
-"Más allá de la escala corriente: poder fuera de lo común incluso entre "
-"superhumanos."
-msgstr "Beyond the ordinary scale: power that is rare even among superhumans."
-
-#: src/comic_identify/ui/rpgrecordview.py:124
-msgid "Escala cósmica: el terreno de las entidades más poderosas."
-msgstr "Cosmic scale: the realm of the most powerful beings."
-
-#: src/comic_identify/ui/rpgrecordview.py:125
+#: src/comic_identify/ui/rpgrecordview.py:132
 msgid "Muy por debajo de lo normal en una persona."
 msgstr "Far below what is normal for a person."
 
-#: src/comic_identify/ui/rpgrecordview.py:126
+#: src/comic_identify/ui/rpgrecordview.py:133
 msgid "Algo por debajo de la media."
 msgstr "Somewhat below average."
 
-#: src/comic_identify/ui/rpgrecordview.py:127
+#: src/comic_identify/ui/rpgrecordview.py:134
 msgid "Lo normal en una persona adulta."
 msgstr "What is normal for an adult."
 
-#: src/comic_identify/ui/rpgrecordview.py:128
+#: src/comic_identify/ui/rpgrecordview.py:135
 msgid "Por encima de la media: alguien en forma o preparado."
 msgstr "Above average: someone fit or trained."
 
-#: src/comic_identify/ui/rpgrecordview.py:129
+#: src/comic_identify/ui/rpgrecordview.py:136
 msgid "Propio de un atleta o de un experto."
 msgstr "What you would expect of an athlete or an expert."
 
-#: src/comic_identify/ui/rpgrecordview.py:130
+#: src/comic_identify/ui/rpgrecordview.py:137
 msgid "Excepcional: al nivel de los mejores del mundo."
 msgstr "Exceptional: on a par with the best in the world."
 
-#: src/comic_identify/ui/rpgrecordview.py:131
+#: src/comic_identify/ui/rpgrecordview.py:138
 msgid "En el límite de lo humano, o ya más allá."
 msgstr "At the limit of what is human, or already past it."
 
-#: src/comic_identify/ui/rpgrecordview.py:132
+#: src/comic_identify/ui/rpgrecordview.py:139
 msgid "Claramente sobrehumano."
 msgstr "Clearly superhuman."
 
-#: src/comic_identify/ui/rpgrecordview.py:133
+#: src/comic_identify/ui/rpgrecordview.py:140
 msgid "Sobrehumano a gran escala: pocos llegan."
 msgstr "Superhuman on a grand scale: few get there."
 
-#: src/comic_identify/ui/rpgrecordview.py:134
+#: src/comic_identify/ui/rpgrecordview.py:141
 msgid "Poder de otro mundo, que roza lo divino."
 msgstr "Unearthly power, bordering on the divine."
 
+#: src/comic_identify/ui/rpgrecordview.py:142
+msgid ""
+"El primer escalón por encima de lo sobrenatural: poder propio de seres de "
+"otro plano o de dioses menores."
+msgstr ""
+"The first step above the unearthly: power of beings from another plane or of "
+"lesser gods."
+
+#: src/comic_identify/ui/rpgrecordview.py:144
+msgid "Poder divino: el de los grandes dioses y de quienes se les acercan."
+msgstr ""
+"Divine power: that of the great gods and of those who come close to them."
+
+#: src/comic_identify/ui/rpgrecordview.py:145
+msgid ""
+"El techo de lo que un solo ser puede hacer sin salir de la escala de los "
+"dioses; por encima solo quedan los cósmicos."
+msgstr ""
+"The ceiling of what a single being can do without leaving the scale of the "
+"gods; only the cosmic levels lie above."
+
+#: src/comic_identify/ui/rpgrecordview.py:147
+msgid "Poder capaz de alterar un planeta entero."
+msgstr "Power able to alter an entire planet."
+
+#: src/comic_identify/ui/rpgrecordview.py:148
+msgid "Poder capaz de afectar a un sistema estelar o a una galaxia."
+msgstr "Power able to affect a star system or a galaxy."
+
+#: src/comic_identify/ui/rpgrecordview.py:149
+msgid "El máximo: poder capaz de remodelar el universo."
+msgstr "The maximum: power able to reshape the universe."
+
+#: src/comic_identify/ui/rpgrecordview.py:156
+msgid "Escala corriente"
+msgstr "Ordinary scale"
+
+#: src/comic_identify/ui/rpgrecordview.py:156
+msgid "Más allá de la escala corriente"
+msgstr "Beyond the ordinary scale"
+
+#: src/comic_identify/ui/rpgrecordview.py:157
+msgid "Escala cósmica"
+msgstr "Cosmic scale"
+
+#: src/comic_identify/ui/rpgrecordview.py:174
+#, python-brace-format
+msgid ""
+"Hay {levels} niveles. El gráfico dibuja {rings} anillos, del 1 en el centro "
+"hacia fuera, y se amplía solo si el personaje llega más lejos de "
+"«Sobrenatural»."
+msgstr ""
+"There are {levels} levels. The chart draws {rings} rings, from 1 at the "
+"centre outwards, and grows only if the character goes beyond “Unearthly”."
+
+#: src/comic_identify/ui/rpgrecordview.py:181
+msgid "Escala de valores"
+msgstr "Scale of values"
+
 #
 #
-#: src/comic_identify/ui/rpgrecordview.py:183
+#: src/comic_identify/ui/rpgrecordview.py:223
 msgid ""
 "No se ha podido separar con seguridad la información de esta ficha. "
 "Compruébala en el PDF de arriba."
@@ -3970,58 +4019,53 @@ msgstr ""
 
 #
 #
-#: src/comic_identify/ui/rpgrecordview.py:187
+#: src/comic_identify/ui/rpgrecordview.py:227
 msgid ""
 "No se ha podido leer el texto de esta ficha. Compruébala en el PDF de arriba."
 msgstr ""
 "The text of this entry could not be read. Check it against the PDF above."
 
-#: src/comic_identify/ui/rpgrecordview.py:190
+#: src/comic_identify/ui/rpgrecordview.py:230
 msgid "Ficha revisada y corregida a mano."
 msgstr "Entry reviewed and corrected by hand."
 
-#: src/comic_identify/ui/rpgrecordview.py:191
+#: src/comic_identify/ui/rpgrecordview.py:231
 msgid "Leído de la página con reconocimiento de texto: puede tener erratas."
 msgstr "Read from the page with text recognition: there may be typos."
 
-#: src/comic_identify/ui/rpgrecordview.py:194
-#: src/comic_identify/ui/taller.py:824 src/comic_identify/ui/taller.py:836
+#: src/comic_identify/ui/rpgrecordview.py:234
+#: src/comic_identify/ui/taller.py:884 src/comic_identify/ui/taller.py:896
 #, python-brace-format
 msgid "Personaje {number}"
 msgstr "Character {number}"
 
-#: src/comic_identify/ui/rpgrecordview.py:229
-#: src/comic_identify/ui/taller.py:280
+#: src/comic_identify/ui/rpgrecordview.py:269
+#: src/comic_identify/ui/taller.py:340
 #, python-brace-format
 msgid "Forma {number}"
 msgstr "Form {number}"
 
 #
-#: src/comic_identify/ui/rpgrecordview.py:281
+#: src/comic_identify/ui/rpgrecordview.py:321
 msgid "Forma:"
 msgstr "Form:"
 
 #
-#: src/comic_identify/ui/rpgrecordview.py:285
+#: src/comic_identify/ui/rpgrecordview.py:325
 msgid "Comparar con:"
 msgstr "Compare with:"
 
 #
-#: src/comic_identify/ui/rpgrecordview.py:285
+#: src/comic_identify/ui/rpgrecordview.py:325
 msgid "Ninguna"
 msgstr "None"
 
-#: src/comic_identify/ui/rpgrecordview.py:299
-#, python-brace-format
-msgid "Anillos del gráfico: del 1, en el centro, al {rings}, hacia fuera."
-msgstr "Chart rings: from 1, at the centre, to {rings}, outwards."
-
-#: src/comic_identify/ui/rpgrecordview.py:304
+#: src/comic_identify/ui/rpgrecordview.py:340
 #, python-brace-format
 msgid "En color, «{shown}»; en línea discontinua (┄), «{other}»."
 msgstr "In colour, “{shown}”; as a dashed line (┄), “{other}”."
 
-#: src/comic_identify/ui/rpgrecordview.py:311
+#: src/comic_identify/ui/rpgrecordview.py:347
 msgid ""
 "* La cifra no se leyó bien: sale de la suma del juego y coincide con su "
 "rango."
@@ -4029,21 +4073,21 @@ msgstr ""
 "* The figure was not read well: it comes from the game's sum and matches its "
 "rank."
 
-#: src/comic_identify/ui/rpgrecordview.py:321
+#: src/comic_identify/ui/rpgrecordview.py:357
 msgid "Los textos siguen en inglés hasta que pidas su traducción."
 msgstr "The texts stay in English until you ask for their translation."
 
-#: src/comic_identify/ui/rpgrecordview.py:346
+#: src/comic_identify/ui/rpgrecordview.py:382
 msgid "Corrige a mano lo que se haya leído o traducido mal"
 msgstr "Fix by hand whatever was read or translated wrong"
 
-#: src/comic_identify/ui/rpgrecordview.py:361
-#: src/comic_identify/ui/rpgrecordview.py:478
-#: src/comic_identify/ui/taller.py:297
+#: src/comic_identify/ui/rpgrecordview.py:397
+#: src/comic_identify/ui/rpgrecordview.py:514
+#: src/comic_identify/ui/taller.py:357
 msgid "Datos personales"
 msgstr "Background"
 
-#: src/comic_identify/ui/rpgrecordview.py:389
+#: src/comic_identify/ui/rpgrecordview.py:425
 #, python-brace-format
 msgid ""
 "Envía al modelo «{model}» de tu asistente los datos y textos de este "
@@ -4053,7 +4097,7 @@ msgstr ""
 "Sends to your assistant's model “{model}” this character's data and texts "
 "still in English (not the pages). The translation is stored on your computer"
 
-#: src/comic_identify/ui/rpgrecordview.py:456
+#: src/comic_identify/ui/rpgrecordview.py:492
 msgid "(sin rango)"
 msgstr "(no rank)"
 
@@ -4203,8 +4247,8 @@ msgid "Clave de la API de ComicVine (gratuita):"
 msgstr "ComicVine API key (free):"
 
 #: src/comic_identify/ui/settings.py:210 src/comic_identify/ui/settings.py:630
-#: src/comic_identify/ui/settings.py:659 src/comic_identify/ui/taller.py:469
-#: src/comic_identify/ui/taller.py:473
+#: src/comic_identify/ui/settings.py:659 src/comic_identify/ui/taller.py:529
+#: src/comic_identify/ui/taller.py:533
 msgid "Guardar"
 msgstr "Save"
 
@@ -4920,72 +4964,80 @@ msgstr "Original, Hela-Cursed…"
 msgid "Nombre de la forma"
 msgstr "Name of the form"
 
+#: src/comic_identify/ui/taller.py:184
+msgid ""
+"Se calcula sola con las características. Escribe otra cifra para una "
+"excepción; borra el campo para volver a lo automático."
+msgstr ""
+"It is calculated automatically from the abilities. Type another number for "
+"an exception; clear the field to go back to automatic."
+
 #
-#: src/comic_identify/ui/taller.py:266 src/comic_identify/ui/taller.py:826
+#: src/comic_identify/ui/taller.py:326 src/comic_identify/ui/taller.py:886
 msgid "Personaje"
 msgstr "Character"
 
 #
 #
-#: src/comic_identify/ui/taller.py:282
+#: src/comic_identify/ui/taller.py:342
 msgid "Forma"
 msgstr "Form"
 
-#: src/comic_identify/ui/taller.py:289
+#: src/comic_identify/ui/taller.py:349
 msgid "+ Otra forma"
 msgstr "+ Another form"
 
-#: src/comic_identify/ui/taller.py:290
+#: src/comic_identify/ui/taller.py:350
 msgid "Otra forma del personaje, con sus características y su gráfico"
 msgstr "Another form of the character, with its abilities and chart"
 
 #
-#: src/comic_identify/ui/taller.py:291
+#: src/comic_identify/ui/taller.py:351
 msgid "Quitar esta forma"
 msgstr "Remove this form"
 
-#: src/comic_identify/ui/taller.py:293
+#: src/comic_identify/ui/taller.py:353
 msgid "+ Añadir características (gráfico)"
 msgstr "+ Add abilities (chart)"
 
-#: src/comic_identify/ui/taller.py:321
+#: src/comic_identify/ui/taller.py:381
 msgid "+ bloque"
 msgstr "+ block"
 
-#: src/comic_identify/ui/taller.py:328
+#: src/comic_identify/ui/taller.py:388
 msgid "Subtítulo (nombre del poder)"
 msgstr "Subtitle (name of the power)"
 
 #
-#: src/comic_identify/ui/taller.py:329
+#: src/comic_identify/ui/taller.py:389
 msgid "Subtítulo en español"
 msgstr "Subtitle in Spanish"
 
-#: src/comic_identify/ui/taller.py:334
+#: src/comic_identify/ui/taller.py:394
 msgid "Quitar este bloque"
 msgstr "Remove this block"
 
-#: src/comic_identify/ui/taller.py:346
+#: src/comic_identify/ui/taller.py:406
 msgid "Mover a"
 msgstr "Move to"
 
-#: src/comic_identify/ui/taller.py:346
+#: src/comic_identify/ui/taller.py:406
 msgid "Pasa este texto a otro personaje"
 msgstr "Moves this text to another character"
 
-#: src/comic_identify/ui/taller.py:385
+#: src/comic_identify/ui/taller.py:445
 msgid "Taller de fichas (TSR)"
 msgstr "Records workshop (TSR)"
 
-#: src/comic_identify/ui/taller.py:413
+#: src/comic_identify/ui/taller.py:473
 msgid "Buscar ficha o libro"
 msgstr "Search a record or book"
 
-#: src/comic_identify/ui/taller.py:437 src/comic_identify/ui/taller.py:592
+#: src/comic_identify/ui/taller.py:497 src/comic_identify/ui/taller.py:652
 msgid "Revisar todas"
 msgstr "Review all"
 
-#: src/comic_identify/ui/taller.py:438
+#: src/comic_identify/ui/taller.py:498
 msgid ""
 "Lee en segundo plano las fichas que aún no se han leído, para saber cuáles "
 "tienen problemas. No usa internet ni ningún modelo. Tarda mucho; puedes "
@@ -4995,11 +5047,11 @@ msgstr ""
 "problems. It uses neither the internet nor any model. It takes a long time; "
 "you can stop it and carry on another day"
 
-#: src/comic_identify/ui/taller.py:444
+#: src/comic_identify/ui/taller.py:504
 msgid "Exportar ZIP…"
 msgstr "Export ZIP…"
 
-#: src/comic_identify/ui/taller.py:445
+#: src/comic_identify/ui/taller.py:505
 msgid ""
 "rpg.json con tus correcciones (sin las rutas de tu equipo) y tus imágenes"
 msgstr ""
@@ -5007,141 +5059,141 @@ msgstr ""
 "pictures"
 
 #
-#: src/comic_identify/ui/taller.py:446
+#: src/comic_identify/ui/taller.py:506
 msgid "Importar…"
 msgstr "Import…"
 
-#: src/comic_identify/ui/taller.py:446
+#: src/comic_identify/ui/taller.py:506
 msgid "Trae las correcciones de un ZIP exportado o de otro rpg.json"
 msgstr "Brings the corrections from an exported ZIP or from another rpg.json"
 
 #
-#: src/comic_identify/ui/taller.py:458
+#: src/comic_identify/ui/taller.py:518
 msgid "Elige una ficha en la lista"
 msgstr "Choose a record in the list"
 
 #
-#: src/comic_identify/ui/taller.py:461
+#: src/comic_identify/ui/taller.py:521
 msgid "+ Personaje"
 msgstr "+ Character"
 
 #
-#: src/comic_identify/ui/taller.py:462
+#: src/comic_identify/ui/taller.py:522
 msgid "Quitar personaje"
 msgstr "Remove character"
 
-#: src/comic_identify/ui/taller.py:463
+#: src/comic_identify/ui/taller.py:523
 msgid "Ponerlo antes"
 msgstr "Move it earlier"
 
-#: src/comic_identify/ui/taller.py:464
+#: src/comic_identify/ui/taller.py:524
 msgid "Ponerlo después"
 msgstr "Move it later"
 
-#: src/comic_identify/ui/taller.py:467
+#: src/comic_identify/ui/taller.py:527
 msgid "Hay cambios sin guardar."
 msgstr "There are unsaved changes."
 
 #
-#: src/comic_identify/ui/taller.py:470
+#: src/comic_identify/ui/taller.py:530
 msgid "Descartar"
 msgstr "Discard"
 
-#: src/comic_identify/ui/taller.py:471
+#: src/comic_identify/ui/taller.py:531
 msgid "Seguir aquí"
 msgstr "Stay here"
 
-#: src/comic_identify/ui/taller.py:474
+#: src/comic_identify/ui/taller.py:534
 msgid ""
 "Guarda tus cambios (Comic Identify ya los usa); la ficha sigue sin revisar"
 msgstr ""
 "Saves your changes (Comic Identify already uses them); the record stays "
 "unreviewed"
 
-#: src/comic_identify/ui/taller.py:475
+#: src/comic_identify/ui/taller.py:535
 msgid "Guardar como revisada y siguiente"
 msgstr "Save as reviewed and next"
 
 #
-#: src/comic_identify/ui/taller.py:477
+#: src/comic_identify/ui/taller.py:537
 msgid "Volver a lo leído"
 msgstr "Back to what was read"
 
-#: src/comic_identify/ui/taller.py:477
+#: src/comic_identify/ui/taller.py:537
 msgid "Borra tus cambios de esta ficha"
 msgstr "Deletes your changes to this record"
 
 #
-#: src/comic_identify/ui/taller.py:481
+#: src/comic_identify/ui/taller.py:541
 msgid "Traducir lo que falta"
 msgstr "Translate what is missing"
 
 #
-#: src/comic_identify/ui/taller.py:545
+#: src/comic_identify/ui/taller.py:605
 msgid "Deteniendo… termina la ficha en curso."
 msgstr "Stopping… the current record is finishing."
 
-#: src/comic_identify/ui/taller.py:551
+#: src/comic_identify/ui/taller.py:611
 msgid "Todas las fichas están leídas."
 msgstr "All the records have been read."
 
 #
-#: src/comic_identify/ui/taller.py:554
+#: src/comic_identify/ui/taller.py:614
 msgid "Detener la revisión"
 msgstr "Stop the review"
 
-#: src/comic_identify/ui/taller.py:587
+#: src/comic_identify/ui/taller.py:647
 #, python-brace-format
 msgid "Revisando… {done} de {total}"
 msgstr "Reviewing… {done} of {total}"
 
-#: src/comic_identify/ui/taller.py:593
+#: src/comic_identify/ui/taller.py:653
 msgid "Revisión detenida."
 msgstr "Review stopped."
 
-#: src/comic_identify/ui/taller.py:593
+#: src/comic_identify/ui/taller.py:653
 msgid "Revisión terminada."
 msgstr "Review finished."
 
-#: src/comic_identify/ui/taller.py:619
+#: src/comic_identify/ui/taller.py:679
 #, python-brace-format
 msgid ""
 "{books} fichas · {reviewed} revisadas · {pending} con problemas por revisar"
 msgstr ""
 "{books} records · {reviewed} reviewed · {pending} with problems to review"
 
-#: src/comic_identify/ui/taller.py:644
+#: src/comic_identify/ui/taller.py:704
 msgid "Leyendo la ficha… La primera vez puede tardar un rato."
 msgstr "Reading the record… The first time it may take a while."
 
 #
-#: src/comic_identify/ui/taller.py:697
+#: src/comic_identify/ui/taller.py:757
 msgid "Revisada y guardada."
 msgstr "Reviewed and saved."
 
 #
-#: src/comic_identify/ui/taller.py:697
+#: src/comic_identify/ui/taller.py:757
 msgid "Con cambios guardados."
 msgstr "With saved changes."
 
-#: src/comic_identify/ui/taller.py:700
+#: src/comic_identify/ui/taller.py:760
 #, python-brace-format
 msgid "Tal como se lee: {problem}."
 msgstr "As read: {problem}."
 
-#: src/comic_identify/ui/taller.py:701
+#: src/comic_identify/ui/taller.py:761
 msgid "Tal como se lee."
 msgstr "As read."
 
-#: src/comic_identify/ui/taller.py:734
+#: src/comic_identify/ui/taller.py:794
 msgid "No falta nada por traducir."
 msgstr "Nothing is left to translate."
 
-#: src/comic_identify/ui/taller.py:785
+#: src/comic_identify/ui/taller.py:845
 msgid "Traducción terminada: repásala y guarda."
 msgstr "Translation finished: review it and save."
 
-#: src/comic_identify/ui/taller.py:787
+#: src/comic_identify/ui/taller.py:847
 #, python-brace-format
 msgid ""
 "Ha llegado la traducción de «{name}»: aparecerá al abrirla (no la cierres "
@@ -5151,25 +5203,25 @@ msgstr ""
 "(don't close it without saving)."
 
 #
-#: src/comic_identify/ui/taller.py:805
+#: src/comic_identify/ui/taller.py:865
 msgid "Deteniendo…"
 msgstr "Stopping…"
 
-#: src/comic_identify/ui/taller.py:806
+#: src/comic_identify/ui/taller.py:866
 #, python-brace-format
 msgid "Traduciendo… {done} de {total}"
 msgstr "Translating… {done} of {total}"
 
-#: src/comic_identify/ui/taller.py:810
+#: src/comic_identify/ui/taller.py:870
 #, python-brace-format
 msgid "Sin versión en español: {count}"
 msgstr "Without a Spanish version: {count}"
 
-#: src/comic_identify/ui/taller.py:811
+#: src/comic_identify/ui/taller.py:871
 msgid "Las dos versiones, completas."
 msgstr "Both versions, complete."
 
-#: src/comic_identify/ui/taller.py:813
+#: src/comic_identify/ui/taller.py:873
 #, python-brace-format
 msgid ""
 "Envía a tu modelo «{model}» solo el texto en inglés que no tiene versión en "
@@ -5178,56 +5230,56 @@ msgstr ""
 "Sends your model “{model}” only the English text that has no Spanish version "
 "(never the pages or the pictures), for you to review"
 
-#: src/comic_identify/ui/taller.py:904
+#: src/comic_identify/ui/taller.py:964
 msgid "No se ha guardado: hay características que no se entienden (en rojo)."
 msgstr "Not saved: some abilities cannot be understood (in red)."
 
-#: src/comic_identify/ui/taller.py:913
+#: src/comic_identify/ui/taller.py:973
 #, python-brace-format
 msgid "No se ha podido guardar: {error}"
 msgstr "Could not save: {error}"
 
-#: src/comic_identify/ui/taller.py:921
+#: src/comic_identify/ui/taller.py:981
 msgid "Guardada como revisada."
 msgstr "Saved as reviewed."
 
 #
-#: src/comic_identify/ui/taller.py:921
+#: src/comic_identify/ui/taller.py:981
 msgid "Cambios guardados."
 msgstr "Changes saved."
 
 #
-#: src/comic_identify/ui/taller.py:983
+#: src/comic_identify/ui/taller.py:1043
 msgid "Exportar tus correcciones e imágenes"
 msgstr "Export your corrections and pictures"
 
-#: src/comic_identify/ui/taller.py:987
+#: src/comic_identify/ui/taller.py:1047
 msgid "Elige otro sitio: ese es el índice que usa Comic Identify."
 msgstr "Choose another place: that is the index Comic Identify uses."
 
-#: src/comic_identify/ui/taller.py:992
+#: src/comic_identify/ui/taller.py:1052
 #, python-brace-format
 msgid "No se ha podido exportar: {error}"
 msgstr "Could not export: {error}"
 
-#: src/comic_identify/ui/taller.py:994
+#: src/comic_identify/ui/taller.py:1054
 msgid " Ojo: la ficha abierta tiene cambios sin guardar, que no van."
 msgstr " Note: the open record has unsaved changes, which are not included."
 
-#: src/comic_identify/ui/taller.py:995
+#: src/comic_identify/ui/taller.py:1055
 #, python-brace-format
 msgid "Exportadas {books} fichas y {pictures} imágenes a «{name}»."
 msgstr "Exported {books} records and {pictures} pictures to “{name}”."
 
-#: src/comic_identify/ui/taller.py:1000
+#: src/comic_identify/ui/taller.py:1060
 msgid "Guarda o descarta los cambios de esta ficha antes de importar."
 msgstr "Save or discard this record's changes before importing."
 
-#: src/comic_identify/ui/taller.py:1012
+#: src/comic_identify/ui/taller.py:1072
 msgid "Importar correcciones (las repetidas se sustituyen)"
 msgstr "Import corrections (repeated ones are replaced)"
 
-#: src/comic_identify/ui/taller.py:1025
+#: src/comic_identify/ui/taller.py:1085
 #, python-brace-format
 msgid "Importadas: {new} nuevas y {replaced} sustituidas."
 msgstr "Imported: {new} new and {replaced} replaced."

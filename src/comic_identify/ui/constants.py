@@ -41,11 +41,13 @@ SOURCE_STYLES = {"GCD": (GCD_HOST, "source-gcd"), "Universo Marvel": ("fichas.un
                  "Tebeosfera": ("www.tebeosfera.com", "source-tebeosfera"),
                  "ComicVine": (COMICVINE_HOST, "source-comicvine"),
                 "Wikipedia": ("es.wikipedia.org", "source-wikipedia")}
-# Un color por nivel del juego de rol, de frío a cálido, hasta «Sobrenatural»; el último, para todo lo que va más allá.
+# Un color por nivel del juego de rol, de frío a cálido hasta «Sobrenatural»; más allá, dos familias de tonos que van de
+# claro a oscuro: los rosas de Shift (X, Y, Z) y, más fuertes, los morados de Class (1000, 3000, 5000).
 # De aquí salen las celdas de las tablas y las franjas del gráfico. El segundo valor: si el texto encima va en blanco
 RANK_PALETTE = (("#90a4ae", False), ("#64b5f6", False), ("#4dd0c4", False), ("#81c784", False), ("#c5e066", False),
                 ("#ffe14d", False), ("#ffbd45", False), ("#fb8c00", False), ("#e64a19", True), ("#b71c1c", True),
-                ("#6a1b9a", True))
+                ("#f48fb1", False), ("#d81b60", True), ("#880e4f", True),
+                ("#b39ddb", False), ("#7e57c2", True), ("#4527a0", True))
 CSS = b"""
 .source-chip { color: white; font-weight: bold; font-size: 0.85em; border-radius: 9px; padding: 1px 9px; }
 .source-gcd { background-color: #7e57c2; }

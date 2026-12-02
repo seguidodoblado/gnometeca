@@ -19,7 +19,7 @@ from ..settings import RECORDS_DB, RPG_INDEX, RPG_TRANSLATIONS, Settings
 from .pageviewer import PagesArea, zoom_bar
 from .rpgchart import RankChart
 from .rpgmedia import accept_drop, image_filters, texture_from
-from .rpgrecordview import ability_names, background_names
+from .rpgrecordview import ability_names, background_names, chart_with_scale
 from .uatu import PREFERRED_MODEL
 from .widgets import Gdk, Gio, GLib, Gtk, Pango, later
 
@@ -158,42 +158,36 @@ class FormEditor(Gtk.Box):
         grid.attach(Gtk.Label(label=_("Nombre de la forma"), xalign=0), 0, 0, 1, 1)
         grid.attach(self.name, 1, 0, 3, 1)
         self.abilities, self.sliders = [], []
-        self._syncing = False
+        self._syncing = False   # el deslizador escribe el texto o el texto mueve el deslizador, nunca los dos a la vez
+        self._filling = False   # la suma está escribiendo salud o karma: no es una cifra tuya
         names = ability_names()
         for at, (letter, stat) in enumerate(zip(r.ABILITIES, form.statistics.abilities, strict=True)):
-            slider = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, len(model.STEPS) - 1, 1)
-            slider.set_round_digits(0)
-            slider.set_draw_value(False)
-            slider.set_hexpand(True)
-            slider.set_size_request(180, -1)
-            for mark in (0, list(model.STEPS).index("UN"), len(model.STEPS) - 1):
-                slider.add_mark(mark, Gtk.PositionType.BOTTOM, None)
-            slider.set_value(model.slider_step(model.ability_text(stat)))
-            wheel_scrolls(slider)
-            entry = Gtk.Entry(text=model.ability_text(stat), width_chars=9, max_width_chars=9,
-                              placeholder_text="rm · ex 25")
-            slider.connect("value-changed", self._slid, entry)
-            entry.connect("changed", self._typed, slider)
-            focus = Gtk.EventControllerFocus()
-            focus.connect("leave", lambda _c, e=entry: self._tidy(e))
-            entry.add_controller(focus)
-            grid.attach(Gtk.Label(label=names[letter], xalign=0), 0, at + 1, 1, 1)
-            grid.attach(slider, 1, at + 1, 2, 1)
-            grid.attach(entry, 3, at + 1, 1, 1)
+            slider, entry = self._ranked_row(grid, at + 1, names[letter], model.ability_text(stat))
             self.abilities.append(entry)
             self.sliders.append(slider)
+        # los recursos son un valor más de la escala: «GD (10)» en el libro, «GD 10» aquí
+        resources = form.statistics.resources
+        found = r.stat(resources) if resources else None
+        self.resources_text = model.ability_text(found) if found is not None and found.rank else resources
+        self.resources_slider, self.resources = self._ranked_row(grid, len(r.ABILITIES) + 1, _("Recursos"),
+                                                                 self.resources_text)
         self.fields = {}
-        below = len(r.ABILITIES) + 1
-        for at, (name, title) in enumerate((("health", _("Salud")), ("karma", _("Karma")), ("resources", _("Recursos")),
+        below = len(r.ABILITIES) + 2
+        for at, (name, title) in enumerate((("health", _("Salud")), ("karma", _("Karma")),
                                             ("popularity", _("Popularidad")))):
             value = getattr(form.statistics, name)
             if value is None and form.statistics.unsummable and name in ("health", "karma"):
                 value = "Varies"
             entry = Gtk.Entry(text="" if value is None else str(value), width_chars=9, hexpand=True)
-            entry.connect("changed", lambda _e: self.check())
+            entry.connect("changed", lambda _e, which=name: self._field_typed(which))
+            if name != "popularity":
+                entry.set_tooltip_text(_("Se calcula sola con las características. Escribe otra cifra para una "
+                                         "excepción; borra el campo para volver a lo automático."))
             grid.attach(Gtk.Label(label=title, xalign=0), (at % 2) * 2, below + at // 2, 1, 1)
             grid.attach(entry, (at % 2) * 2 + 1, below + at // 2, 1, 1)
             self.fields[name] = entry
+        sums = self._sums()   # sigue a la suma salvo que lo que había sea una excepción (otra cifra o un texto)
+        self.follow = {name: self.fields[name].get_text() in ("", str(sums[name])) for name in ("health", "karma")}
         self.append(grid)
         self.report = Gtk.Label(xalign=0, wrap=True)
         self.append(self.report)
@@ -202,21 +196,79 @@ class FormEditor(Gtk.Box):
         self.append(self.chart_holder)
         self.check()
 
+    def _ranked_row(self, grid, row: int, title: str, text: str):
+        """Una fila de la escala: el nombre, el deslizador de rangos y el texto («RM 30»), que se siguen el uno al otro."""
+        slider = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, len(model.STEPS) - 1, 1)
+        slider.set_round_digits(0)
+        slider.set_draw_value(False)
+        slider.set_hexpand(True)
+        slider.set_size_request(180, -1)
+        for mark in (0, list(model.STEPS).index("UN"), len(model.STEPS) - 1):
+            slider.add_mark(mark, Gtk.PositionType.BOTTOM, None)
+        slider.set_value(model.slider_step(text))
+        wheel_scrolls(slider)
+        entry = Gtk.Entry(text=text, width_chars=9, max_width_chars=9, placeholder_text="rm · ex 25")
+        slider.connect("value-changed", self._slid, entry)
+        entry.connect("changed", self._typed, slider)
+        focus = Gtk.EventControllerFocus()
+        focus.connect("leave", lambda _c, e=entry: self._tidy(e))
+        entry.add_controller(focus)
+        grid.attach(Gtk.Label(label=title, xalign=0), 0, row, 1, 1)
+        grid.attach(slider, 1, row, 2, 1)
+        grid.attach(entry, 3, row, 1, 1)
+        return slider, entry
+
+    def _sums(self) -> dict[str, int | None]:
+        """Lo que suman las características: la salud, las cuatro primeras; el karma, las tres últimas. None si falta alguna."""
+        numbers = [(model.parse_ability(entry.get_text()) or r.Stat()).number for entry in self.abilities]
+        return {name: None if any(number is None for number in part) else sum(part)
+                for name, part in (("health", numbers[:4]), ("karma", numbers[4:]))}
+
+    def _field_typed(self, name: str):
+        if not self._filling and name in self.follow:
+            total = self._sums()[name]
+            text = self.fields[name].get_text().strip()
+            self.follow[name] = text == "" or (total is not None and text == str(total))
+        self.check(fill=False)   # al editar el propio campo no se rellena: GTK lo vacía un instante al sustituir su texto
+
+    def _autofill(self):
+        """Salud y karma, a la par de las características mientras no sean una excepción tuya."""
+        self._filling = True
+        try:
+            for name, total in self._sums().items():
+                if total is not None and self.follow[name] and self.fields[name].get_text() != str(total):
+                    self.fields[name].set_text(str(total))
+        finally:
+            self._filling = False
+
     def _slid(self, slider, entry):
-        if not self._syncing:
-            entry.set_text(model.slider_text(round(slider.get_value()), entry.get_text()))
+        """El deslizador escribe su rango en el texto. Mientras lo hace, ni el texto mueve el deslizador ni este vuelve
+        a escribir: al arrastrar con el ratón el valor es fraccionario y GTK lo redondea sobre la marcha, y sin esta
+        guardia los dos se corregían el uno al otro sin parar."""
+        if self._syncing:
+            return
+        step = round(slider.get_value())
+        self._syncing = True
+        try:
+            entry.set_text(model.slider_text(step, entry.get_text()))
+            if slider.get_value() != step:
+                slider.set_value(step)
+        finally:
+            self._syncing = False
 
     def _typed(self, entry, slider):
-        if model.parse_ability(entry.get_text()) is not None:   # a medio teclear, el deslizador se queda donde está
+        if not self._syncing and model.parse_ability(entry.get_text()) is not None:   # a medio teclear, se queda donde está
             self._syncing = True
-            slider.set_value(model.slider_step(entry.get_text()))
-            self._syncing = False
+            try:
+                slider.set_value(model.slider_step(entry.get_text()))
+            finally:
+                self._syncing = False
         self.check()
 
     def draw(self, statistics: r.Statistics):
         clear(self.chart_holder)
         self.chart = RankChart(statistics, ability_names())
-        self.chart_holder.append(self.chart)
+        self.chart_holder.append(chart_with_scale(self.chart))
 
     def _tidy(self, entry):
         if (stat := model.parse_ability(entry.get_text())) is not None:
@@ -237,12 +289,20 @@ class FormEditor(Gtk.Box):
             abilities.append(stat)
         health, no_health = model.points(self.fields["health"].get_text())
         karma, no_karma = model.points(self.fields["karma"].get_text())
-        return r.Statistics(abilities, health, karma, self.fields["resources"].get_text().strip(),
-                            self.fields["popularity"].get_text().strip(), no_health or no_karma)
+        typed = self.resources.get_text().strip()
+        if typed == self.resources_text:
+            resources = self.original.resources   # sin tocar: como estaba escrito en el libro
+        else:
+            found = model.parse_ability(typed)
+            resources = f"{found.rank} ({found.number})" if found is not None and found.rank else typed
+        return r.Statistics(abilities, health, karma, resources, self.fields["popularity"].get_text().strip(),
+                            no_health or no_karma)
 
-    def check(self):
-        if len(getattr(self, "fields", {})) < 4 or not hasattr(self, "chart_holder"):
+    def check(self, fill: bool = True):
+        if len(getattr(self, "fields", {})) < 3 or not hasattr(self, "follow") or not hasattr(self, "chart_holder"):
             return
+        if fill:
+            self._autofill()
         for entry in self.abilities:
             if model.parse_ability(entry.get_text()) is None:
                 entry.add_css_class("taller-wrong")
