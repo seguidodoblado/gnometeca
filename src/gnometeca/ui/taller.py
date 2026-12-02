@@ -107,6 +107,8 @@ class ImageSlot(Gtk.Box):
         side.append(self.note)
         actions = Gtk.Box(spacing=6)
         actions.append(button(_("Elegir imagen…"), self.choose, _("O arrastra un archivo sobre el recuadro")))
+        actions.append(button(_("Extraer del PDF…"), self.extract,
+                              _("Arrastra un rectángulo sobre la figura, en las páginas de esta ficha")))
         self.remove = button(_("Quitar"), lambda: self.set_image(""))
         actions.append(self.remove)
         side.append(actions)
@@ -128,6 +130,17 @@ class ImageSlot(Gtk.Box):
     def set_image(self, name: str):
         self.name_of_image = name
         self._show()
+
+    def extract(self):
+        """Saca la imagen de las páginas de la ficha que se está corrigiendo."""
+        if self.workshop.current is None:
+            return
+        from .extractor import ImageExtractor
+        volume, entry = self.workshop.entries[self.workshop.current]
+        self.workshop.extractor = ImageExtractor(self.workshop, volume.path, list(entry.pages),
+                                                 handbook.display_name(entry.name), self.set_image,
+                                                 self.workshop.fixes.path)
+        self.workshop.extractor.present()
 
     def use_file(self, source: Path):
         try:

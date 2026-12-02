@@ -2551,3 +2551,120 @@ def test_role_playing_record_spanish_name_and_english_corrections_without_the_wo
     assert "Physician" in chat_texts(view) and store().original_edits("MU1.pdf:3:0") == {}
     assert store().name("MU1.pdf:3:0") == "Thor el Poderoso"   # quitar lo del inglés no toca el nombre
     window._close_preview(None)
+
+
+def _fake_pdf(monkeypatch):
+    """Un PDF de mentira: la página es papel con una figura de línea cuyo interior es del color del papel."""
+    from PIL import ImageDraw
+    paper = (250, 248, 240)
+
+    def drawn(size):
+        page = Image.new("RGB", size, paper)
+        ImageDraw.Draw(page).ellipse((0.2 * size[0], 0.15 * size[1], 0.8 * size[0], 0.85 * size[1]),
+                                     outline=(0, 0, 0), width=max(3, size[0] // 90), fill=paper)
+        return page
+
+    def render(_path, _page, dpi=150, crop=None):
+        page = drawn((round(200 * dpi / 72), round(280 * dpi / 72)))
+        return page if crop is None else page.crop((crop[0], crop[1], crop[0] + crop[2], crop[1] + crop[3]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, _page, _upright=False: drawn((440, 616)))
+    monkeypatch.setattr(rpg, "page_info", lambda _path: (2, 200.0, 280.0))
+    monkeypatch.setattr(rpg, "render", render)
+
+
+def test_extracting_an_image_from_the_pdf_keeps_the_inside_of_the_figure(open_window, tmp_path, monkeypatch):
+    from gnometeca import rpgimages
+    from gnometeca.ui.extractor import ImageExtractor
+    _fake_pdf(monkeypatch)
+    window, done, index = open_window(), [], tmp_path / "rpg.json"
+    extractor = ImageExtractor(window, str(tmp_path / "libro.pdf"), [3, 4], "Thor", done.append, index)
+    extractor.present()
+    pump(lambda: all(extractor.images), what="las dos páginas dibujadas")
+    assert not extractor.use_button.get_sensitive() and extractor.page_label.get_text() == "Página 1 de 2"
+    extractor.selector.select((0.1, 0.05, 0.9, 0.95))   # lo mismo que arrastrar un rectángulo y soltar
+    pump(lambda: extractor.use_button.get_sensitive(), what="la vista previa")
+    shown = extractor.preview.picture
+    assert shown is not None and shown.size[0] < 440 * 0.8   # recortada al contenido, no a la zona elegida
+    extractor.use_button.emit("clicked")
+    pump(lambda: bool(done), what="que se guarde la imagen")
+    saved = Image.open(rpgimages.path(index, done[0])).convert("RGBA")
+    assert done[0].endswith(".png")   # con transparencia: PNG
+    assert saved.getpixel((2, 2))[3] == 0                                           # el papel de fuera, transparente
+    assert saved.getpixel((saved.width // 2, saved.height // 2))[3] > 250           # y el interior blanco, conservado
+    assert saved.width > 440 * 0.6   # y a más resolución que la vista previa: se volvió a dibujar a 300 ppp
+    assert not extractor.get_visible()
+
+
+def test_extracting_without_removing_the_background_gives_a_plain_jpeg(open_window, tmp_path, monkeypatch):
+    from gnometeca import rpgimages
+    from gnometeca.ui.extractor import ImageExtractor
+    _fake_pdf(monkeypatch)
+    window, done, index = open_window(), [], tmp_path / "rpg.json"
+    extractor = ImageExtractor(window, str(tmp_path / "libro.pdf"), [3], "Thor", done.append, index)
+    extractor.present()
+    pump(lambda: all(extractor.images), what="la página")
+    assert not extractor.page_label.get_visible() or extractor.following.get_sensitive() is False
+    extractor.remove_background.set_active(False)
+    extractor.selector.select((0.1, 0.05, 0.9, 0.95))
+    pump(lambda: extractor.use_button.get_sensitive(), what="la vista previa")
+    extractor.use_button.emit("clicked")
+    pump(lambda: bool(done), what="que se guarde la imagen")
+    assert done[0].endswith(".jpg") and Image.open(rpgimages.path(index, done[0])).mode == "RGB"
+
+
+def test_a_tiny_selection_is_not_a_figure_and_the_pages_can_be_turned(open_window, tmp_path, monkeypatch):
+    from gnometeca.ui.extractor import ImageExtractor
+    _fake_pdf(monkeypatch)
+    window = open_window()
+    extractor = ImageExtractor(window, str(tmp_path / "libro.pdf"), [3, 4], "Thor", lambda _n: None, tmp_path / "r.json")
+    extractor.present()
+    pump(lambda: all(extractor.images), what="las páginas")
+    extractor.selector.select((0.1, 0.1, 0.11, 0.12))   # un clic suelto, casi
+    pump(lambda: "demasiado pequeña" in extractor.status.get_text(), what="el aviso")
+    assert not extractor.use_button.get_sensitive()
+    extractor.selector.select((0.1, 0.05, 0.9, 0.95))
+    pump(lambda: extractor.use_button.get_sensitive(), what="la vista previa")
+    extractor.following.emit("clicked")   # otra página: la zona elegida era de la anterior
+    assert extractor.page_label.get_text() == "Página 2 de 2" and extractor.box is None
+    assert not extractor.use_button.get_sensitive() and extractor.preview.picture is None
+    extractor.previous.emit("clicked")
+    assert extractor.page_label.get_text() == "Página 1 de 2" and not extractor.previous.get_sensitive()
+    extractor.close()
+
+
+def test_the_extractor_opens_from_the_record_and_from_the_workshop(open_window, tmp_path, monkeypatch):
+    from gnometeca import rpgfixes
+    from gnometeca.ui import rpgmedia
+    _fake_pdf(monkeypatch)
+    window, index = open_window(), settings.RPG_INDEX
+    book = tmp_path / "libro.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3, 4])]))
+    media = rpgmedia.MediaRow(window, str(book), [3, 4], "THOR", "Thor", index)
+    assert media.extract.get_visible() and media.actions.get_visible()   # sin imagen, es lo que más falta
+    assert media.extract.get_tooltip_text().startswith("Extraer una imagen")
+    media.extract.emit("clicked")
+    extractor = window.extractor
+    pump(lambda: all(extractor.images), what="las páginas")
+    extractor.selector.select((0.1, 0.05, 0.9, 0.95))
+    pump(lambda: extractor.use_button.get_sensitive(), what="la vista previa")
+    extractor.use_button.emit("clicked")
+    pump(lambda: bool(rpgfixes.Fixes(index).images(str(book), [3, 4])), what="que la ficha tenga su imagen")
+    assert media.shown is not None   # y ya se ve en la ficha
+
+
+def test_the_workshop_can_extract_the_picture_from_the_pages_of_the_entry(open_window, tmp_path, monkeypatch):
+    form = _workshop_form(open_window, tmp_path, monkeypatch)
+    _fake_pdf(monkeypatch)   # después del taller: sus páginas de mentira dejan paso a las de este PDF
+    slot = form.picture
+    assert slot.name_of_image == ""
+    buttons(slot, "Extraer del PDF…")[0].emit("clicked")
+    extractor = slot.workshop.extractor
+    assert extractor.pages == [1] and extractor.path.endswith("MU1.pdf")   # las páginas de la ficha abierta
+    pump(lambda: all(extractor.images), what="la página")
+    extractor.selector.select((0.1, 0.05, 0.9, 0.95))
+    pump(lambda: extractor.use_button.get_sensitive(), what="la vista previa")
+    extractor.use_button.emit("clicked")
+    pump(lambda: bool(slot.name_of_image), what="que la forma tenga su imagen")
+    assert slot.name_of_image.endswith(".png") and slot.remove.get_sensitive()

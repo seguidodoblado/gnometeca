@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: gnometeca 0.45.0\n"
+"Project-Id-Version: gnometeca 1.0.0\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-12-02 11:40+0100\n"
+"POT-Creation-Date: 2026-12-02 12:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -983,12 +983,12 @@ msgid ""
 msgstr ""
 
 #: src/gnometeca/rpgworkshop.py:52 src/gnometeca/ui/rpgrecordview.py:118
-#: src/gnometeca/ui/rpgrecordview.py:525 src/gnometeca/ui/taller.py:176
+#: src/gnometeca/ui/rpgrecordview.py:525 src/gnometeca/ui/taller.py:189
 msgid "Salud"
 msgstr ""
 
 #: src/gnometeca/rpgworkshop.py:52 src/gnometeca/ui/rpgrecordview.py:118
-#: src/gnometeca/ui/rpgrecordview.py:526 src/gnometeca/ui/taller.py:176
+#: src/gnometeca/ui/rpgrecordview.py:526 src/gnometeca/ui/taller.py:189
 msgid "Karma"
 msgstr ""
 
@@ -1185,11 +1185,12 @@ msgid ""
 "arrepientes."
 msgstr ""
 
-#: src/gnometeca/ui/backup.py:123 src/gnometeca/ui/gcstar.py:164
-#: src/gnometeca/ui/handbook.py:322 src/gnometeca/ui/identify.py:578
-#: src/gnometeca/ui/library.py:167 src/gnometeca/ui/metadata.py:364
-#: src/gnometeca/ui/normalizers.py:145 src/gnometeca/ui/normalizers.py:244
-#: src/gnometeca/ui/normalizers.py:424 src/gnometeca/ui/rpgrecordview.py:556
+#: src/gnometeca/ui/backup.py:123 src/gnometeca/ui/extractor.py:203
+#: src/gnometeca/ui/gcstar.py:164 src/gnometeca/ui/handbook.py:322
+#: src/gnometeca/ui/identify.py:578 src/gnometeca/ui/library.py:167
+#: src/gnometeca/ui/metadata.py:364 src/gnometeca/ui/normalizers.py:145
+#: src/gnometeca/ui/normalizers.py:244 src/gnometeca/ui/normalizers.py:424
+#: src/gnometeca/ui/rpgrecordview.py:556
 msgid "Cancelar"
 msgstr ""
 
@@ -1558,7 +1559,7 @@ msgstr ""
 msgid "Historia"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:238 src/gnometeca/ui/taller.py:563
+#: src/gnometeca/ui/cvpanel.py:238 src/gnometeca/ui/taller.py:576
 #: src/gnometeca/ui/uatu.py:206
 msgid "Detener"
 msgstr ""
@@ -1569,7 +1570,7 @@ msgid ""
 msgstr ""
 
 #: src/gnometeca/ui/cvpanel.py:250 src/gnometeca/ui/handbook.py:242
-#: src/gnometeca/ui/rpgrecordview.py:361 src/gnometeca/ui/taller.py:864
+#: src/gnometeca/ui/rpgrecordview.py:361 src/gnometeca/ui/taller.py:877
 #, python-brace-format
 msgid "No se ha podido traducir: {problem}"
 msgstr ""
@@ -1613,6 +1614,80 @@ msgstr ""
 #: src/gnometeca/ui/rpgrecordview.py:441
 #, python-brace-format
 msgid "Traducir con {name}"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:167
+msgid "Extraer una imagen de las páginas"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:174 src/gnometeca/ui/identify.py:188
+#: src/gnometeca/ui/viewer.py:58
+msgid "Página anterior"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:176 src/gnometeca/ui/identify.py:189
+#: src/gnometeca/ui/viewer.py:59
+msgid "Página siguiente"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:188
+msgid "Arrastra sobre la página para elegir la figura."
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:191
+msgid "Quitar el fondo"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:192
+msgid ""
+"Borra el papel que toca el borde del recorte; lo que queda dentro del "
+"contorno se conserva"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:196
+msgid ""
+"Cuánto puede parecerse un color al del papel para borrarse. Si falta fondo "
+"por quitar, súbela; si se come la figura, bájala."
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:201
+msgid "Usar esta imagen"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:211
+msgid "Tolerancia"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:219
+msgid "Dibujando las páginas…"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:231
+msgid "No se pudo dibujar esta página."
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:244
+#, python-brace-format
+msgid "Página {number} de {count}"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:266
+msgid "Esa zona es demasiado pequeña: arrastra sobre la figura entera."
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:271
+msgid "Preparando la vista previa…"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:286
+#, python-brace-format
+msgid ""
+"{wide} × {tall} px en la vista; al usarla se vuelve a dibujar con más "
+"detalle."
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:296
+msgid "Extrayendo la imagen…"
 msgstr ""
 
 #: src/gnometeca/ui/gcstar.py:71
@@ -1974,14 +2049,6 @@ msgstr ""
 
 #: src/gnometeca/ui/identify.py:179
 msgid "Ningún cómic abierto"
-msgstr ""
-
-#: src/gnometeca/ui/identify.py:188 src/gnometeca/ui/viewer.py:58
-msgid "Página anterior"
-msgstr ""
-
-#: src/gnometeca/ui/identify.py:189 src/gnometeca/ui/viewer.py:59
-msgid "Página siguiente"
 msgstr ""
 
 #: src/gnometeca/ui/identify.py:201
@@ -2370,7 +2437,7 @@ msgid ""
 msgstr ""
 
 #: src/gnometeca/ui/library.py:127 src/gnometeca/ui/settings.py:469
-#: src/gnometeca/ui/settings.py:513 src/gnometeca/ui/taller.py:110
+#: src/gnometeca/ui/settings.py:513 src/gnometeca/ui/taller.py:112
 msgid "Quitar"
 msgstr ""
 
@@ -3224,7 +3291,7 @@ msgid ""
 "Deshecho un lote de {pairs_count} renombrado(s), el último: {name} → {name_2}"
 msgstr ""
 
-#: src/gnometeca/ui/pageviewer.py:191 src/gnometeca/ui/taller.py:535
+#: src/gnometeca/ui/pageviewer.py:191 src/gnometeca/ui/taller.py:548
 msgid "Rueda o arrastrar: mover · Mayús + rueda: zoom"
 msgstr ""
 
@@ -3402,56 +3469,62 @@ msgstr ""
 msgid "Imágenes"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:79 src/gnometeca/ui/rpgmedia.py:154
+#: src/gnometeca/ui/rpgmedia.py:79 src/gnometeca/ui/rpgmedia.py:157
 msgid "Cambiar la imagen"
 msgstr ""
 
 #: src/gnometeca/ui/rpgmedia.py:81
+msgid ""
+"Extraer una imagen de las páginas del PDF: arrastras un rectángulo sobre la "
+"figura"
+msgstr ""
+
+#: src/gnometeca/ui/rpgmedia.py:84
 msgid "Quita la imagen de la ficha; tu archivo no se borra"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:83
+#: src/gnometeca/ui/rpgmedia.py:86
 msgid ""
 "Editar en el taller: corrige a mano esta ficha (personajes, formas, datos, "
 "textos, español e imágenes)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:95
+#: src/gnometeca/ui/rpgmedia.py:98
 #, python-brace-format
 msgid "PDF · {count} pág."
 msgid_plural "PDF · {count} págs."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/gnometeca/ui/rpgmedia.py:99
+#: src/gnometeca/ui/rpgmedia.py:102
 msgid "Ver todas las páginas de esta ficha en grande"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:116
+#: src/gnometeca/ui/rpgmedia.py:119
 msgid "No se puede leer"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:140
+#: src/gnometeca/ui/rpgmedia.py:143
 msgid "Ver la imagen en grande"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:144
+#: src/gnometeca/ui/rpgmedia.py:147
 msgid "+ Añadir imagen"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:147
+#: src/gnometeca/ui/rpgmedia.py:150
 msgid "o arrastra un archivo aquí"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:151
+#: src/gnometeca/ui/rpgmedia.py:154
 msgid "Elige una imagen tuya para este personaje"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:155
+#: src/gnometeca/ui/rpgmedia.py:158
 msgid "Poner otra imagen a esta forma"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:183 src/gnometeca/ui/taller.py:145
+#: src/gnometeca/ui/rpgmedia.py:194 src/gnometeca/ui/taller.py:158
 msgid "Imagen del personaje"
 msgstr ""
 
@@ -3663,12 +3736,12 @@ msgid "Características"
 msgstr ""
 
 #: src/gnometeca/ui/rpgrecordview.py:118 src/gnometeca/ui/rpgrecordview.py:527
-#: src/gnometeca/ui/taller.py:172
+#: src/gnometeca/ui/taller.py:185
 msgid "Recursos"
 msgstr ""
 
 #: src/gnometeca/ui/rpgrecordview.py:119 src/gnometeca/ui/rpgrecordview.py:528
-#: src/gnometeca/ui/taller.py:202
+#: src/gnometeca/ui/taller.py:215
 msgid "Popularidad"
 msgstr ""
 
@@ -3783,13 +3856,13 @@ msgstr ""
 msgid "Leído de la página con reconocimiento de texto: puede tener erratas."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:238 src/gnometeca/ui/taller.py:905
-#: src/gnometeca/ui/taller.py:917
+#: src/gnometeca/ui/rpgrecordview.py:238 src/gnometeca/ui/taller.py:918
+#: src/gnometeca/ui/taller.py:930
 #, python-brace-format
 msgid "Personaje {number}"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:273 src/gnometeca/ui/taller.py:361
+#: src/gnometeca/ui/rpgrecordview.py:273 src/gnometeca/ui/taller.py:374
 #, python-brace-format
 msgid "Forma {number}"
 msgstr ""
@@ -3822,7 +3895,7 @@ msgid "Los textos siguen en inglés hasta que pidas su traducción."
 msgstr ""
 
 #: src/gnometeca/ui/rpgrecordview.py:412 src/gnometeca/ui/rpgrecordview.py:539
-#: src/gnometeca/ui/taller.py:378
+#: src/gnometeca/ui/taller.py:391
 msgid "Datos personales"
 msgstr ""
 
@@ -3955,8 +4028,8 @@ msgid "Clave de la API de ComicVine (gratuita):"
 msgstr ""
 
 #: src/gnometeca/ui/settings.py:212 src/gnometeca/ui/settings.py:632
-#: src/gnometeca/ui/settings.py:661 src/gnometeca/ui/taller.py:550
-#: src/gnometeca/ui/taller.py:554
+#: src/gnometeca/ui/settings.py:661 src/gnometeca/ui/taller.py:563
+#: src/gnometeca/ui/taller.py:567
 msgid "Guardar"
 msgstr ""
 
@@ -4566,312 +4639,320 @@ msgstr ""
 msgid "O arrastra un archivo sobre el recuadro"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:125
+#: src/gnometeca/ui/taller.py:110
+msgid "Extraer del PDF…"
+msgstr ""
+
+#: src/gnometeca/ui/taller.py:111
+msgid "Arrastra un rectángulo sobre la figura, en las páginas de esta ficha"
+msgstr ""
+
+#: src/gnometeca/ui/taller.py:127
 msgid "Su imagen."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:126
+#: src/gnometeca/ui/taller.py:128
 msgid "Sin imagen propia: se ve la principal."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:126
+#: src/gnometeca/ui/taller.py:128
 msgid "Sin imagen."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:157
+#: src/gnometeca/ui/taller.py:170
 msgid "Original, Hela-Cursed…"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:158
+#: src/gnometeca/ui/taller.py:171
 msgid "Nombre de la forma"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:182
+#: src/gnometeca/ui/taller.py:195
 msgid ""
 "Se calcula sola con las características. Escribe otra cifra para una "
 "excepción; borra el campo para volver a lo automático."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:200
+#: src/gnometeca/ui/taller.py:213
 msgid "Negativa para los villanos."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:347 src/gnometeca/ui/taller.py:907
+#: src/gnometeca/ui/taller.py:360 src/gnometeca/ui/taller.py:920
 msgid "Personaje"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:363
+#: src/gnometeca/ui/taller.py:376
 msgid "Forma"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:370
+#: src/gnometeca/ui/taller.py:383
 msgid "+ Otra forma"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:371
+#: src/gnometeca/ui/taller.py:384
 msgid "Otra forma del personaje, con sus características y su gráfico"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:372
+#: src/gnometeca/ui/taller.py:385
 msgid "Quitar esta forma"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:374
+#: src/gnometeca/ui/taller.py:387
 msgid "+ Añadir características (gráfico)"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:402
+#: src/gnometeca/ui/taller.py:415
 msgid "+ bloque"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:409
+#: src/gnometeca/ui/taller.py:422
 msgid "Subtítulo (nombre del poder)"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:410
+#: src/gnometeca/ui/taller.py:423
 msgid "Subtítulo en español"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:415
+#: src/gnometeca/ui/taller.py:428
 msgid "Quitar este bloque"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:427
+#: src/gnometeca/ui/taller.py:440
 msgid "Mover a"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:427
+#: src/gnometeca/ui/taller.py:440
 msgid "Pasa este texto a otro personaje"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:466
+#: src/gnometeca/ui/taller.py:479
 msgid "Taller de fichas (TSR)"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:494
+#: src/gnometeca/ui/taller.py:507
 msgid "Buscar ficha o libro"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:518 src/gnometeca/ui/taller.py:673
+#: src/gnometeca/ui/taller.py:531 src/gnometeca/ui/taller.py:686
 msgid "Revisar todas"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:519
+#: src/gnometeca/ui/taller.py:532
 msgid ""
 "Lee en segundo plano las fichas que aún no se han leído, para saber cuáles "
 "tienen problemas. No usa internet ni ningún modelo. Tarda mucho; puedes "
 "detenerlo y seguir otro día"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:525
+#: src/gnometeca/ui/taller.py:538
 msgid "Exportar ZIP…"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:526
+#: src/gnometeca/ui/taller.py:539
 msgid ""
 "rpg.json con tus correcciones (sin las rutas de tu equipo) y tus imágenes"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:527
+#: src/gnometeca/ui/taller.py:540
 msgid "Importar…"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:527
+#: src/gnometeca/ui/taller.py:540
 msgid "Trae las correcciones de un ZIP exportado o de otro rpg.json"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:539
+#: src/gnometeca/ui/taller.py:552
 msgid "Elige una ficha en la lista"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:542
+#: src/gnometeca/ui/taller.py:555
 msgid "+ Personaje"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:543
+#: src/gnometeca/ui/taller.py:556
 msgid "Quitar personaje"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:544
+#: src/gnometeca/ui/taller.py:557
 msgid "Ponerlo antes"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:545
+#: src/gnometeca/ui/taller.py:558
 msgid "Ponerlo después"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:548
+#: src/gnometeca/ui/taller.py:561
 msgid "Hay cambios sin guardar."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:551
+#: src/gnometeca/ui/taller.py:564
 msgid "Descartar"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:552
+#: src/gnometeca/ui/taller.py:565
 msgid "Seguir aquí"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:555
+#: src/gnometeca/ui/taller.py:568
 msgid "Guarda tus cambios (Gnometeca ya los usa); la ficha sigue sin revisar"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:556
+#: src/gnometeca/ui/taller.py:569
 msgid "Guardar como revisada y siguiente"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:558
+#: src/gnometeca/ui/taller.py:571
 msgid "Volver a lo leído"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:558
+#: src/gnometeca/ui/taller.py:571
 msgid "Borra tus cambios de esta ficha"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:562
+#: src/gnometeca/ui/taller.py:575
 msgid "Traducir lo que falta"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:626
+#: src/gnometeca/ui/taller.py:639
 msgid "Deteniendo… termina la ficha en curso."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:632
+#: src/gnometeca/ui/taller.py:645
 msgid "Todas las fichas están leídas."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:635
+#: src/gnometeca/ui/taller.py:648
 msgid "Detener la revisión"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:668
+#: src/gnometeca/ui/taller.py:681
 #, python-brace-format
 msgid "Revisando… {done} de {total}"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:674
+#: src/gnometeca/ui/taller.py:687
 msgid "Revisión detenida."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:674
+#: src/gnometeca/ui/taller.py:687
 msgid "Revisión terminada."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:700
+#: src/gnometeca/ui/taller.py:713
 #, python-brace-format
 msgid ""
 "{books} fichas · {reviewed} revisadas · {pending} con problemas por revisar"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:725
+#: src/gnometeca/ui/taller.py:738
 msgid "Leyendo la ficha… La primera vez puede tardar un rato."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:778
+#: src/gnometeca/ui/taller.py:791
 msgid "Revisada y guardada."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:778
+#: src/gnometeca/ui/taller.py:791
 msgid "Con cambios guardados."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:781
+#: src/gnometeca/ui/taller.py:794
 #, python-brace-format
 msgid "Tal como se lee: {problem}."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:782
+#: src/gnometeca/ui/taller.py:795
 msgid "Tal como se lee."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:815
+#: src/gnometeca/ui/taller.py:828
 msgid "No falta nada por traducir."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:866
+#: src/gnometeca/ui/taller.py:879
 msgid "Traducción terminada: repásala y guarda."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:868
+#: src/gnometeca/ui/taller.py:881
 #, python-brace-format
 msgid ""
 "Ha llegado la traducción de «{name}»: aparecerá al abrirla (no la cierres "
 "sin guardarla)."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:886
+#: src/gnometeca/ui/taller.py:899
 msgid "Deteniendo…"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:887
+#: src/gnometeca/ui/taller.py:900
 #, python-brace-format
 msgid "Traduciendo… {done} de {total}"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:891
+#: src/gnometeca/ui/taller.py:904
 #, python-brace-format
 msgid "Sin versión en español: {count}"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:892
+#: src/gnometeca/ui/taller.py:905
 msgid "Las dos versiones, completas."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:894
+#: src/gnometeca/ui/taller.py:907
 #, python-brace-format
 msgid ""
 "Envía a tu modelo «{model}» solo el texto en inglés que no tiene versión en "
 "español (nunca las páginas ni las imágenes), para que lo repases"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:985
+#: src/gnometeca/ui/taller.py:998
 msgid "No se ha guardado: hay características que no se entienden (en rojo)."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:994
+#: src/gnometeca/ui/taller.py:1007
 #, python-brace-format
 msgid "No se ha podido guardar: {error}"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1002
+#: src/gnometeca/ui/taller.py:1015
 msgid "Guardada como revisada."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1002
+#: src/gnometeca/ui/taller.py:1015
 msgid "Cambios guardados."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1064
+#: src/gnometeca/ui/taller.py:1077
 msgid "Exportar tus correcciones e imágenes"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1068
+#: src/gnometeca/ui/taller.py:1081
 msgid "Elige otro sitio: ese es el índice que usa Gnometeca."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1073
+#: src/gnometeca/ui/taller.py:1086
 #, python-brace-format
 msgid "No se ha podido exportar: {error}"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1075
+#: src/gnometeca/ui/taller.py:1088
 msgid " Ojo: la ficha abierta tiene cambios sin guardar, que no van."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1076
+#: src/gnometeca/ui/taller.py:1089
 #, python-brace-format
 msgid "Exportadas {books} fichas y {pictures} imágenes a «{name}»."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1081
+#: src/gnometeca/ui/taller.py:1094
 msgid "Guarda o descarta los cambios de esta ficha antes de importar."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1093
+#: src/gnometeca/ui/taller.py:1106
 msgid "Importar correcciones (las repetidas se sustituyen)"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1106
+#: src/gnometeca/ui/taller.py:1119
 #, python-brace-format
 msgid "Importadas: {new} nuevas y {replaced} sustituidas."
 msgstr ""

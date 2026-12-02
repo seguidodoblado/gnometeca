@@ -77,6 +77,9 @@ class MediaRow(Gtk.Box):
             self.actions.append(button)
             return button
         self.change = icon(("insert-image-symbolic", "document-open-symbolic"), _("Cambiar la imagen"), self._choose)
+        self.extract = icon(("image-crop-symbolic", "edit-cut-symbolic", "camera-photo-symbolic"),
+                            _("Extraer una imagen de las páginas del PDF: arrastras un rectángulo sobre la figura"),
+                            self._extract)
         self.remove = icon(("user-trash-symbolic", "edit-delete-symbolic"),
                            _("Quita la imagen de la ficha; tu archivo no se borra"), lambda: self._set(""))
         self.edit = icon(("document-edit-symbolic",),
@@ -154,7 +157,15 @@ class MediaRow(Gtk.Box):
         self.change.set_tooltip_text(_("Cambiar la imagen") if self.own or not form
                                      else _("Poner otra imagen a esta forma"))
         self.remove.set_visible(self.own)
-        self.actions.set_visible(any(button.get_visible() for button in (self.change, self.remove, self.edit)))
+        self.actions.set_visible(any(button.get_visible() for button in (self.change, self.extract, self.remove,
+                                                                        self.edit)))
+
+    def _extract(self):
+        """Una imagen del propio PDF: se abre la herramienta y lo que saques pasa a ser la imagen de lo que se ve."""
+        from .extractor import ImageExtractor
+        self.window.extractor = ImageExtractor(self.window, self.path, self.pages, self.title,
+                                               lambda name: self._set(name), self.index)
+        self.window.extractor.present()
 
     def _pressed(self, _button):
         if self.shown is None:

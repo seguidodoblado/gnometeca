@@ -70,6 +70,17 @@ def add(index: Path, source: Path) -> str:
     return name
 
 
+def add_image(index: Path, image: Image.Image, label: str = "extracción") -> str:
+    """Guarda una imagen que sale de la propia aplicación (un recorte de tus páginas, por ejemplo), con su transparencia
+    si la tiene, y devuelve su nombre."""
+    raw = io.BytesIO()
+    image.save(raw, "PNG")
+    encoded, suffix = _encode(raw.getvalue(), label)
+    name = f"{hashlib.sha256(encoded).hexdigest()[:16]}.{suffix}"
+    store(index, name, encoded)
+    return name
+
+
 def store(index: Path, name: str, data: bytes) -> None:
     target = folder(index) / name
     if target.is_file():
