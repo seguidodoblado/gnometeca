@@ -7,6 +7,7 @@ en este archivo.
 
 ### Añadido
 
+- **Retocar a mano el recorte:** tras elegir la zona, «Retocar a mano» abre el recorte en un lienzo grande, con zoom (rueda para mover, Mayús + rueda para ampliar, botón derecho para arrastrar) y un pincel de tamaño ajustable para borrar lo que sobre (los huecos entre un brazo y el cuerpo, que el borrado del fondo conserva) o recuperar lo que falte, con «Deshacer» (Ctrl+Z). Lo que se guarda es lo que ves.
 - **Extraer una imagen del PDF:** un icono nuevo bajo la imagen del personaje (y un botón «Extraer del PDF…» en el taller) abre las páginas de la ficha; arrastras un rectángulo sobre la figura y se guarda ese recorte, dibujado otra vez del PDF a 300 ppp. Con «Quitar el fondo» se borra el papel que toca el borde del recorte y se conserva el interior de la figura aunque sea del color del papel (no es un «Color a alfa», que dejaría solo el contorno); una tolerancia ajustable y una vista previa sobre cuadros de transparencia permiten comprobarlo antes de guardar, y se cierran los huecos pequeños del contorno para que el borrado no se cuele dentro.
 
 ## [1.0.0] - 2026-12-02

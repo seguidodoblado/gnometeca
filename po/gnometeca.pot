@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnometeca 1.0.0\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-12-02 12:03+0100\n"
+"POT-Creation-Date: 2026-12-02 12:22+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1185,7 +1185,7 @@ msgid ""
 "arrepientes."
 msgstr ""
 
-#: src/gnometeca/ui/backup.py:123 src/gnometeca/ui/extractor.py:203
+#: src/gnometeca/ui/backup.py:123 src/gnometeca/ui/extractor.py:212
 #: src/gnometeca/ui/gcstar.py:164 src/gnometeca/ui/handbook.py:322
 #: src/gnometeca/ui/identify.py:578 src/gnometeca/ui/library.py:167
 #: src/gnometeca/ui/metadata.py:364 src/gnometeca/ui/normalizers.py:145
@@ -1616,77 +1616,131 @@ msgstr ""
 msgid "Traducir con {name}"
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:167
+#: src/gnometeca/ui/extractor.py:172
 msgid "Extraer una imagen de las páginas"
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:174 src/gnometeca/ui/identify.py:188
+#: src/gnometeca/ui/extractor.py:180 src/gnometeca/ui/identify.py:188
 #: src/gnometeca/ui/viewer.py:58
 msgid "Página anterior"
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:176 src/gnometeca/ui/identify.py:189
+#: src/gnometeca/ui/extractor.py:182 src/gnometeca/ui/identify.py:189
 #: src/gnometeca/ui/viewer.py:59
 msgid "Página siguiente"
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:188
+#: src/gnometeca/ui/extractor.py:197 src/gnometeca/ui/extractor.py:418
 msgid "Arrastra sobre la página para elegir la figura."
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:191
+#: src/gnometeca/ui/extractor.py:200
 msgid "Quitar el fondo"
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:192
+#: src/gnometeca/ui/extractor.py:201
 msgid ""
 "Borra el papel que toca el borde del recorte; lo que queda dentro del "
 "contorno se conserva"
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:196
+#: src/gnometeca/ui/extractor.py:205
 msgid ""
 "Cuánto puede parecerse un color al del papel para borrarse. Si falta fondo "
 "por quitar, súbela; si se come la figura, bájala."
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:201
+#: src/gnometeca/ui/extractor.py:210
 msgid "Usar esta imagen"
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:211
+#: src/gnometeca/ui/extractor.py:214
+msgid "Retocar a mano"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:215
+msgid "Amplía el recorte y borra o recupera con un pincel lo que haga falta"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:218
 msgid "Tolerancia"
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:219
+#: src/gnometeca/ui/extractor.py:239
 msgid "Dibujando las páginas…"
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:231
+#: src/gnometeca/ui/extractor.py:251
 msgid "No se pudo dibujar esta página."
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:244
+#: src/gnometeca/ui/extractor.py:264
 #, python-brace-format
 msgid "Página {number} de {count}"
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:266
+#: src/gnometeca/ui/extractor.py:291
 msgid "Esa zona es demasiado pequeña: arrastra sobre la figura entera."
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:271
+#: src/gnometeca/ui/extractor.py:296
 msgid "Preparando la vista previa…"
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:286
+#: src/gnometeca/ui/extractor.py:311
 #, python-brace-format
 msgid ""
 "{wide} × {tall} px en la vista; al usarla se vuelve a dibujar con más "
 "detalle."
 msgstr ""
 
-#: src/gnometeca/ui/extractor.py:296
+#: src/gnometeca/ui/extractor.py:320
+msgid "Alejar"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:322
+msgid "Acercar"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:324
+msgid "Ver entera"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:336
+msgid "Borrar"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:337
+msgid "Recuperar"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:345
+msgid "Deshacer el trazo"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:347
+msgid "Volver a la zona (descarta los retoques)"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:350
+msgid ""
+"La rueda mueve la imagen; con Mayús, hace zoom. El botón izquierdo pinta y "
+"el derecho la arrastra."
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:353
+msgid "Tamaño del pincel"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:381
+msgid "Preparando el retoque…"
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:403
+msgid "Pinta sobre la imagen lo que sobre; con «Recuperar», lo que falte."
+msgstr ""
+
+#: src/gnometeca/ui/extractor.py:434
 msgid "Extrayendo la imagen…"
 msgstr ""
 

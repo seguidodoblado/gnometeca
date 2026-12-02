@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnometeca 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-12-02 12:03+0100\n"
+"POT-Creation-Date: 2026-12-02 12:22+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -1222,7 +1222,7 @@ msgstr ""
 "and a copy of the current state is saved (\"before restoring\"), in case you "
 "change your mind."
 
-#: src/gnometeca/ui/backup.py:123 src/gnometeca/ui/extractor.py:203
+#: src/gnometeca/ui/backup.py:123 src/gnometeca/ui/extractor.py:212
 #: src/gnometeca/ui/gcstar.py:164 src/gnometeca/ui/handbook.py:322
 #: src/gnometeca/ui/identify.py:578 src/gnometeca/ui/library.py:167
 #: src/gnometeca/ui/metadata.py:364 src/gnometeca/ui/normalizers.py:145
@@ -1676,29 +1676,29 @@ msgstr "{count} parts left, one request each; you can stop it."
 msgid "Traducir con {name}"
 msgstr "Translate with {name}"
 
-#: src/gnometeca/ui/extractor.py:167
+#: src/gnometeca/ui/extractor.py:172
 msgid "Extraer una imagen de las páginas"
 msgstr "Extract a picture from the pages"
 
-#: src/gnometeca/ui/extractor.py:174 src/gnometeca/ui/identify.py:188
+#: src/gnometeca/ui/extractor.py:180 src/gnometeca/ui/identify.py:188
 #: src/gnometeca/ui/viewer.py:58
 msgid "Página anterior"
 msgstr "Previous page"
 
-#: src/gnometeca/ui/extractor.py:176 src/gnometeca/ui/identify.py:189
+#: src/gnometeca/ui/extractor.py:182 src/gnometeca/ui/identify.py:189
 #: src/gnometeca/ui/viewer.py:59
 msgid "Página siguiente"
 msgstr "Next page"
 
-#: src/gnometeca/ui/extractor.py:188
+#: src/gnometeca/ui/extractor.py:197 src/gnometeca/ui/extractor.py:418
 msgid "Arrastra sobre la página para elegir la figura."
 msgstr "Drag over the page to choose the figure."
 
-#: src/gnometeca/ui/extractor.py:191
+#: src/gnometeca/ui/extractor.py:200
 msgid "Quitar el fondo"
 msgstr "Remove the background"
 
-#: src/gnometeca/ui/extractor.py:192
+#: src/gnometeca/ui/extractor.py:201
 msgid ""
 "Borra el papel que toca el borde del recorte; lo que queda dentro del "
 "contorno se conserva"
@@ -1706,7 +1706,7 @@ msgstr ""
 "Erases the paper that touches the edge of the crop; whatever is inside the "
 "outline is kept"
 
-#: src/gnometeca/ui/extractor.py:196
+#: src/gnometeca/ui/extractor.py:205
 msgid ""
 "Cuánto puede parecerse un color al del papel para borrarse. Si falta fondo "
 "por quitar, súbela; si se come la figura, bájala."
@@ -1714,35 +1714,46 @@ msgstr ""
 "How close a colour can be to the paper's to be erased. If background is left "
 "over, raise it; if it eats into the figure, lower it."
 
-#: src/gnometeca/ui/extractor.py:201
+#: src/gnometeca/ui/extractor.py:210
 msgid "Usar esta imagen"
 msgstr "Use this picture"
 
-#: src/gnometeca/ui/extractor.py:211
+#: src/gnometeca/ui/extractor.py:214
+msgid "Retocar a mano"
+msgstr "Retouch by hand"
+
+#: src/gnometeca/ui/extractor.py:215
+msgid "Amplía el recorte y borra o recupera con un pincel lo que haga falta"
+msgstr ""
+"Enlarges the crop and erases or restores with a brush whatever is needed"
+
+#: src/gnometeca/ui/extractor.py:218
 msgid "Tolerancia"
 msgstr "Tolerance"
 
-#: src/gnometeca/ui/extractor.py:219
+#: src/gnometeca/ui/extractor.py:239
 msgid "Dibujando las páginas…"
 msgstr "Drawing the pages…"
 
-#: src/gnometeca/ui/extractor.py:231
+#: src/gnometeca/ui/extractor.py:251
 msgid "No se pudo dibujar esta página."
 msgstr "This page could not be drawn."
 
-#: src/gnometeca/ui/extractor.py:244
+#: src/gnometeca/ui/extractor.py:264
+#, python-brace-format
 msgid "Página {number} de {count}"
 msgstr "Page {number} of {count}"
 
-#: src/gnometeca/ui/extractor.py:266
+#: src/gnometeca/ui/extractor.py:291
 msgid "Esa zona es demasiado pequeña: arrastra sobre la figura entera."
 msgstr "That area is too small: drag over the whole figure."
 
-#: src/gnometeca/ui/extractor.py:271
+#: src/gnometeca/ui/extractor.py:296
 msgid "Preparando la vista previa…"
 msgstr "Preparing the preview…"
 
-#: src/gnometeca/ui/extractor.py:286
+#: src/gnometeca/ui/extractor.py:311
+#, python-brace-format
 msgid ""
 "{wide} × {tall} px en la vista; al usarla se vuelve a dibujar con más "
 "detalle."
@@ -1750,7 +1761,55 @@ msgstr ""
 "{wide} × {tall} px in the preview; when you use it, it is drawn again in "
 "more detail."
 
-#: src/gnometeca/ui/extractor.py:296
+#: src/gnometeca/ui/extractor.py:320
+msgid "Alejar"
+msgstr "Zoom out"
+
+#: src/gnometeca/ui/extractor.py:322
+msgid "Acercar"
+msgstr "Zoom in"
+
+#: src/gnometeca/ui/extractor.py:324
+msgid "Ver entera"
+msgstr "Show whole"
+
+#: src/gnometeca/ui/extractor.py:336
+msgid "Borrar"
+msgstr "Erase"
+
+#: src/gnometeca/ui/extractor.py:337
+msgid "Recuperar"
+msgstr "Restore"
+
+#: src/gnometeca/ui/extractor.py:345
+msgid "Deshacer el trazo"
+msgstr "Undo the stroke"
+
+#: src/gnometeca/ui/extractor.py:347
+msgid "Volver a la zona (descarta los retoques)"
+msgstr "Back to the area (discards the retouching)"
+
+#: src/gnometeca/ui/extractor.py:350
+msgid ""
+"La rueda mueve la imagen; con Mayús, hace zoom. El botón izquierdo pinta y "
+"el derecho la arrastra."
+msgstr ""
+"The wheel moves the picture; with Shift, it zooms. The left button paints "
+"and the right one drags it."
+
+#: src/gnometeca/ui/extractor.py:353
+msgid "Tamaño del pincel"
+msgstr "Brush size"
+
+#: src/gnometeca/ui/extractor.py:381
+msgid "Preparando el retoque…"
+msgstr "Preparing the retouching…"
+
+#: src/gnometeca/ui/extractor.py:403
+msgid "Pinta sobre la imagen lo que sobre; con «Recuperar», lo que falte."
+msgstr "Paint over whatever is left over; with “Restore”, whatever is missing."
+
+#: src/gnometeca/ui/extractor.py:434
 msgid "Extrayendo la imagen…"
 msgstr "Extracting the picture…"
 

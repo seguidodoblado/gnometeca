@@ -2668,3 +2668,64 @@ def test_the_workshop_can_extract_the_picture_from_the_pages_of_the_entry(open_w
     extractor.use_button.emit("clicked")
     pump(lambda: bool(slot.name_of_image), what="que la forma tenga su imagen")
     assert slot.name_of_image.endswith(".png") and slot.remove.get_sensitive()
+
+
+def test_the_cut_can_be_retouched_by_hand_with_zoom_and_brush(open_window, tmp_path, monkeypatch):
+    from gnometeca import rpgimages
+    from gnometeca.ui.extractor import ImageExtractor
+    _fake_pdf(monkeypatch)
+    window, done, index = open_window(), [], tmp_path / "rpg.json"
+    extractor = ImageExtractor(window, str(tmp_path / "libro.pdf"), [3], "Thor", done.append, index)
+    extractor.present()
+    pump(lambda: all(extractor.images), what="la página")
+    assert not extractor.retouch_button.get_sensitive()
+    extractor.selector.select((0.1, 0.05, 0.9, 0.95))
+    pump(lambda: extractor.retouch_button.get_sensitive(), what="la vista previa")
+    extractor.retouch_button.emit("clicked")
+    pump(lambda: extractor.retouch is not None, what="el retoque")
+    canvas = extractor.canvas
+    pump(lambda: canvas.get_width() > 0 and not canvas._fit_pending, what="el lienzo")
+    assert extractor.stack.get_visible_child_name() == "retouch" and extractor.brush_controls.get_visible()
+    assert canvas.get_width() > extractor.get_width() * 0.55   # el sitio es para la imagen
+    assert not extractor.background_controls.get_visible() and not extractor.undo_button.get_sensitive()
+    # zoom: lo que hay bajo el ratón no se mueve
+    fitted, spot = canvas.zoom, canvas.to_image(100, 120)
+    canvas.zoom_by(3, (100, 120))
+    assert canvas.zoom == pytest.approx(fitted * 3) and canvas.to_image(100, 120) == pytest.approx(spot)
+    assert extractor.zoom_label.get_text() == f"{round(canvas.zoom * 100)} %"
+    canvas.fit()
+    assert canvas.zoom == pytest.approx(fitted)
+    wide, tall = extractor.retouch.size
+    inside, corner = (wide // 2, tall // 2), (2, 2)
+    assert extractor.retouch.alpha[inside[1], inside[0]] == 255 and extractor.retouch.alpha[corner[1], corner[0]] == 0
+    extractor.brush.set_value(15)
+    canvas.paint([(inside[0] - 30, inside[1]), (inside[0] + 30, inside[1])])   # borrar un hueco a mano
+    assert extractor.retouch.alpha[inside[1], inside[0]] == 0 and extractor.undo_button.get_sensitive()
+    extractor.restore_tool.set_active(True)
+    canvas.paint([corner])   # y recuperar algo que el fondo se había llevado
+    assert extractor.retouch.alpha[corner[1], corner[0]] == 255
+    extractor.undo_button.emit("clicked")
+    assert extractor.retouch.alpha[corner[1], corner[0]] == 0 and extractor.retouch.alpha[inside[1], inside[0]] == 0
+    extractor.use_button.emit("clicked")
+    pump(lambda: bool(done), what="que se guarde la imagen")
+    saved = Image.open(rpgimages.path(index, done[0])).convert("RGBA")
+    assert saved.getpixel((saved.width // 2, saved.height // 2))[3] == 0   # el retoque, guardado
+    assert saved.getpixel((saved.width // 2, saved.height // 4))[3] == 255
+
+
+def test_leaving_the_retouch_goes_back_to_the_selection(open_window, tmp_path, monkeypatch):
+    from gnometeca.ui.extractor import ImageExtractor
+    _fake_pdf(monkeypatch)
+    window = open_window()
+    extractor = ImageExtractor(window, str(tmp_path / "libro.pdf"), [3], "Thor", lambda _n: None, tmp_path / "r.json")
+    extractor.present()
+    pump(lambda: all(extractor.images), what="la página")
+    extractor.selector.select((0.1, 0.05, 0.9, 0.95))
+    pump(lambda: extractor.retouch_button.get_sensitive(), what="la vista previa")
+    extractor.retouch_button.emit("clicked")
+    pump(lambda: extractor.retouch is not None, what="el retoque")
+    extractor._leave_retouch()
+    assert extractor.retouch is None and extractor.stack.get_visible_child_name() == "page"
+    assert extractor.background_controls.get_visible() and not extractor.brush_controls.get_visible()
+    pump(lambda: extractor.retouch_button.get_sensitive(), what="la vista previa de nuevo")
+    extractor.close()

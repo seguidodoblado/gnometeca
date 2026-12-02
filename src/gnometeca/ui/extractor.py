@@ -1,5 +1,6 @@
 """Extraer una imagen de las páginas de un libro: arrastras un rectángulo sobre la figura y se guarda ese recorte, con el
-fondo transparente si quieres. Sirve para ponerle imagen a un personaje sin pasar por un programa de dibujo."""
+fondo transparente si quieres, y con zoom y pincel para retocarlo a mano. Sirve para ponerle imagen a un personaje sin
+pasar por un programa de dibujo."""
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -11,13 +12,17 @@ from PIL import Image
 from .. import imagecut, rpg, rpgimages
 from ..handbook import HandbookError
 from ..i18n import _
+from ..retouch import Retouch
 from ..settings import RPG_INDEX
-from .widgets import GLib, Gtk, later
+from .retouchview import ZOOM_STEP, RetouchCanvas
+from .widgets import Gdk, GLib, Gtk, later
 
 FINAL_DPI = 300          # el recorte definitivo se vuelve a dibujar del PDF a esta resolución
 CLOSE_AT_FINAL = 3       # píxeles que se engruesa la tinta a 300 ppp (a la resolución de la vista, 2)
 CLOSE_AT_VIEW = 2
 SQUARE = 12              # lado de los cuadros que dejan ver la transparencia
+BRUSH = 12               # radio de partida del pincel, en píxeles del recorte
+MAX_BRUSH = 120
 
 
 class _Surface:
@@ -169,6 +174,7 @@ class ImageExtractor(Gtk.Window):
         self.path, self.pages, self.on_done, self.index = path, list(pages), on_done, index
         self.images: list[Image.Image | None] = [None] * len(self.pages)
         self.page, self.box, self._version, self._timer = 0, None, 0, 0
+        self.retouch: Retouch | None = None   # mientras retocas a mano
 
         self.selector = PageSelector(self._selected)
         self.previous = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Página anterior"),
@@ -181,9 +187,12 @@ class ImageExtractor(Gtk.Window):
         nav = Gtk.Box(spacing=8, visible=len(self.pages) > 1)
         for widget in (self.previous, self.page_label, self.following):
             nav.append(widget)
-        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        left.append(self.selector)
-        left.append(nav)
+        picking = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        picking.append(self.selector)
+        picking.append(nav)
+        left = self.stack = Gtk.Stack(hexpand=True, vexpand=True)
+        left.add_named(picking, "page")
+        left.add_named(self._retouch_side(), "retouch")
 
         self.hint = Gtk.Label(label=_("Arrastra sobre la página para elegir la figura."), xalign=0, wrap=True,
                               max_width_chars=34)
@@ -202,19 +211,30 @@ class ImageExtractor(Gtk.Window):
         self.use_button.connect("clicked", lambda _b: self._use())
         cancel = Gtk.Button(label=_("Cancelar"))
         cancel.connect("clicked", lambda _b: self.close())
+        self.retouch_button = Gtk.Button(label=_("Retocar a mano"), sensitive=False, tooltip_text=_(
+            "Amplía el recorte y borra o recupera con un pincel lo que haga falta"))
+        self.retouch_button.connect("clicked", lambda _b: self._start_retouch())
+        self.background_controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        for widget in (self.remove_background, Gtk.Label(label=_("Tolerancia"), xalign=0), self.tolerance,
+                       self.retouch_button):
+            self.background_controls.append(widget)
         buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
         buttons.append(cancel)
         buttons.append(self.use_button)
-        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, width_request=330)
+        # sin ensancharse: el sitio de la ventana es para la página o para el lienzo
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, width_request=330, hexpand=False)
         for widget in (Gtk.Label(label=title, xalign=0, wrap=True, max_width_chars=34, css_classes=["heading"]),
-                       self.hint, self.preview, self.remove_background,
-                       Gtk.Label(label=_("Tolerancia"), xalign=0), self.tolerance, self.status, buttons):
+                       self.hint, self.preview, self.background_controls, self._brush_controls(), self.status,
+                       buttons):
             right.append(widget)
 
         content = Gtk.Box(spacing=14, margin_top=12, margin_bottom=12, margin_start=12, margin_end=12)
         content.append(left)
         content.append(right)
         self.set_child(content)
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self._key)
+        self.add_controller(keys)
         self._show_page_label()
         self.status.set_text(_("Dibujando las páginas…"))
         threading.Thread(target=self._load, daemon=True).start()
@@ -237,7 +257,7 @@ class ImageExtractor(Gtk.Window):
         self.box = None
         self.selector.show_page(self.images[self.page])
         self.preview.show(None)
-        self.use_button.set_sensitive(False)
+        self._ready(False)
         self._show_page_label()
 
     def _show_page_label(self):
@@ -247,6 +267,11 @@ class ImageExtractor(Gtk.Window):
     def _selected(self, box):
         self.box = box
         self._changed()
+
+    def _ready(self, ready: bool):
+        """Si hay una zona de la que sacar imagen."""
+        self.use_button.set_sensitive(ready)
+        self.retouch_button.set_sensitive(ready)
 
     def _changed(self):
         """Algo cambió (la zona, el fondo o la tolerancia): la vista previa se rehace sin que cada píxel del arrastre
@@ -262,7 +287,7 @@ class ImageExtractor(Gtk.Window):
             return False
         if not imagecut.big_enough(self.box, image.size):
             self.preview.show(None)
-            self.use_button.set_sensitive(False)
+            self._ready(False)
             self.status.set_text(_("Esa zona es demasiado pequeña: arrastra sobre la figura entera."))
             return False
         self._version += 1
@@ -282,26 +307,140 @@ class ImageExtractor(Gtk.Window):
         if version != self._version:   # llegó tarde: ya hay otra más reciente
             return
         self.preview.show(image)
-        self.use_button.set_sensitive(True)
+        self._ready(True)
         self.status.set_text(_("{wide} × {tall} px en la vista; al usarla se vuelve a dibujar con más detalle.").format(
             wide=image.width, tall=image.height))
+
+    # ---- Retocarla a mano ---------------------------------------------------------------------
+    def _retouch_side(self):
+        """El lienzo y, debajo, su zoom."""
+        self.canvas = RetouchCanvas(self._painted, self._zoomed)
+        self.zoom_label = Gtk.Label(width_chars=6)
+        bar = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+        out = Gtk.Button(icon_name="zoom-out-symbolic", tooltip_text=_("Alejar"))
+        out.connect("clicked", lambda _b: self.canvas.zoom_by(1 / ZOOM_STEP))
+        closer = Gtk.Button(icon_name="zoom-in-symbolic", tooltip_text=_("Acercar"))
+        closer.connect("clicked", lambda _b: self.canvas.zoom_by(ZOOM_STEP))
+        whole = Gtk.Button(label=_("Ver entera"))
+        whole.connect("clicked", lambda _b: self.canvas.fit())
+        for widget in (out, self.zoom_label, closer, whole):
+            bar.append(widget)
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        side.append(self.canvas)
+        side.append(bar)
+        return side
+
+    def _brush_controls(self):
+        box = self.brush_controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, visible=False)
+        tools = Gtk.Box(css_classes=["linked"])
+        self.erase_tool = Gtk.ToggleButton(label=_("Borrar"), active=True, hexpand=True)
+        self.restore_tool = Gtk.ToggleButton(label=_("Recuperar"), group=self.erase_tool, hexpand=True)
+        self.erase_tool.connect("toggled", lambda button: setattr(self.canvas, "erase", button.get_active()))
+        tools.append(self.erase_tool)
+        tools.append(self.restore_tool)
+        self.brush = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, MAX_BRUSH, 1)
+        self.brush.set_value(BRUSH)
+        self.brush.set_draw_value(True)
+        self.brush.connect("value-changed", lambda scale: self._brush_size(scale.get_value()))
+        self.undo_button = Gtk.Button(label=_("Deshacer el trazo"), sensitive=False, tooltip_text="Ctrl+Z")
+        self.undo_button.connect("clicked", lambda _b: self.canvas.undo())
+        discard = Gtk.Button(label=_("Volver a la zona (descarta los retoques)"))
+        discard.get_child().set_wrap(True)
+        discard.connect("clicked", lambda _b: self._leave_retouch())
+        help_text = Gtk.Label(label=_("La rueda mueve la imagen; con Mayús, hace zoom. El botón izquierdo pinta y el "
+                                      "derecho la arrastra."),
+                              xalign=0, wrap=True, max_width_chars=34, css_classes=["dim-label"])
+        for widget in (tools, Gtk.Label(label=_("Tamaño del pincel"), xalign=0), self.brush, self.undo_button,
+                       discard, help_text):
+            box.append(widget)
+        return box
+
+    def _brush_size(self, size: float):
+        self.canvas.brush = size
+        self.canvas.queue_draw()
+
+    def _zoomed(self):
+        self.zoom_label.set_text(f"{round(self.canvas.zoom * 100)} %")
+
+    def _settings(self):
+        return (self.box, self.pages[self.page], self.remove_background.get_active(),
+                round(self.tolerance.get_value()))
+
+    def _render(self, box, page: int) -> Image.Image:
+        """La zona elegida, dibujada otra vez del PDF a más resolución: así no sale pixelada."""
+        _count, points_wide, points_tall = rpg.page_info(Path(self.path))
+        size = (round(points_wide * FINAL_DPI / 72), round(points_tall * FINAL_DPI / 72))
+        return rpg.render(Path(self.path), page, FINAL_DPI, imagecut.pixels(box, size))
+
+    def _start_retouch(self):
+        if self.box is None:
+            return
+        box, page, remove, tolerance = self._settings()
+        self._ready(False)
+        self.background_controls.set_sensitive(False)
+        self.status.set_text(_("Preparando el retoque…"))
+
+        def work():
+            try:
+                original = self._render(box, page)
+                result = (imagecut.remove_background(original, tolerance, CLOSE_AT_FINAL) if remove
+                          else original.convert("RGBA"))
+                retouch = Retouch(original, result)
+            except (HandbookError, OSError, ValueError) as error:
+                later(self._failed, str(error))
+                return
+            later(self._retouching, retouch)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _retouching(self, retouch: Retouch):
+        self.retouch = retouch
+        self.background_controls.set_sensitive(True)
+        self.background_controls.set_visible(False)
+        self.brush_controls.set_visible(True)
+        self.stack.set_visible_child_name("retouch")
+        self.canvas.brush, self.canvas.erase = self.brush.get_value(), self.erase_tool.get_active()
+        self.canvas.show(retouch)
+        self.hint.set_text(_("Pinta sobre la imagen lo que sobre; con «Recuperar», lo que falte."))
+        self.status.set_text("")
+        self.use_button.set_sensitive(True)
+        self._painted()
+
+    def _painted(self):
+        self.preview.show(self.retouch.image())
+        self.undo_button.set_sensitive(self.retouch.can_undo)
+
+    def _leave_retouch(self):
+        self.retouch = None
+        self.canvas.show(None)
+        self.stack.set_visible_child_name("page")
+        self.brush_controls.set_visible(False)
+        self.background_controls.set_visible(True)
+        self.hint.set_text(_("Arrastra sobre la página para elegir la figura."))
+        self._changed()
+
+    def _key(self, _controller, value, _code, state) -> bool:
+        if self.retouch is not None and value in (Gdk.KEY_z, Gdk.KEY_Z) and state & Gdk.ModifierType.CONTROL_MASK:
+            self.canvas.undo()
+            return True
+        return False
 
     # ---- Guardarla --------------------------------------------------------------------------
     def _use(self):
         if self.box is None:
             return
-        box, page = self.box, self.pages[self.page]
-        remove, tolerance = self.remove_background.get_active(), round(self.tolerance.get_value())
+        box, page, remove, tolerance = self._settings()
+        retouched = self.retouch.image() if self.retouch is not None else None
         self.use_button.set_sensitive(False)
         self.status.set_text(_("Extrayendo la imagen…"))
 
         def work():
-            try:   # del PDF otra vez, a más resolución y solo la zona: así no sale pixelada
-                _count, points_wide, points_tall = rpg.page_info(Path(self.path))
-                size = (round(points_wide * FINAL_DPI / 72), round(points_tall * FINAL_DPI / 72))
-                image = rpg.render(Path(self.path), page, FINAL_DPI, imagecut.pixels(box, size))
-                if remove:
-                    image = imagecut.trim(imagecut.remove_background(image, tolerance, CLOSE_AT_FINAL))
+            try:
+                if retouched is not None:   # lo que ves en el lienzo, ajustado a lo que has dejado
+                    image = imagecut.trim(retouched)
+                else:
+                    image = self._render(box, page)
+                    if remove:
+                        image = imagecut.trim(imagecut.remove_background(image, tolerance, CLOSE_AT_FINAL))
                 name = rpgimages.add_image(self.index, image)
             except (HandbookError, rpgimages.ImageError, OSError, ValueError) as error:
                 later(self._failed, str(error))
@@ -315,4 +454,5 @@ class ImageExtractor(Gtk.Window):
 
     def _failed(self, message: str):
         self.status.set_text(message)
-        self.use_button.set_sensitive(True)
+        self.background_controls.set_sensitive(True)
+        self._ready(True)
