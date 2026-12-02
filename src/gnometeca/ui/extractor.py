@@ -7,7 +7,7 @@ from pathlib import Path
 
 import cairo
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageChops, ImageOps
 
 from .. import imagecut, rpg, rpgimages
 from ..handbook import HandbookError
@@ -164,14 +164,38 @@ class Preview(Gtk.DrawingArea):
         cr.restore()
 
 
+def _open_picture(path: Path) -> Image.Image | None:
+    """Una imagen tuya, derecha y en RGB (o RGBA si trae transparencia); None si no se puede leer."""
+    try:
+        if path.stat().st_size > rpgimages.MAX_BYTES:
+            return None
+        with Image.open(path) as opened:
+            opened.load()
+            image = ImageOps.exif_transpose(opened)
+            transparent = image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info
+            return image.convert("RGBA" if transparent else "RGB")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return None
+
+
+def _without_paper(image: Image.Image, tolerance: int, close: int) -> Image.Image:
+    """Quita el fondo sin devolver nada de lo que ya fuera transparente."""
+    result = imagecut.remove_background(image, tolerance, close)
+    if image.mode == "RGBA":
+        result.putalpha(ImageChops.darker(result.getchannel("A"), image.getchannel("A")))
+    return result
+
+
 class ImageExtractor(Gtk.Window):
-    """`path` y `pages`: el PDF y las páginas de la ficha. `on_done(nombre)` recibe la imagen ya guardada en tu carpeta."""
+    """`path` y `pages`: el PDF y las páginas de la ficha; con `picture`, se recorta esa imagen tuya en vez de las
+    páginas (y desde aquí se puede abrir otra). `on_done(nombre)` recibe la imagen ya guardada en tu carpeta."""
 
     def __init__(self, parent, path: str, pages: list[int], title: str, on_done: Callable[[str], None],
-                 index: Path = RPG_INDEX):
-        super().__init__(title=_("Extraer una imagen de las páginas"), transient_for=parent, default_width=1000,
+                 index: Path = RPG_INDEX, picture: Path | None = None):
+        super().__init__(title=_("Extraer una imagen"), transient_for=parent, default_width=1000,
                          default_height=720)
         self.path, self.pages, self.on_done, self.index = path, list(pages), on_done, index
+        self.source: Path | None = None   # la imagen tuya que se está recortando; sin ella, las páginas
         self.images: list[Image.Image | None] = [None] * len(self.pages)
         self.page, self.box, self._version, self._timer = 0, None, 0, 0
         self.retouch: Retouch | None = None   # mientras retocas a mano
@@ -184,12 +208,20 @@ class ImageExtractor(Gtk.Window):
         self.page_label = Gtk.Label(hexpand=True)
         self.previous.connect("clicked", lambda _b: self._turn(-1))
         self.following.connect("clicked", lambda _b: self._turn(1))
-        nav = Gtk.Box(spacing=8, visible=len(self.pages) > 1)
+        nav = self.nav = Gtk.Box(spacing=8, visible=len(self.pages) > 1)
         for widget in (self.previous, self.page_label, self.following):
             nav.append(widget)
         picking = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         picking.append(self.selector)
         picking.append(nav)
+        sources = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+        other = Gtk.Button(label=_("Abrir una imagen…"), tooltip_text=_("Recortar una imagen tuya en vez de las páginas"))
+        other.connect("clicked", lambda _b: self._choose_picture())
+        self.back_to_pages = Gtk.Button(label=_("Volver a las páginas"), visible=False)
+        self.back_to_pages.connect("clicked", lambda _b: self._show_pages())
+        sources.append(other)
+        sources.append(self.back_to_pages)
+        picking.append(sources)
         left = self.stack = Gtk.Stack(hexpand=True, vexpand=True)
         left.add_named(picking, "page")
         left.add_named(self._retouch_side(), "retouch")
@@ -238,6 +270,54 @@ class ImageExtractor(Gtk.Window):
         self._show_page_label()
         self.status.set_text(_("Dibujando las páginas…"))
         threading.Thread(target=self._load, daemon=True).start()
+        if picture is not None:
+            self.open_picture(picture)
+
+    # ---- Una imagen tuya ---------------------------------------------------------------------
+    def _choose_picture(self):
+        def chosen(dialog, result):
+            try:
+                found = dialog.open_finish(result)
+            except GLib.Error:
+                return
+            if found.get_path() is not None:
+                self.open_picture(Path(found.get_path()))
+        from .rpgmedia import image_filters
+        Gtk.FileDialog(title=_("Imagen que recortar"), filters=image_filters()).open(self, None, chosen)
+
+    def open_picture(self, source: Path):
+        """Recortar `source`: entera de partida; tu archivo no se toca."""
+        image = _open_picture(source)
+        if image is None:
+            self.status.set_text(_("«{image}» no es una imagen válida.").format(image=source.name))
+            return
+        if self.retouch is not None:
+            self._leave_retouch()
+        self.source = source
+        self.own_image = image
+        self.nav.set_visible(False)
+        self.back_to_pages.set_visible(bool(self.pages))
+        self.remove_background.set_active(image.mode != "RGBA")   # si ya es transparente, se respeta
+        self.hint.set_text(_("Arrastra para elegir una parte, o úsala entera."))
+        self.selector.show_page(image)
+        self.selector.select((0.0, 0.0, 1.0, 1.0))
+
+    def _show_pages(self):
+        if self.retouch is not None:
+            self._leave_retouch()
+        self.source = None
+        self.nav.set_visible(len(self.pages) > 1)
+        self.back_to_pages.set_visible(False)
+        self.remove_background.set_active(True)
+        self.hint.set_text(_("Arrastra sobre la página para elegir la figura."))
+        self.box = None
+        self.selector.show_page(self.images[self.page])
+        self.preview.show(None)
+        self._ready(False)
+
+    def _shown(self) -> Image.Image | None:
+        """Lo que hay delante: tu imagen o la página."""
+        return self.own_image if self.source is not None else self.images[self.page]
 
     # ---- Las páginas ------------------------------------------------------------------------
     def _load(self):
@@ -246,7 +326,7 @@ class ImageExtractor(Gtk.Window):
 
     def _page_ready(self, number: int, image):
         self.images[number] = image
-        if number == self.page:
+        if number == self.page and self.source is None:
             self.selector.show_page(image)
             self.status.set_text("" if image is not None else _("No se pudo dibujar esta página."))
 
@@ -282,7 +362,7 @@ class ImageExtractor(Gtk.Window):
 
     def _start_preview(self) -> bool:
         self._timer = 0
-        image = self.images[self.page]
+        image = self._shown()
         if self.box is None or image is None:
             return False
         if not imagecut.big_enough(self.box, image.size):
@@ -298,7 +378,9 @@ class ImageExtractor(Gtk.Window):
         def work():
             crop = imagecut.cut(image, box)
             if remove:
-                crop = imagecut.trim(imagecut.remove_background(crop, tolerance, CLOSE_AT_VIEW))
+                crop = imagecut.trim(_without_paper(crop, tolerance, CLOSE_AT_VIEW))
+            elif crop.mode == "RGBA":
+                crop = imagecut.trim(crop)   # ya era transparente: se ajusta a la figura
             later(self._preview_ready, version, crop)
         threading.Thread(target=work, daemon=True).start()
         return False
@@ -308,8 +390,9 @@ class ImageExtractor(Gtk.Window):
             return
         self.preview.show(image)
         self._ready(True)
-        self.status.set_text(_("{wide} × {tall} px en la vista; al usarla se vuelve a dibujar con más detalle.").format(
-            wide=image.width, tall=image.height))
+        text = (_("{wide} × {tall} px.") if self.source is not None else
+                _("{wide} × {tall} px en la vista; al usarla se vuelve a dibujar con más detalle."))
+        self.status.set_text(text.format(wide=image.width, tall=image.height))
 
     # ---- Retocarla a mano ---------------------------------------------------------------------
     def _retouch_side(self):
@@ -387,7 +470,12 @@ class ImageExtractor(Gtk.Window):
                 round(self.tolerance.get_value()))
 
     def _render(self, box, page: int) -> Image.Image:
-        """La zona elegida, dibujada otra vez del PDF a más resolución: así no sale pixelada."""
+        """La zona elegida: de tu imagen, tal cual; de las páginas, dibujada otra vez del PDF a más resolución, así no
+        sale pixelada."""
+        if self.source is not None:
+            crop = imagecut.cut(self.own_image, box)
+            crop.thumbnail((rpgimages.SIDE, rpgimages.SIDE))
+            return crop
         _count, points_wide, points_tall = rpg.page_info(Path(self.path))
         size = (round(points_wide * FINAL_DPI / 72), round(points_tall * FINAL_DPI / 72))
         return rpg.render(Path(self.path), page, FINAL_DPI, imagecut.pixels(box, size))
@@ -403,8 +491,7 @@ class ImageExtractor(Gtk.Window):
         def work():
             try:
                 original = self._render(box, page)
-                result = (imagecut.remove_background(original, tolerance, CLOSE_AT_FINAL) if remove
-                          else original.convert("RGBA"))
+                result = _without_paper(original, tolerance, CLOSE_AT_FINAL) if remove else original.convert("RGBA")
                 retouch = Retouch(original, result)
             except (HandbookError, OSError, ValueError) as error:
                 later(self._failed, str(error))
@@ -436,7 +523,8 @@ class ImageExtractor(Gtk.Window):
         self.stack.set_visible_child_name("page")
         self.brush_controls.set_visible(False)
         self.background_controls.set_visible(True)
-        self.hint.set_text(_("Arrastra sobre la página para elegir la figura."))
+        self.hint.set_text(_("Arrastra para elegir una parte, o úsala entera.") if self.source is not None else
+                           _("Arrastra sobre la página para elegir la figura."))
         self._changed()
 
     def _key(self, _controller, value, _code, state) -> bool:
@@ -461,7 +549,9 @@ class ImageExtractor(Gtk.Window):
                 else:
                     image = self._render(box, page)
                     if remove:
-                        image = imagecut.trim(imagecut.remove_background(image, tolerance, CLOSE_AT_FINAL))
+                        image = imagecut.trim(_without_paper(image, tolerance, CLOSE_AT_FINAL))
+                    elif image.mode == "RGBA":
+                        image = imagecut.trim(image)
                 name = rpgimages.add_image(self.index, image)
             except (HandbookError, rpgimages.ImageError, OSError, ValueError) as error:
                 later(self._failed, str(error))

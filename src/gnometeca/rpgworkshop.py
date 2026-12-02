@@ -219,3 +219,24 @@ def drop_block(record: r.Record, number: int, section: str, index: int) -> None:
     if not member.texts[section]:
         del member.texts[section]
     set_spanish(member, section, spanish)
+
+
+def name_slots(record: r.Record, ident: str) -> list[tuple[r.Member, str]]:
+    """Cada personaje con algo que enseñar y la clave de su nombre en español: se cuentan como en la ficha del panel."""
+    shown = [member for member in record.members if member.statistics or member.background or member.texts]
+    return [(member, f"{ident}:{at}") for at, member in enumerate(shown)]
+
+
+def read_names(record: r.Record, saved, ident: str) -> None:
+    for member, key in name_slots(record, ident):
+        member.es_name = saved.member_name(key)
+
+
+def write_names(record: r.Record, before: r.Record, saved, ident: str) -> None:
+    """Guarda los que hayan cambiado y olvida los de los puestos que ya no existen."""
+    now = name_slots(record, ident)
+    for member, key in now:
+        if member.es_name.strip() != saved.member_name(key):
+            saved.set_member_name(key, member.es_name)
+    for at in range(len(now), len(name_slots(before, ident))):
+        saved.set_member_name(f"{ident}:{at}", "")

@@ -399,16 +399,42 @@ class Handbook:
         wanted = set(names)
         return [(volume, entry) for volume, entry in self.entries() if entry.name in wanted]
 
+    @staticmethod
+    def name_key(volume: Volume, entry: Entry) -> str:
+        """La clave con la que se guarda el nombre en español de esa ficha."""
+        return f"{entry.name}:{','.join(map(str, entry.pages))}"
+
+    @staticmethod
+    def name_owner(key: str) -> str:
+        """De una clave guardada, la parte que dice de qué ficha es."""
+        return key
+
+    def spanish_names(self) -> Callable[[Volume, Entry], list[str]]:
+        """Los nombres en español que has puesto, ficha a ficha. Están junto a las traducciones (`…-es.json`) y se leen
+        al pedirlos, así que lo recién escrito ya cuenta."""
+        try:
+            data = json.loads(self.path.with_name(f"{self.path.stem}-es.json").read_text(encoding="utf-8"))
+            names = list(data.get("names", {}).items())
+        except (OSError, ValueError, AttributeError):
+            names = []
+        found: dict[str, dict[str, None]] = {}
+        for key_, name in names:
+            if isinstance(name, str) and name:
+                found.setdefault(self.name_owner(key_), {})[name] = None
+        return lambda volume, entry: list(found.get(self.name_key(volume, entry), ()))
+
     def find(self, queries: Sequence[str]) -> list[tuple[Volume, Entry]]:
         """Las fichas de un personaje: lo que elegiste para ese nombre; si no, las que se llaman así, con o sin número
         romano detrás («Black Knight I», «II»…). Nunca por parecido."""
         for query in queries:
             if (names := self.chosen.get(key(query))) and (found := self.named(names)):
                 return found
+        spanish = self.spanish_names()
         for query in queries:
             wanted = key(query)
             found = [(volume, entry) for volume, entry in self.entries()
-                     if wanted in (key(entry.name), key(_SUFFIX.sub("", re.sub(r"\s*\([^()]*\)", "", entry.name))))]
+                     if wanted in (key(entry.name), key(_SUFFIX.sub("", re.sub(r"\s*\([^()]*\)", "", entry.name))),
+                                   *map(key, spanish(volume, entry)))]
             if found:
                 return found
         return []
@@ -418,10 +444,12 @@ class Handbook:
         wanted = key(text)
         if not wanted:
             return []
-        keys = {entry.name: key(entry.name) for _volume, entry in self.entries()}
-        containing = [name for name, found in keys.items() if wanted in found]
-        close = difflib.get_close_matches(wanted, keys.values(), n=limit, cutoff=0.7)
-        similar = [name for match in close for name, found in keys.items() if found == match]
+        spanish = self.spanish_names()
+        keys = [(entry.name, key(name)) for volume, entry in self.entries()
+                for name in (entry.name, *spanish(volume, entry))]   # en inglés y en español
+        containing = [name for name, found in keys if wanted in found]
+        close = difflib.get_close_matches(wanted, [found for _name, found in keys], n=limit, cutoff=0.7)
+        similar = [name for match in close for name, found in keys if found == match]
         return list(dict.fromkeys([*containing, *similar]))[:limit]
 
     def choose(self, query: str, name: str) -> None:

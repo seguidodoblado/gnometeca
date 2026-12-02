@@ -180,6 +180,13 @@ def with_edits(original: Sequence[Section], shown: Sequence[Section], edits: dic
     return result
 
 
+def _twins(record: str) -> tuple[str, str]:
+    """Las dos claves de un personaje («libro:página:puesto» y «libro:página:fixed:puesto»)."""
+    head, _colon, member = record.rpartition(":")
+    head = head.removesuffix(":fixed")
+    return f"{head}:{member}", f"{head}:fixed:{member}"
+
+
 class Translations:
     """Lo que tu asistente ya tradujo, guardado en tu equipo. Cada ficha se reconoce por su texto en inglés; solo se
     guardan los valores, y los apartados y etiquetas salen siempre del glosario."""
@@ -261,6 +268,23 @@ class Translations:
         """El nombre del personaje en español, si lo has puesto."""
         found = self.known.get("names", {}).get(record, "")
         return found if isinstance(found, str) else ""
+
+    def names(self) -> dict[str, str]:
+        """Todos los nombres en español que has puesto: clave -> nombre."""
+        found = self.known.get("names", {})
+        return {key: name for key, name in found.items() if isinstance(name, str) and name} if isinstance(
+            found, dict) else {}
+
+    def member_name(self, record: str) -> str:
+        """El nombre en español de un personaje del juego de rol, se pusiera sobre lo leído o sobre tu ficha corregida."""
+        plain, fixed = _twins(record)
+        own = self.name(record)
+        return own or self.name(plain if record == fixed else fixed)
+
+    def set_member_name(self, record: str, text: str) -> None:
+        """Vale para las dos: corregir la ficha, o volver a lo leído, no te cambia el nombre."""
+        for key in _twins(record):
+            self.set_name(key, text)
 
     def set_name(self, record: str, text: str) -> None:
         names = self.known.setdefault("names", {})

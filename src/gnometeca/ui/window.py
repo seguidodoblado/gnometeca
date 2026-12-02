@@ -174,7 +174,8 @@ class App(Gtk.Application):
 
     def _window(self):
         # la que se está cerrando (oculta mientras acaba su copia de seguridad) no se resucita: otra nueva
-        windows = [window for window in self.get_windows() if not getattr(window, "closing", False)]
+        windows = [window for window in self.get_windows()
+                   if isinstance(window, Window) and not window.closing]
         window = windows[0] if windows else Window(self)
         window.present()
         return window

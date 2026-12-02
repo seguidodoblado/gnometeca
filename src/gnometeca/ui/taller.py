@@ -13,6 +13,7 @@ from threading import Lock, Thread
 from .. import assistant, handbook, rpg, rpgfixes, rpgimages, translate
 from .. import rpgrecord as r
 from .. import rpgworkshop as model
+from ..gcd import fold
 from ..i18n import _
 from ..naming import FLAGS
 from ..settings import RECORDS_DB, RPG_INDEX, RPG_TRANSLATIONS, Settings
@@ -109,6 +110,9 @@ class ImageSlot(Gtk.Box):
         actions.append(button(_("Elegir imagen…"), self.choose, _("O arrastra un archivo sobre el recuadro")))
         actions.append(button(_("Extraer del PDF…"), self.extract,
                               _("Arrastra un rectángulo sobre la figura, en las páginas de esta ficha")))
+        self.recut = button(_("Retocar…"), lambda: self.extract(own=True),
+                            _("Recortar o retocar esta imagen (se guarda como una nueva)"))
+        actions.append(self.recut)
         self.remove = button(_("Quitar"), lambda: self.set_image(""))
         actions.append(self.remove)
         side.append(actions)
@@ -124,6 +128,7 @@ class ImageSlot(Gtk.Box):
         if texture is not None:
             self.preview.append(Gtk.Picture(paintable=texture, can_shrink=False, hexpand=True))
         self.remove.set_sensitive(bool(self.name_of_image))
+        self.recut.set_sensitive(found is not None)
         self.note.set_text(_("Su imagen.") if self.name_of_image else
                            _("Sin imagen propia: se ve la principal.") if self.fallback else _("Sin imagen."))
 
@@ -131,15 +136,16 @@ class ImageSlot(Gtk.Box):
         self.name_of_image = name
         self._show()
 
-    def extract(self):
-        """Saca la imagen de las páginas de la ficha que se está corrigiendo."""
+    def extract(self, own: bool = False):
+        """Saca la imagen de las páginas de la ficha que se está corrigiendo; con `own`, recorta la que ya tiene."""
         if self.workshop.current is None:
             return
         from .extractor import ImageExtractor
         volume, entry = self.workshop.entries[self.workshop.current]
+        shown = rpgimages.path(self.workshop.fixes.path, self.name_of_image or self.fallback)
         self.workshop.extractor = ImageExtractor(self.workshop, volume.path, list(entry.pages),
                                                  handbook.display_name(entry.name), self.set_image,
-                                                 self.workshop.fixes.path)
+                                                 self.workshop.fixes.path, picture=shown if own else None)
         self.workshop.extractor.present()
 
     def use_file(self, source: Path):
@@ -167,7 +173,9 @@ class FormEditor(Gtk.Box):
         self.picture = ImageSlot(workshop, form.image, fallback)
         self.append(self.picture)
         grid = Gtk.Grid(column_spacing=8, row_spacing=4)
-        self.name = Gtk.Entry(text=form.name, hexpand=True, placeholder_text=_("Original, Hela-Cursed…"))
+        self.name = Gtk.Entry(text=form.name, hexpand=True, placeholder_text=_("Cómo se llama esta versión, si hay varias"),
+                              tooltip_text=_("Distingue las formas de un personaje en su pestaña y en el gráfico: por "
+                                             "ejemplo, «Original» o «Hela-Cursed». Con una sola, puede quedar vacío."))
         grid.attach(Gtk.Label(label=_("Nombre de la forma"), xalign=0), 0, 0, 1, 1)
         grid.attach(self.name, 1, 0, 3, 1)
         self.abilities, self.sliders = [], []
@@ -361,6 +369,12 @@ class MemberEditor(Gtk.Box):
         self.name = Gtk.Entry(text=member.name, hexpand=True)
         line.append(self.name)
         self.append(line)
+        spanish = Gtk.Box(spacing=8)
+        spanish.append(Gtk.Label(label=_("Nombre en español")))
+        self.es_name = Gtk.Entry(text=member.es_name, hexpand=True, tooltip_text=_(
+            "Es el que se ve en la ficha en español, y también sirve para buscarla"))
+        spanish.append(self.es_name)
+        self.append(spanish)
 
         body = column(margin_end=10)
         self.picture = None
@@ -468,7 +482,7 @@ class MemberEditor(Gtk.Box):
                  for editor in self.forms]
         found = r.Member(self.name.get_text().strip(), forms[0].statistics if forms else None, background, texts,
                          es_background, es_texts, forms[0].name if forms else "", forms[1:],
-                         forms[0].image if forms else self.picture.name_of_image)
+                         forms[0].image if forms else self.picture.name_of_image, self.es_name.get_text().strip())
         return found
 
 
@@ -476,7 +490,8 @@ class Workshop(Gtk.Window):
     """`parent`: la ventana de Gnometeca (sus ajustes, y a quien se avisa al guardar)."""
 
     def __init__(self, parent, index: Path = RPG_INDEX, records: Path = RECORDS_DB, on_saved=None):
-        super().__init__(title=_("Taller de fichas (TSR)"), transient_for=parent)
+        # sin «transient_for»: a una ventana dependiente el escritorio no le deja maximizarse
+        super().__init__(title=_("Taller de fichas (TSR)"), application=parent.get_application() if parent else None)
         self.set_default_size(1800, 980)
         self.parent_window, self.on_saved = parent, on_saved
         self.records = records
@@ -512,13 +527,18 @@ class Workshop(Gtk.Window):
         self.rows = Gtk.ListBox()
         self.rows.set_filter_func(self._visible)
         self.row_labels = []
+        spanish = books.spanish_names()
+        self.books, self.row_names, self.spanish = books, [], []
         for volume, entry in self.entries:
             row = Gtk.ListBoxRow()
             line = Gtk.Box(spacing=6)
             state = Gtk.Label(width_chars=2)
             line.append(state)
-            line.append(Gtk.Label(label=f"{Path(volume.path).name.split()[0]} · {handbook.display_name(entry.name)}",
-                                  xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END, max_width_chars=30))
+            self.spanish.append(spanish(volume, entry))
+            title = Gtk.Label(label=self._row_title(volume, entry, self.spanish[-1]), xalign=0, hexpand=True,
+                              ellipsize=Pango.EllipsizeMode.END, max_width_chars=30)
+            self.row_names.append(title)
+            line.append(title)
             note = Gtk.Label(css_classes=["taller-row-bad"])
             line.append(note)
             row.set_child(line)
@@ -694,11 +714,27 @@ class Workshop(Gtk.Window):
         state.set_css_classes(["taller-done"])
         note.set_text("" if fixed and fixed["reviewed"] else marks().get(found, ""))
 
+    @staticmethod
+    def _row_title(volume, entry, spanish: list[str]) -> str:
+        return " · ".join([Path(volume.path).name.split()[0], handbook.display_name(entry.name), *spanish])
+
+    @staticmethod
+    def _name_ident(volume, entry) -> str:
+        return f"{Path(volume.path).name}:{entry.pages[0]}:fixed"
+
+    def _name_row(self, number: int):
+        """La fila de la lista, con el nombre en español recién guardado."""
+        volume, entry = self.entries[number]
+        self.spanish[number] = self.books.spanish_names()(volume, entry)
+        title = self._row_title(volume, entry, self.spanish[number])
+        self.row_names[number].set_text(title)
+        self.rows.get_row_at_index(number).set_tooltip_text(" · ".join([entry.name, *self.spanish[number]]))
+
     def _visible(self, row) -> bool:
         number = row.get_index()
         volume, entry = self.entries[number]
-        words = self.search.get_text().lower().split()
-        text = f"{Path(volume.path).name.split()[0]} {entry.name}".lower()
+        words = fold(self.search.get_text()).split()   # sin importar mayúsculas ni acentos, en los dos idiomas
+        text = fold(" ".join([Path(volume.path).name.split()[0], entry.name, *self.spanish[number]]))
         if not all(word in text for word in words):
             return False
         fixed, found = self._state(number)
@@ -781,6 +817,7 @@ class Workshop(Gtk.Window):
                 record.members = [m for m in record.members if m.statistics or m.background or m.texts] or [
                     r.Member(handbook.display_name(entry.name).upper())]
             self._known_spanish(record, volume, entry)
+            model.read_names(record, translate.Translations(RPG_TRANSLATIONS), self._name_ident(volume, entry))
             self._show(record)
             self.baseline = self.collect()
             self._enable(True)
@@ -1000,14 +1037,17 @@ class Workshop(Gtk.Window):
         volume, entry = self.entries[self.current]
         record = self.collect()
         before = self.fixes.get(volume.path, entry.pages)
+        opened = self.baseline
         try:
             self.fixes.put(volume.path, entry.pages, entry.name, record,
                            reviewed or bool(before and before["reviewed"]))
+            model.write_names(record, opened, translate.Translations(RPG_TRANSLATIONS), self._name_ident(volume, entry))
         except (rpgfixes.FixesError, OSError) as error:
             self.status.set_text(_("No se ha podido guardar: {error}").format(error=error))
             return False
         self.baseline = record
         self.unsaved.set_visible(False)
+        self._name_row(self.current)
         self._mark(self.current)
         self._count()
         if self.on_saved is not None:

@@ -4,8 +4,9 @@ from pathlib import Path
 
 import pytest
 from conftest import make_cover
+from PIL import Image
 
-from gnometeca import backup, handbook, rpg, rpgfixes, rpgimages, settings
+from gnometeca import backup, handbook, rpg, rpgfixes, rpgimages, rpgworkshop, settings, translate
 from gnometeca import rpgrecord as R
 
 
@@ -102,3 +103,50 @@ def test_backups_keep_the_pictures_and_bring_them_back_where_they_are_missing(tm
     restored = backup.restore(archive)
     assert f"rpg-images/{name}" in restored.restored and rpgimages.path(where, name).read_bytes() == content
     assert not list(Path(stored.parent).glob("*.restaurando"))
+
+
+def test_older_pictures_become_webp_and_the_records_point_to_the_new_ones(tmp_path):
+    index = tmp_path / "rpg.json"
+    old = "0123456789abcdef.png"
+    rpgimages.folder(index).mkdir()
+    Image.effect_noise((300, 300), 40).convert("RGBA").save(rpgimages.folder(index) / old)
+    index.write_text(json.dumps({"volumes": [], "kept": {"libro": {"images": {"0:0": old}}}}))
+    count, saved = rpgimages.to_webp(index)
+    new = json.loads(index.read_text())["kept"]["libro"]["images"]["0:0"]
+    assert count == 1 and saved > 0 and new.endswith(".webp") and rpgimages.path(index, new)
+    assert rpgimages.unused(index) == [rpgimages.folder(index) / old]   # la original queda, para la papelera
+    assert old in index.with_name("rpg.json.antes-de-webp").read_text()
+    assert rpgimages.to_webp(index) == (0, 0)
+
+
+def test_a_spanish_name_finds_the_record_in_the_game_and_in_the_handbook(tmp_path):
+    _book, where = setup(tmp_path / "datos")
+    books = rpg.Books(where)
+    assert books.find(["Dios del Trueno"]) == []
+    saved = translate.Translations(where.with_name("rpg-es.json"))
+    saved.set_member_name("MU1.pdf:3:0", "Dios del Trueno")
+    # puesto sobre lo leído, vale también para la ficha corregida; y al revés
+    assert saved.member_name("MU1.pdf:3:fixed:0") == "Dios del Trueno"
+    assert [entry.name for _v, entry in books.find(["dios del trueno"])] == ["THOR"]
+    assert books.suggest("trúeno") == ["THOR"] and books.suggest("tho") == ["THOR"]
+    saved.set_member_name("MU1.pdf:3:fixed:0", "")
+    assert books.find(["Dios del Trueno"]) == [] and not saved.names()
+
+    guide = handbook.Handbook(tmp_path / "handbook.json")
+    guide.add(handbook.Volume("a.cbz", 1, 1, [handbook.Entry("ABSORBING MAN", [4, 5])]))
+    translate.Translations(tmp_path / "handbook-es.json").set_name("ABSORBING MAN:4,5", "Hombre Absorbente")
+    assert [entry.name for _v, entry in guide.find(["Hombre Absorbente"])] == ["ABSORBING MAN"]
+    assert guide.suggest("absorbente") == ["ABSORBING MAN"]
+
+
+def test_spanish_names_follow_their_character_and_stay_out_of_the_record(tmp_path):
+    saved = translate.Translations(tmp_path / "rpg-es.json")
+    two = R.Record([R.Member("A", background=[("Height", "1")], es_name="Uno"),
+                    R.Member("B", background=[("Height", "2")], es_name="Dos")])
+    rpgworkshop.write_names(two, R.Record(), saved, "x.pdf:1:fixed")
+    one = R.Record([R.Member("B", background=[("Height", "2")], es_name="Dos")])
+    rpgworkshop.write_names(one, two, saved, "x.pdf:1:fixed")
+    assert saved.member_name("x.pdf:1:0") == "Dos" and not saved.member_name("x.pdf:1:fixed:1")
+    book, where = setup(tmp_path / "datos")
+    rpgfixes.Fixes(where).put(book, [3], "THOR", two, True)
+    assert "es_name" not in where.read_text() and "Dos" not in where.read_text()

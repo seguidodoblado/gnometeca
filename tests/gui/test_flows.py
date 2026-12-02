@@ -405,6 +405,17 @@ def images(widget) -> list:
     return found
 
 
+def sheets(widget) -> list:
+    """Las páginas del Handbook que se ven."""
+    from gnometeca.ui.handbook import Sheet
+    found = [widget] if isinstance(widget, Sheet) else []
+    child = widget.get_first_child()
+    while child is not None:
+        found += sheets(child)
+        child = child.get_next_sibling()
+    return found
+
+
 def pictures(widget) -> list:
     found = [widget] if isinstance(widget, window_module.Gtk.Picture) else []
     child = widget.get_first_child()
@@ -1073,10 +1084,10 @@ def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_windo
     window.handbook_search.set_text("north")
     pump(lambda: bool(buttons(window.cat_scroll, "Northstar")), what="las sugerencias")
     buttons(window.cat_scroll, "Northstar")[0].emit("clicked")
-    pump(lambda: len(pictures(window.cat_scroll)) == 2, what="las páginas del libro")
+    pump(lambda: len(sheets(window.cat_scroll)) == 2, what="las páginas del libro")
     settle()
     sizes = [(p.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0],
-              p.measure(window_module.Gtk.Orientation.VERTICAL, -1)[0]) for p in pictures(window.cat_scroll)]
+              p.measure(window_module.Gtk.Orientation.VERTICAL, -1)[0]) for p in sheets(window.cat_scroll)]
     assert sizes == [(440, 293), (440, 293)]   # la lámina, girada; las dos con alto
     pump(lambda: "Jean-Paul" in chat_texts(window.cat_scroll), what="la ficha leída")
     shown = chat_texts(window.cat_scroll)
@@ -1139,7 +1150,7 @@ def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_windo
     settle()
     window._cat_show_handbook()   # la próxima vez ya sale sola, traducida y sin volver a preguntar
     pump(lambda: "JEAN-PAUL" in chat_texts(window.cat_scroll), what="la traducción guardada")
-    pump(lambda: len(pictures(window.cat_scroll)) == 2, what="la ficha recordada")
+    pump(lambda: len(sheets(window.cat_scroll)) == 2, what="la ficha recordada")
     window._close_preview(None)
 
 
@@ -1498,7 +1509,7 @@ def test_long_suggestions_wrap_instead_of_widening_the_panel(open_window, scale)
         fits(window)
         box = window._cat_character_box()
         window.cat_scroll.set_child(box)
-        index = handbook.Handbook.__new__(handbook.Handbook)
+        index = handbook.Handbook(settings.HANDBOOK_INDEX.with_name("sin-indice.json"))
         index.suggest = lambda _text: [title.upper() for title in titles]
         window._name_picker(box, index, "Elige", ["strange"], lambda _name: None)   # y los nombres de tus libros
         fits(window)
@@ -2113,7 +2124,7 @@ def test_the_workshop_opens_from_the_record_marks_what_was_read_and_scans_the_re
     icon_buttons(window.cat_scroll, "Editar en el taller")[0].emit("clicked")
     shop = window.workshop
     pump(lambda: shop.current == 0 and shop.baseline is not None, what="el taller en esa ficha")
-    assert shop.get_transient_for() is window and shop.rows.get_row_at_index(0).is_selected()
+    assert shop.get_transient_for() is None and shop.parent_window is window and shop.rows.get_row_at_index(0).is_selected()
     pump(lambda: shop.row_labels[1][1].get_text() == "sin características", what="la marca de lo ya leído")
     assert shop.row_labels[2][1].get_text() == "" and shop.categories   # GAMMA aún sin leer
     first = len(reads)
@@ -2609,7 +2620,7 @@ def test_extracting_an_image_from_the_pdf_keeps_the_inside_of_the_figure(open_wi
     extractor.use_button.emit("clicked")
     pump(lambda: bool(done), what="que se guarde la imagen")
     saved = Image.open(rpgimages.path(index, done[0])).convert("RGBA")
-    assert done[0].endswith(".png")   # con transparencia: PNG
+    assert done[0].endswith(".webp")
     assert saved.getpixel((2, 2))[3] == 0                                           # el papel de fuera, transparente
     assert saved.getpixel((saved.width // 2, saved.height // 2))[3] > 250           # y el interior blanco, conservado
     assert saved.width > 440 * 0.6   # y a más resolución que la vista previa: se volvió a dibujar a 300 ppp
@@ -2630,7 +2641,7 @@ def test_extracting_without_removing_the_background_gives_a_plain_jpeg(open_wind
     pump(lambda: extractor.use_button.get_sensitive(), what="la vista previa")
     extractor.use_button.emit("clicked")
     pump(lambda: bool(done), what="que se guarde la imagen")
-    assert done[0].endswith(".jpg") and Image.open(rpgimages.path(index, done[0])).mode == "RGB"
+    assert done[0].endswith(".webp") and Image.open(rpgimages.path(index, done[0])).mode == "RGB"
 
 
 def test_a_tiny_selection_is_not_a_figure_and_the_pages_can_be_turned(open_window, tmp_path, monkeypatch):
@@ -2688,7 +2699,7 @@ def test_the_workshop_can_extract_the_picture_from_the_pages_of_the_entry(open_w
     pump(lambda: extractor.use_button.get_sensitive(), what="la vista previa")
     extractor.use_button.emit("clicked")
     pump(lambda: bool(slot.name_of_image), what="que la forma tenga su imagen")
-    assert slot.name_of_image.endswith(".png") and slot.remove.get_sensitive()
+    assert slot.name_of_image.endswith(".webp") and slot.remove.get_sensitive()
 
 
 def test_the_cut_can_be_retouched_by_hand_with_zoom_and_brush(open_window, tmp_path, monkeypatch):
@@ -2921,3 +2932,78 @@ def test_unused_pictures_are_counted_and_only_they_go_to_the_trash(open_window, 
     assert used.is_file() and not old.exists() and not window.pictures_button.get_sensitive()
     used.unlink()
     settings.RPG_INDEX.unlink()
+
+
+def test_your_own_picture_can_be_cut_again_and_what_was_transparent_stays_so(open_window, tmp_path, monkeypatch):
+    from PIL import Image
+
+    from gnometeca import rpgimages
+    from gnometeca.ui.extractor import ImageExtractor
+    _fake_pdf(monkeypatch)
+    window = open_window()
+    source = tmp_path / "figura.png"
+    made = Image.new("RGBA", (200, 300), (0, 0, 0, 0))
+    made.paste((200, 30, 30, 255), (50, 50, 150, 250))
+    made.save(source)
+    done, index = [], tmp_path / "datos" / "rpg.json"
+    tool = ImageExtractor(window, str(tmp_path / "libro.pdf"), [1], "Hulk", done.append, index, picture=source)
+    pump(lambda: tool.use_button.get_sensitive(), what="la vista previa")
+    assert not tool.remove_background.get_active() and tool.back_to_pages.get_visible()
+    tool._use()
+    pump(lambda: bool(done), what="que se guarde")
+    saved = Image.open(rpgimages.path(index, done[0])).convert("RGBA")
+    assert saved.width < 120 and saved.getpixel((saved.width // 2, saved.height // 2))[3] == 255
+    assert saved.getpixel((0, 0))[3] == 0
+    settle()
+
+
+def test_the_panel_can_take_the_centre_and_give_it_back(open_window):
+    window = open_window()
+    window.set_size_request(1800, 900)
+    window._open_preview("Prueba", "", "native")
+    pump(lambda: window.preview.get_width() > 0 and window.panel_paned.get_width() > 1500, what="el panel")
+    for _turn in range(10):
+        settle()
+        time.sleep(0.05)
+    center, cover = window.body.get_end_child(), window.body.get_start_child()
+    narrow, covered = window.preview.get_width(), cover.get_width()
+    window.expand_button.set_active(True)
+    pump(lambda: window.preview.get_width() > narrow + 200, what="que ocupe el centro")
+    assert not center.get_visible() and abs(cover.get_width() - covered) <= 16
+    window.expand_button.set_active(False)
+    pump(lambda: abs(window.preview.get_width() - narrow) <= 16, what="que vuelva")
+    assert center.get_visible()
+    window.expand_button.set_active(True)
+    window._close_preview(None)
+    assert center.get_visible() and not window.expand_button.get_active()
+
+
+def test_a_handbook_page_keeps_its_detail_without_widening_the_panel(open_window):
+    from PIL import Image
+
+    from gnometeca.ui import handbook as ui_handbook
+    open_window()
+    Gtk = window_module.Gtk
+    sheet = ui_handbook.Sheet(ui_handbook._texture(Image.new("RGB", (3000, 1500)), ui_handbook.SHARP_SIDE))
+    assert sheet.texture.get_width() == 2400                       # el detalle
+    assert sheet.measure(Gtk.Orientation.HORIZONTAL, -1)[:2] == (440, 440)   # sin imponer su ancho
+    assert sheet.measure(Gtk.Orientation.VERTICAL, 1400)[0] == 700   # a lo ancho que haya
+    assert sheet.measure(Gtk.Orientation.VERTICAL, 5000)[0] == 1200  # sin pasar de sus píxeles
+
+
+def test_the_workshop_takes_a_spanish_name_and_finds_the_entry_by_it(open_window, tmp_path, monkeypatch):
+    from gnometeca import translate
+    shop = _workshop_form(open_window, tmp_path, monkeypatch).get_root()
+    editor = shop.editors[0]
+    editor.es_name.set_text("Dios del Trueno")
+    assert shop.dirty and shop.save(reviewed=False) and not shop.dirty
+    assert "Dios del Trueno" in translate.Translations(settings.RPG_TRANSLATIONS).names().values()
+    shop.search.set_text("TRUÉNO")
+    row = shop.rows.get_row_at_index(shop.current)
+    assert shop._visible(row) and "Dios del Trueno" in shop.row_names[shop.current].get_text()
+    shop.search.set_text("nada de esto")
+    assert not shop._visible(row)
+    settings.RPG_TRANSLATIONS.unlink()
+    shop.baseline = None
+    shop.destroy()
+    settle()

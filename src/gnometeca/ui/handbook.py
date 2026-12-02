@@ -4,6 +4,8 @@ import time
 from pathlib import Path
 from threading import Thread
 
+import gi
+
 from .. import assistant, glossary, handbook, translate
 from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
@@ -13,7 +15,12 @@ from .pageviewer import PageViewer
 from .uatu import PREFERRED_MODEL
 from .widgets import Gdk, Gio, GLib, Gtk, Pango, icon_button, later, pick_icon, release_focus
 
-PANEL_SIDE = 440     # ancho de las páginas en el panel; en grande se ven en su ventana
+gi.require_version("Graphene", "1.0")
+gi.require_version("Gsk", "4.0")
+from gi.repository import Graphene, Gsk
+
+PANEL_SIDE = 440     # ancho mínimo de las páginas en el panel; en grande se ven en su ventana
+SHARP_SIDE = 2400    # y con cuánto detalle se cargan: el panel puede ocupar casi toda la pantalla
 LARGE_SIDE = 3200
 STACKED = 90         # un dato más largo que esto va bajo su etiqueta
 
@@ -24,6 +31,34 @@ def _texture(image, side: int):
     buffer = io.BytesIO()
     image.save(buffer, "JPEG", quality=90)
     return Gdk.Texture.new_from_bytes(GLib.Bytes.new(buffer.getvalue()))
+
+
+class Sheet(Gtk.Widget):
+    """Una página a lo ancho del sitio que haya, sin ampliarla más allá de sus píxeles. Un `Gtk.Picture` con la textura
+    grande la pondría de ancho mínimo; este pide el de siempre y se dibuja con todo el detalle que tiene."""
+
+    def __init__(self, texture):
+        super().__init__()
+        self.texture = texture
+        wide, tall = texture.get_width(), texture.get_height()
+        self.ratio, self.least = tall / wide, round(wide * min(PANEL_SIDE / max(wide, tall), 1.0))
+
+    def do_get_request_mode(self):
+        return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
+
+    def do_measure(self, orientation, for_size):
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            return self.least, self.least, -1, -1
+        tall = round(self.shown_width(for_size if for_size > 0 else self.least) * self.ratio)
+        return tall, tall, -1, -1
+
+    def shown_width(self, room: int) -> int:
+        return min(max(room, self.least), self.texture.get_width())
+
+    def do_snapshot(self, snapshot):
+        wide = self.shown_width(self.get_width())
+        area = Graphene.Rect().init((self.get_width() - wide) / 2, 0, wide, wide * self.ratio)
+        snapshot.append_scaled_texture(self.texture, Gsk.ScalingFilter.TRILINEAR, area)
 
 
 class HandbookMixin:
@@ -169,7 +204,7 @@ class HandbookMixin:
                     for page, upright in wanted:
                         image = handbook.page_image(path, page, upright)
                         if image is not None:
-                            images.append((_texture(image, PANEL_SIDE), page, upright))
+                            images.append((_texture(image, SHARP_SIDE), page, upright))
                     later(self._handbook_pages, load, target, path, name, images)
                 # la lámina primero; las páginas de datos, debajo de la ficha, para poder comprobarla
                 if entry.figure is not None:
@@ -427,9 +462,7 @@ class HandbookMixin:
                                     wrap=True))
         group = [(page, upright) for _texture_, page, upright in images]
         for number, (texture, page, upright) in enumerate(images):
-            # sin poder encoger: en la zona con desplazamiento se quedaría en alto 0
-            picture = Gtk.Picture(paintable=texture, can_shrink=False, halign=Gtk.Align.CENTER)
-            button = Gtk.Button(child=picture, has_frame=False, tooltip_text=_("Ver la página en grande"))
+            button = Gtk.Button(child=Sheet(texture), has_frame=False, tooltip_text=_("Ver la página en grande"))
             button.connect("clicked", lambda _b, n=number: self._handbook_large(path, group, n,
                                                                               handbook.display_name(name)))
             holder.append(button)
@@ -458,8 +491,10 @@ class HandbookMixin:
             while (child := results.get_first_child()) is not None:
                 results.remove(child)
             names = index.suggest(text) or list(fallback)
+            spanish = index.spanish_names()
+            shown = {entry.name: spanish(volume, entry) for volume, entry in index.named(names)}
             for name in names:
-                button = self._wrapped_button(handbook.display_name(name))
+                button = self._wrapped_button(" · ".join([handbook.display_name(name), *shown.get(name, [])]))
                 button.connect("clicked", lambda _b, n=name: pick(n))
                 results.append(button)
             if not names and text.strip():

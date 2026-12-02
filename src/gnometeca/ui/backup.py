@@ -92,6 +92,7 @@ class BackupMixin:
     def _refresh_pictures(self, done: str = ""):
         found = self._unused_pictures()
         self.pictures_button.set_sensitive(bool(found))
+        self.convert_button.set_visible(bool(rpgimages.older(settings.RPG_INDEX, (settings.HANDBOOK_INDEX,))))
         if found is None:
             text = (_("No hay índice de tus libros del juego de rol, o no se entiende: no se toca ninguna imagen.")
                     if rpgimages.folder(settings.RPG_INDEX).exists() else _("No hay imágenes sin usar."))
@@ -106,6 +107,52 @@ class BackupMixin:
         """Con el taller o el extractor abiertos puede haber una imagen elegida que aún no está en ninguna ficha."""
         return any(window is not None and window.get_visible()
                    for window in (getattr(self, "workshop", None), getattr(self, "extractor", None)))
+
+    def _confirm_convert_pictures(self, _button):
+        if self._pictures_in_use():
+            self.pictures_info.set_text(_("Cierra antes el taller de fichas y la extracción de imágenes."))
+            return
+        found = rpgimages.older(settings.RPG_INDEX, (settings.HANDBOOK_INDEX,))
+        if not found:
+            self._refresh_pictures()
+            return
+        dialog = Gtk.AlertDialog(
+            message=ngettext("¿Pasar {count} imagen a WebP?", "¿Pasar {count} imágenes a WebP?",
+                             len(found)).format(count=len(found)),
+            detail=_("Ahora ocupan {size:.1f} MB. Se pierde un detalle que a simple vista no se nota. Las originales "
+                     "quedan como imágenes sin usar hasta que las mandes a la papelera.").format(size=_megabytes(found)),
+            buttons=[_("Cancelar"), _("Convertir")], cancel_button=0, default_button=0, modal=True)
+
+        def chosen(source, result):
+            try:
+                answer = source.choose_finish(result)
+            except GLib.Error:
+                return   # se cerró sin elegir
+            if answer == 1:
+                self._convert_pictures()
+        dialog.choose(self, None, chosen)
+
+    def _convert_pictures(self):
+        if self._pictures_in_use():
+            return
+        self.convert_button.set_sensitive(False)
+        self.pictures_button.set_sensitive(False)
+        self.pictures_info.set_text(_("Convirtiendo…"))
+
+        def done(text):
+            self.convert_button.set_sensitive(True)
+            self._refresh_pictures(text)
+
+        def run():
+            try:
+                count, saved = rpgimages.to_webp(settings.RPG_INDEX, (settings.HANDBOOK_INDEX,))
+            except (OSError, ValueError) as error:
+                later(done, _("No se pudo convertir: {error}").format(error=error))
+                return
+            later(done, ngettext("{count} imagen en WebP, {size:.1f} MB menos.",
+                                 "{count} imágenes en WebP, {size:.1f} MB menos.", count).format(
+                count=count, size=saved / 1_000_000))
+        Thread(target=run).start()
 
     def _confirm_clean_pictures(self, _button):
         if self._pictures_in_use():

@@ -7,18 +7,26 @@ en este archivo.
 
 ### Cambiado
 
+- La nota de cómo se calculan la salud y el karma, en una sola frase.
+- El campo «Nombre de la forma» del taller explica para qué es.
+- **Las imágenes de las fichas se guardan en WebP** (calidad 90, con su transparencia), que pesa mucho menos; en Ajustes puedes pasar también las anteriores.
+- **El taller de fichas se puede maximizar.**
 - **Se conservan 5 copias automáticas** de serie, en vez de 10 (se cambia en Ajustes).
 - **Las fichas del juego de rol ya conocidas salen al momento:** primero el texto que está en tu equipo (corregido o ya leído) y después las miniaturas, que ahora se guardan en la caché (unos 6 KB cada una; se rehacen solas) en vez de dibujarse del PDF cada vez (más de un segundo). «Leyendo el PDF por primera vez» solo sale cuando de verdad se lee.
 - **Editar y traducir, dos botones redondos junto a las banderas** en las fichas del Handbook y del juego de rol, el de traducir con su icono «文A»; en la del juego de rol la fila va encima de «Características», para que los apartados se vean seguidos.
 
 ### Corregido
 
+- **Las páginas del Handbook se veían borrosas al ensanchar el panel:** se cargaban a 440 píxeles y se estiraban. Ahora se cargan con detalle y se dibujan a lo ancho que haya.
 - **Las copias de seguridad se llevaban imágenes que ya no usaba ninguna ficha** (los intentos anteriores al extraer o retocar): ahora solo van las que se usan.
 - **El cierre tardaba varios segundos con la ventana congelada, y hacía una copia de seguridad cada vez:** los paneles móviles reescribían los ajustes al arrancar, así que siempre parecía haber cambios (y las copias automáticas antiguas se iban sustituyendo por otras casi iguales). Ahora los ajustes solo se guardan si algo cambia; cuando toca copiar, la ventana desaparece al momento y la copia termina por detrás; y la copia es más rápida (las imágenes no se recomprimen).
 - **Cierre al ensanchar el panel derecho hasta el tope:** la columna central podía quedar aplastada a unos píxeles y, en algunos equipos, la aplicación se atascaba y se cerraba dentro del controlador gráfico. El centro conserva ahora un ancho mínimo.
 
 ### Añadido
 
+- **Nombre en español en el taller y búsqueda en los dos idiomas:** el taller tiene su campo (el mismo que «Editar» en la ficha), la lista lo muestra y las búsquedas del juego de rol y del Handbook encuentran por el nombre inglés o el español, sin importar acentos.
+- **Recortar y retocar tus propias imágenes:** la herramienta de extraer abre también una imagen tuya («Abrir una imagen…»), y la de una ficha se puede recortar o retocar; si ya es transparente, se respeta.
+- **El panel derecho puede ocupar también el centro**, dejando la portada: un botón en su cabecera, en las fichas y con el asistente.
 - **Limpiar imágenes sin usar:** en Ajustes → Copias de seguridad, dice cuántas hay y cuánto ocupan y, tras confirmar, las manda a la papelera.
 - **La ayuda de las características es una ventana:** el botón ⓘ del gráfico abre una ventana (en la ficha y en el taller) que se puede tener al lado. Explica cómo se calculan la salud y el karma, con las cuentas de la ficha que estás viendo, y enseña la escala con la palabra inglesa de cada nivel junto a su sigla (Feeble · FE). Ya no sale ningún texto seleccionado al abrirla, como pasaba con el desplegable. Los sumandos van en negrita y la palabra inglesa, entre paréntesis y en cursiva.
 - **Retoque, «Solo blanco»:** con la casilla marcada, el pincel solo borra lo que es del color del papel de ese recorte (con su propia tolerancia), así que se puede pasar por encima del contorno y de los colores sin comérselos; útil en los huecos entre un brazo y el cuerpo.

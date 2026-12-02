@@ -110,6 +110,7 @@ def _bare(data: dict) -> dict:
     """La ficha sin las imágenes, que van aparte."""
     for member in data["members"]:
         member.pop("image", None)
+        member.pop("es_name", None)   # va con las traducciones
         for form in member.get("others", []):
             form.pop("image", None)
     return data

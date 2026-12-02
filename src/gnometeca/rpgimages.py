@@ -16,8 +16,9 @@ from .i18n import _
 
 FOLDER = "rpg-images"
 SIDE = 2000                       # el lado mayor: de sobra para verla en grande
+QUALITY = 90                      # WebP: pesa unas seis veces menos que PNG y en un escaneo no se nota
 MAX_BYTES = 40_000_000
-_NAME = re.compile(r"[0-9a-f]{16}\.(png|jpg)")
+_NAME = re.compile(r"[0-9a-f]{16}\.(webp|png|jpg)")   # png y jpg: las guardadas antes de pasar a WebP
 
 
 class ImageError(Exception):
@@ -50,12 +51,18 @@ def _encode(data: bytes, label: str) -> tuple[bytes, str]:
     except (OSError, ValueError, Image.DecompressionBombError) as error:
         raise ImageError(_("«{image}» no es una imagen válida.").format(image=label)) from error
     image.thumbnail((SIDE, SIDE))
+    return _webp(image), "webp"
+
+
+def _webp(image: Image.Image) -> bytes:
     buffer = io.BytesIO()
-    if transparent:
-        image.save(buffer, "PNG")
-        return buffer.getvalue(), "png"
-    image.save(buffer, "JPEG", quality=90)
-    return buffer.getvalue(), "jpg"
+    # `exact`: bajo lo transparente se conservan los colores, y al retocarla se puede recuperar
+    image.save(buffer, "WEBP", quality=QUALITY, method=6, exact=True)
+    return buffer.getvalue()
+
+
+def _name(data: bytes, suffix: str = "webp") -> str:
+    return f"{hashlib.sha256(data).hexdigest()[:16]}.{suffix}"
 
 
 def add(index: Path, source: Path) -> str:
@@ -67,7 +74,7 @@ def add(index: Path, source: Path) -> str:
     except OSError as error:
         raise ImageError(_("«{image}» no es una imagen válida.").format(image=source.name)) from error
     encoded, suffix = _encode(data, source.name)
-    name = f"{hashlib.sha256(encoded).hexdigest()[:16]}.{suffix}"
+    name = _name(encoded, suffix)
     store(index, name, encoded)
     return name
 
@@ -78,7 +85,7 @@ def add_image(index: Path, image: Image.Image, label: str = "extracción") -> st
     raw = io.BytesIO()
     image.save(raw, "PNG")
     encoded, suffix = _encode(raw.getvalue(), label)
-    name = f"{hashlib.sha256(encoded).hexdigest()[:16]}.{suffix}"
+    name = _name(encoded, suffix)
     store(index, name, encoded)
     return name
 
@@ -130,6 +137,45 @@ def unused(index: Path, others: Iterable[Path] = ()) -> list[Path] | None:
         return None
     return [found for found in sorted(folder(index).glob("*"))
             if valid(found.name) and found.name not in used and found.is_file()]
+
+
+def older(index: Path, others: Iterable[Path] = ()) -> list[Path]:
+    """Las imágenes en uso que siguen en PNG o JPEG."""
+    used = referenced(index, others) or set()
+    return [found for name in sorted(used) if not name.endswith(".webp") and (found := path(index, name)) is not None]
+
+
+def to_webp(index: Path, others: Iterable[Path] = ()) -> tuple[int, int]:
+    """Pasa a WebP las imágenes en uso que aún no lo están, si así pesan menos, y apunta las fichas a las nuevas. Las
+    originales no se borran (quedan sin usar) y de cada índice se guarda antes una copia. (cuántas, bytes de menos)."""
+    changes, saved = {}, 0
+    for found in older(index, others):
+        try:
+            with Image.open(found) as opened:
+                opened.load()
+                image = opened.convert("RGBA" if opened.mode in ("RGBA", "LA", "PA", "P") else "RGB")
+            data = _webp(image)
+            before = found.stat().st_size
+            if len(data) >= before:
+                continue
+            name = _name(data)
+            store(index, name, data)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            continue   # esa se queda como está
+        changes[found.name] = name
+        saved += before - len(data)
+    if changes:
+        for source in (index, *others):
+            if not source.is_file():
+                continue
+            text = source.read_text(encoding="utf-8")
+            new = _NAME.sub(lambda match: changes.get(match.group(0), match.group(0)), text)
+            if new != text:
+                source.with_name(source.name + ".antes-de-webp").write_text(text, encoding="utf-8")
+                draft = source.with_name(source.name + ".tmp")
+                draft.write_text(new, encoding="utf-8")
+                draft.replace(source)
+    return len(changes), saved
 
 
 def slot(member: int, form: int) -> str:

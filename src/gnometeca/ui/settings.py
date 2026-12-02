@@ -686,6 +686,11 @@ class SettingsMixin:
                                            _("Limpiar imágenes sin usar…"), halign=Gtk.Align.START)
         self.pictures_button.connect("clicked", self._confirm_clean_pictures)
         self.pictures_info = Gtk.Label(xalign=0, wrap=True)
+        self.convert_button = icon_button(("view-refresh-symbolic",), _("Pasar a WebP las anteriores…"),
+                                          halign=Gtk.Align.START, tooltip_text=_(
+            "Las imágenes guardadas en PNG o JPEG pasan a WebP, que pesa mucho menos"))
+        self.convert_button.connect("clicked", self._confirm_convert_pictures)
+        page.append(self.convert_button)
         page.append(self.pictures_button)
         page.append(self.pictures_info)
         page.connect("map", lambda _w: self._refresh_pictures())   # al día cada vez que se mira

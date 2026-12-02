@@ -88,8 +88,13 @@ class PreviewMixin:
         self._ficha_shown: tuple[str, str] | None = None   # la ficha de un ejemplar que se ve en el panel
         close = Gtk.Button(icon_name=pick_icon("window-close-symbolic"), tooltip_text=_("Cerrar el panel"))
         close.connect("clicked", self._close_preview)
+        # todo el sitio menos la columna de la portada: para trabajar con un personaje o con el asistente
+        self._expanded: int | None = None   # dónde estaba el divisor antes de ocupar el centro
+        self.expand_button = Gtk.ToggleButton(icon_name=pick_icon("view-fullscreen-symbolic", "go-first-symbolic"),
+                                              tooltip_text=_("Ocupar también el centro"))
+        self.expand_button.connect("toggled", lambda b: self._expand_panel(b.get_active()))
         for widget in (self.preview_title, self.use_ficha, self.preview_link, self.assistant_back,
-                       self.ficha_back, close):
+                       self.ficha_back, self.expand_button, close):
             header.append(widget)
         # hhomogeneous=False: solo la página visible cuenta para el ancho (por defecto un Stack reserva el de la más ancha,
         # aunque esté oculta, y tras usar el asistente el panel de WebKit seguía ocupando su ancho)
@@ -352,9 +357,38 @@ class PreviewMixin:
         left_minimum = self.body.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
         return max(MIN_PANEL_WIDTH, min(wanted, screen - left_minimum - PANEL_FRAME))
 
+    def _expand_panel(self, expand: bool):
+        """El panel ocupa el sitio de la búsqueda y los resultados; la portada se queda como está."""
+        if expand == (self._expanded is not None):
+            return
+        paned, body = self.panel_paned, self.body
+        center = body.get_end_child()
+        self._placing = True
+        if expand:
+            if self._layout_timer:   # un ancho recién movido, antes de dejar de medirlo
+                GLib.source_remove(self._layout_timer)
+                self._remember_layout()
+            cover = body.get_start_child().get_width()
+            margins = paned.get_start_child().get_margin_end()
+            self._expanded = paned.get_position()
+            center.set_visible(False)
+            paned.set_resize_start_child(False)
+            paned.set_resize_end_child(True)
+            paned.set_position(cover + margins)
+        else:
+            position, self._expanded = self._expanded, None
+            center.set_visible(True)
+            paned.set_resize_start_child(True)
+            paned.set_resize_end_child(False)
+            paned.set_position(position)
+        self._placing = False
+        self.expand_button.set_icon_name(pick_icon(*(("view-restore-symbolic", "go-last-symbolic") if expand else
+                                                     ("view-fullscreen-symbolic", "go-first-symbolic"))))
+        self.expand_button.set_tooltip_text(_("Volver a ver el centro") if expand else _("Ocupar también el centro"))
+
     def _layout_changed(self):
         """Has movido un divisor: pasado un momento (sin guardar a cada píxel), se recuerda el ancho que dejaste."""
-        if self._placing:
+        if self._placing or self._expanded is not None:   # a todo el ancho no es una medida que recordar
             return
         if self._layout_timer:
             GLib.source_remove(self._layout_timer)
@@ -362,6 +396,8 @@ class PreviewMixin:
 
     def _remember_layout(self) -> bool:
         self._layout_timer = 0
+        if self._expanded is not None:
+            return False
         before = (self.settings.cover_width, dict(self.settings.panel_widths))
         cover = self.body.get_start_child().get_width()
         if cover > 0:   # antes de dibujarse no mide nada: no es que lo hayas dejado en el de serie
@@ -429,14 +465,16 @@ class PreviewMixin:
                                       self._panel_width, self.preview_link.get_visible(), self._ficha_shown)
         self._panel_page = page
         self.characters_button.label_widget.set_visible(False)   # junto a un panel no sobra sitio
+        expanded = self._expanded is not None   # a todo el ancho se queda así al cambiar de página
         if not self.preview.get_visible():   # la ventana crece para no aplastar la lista
             self._resize_for_panel(width)
             self.preview.set_visible(True)
-        elif width != self._panel_width:
+        elif width != self._panel_width and not expanded:
             self._resize_for_panel(width - self._panel_width)
         self._panel_width = width
         self.preview.set_size_request(width, -1)
-        self._widen_panel(page)
+        if not expanded:
+            self._widen_panel(page)
         self.preview_title.set_text(title)
         self.preview_link.set_uri(url or GCD_SITE)
         self.preview_link.set_visible(bool(url))
@@ -618,6 +656,7 @@ class PreviewMixin:
             self.native_picture.set_paintable(None)
 
     def _close_preview(self, _button):
+        self.expand_button.set_active(False)
         self._panel_page, self._before_assistant = "", None
         self._set_shown_ficha(None)
         self.ficha_back.set_visible(False)

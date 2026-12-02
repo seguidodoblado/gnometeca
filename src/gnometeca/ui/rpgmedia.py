@@ -36,6 +36,7 @@ def texture_from(path: Path, room: tuple[int, int]):
 def image_filters():
     images = Gtk.FileFilter(name=_("Imágenes"))
     images.add_pixbuf_formats()
+    images.add_mime_type("image/webp")   # sin el cargador de GTK no estaría en la lista; se lee con Pillow
     filters = Gio.ListStore.new(Gtk.FileFilter)
     filters.append(images)
     return filters
@@ -80,6 +81,8 @@ class MediaRow(Gtk.Box):
         self.extract = icon(("image-crop-symbolic", "edit-cut-symbolic", "camera-photo-symbolic"),
                             _("Extraer una imagen de las páginas del PDF: arrastras un rectángulo sobre la figura"),
                             self._extract)
+        self.recut = icon(("applications-graphics-symbolic", "edit-select-all-symbolic"),
+                          _("Recortar o retocar esta imagen (se guarda como una nueva)"), self._recut)
         self.remove = icon(("user-trash-symbolic", "edit-delete-symbolic"),
                            _("Quita la imagen de la ficha; tu archivo no se borra"), lambda: self._set(""))
         self.edit = icon(("document-edit-symbolic",),
@@ -156,14 +159,24 @@ class MediaRow(Gtk.Box):
         self.change.set_tooltip_text(_("Cambiar la imagen") if self.own or not form
                                      else _("Poner otra imagen a esta forma"))
         self.remove.set_visible(self.own)
-        self.actions.set_visible(any(button.get_visible() for button in (self.change, self.extract, self.remove,
-                                                                        self.edit)))
+        self.recut.set_visible(texture is not None)
+        self.actions.set_visible(any(button.get_visible() for button in (self.change, self.extract, self.recut,
+                                                                        self.remove, self.edit)))
 
     def _extract(self):
         """Una imagen del propio PDF: se abre la herramienta y lo que saques pasa a ser la imagen de lo que se ve."""
         from .extractor import ImageExtractor
         self.window.extractor = ImageExtractor(self.window, self.path, self.pages, self.title,
                                                lambda name: self._set(name), self.index)
+        self.window.extractor.present()
+
+    def _recut(self):
+        """La imagen que se ve, en la herramienta de extraer: lo que salga la sustituye."""
+        if self.shown is None:
+            return
+        from .extractor import ImageExtractor
+        self.window.extractor = ImageExtractor(self.window, self.path, self.pages, self.title,
+                                               lambda name: self._set(name), self.index, picture=self.shown)
         self.window.extractor.present()
 
     def _pressed(self, _button):

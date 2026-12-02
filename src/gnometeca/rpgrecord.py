@@ -110,6 +110,7 @@ class Member:
     form: str = ""                                           # cómo se llama la forma de `statistics`, si hay más
     others: list[Form] = field(default_factory=list)         # y las demás
     image: str = ""                                          # la imagen de la primera forma, o del personaje
+    es_name: str = ""     # su nombre en español mientras se edita; se guarda con las traducciones, no en la ficha
 
     @property
     def forms(self) -> list[Form]:

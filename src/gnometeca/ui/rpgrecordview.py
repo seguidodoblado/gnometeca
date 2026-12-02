@@ -222,8 +222,7 @@ class ScaleWindow(Gtk.Window):
                                          margin_bottom=14, margin_start=14, margin_end=14)
         content.append(_plain(_("Cómo se calculan la salud y el karma"), "heading"))
         content.append(sums_table(statistics))
-        content.append(_plain(_("Se suman las cifras de cada característica, no el número de su nivel. Alguna ficha da "
-                                "otra cifra o «Varies»: es una excepción del libro."), "dim-label"))
+        content.append(_plain(_("Se suman los valores de cada característica."), "dim-label"))
         content.append(_plain(_("La escala"), "heading"))
         content.append(_plain(_("Hay {levels} niveles. El gráfico dibuja {rings} anillos, del 1 en el centro hacia fuera, "
                                 "y se amplía solo si el personaje llega más lejos de «Sobrenatural».").format(
@@ -386,7 +385,7 @@ class RecordView(Gtk.Box):
         if self.on_shown is not None:
             self.on_shown(self.positions[self.index], self.form)
         if self.on_name is not None:
-            self.on_name(saved.name(self.member_ident), self.original or spanish is None)
+            self.on_name(saved.member_name(self.member_ident), self.original or spanish is None)
         read_statistics = forms[self.form].statistics if forms else None
         statistics = read_statistics
         if statistics is not None and not self.original:
@@ -554,7 +553,7 @@ class RecordView(Gtk.Box):
         self.holder.append(self._editor_buttons(member, original, base))
         if not self.original:   # el nombre en español y las características son de la vista en español
             row = Gtk.Box(spacing=8)
-            self.name_field = Gtk.Entry(text=self._saved().name(self.member_ident), hexpand=True,
+            self.name_field = Gtk.Entry(text=self._saved().member_name(self.member_ident), hexpand=True,
                                         placeholder_text=_("Nombre en español"))
             row.append(Gtk.Label(label=_("Nombre en español"), xalign=0))
             row.append(self.name_field)
@@ -611,7 +610,7 @@ class RecordView(Gtk.Box):
         box.append(cancel)
         saved = self._saved()
         mine = (saved.original_edits(self.member_ident) if self.original else
-                saved.edits(self.member_ident) or saved.edits(self.stats_ident) or saved.name(self.member_ident))
+                saved.edits(self.member_ident) or saved.edits(self.stats_ident) or saved.member_name(self.member_ident))
         if mine:
             undo = Gtk.Button(label=_("Quitar mis correcciones"), tooltip_text=(
                 _("Vuelve a lo leído del libro") if self.original else
@@ -624,7 +623,7 @@ class RecordView(Gtk.Box):
                 else:
                     again.forget_edits(self.member_ident)
                     again.forget_edits(self.stats_ident)
-                    again.set_name(self.member_ident, "")
+                    again.set_member_name(self.member_ident, "")
                 self._set_editing(False)
             undo.connect("clicked", restore)
             box.append(undo)
@@ -643,7 +642,7 @@ class RecordView(Gtk.Box):
         if typed:
             saved.edit(self.member_ident, original, base, typed)
         if self.name_field is not None:
-            saved.set_name(self.member_ident, self.name_field.get_text())
+            saved.set_member_name(self.member_ident, self.name_field.get_text())
         if member.statistics is not None and self.stat_fields:
             ranks, read, edits = ["", *RANKS], member.forms[self.form].statistics, {}
             for at, letter in enumerate(ABILITIES):

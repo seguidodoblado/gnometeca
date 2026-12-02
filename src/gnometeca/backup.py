@@ -27,7 +27,7 @@ LEGACY_PREFIX = "comic-identify-"   # las copias hechas cuando se llamaba Comic 
 AUTO, MANUAL, RESTORE = "auto", "manual", "restaurar"
 KIND_LABELS = {AUTO: _("automática"), MANUAL: _("manual"), RESTORE: _("antes de restaurar")}
 DEFAULT_KEEP = 5
-_PACKED = (".png", ".jpg", ".jpeg")
+_PACKED = (".webp", ".png", ".jpg", ".jpeg")
 _STAMP = "%Y-%m-%d_%H-%M-%S"
 
 

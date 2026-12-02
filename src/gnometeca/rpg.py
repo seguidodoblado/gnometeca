@@ -303,6 +303,15 @@ class Books(handbook.Handbook):
     def order(volume: handbook.Volume):
         return book_order(Path(volume.path).name)
 
+    @staticmethod
+    def name_key(volume: handbook.Volume, entry: handbook.Entry) -> str:
+        return f"{Path(volume.path).name}:{entry.pages[0]}"
+
+    @staticmethod
+    def name_owner(key: str) -> str:
+        """«libro:página[:fixed]:personaje» -> «libro:página»."""
+        return key.rpartition(":")[0].removesuffix(":fixed")
+
     def data(self) -> dict:
         """Con las correcciones que tenga el archivo: al guardar el índice no se tocan ni se pierden."""
         from . import rpgfixes  # aquí: rpgfixes usa rpgrecord, que importa este módulo
