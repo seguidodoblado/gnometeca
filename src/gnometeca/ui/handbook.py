@@ -6,12 +6,13 @@ from threading import Thread
 
 import gi
 
-from .. import assistant, glossary, gtranslate, handbook, reflist, translate
+from .. import assistant, glossary, gtranslate, handbook, levels, reflist, translate
 from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
 from ..settings import HANDBOOK_INDEX, HANDBOOK_TRANSLATIONS, RECORDS_DB
 from .constants import GCD_SITE, HANDBOOK_ICONS, TRANSLATE_ICONS
-from .pageviewer import PageViewer
+from .pageviewer import PageViewer, zoom_button
+from .recordlayout import RecordLayout
 from .uatu import PREFERRED_MODEL
 from .widgets import Gdk, Gio, GLib, Gtk, Pango, icon_button, later, pick_icon, release_focus
 
@@ -19,8 +20,8 @@ gi.require_version("Graphene", "1.0")
 gi.require_version("Gsk", "4.0")
 from gi.repository import Graphene, Gsk
 
-PANEL_SIDE = 440     # ancho mínimo de las páginas en el panel; en grande se ven en su ventana
-SHARP_SIDE = 2400    # y con cuánto detalle se cargan: el panel puede ocupar casi toda la pantalla
+PANEL_SIDE = 420     # lo que ocupa como mucho cada página en el panel: debajo tienen que verse los datos
+SHARP_SIDE = 1260    # y con cuánto detalle se cargan, para que se vean nítidas en pantallas escaladas
 LARGE_SIDE = 3200
 STACKED = 90         # un dato más largo que esto va bajo su etiqueta
 
@@ -40,31 +41,58 @@ def _appearances(intro: str, entries: list[tuple[str, str]]) -> str:
     return "\n\n".join([escape(intro), *lines] if intro else lines)
 
 
+def rung_names(scale: str) -> list[str]:
+    """Los escalones de una escala, de menor a mayor, en el idioma de la aplicación."""
+    names = {"below normal": _("Por debajo de lo normal"), "normal": _("Normal"), "athlete": _("Atleta"),
+             "peak human": _("Cima humana"), "enhanced human": _("Humano mejorado"), "superhuman": _("Sobrehumano"),
+             "metahuman": _("Metahumano"), "demi-godlike": _("Semidivino"), "godlike": _("Divino"),
+             "immeasurable": _("Inconmensurable"), "totally indestructible": _("Indestructible"),
+             "incalculable": _("Incalculable"), "non-sentient": _("No consciente"),
+             "learning impaired": _("Dificultad de aprendizaje"), "above normal": _("Superior a lo normal"),
+             "gifted": _("Con talento"), "genius": _("Genio"), "extraordinary genius": _("Genio extraordinario"),
+             "hover only": _("Solo flota"), "directed hovering": _("Flotación dirigida"),
+             "natural winged": _("Alas naturales"), "artificial winged": _("Alas artificiales"),
+             "subsonic": _("Subsónica"), "speed of sound": _("Del sonido"), "supersonic": _("Supersónica"),
+             "orbital velocity": _("Orbital"), "escape velocity": _("De escape"), "sub-light speed": _("Sublumínica"),
+             "light speed": _("De la luz"), "warp speed": _("Hiperlumínica")}
+    return [names.get(step) or _("Clase {tons}").format(tons=step.rsplit(" ", 1)[1]) for step in levels.SCALES[scale]]
+
+
+def ladder(text: str, scale: str, step: int, regenerates: bool):
+    """La celda de un nivel: lo que dice el libro y, debajo, su escala con los escalones hasta él pintados."""
+    cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True, css_classes=["meta-cell"])
+    cell.append(Gtk.Label(label=text + (" ↻" if regenerates else ""), xalign=0, wrap=True, selectable=True,
+                          max_width_chars=30))
+    rungs = cell.rungs = Gtk.Box(spacing=2, homogeneous=True)
+    names = rung_names(scale)
+    for at, name in enumerate(names):
+        style = ["rung", f"rank-{at + 1}"] if at <= step else ["rung"]
+        if at == step:
+            style.append("rung-here")
+        rungs.append(Gtk.Box(css_classes=style, height_request=9, hexpand=True,
+                             tooltip_text=_("{number} de {total}: {name}").format(number=at + 1, total=len(names),
+                                                                                  name=name)))
+    cell.append(rungs)
+    return cell
+
+
 class Sheet(Gtk.Widget):
-    """Una página a lo ancho del sitio que haya, sin ampliarla más allá de sus píxeles. Un `Gtk.Picture` con la textura
-    grande la pondría de ancho mínimo; este pide el de siempre y se dibuja con todo el detalle que tiene."""
+    """Una página en pequeño, siempre del mismo tamaño por ancho que sea el panel, dibujada con todo el detalle que
+    tiene. En grande se ve en su ventana, al pulsarla."""
 
     def __init__(self, texture):
-        super().__init__()
+        super().__init__(halign=Gtk.Align.CENTER)
         self.texture = texture
         wide, tall = texture.get_width(), texture.get_height()
-        self.ratio, self.least = tall / wide, round(wide * min(PANEL_SIDE / max(wide, tall), 1.0))
+        factor = min(PANEL_SIDE / max(wide, tall), 1.0)
+        self.size = (round(wide * factor), round(tall * factor))
 
-    def do_get_request_mode(self):
-        return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
-
-    def do_measure(self, orientation, for_size):
-        if orientation == Gtk.Orientation.HORIZONTAL:
-            return self.least, self.least, -1, -1
-        tall = round(self.shown_width(for_size if for_size > 0 else self.least) * self.ratio)
-        return tall, tall, -1, -1
-
-    def shown_width(self, room: int) -> int:
-        return min(max(room, self.least), self.texture.get_width())
+    def do_measure(self, orientation, _for_size):
+        side = self.size[0 if orientation == Gtk.Orientation.HORIZONTAL else 1]
+        return side, side, -1, -1
 
     def do_snapshot(self, snapshot):
-        wide = self.shown_width(self.get_width())
-        area = Graphene.Rect().init((self.get_width() - wide) / 2, 0, wide, wide * self.ratio)
+        area = Graphene.Rect().init(0, 0, self.get_width(), self.get_height())
         snapshot.append_scaled_texture(self.texture, Gsk.ScalingFilter.TRILINEAR, area)
 
 
@@ -183,18 +211,23 @@ class HandbookMixin:
             self.cat_scroll.set_child(box)
             self._handbook_picker(box, character, queries)
             return
+        found, selected = self._versions("Handbook", found)   # una cada vez: las demás, en la fila «Versión»
         pages = []
-        for volume, entry in found:
+        for volume, entry in [found[selected]]:
             header = self._cat_character_name(box, handbook.display_name(entry.name))
-            holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, width_request=220)
+            self._version_row(side, "Handbook", found, selected, lambda: self._cat_show_handbook(names))
+            controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)   # banderas y botones
+            side.append(controls)
+            holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, halign=Gtk.Align.CENTER)
             holder.append(Gtk.Label(label=_("Cargando las páginas…"), xalign=0, css_classes=["dim-label"]))
-            box.append(holder)
-            record = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            record.name_header, record.english_name = header, handbook.display_name(entry.name)   # para el nombre en español
+            box.remove(header)   # pasa a la disposición de la ficha, que la coloca según el ancho
+            layout = RecordLayout(header, holder, side)
+            box.append(layout)
+            record, originals = layout.first, layout.pages
+            record.controls, record.second = controls, layout.second
+            record.name_header, record.english_name = header, handbook.display_name(entry.name)   # nombre en español
             record.append(Gtk.Label(label=_("Leyendo la ficha…"), xalign=0, css_classes=["dim-label"]))
-            box.append(record)
-            originals = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            box.append(originals)
             pages.append((holder, record, originals, volume, entry))
         other = self._wrapped_button(_("No es este personaje: buscar otro"))
         other.connect("clicked", lambda _b: self._handbook_other(character, queries))
@@ -252,8 +285,10 @@ class HandbookMixin:
         self._handbook_view = (load, holder, sections)   # la ficha a la vista: ahí se pinta una traducción al llegar
         self._handbook_editing = holder if editing else None
         release_focus(holder)
-        while (child := holder.get_first_child()) is not None:
-            holder.remove(child)
+        second = getattr(holder, "second", None)   # en ancho, la segunda columna de apartados
+        for part in (holder, second):
+            while part is not None and (child := part.get_first_child()) is not None:
+                part.remove(child)
         if not sections:
             holder.append(self._cat_text(_("No se ha podido leer el texto de esta ficha: abajo tienes sus páginas."),
                                          "dim-label"))
@@ -267,8 +302,13 @@ class HandbookMixin:
             spanish = translate.with_edits(sections, automatic, edits)
         self.show_character_name(holder, store.name(ident) if ident else "", original or spanish is None)
         shown = sections if original or spanish is None else spanish
+        above = getattr(holder, "controls", holder)   # junto a la lámina
+        if above is not holder:
+            release_focus(above)
+            while (child := above.get_first_child()) is not None:
+                above.remove(child)
         if not editing:
-            bar = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)   # las banderas y, a su lado, «Editar»
+            bar = Gtk.Box(spacing=12, halign=Gtk.Align.START)   # las banderas y, a su lado, «Editar»
             if spanish is not None:
                 bar.append(self._handbook_language(load, holder, sections, original))
             edit = self._round_edit_button()
@@ -279,9 +319,9 @@ class HandbookMixin:
             if spanish is not None and not original and (again or not complete):
                 translator, waiting = self._handbook_translate_button(load, holder, sections, again)
                 bar.append(translator)
-            holder.append(bar)
+            above.append(bar)
             if waiting is not None:
-                holder.append(waiting)
+                above.append(waiting)
         problem = problem or self._handbook_problems.get(translate.Translations.key(sections), "")
         if problem and not editing:
             holder.append(self._cat_text(_("No se ha podido traducir: {problem}").format(problem=problem), "warning"))
@@ -300,15 +340,25 @@ class HandbookMixin:
             row.append(Gtk.Label(label=_("Nombre en español"), xalign=0))
             row.append(name_entry)
             holder.append(row)
-        for section in shown:
+        # la primera mitad del texto, en la primera columna; el resto, en la segunda (solo se ven a la par en ancho)
+        sizes = [sum(len(value) + 40 for _label, value in section.fields) for section in shown]
+        target, done = holder, 0
+        for at, (section, size) in enumerate(zip(shown, sizes, strict=True)):
+            if second is not None and not editing and done and done + size / 2 > sum(sizes) / 2:
+                target = second
+            done += size
             table = self._cat_table(section.title)
-            for label, value in section.fields:
+            for row, (label, value) in enumerate(section.fields):
+                # el nivel se lee del inglés, se vea en el idioma que se vea
+                level = None if editing else levels.read(*sections[at].fields[row])
                 if editing:
                     cell = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, hexpand=True, top_margin=4,
                                         bottom_margin=4, left_margin=8, right_margin=8, accepts_tab=False,
                                         css_classes=["meta-cell", "meta-edit"])
                     cell.get_buffer().set_text(value)
                     entries[next(names)] = cell
+                elif level is not None:
+                    cell = ladder(value, *level)
                 else:
                     cell = self._cat_value(value)
                     if found := reflist.split(value):
@@ -317,7 +367,7 @@ class HandbookMixin:
                     table.stacked(label, cell)
                 else:
                     table.row(label, cell, wrap_label=True)
-            holder.append(table.grid)
+            target.append(table.grid)
         self.handbook_entries = entries
         if editing:   # al final también, para no tener que subir en una ficha larga
             holder.append(self._handbook_edit_buttons(load, holder, sections, raw, ident, automatic, entries,
@@ -332,7 +382,7 @@ class HandbookMixin:
         if count:
             note += " " + ngettext("Con {count} dato corregido por ti.", "Con {count} datos corregidos por ti.",
                                    count).format(count=count)
-        holder.append(self._cat_text(note, "dim-label"))
+        target.append(self._cat_text(note, "dim-label"))
 
     def _handbook_edit_buttons(self, load: int, holder, sections: list, raw: list, ident: str, automatic: list,
                                entries: dict, name_entry=None, english: bool = False):
@@ -482,17 +532,16 @@ class HandbookMixin:
             return   # el panel ya enseña otra cosa
         while (child := holder.get_first_child()) is not None:
             holder.remove(child)
-        if images is None:   # una ficha sin lámina
+        if images is None:   # una ficha sin lámina: los selectores ocupan su sitio
+            holder.set_visible(False)
             return
         if not images:
             holder.append(Gtk.Label(label=_("No se pudieron leer sus páginas: ¿se ha movido el archivo?"), xalign=0,
                                     wrap=True))
         group = [(page, upright) for _texture_, page, upright in images]
         for number, (texture, page, upright) in enumerate(images):
-            button = Gtk.Button(child=Sheet(texture), has_frame=False, tooltip_text=_("Ver la página en grande"))
-            button.connect("clicked", lambda _b, n=number: self._handbook_large(path, group, n,
-                                                                              handbook.display_name(name)))
-            holder.append(button)
+            holder.append(zoom_button(Sheet(texture), _("Ver la página en grande"),
+                                      lambda n=number: self._handbook_large(path, group, n, handbook.display_name(name))))
 
     def _handbook_other(self, character: str, queries: list[str]):
         box = self._cat_character_box()

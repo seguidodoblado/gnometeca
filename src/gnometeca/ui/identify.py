@@ -47,7 +47,6 @@ from .constants import (
     COVER_WIDTH,
     FALLBACK_ICON,
     GCSTAR_ICONS,
-    INITIAL_STATUS,
     LIVE_DELAY_MS,
     META_MAX_HEIGHT,
 )
@@ -61,6 +60,7 @@ from .widgets import (
     meta_cell,
     pick_icon,
 )
+from .wrapline import WrapLine
 
 TEXT_FIELDS = ("Summary", "Notes")
 
@@ -166,7 +166,7 @@ class IdentifyMixin:
 
     def _identify_cover_column(self):
         """Columna izquierda: portada, sus acciones, navegación de páginas y panel del ComicInfo.xml."""
-        self.status = Gtk.Label(label=INITIAL_STATUS, xalign=0, wrap=True)   # sin ajuste, un estado largo obliga a ensanchar la ventana
+        self.status = Gtk.Label(xalign=0, wrap=True, visible=False)   # sin ajuste, un estado largo obliga a ensanchar la ventana
         self.status.connect("notify::label", self._plain_status)
         self.search_progress = Gtk.ProgressBar(show_text=False, visible=False)   # solo mientras se consulta a
         self._search_pulse_id = 0
@@ -257,10 +257,6 @@ class IdentifyMixin:
         refine = self._identify_search_fields(self._identify_external_menu())
         scroll = self._identify_results()
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, width_request=CENTER_MIN_WIDTH)
-        # con desplazamiento horizontal: la fila de búsqueda ya no impone su ancho y el centro puede ceder sitio a los
-        # paneles de los lados; solo si de verdad no cabe, sale una barra
-        refine = Gtk.ScrolledWindow(child=refine, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC,
-                                    vscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True)
         side.append(refine)
         side.append(scroll)
         return side
@@ -268,7 +264,7 @@ class IdentifyMixin:
     def _identify_search_fields(self, external_menu):
         """Campos de búsqueda (título, número, editorial, año) y sus botones."""
         # con un mínimo: junto a un panel ancho, los botones lo dejaban en unas pocas letras
-        self.query = Gtk.Entry(placeholder_text=_("Título a buscar"), hexpand=True, width_chars=20)
+        self.query = Gtk.Entry(placeholder_text=_("Título a buscar"), hexpand=True, width_chars=14)
         self.number = Gtk.Entry(placeholder_text=_("Nº"), width_chars=6)
         self.publisher = Gtk.Entry(placeholder_text=_("Editorial / distribuidor (Panini, Planeta, Forum…)"),
                                    hexpand=True)
@@ -295,9 +291,13 @@ class IdentifyMixin:
         self.filters_button.bind_property("active", revealer, "reveal-child")
         for entry in (self.publisher, self.year):
             entry.connect("changed", self._filters_changed)
-        line = Gtk.Box(spacing=8)
-        for widget in (self.query, self.number, self.filters_button, search, external_menu, self._character_button()):
-            line.append(widget)
+        fields = Gtk.Box(spacing=8)
+        fields.append(self.query)
+        fields.append(self.number)
+        actions = Gtk.Box(spacing=8)
+        for widget in (self.filters_button, search, external_menu, self._character_button()):
+            actions.append(widget)
+        line = WrapLine(fields, actions)
         refine = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         refine.append(line)
         filters_line.set_margin_top(6)
@@ -672,7 +672,7 @@ class IdentifyMixin:
         self.ask_button.set_sensitive(False)
         self.chat_bar.set_visible(False)
         self._update_normalize()
-        self.status.set_text(INITIAL_STATUS)
+        self.status.set_text("")
 
     def _fields(self) -> tuple[str, str, str, str]:
         """Título, número, editorial y año, sin espacios sobrantes."""
@@ -726,6 +726,7 @@ class IdentifyMixin:
 
     def _plain_status(self, label, _property):
         """Un mensaje nuevo (aviso, error, progreso…) se ve normal y sin las ayudas del resumen anterior."""
+        label.set_visible(bool(label.get_text()))   # sin nada que contar, no ocupa
         label.remove_css_class("dim-label")
         label.set_tooltip_text(None)
 

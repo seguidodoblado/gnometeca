@@ -5,6 +5,10 @@ en este archivo.
 
 ## [Unreleased]
 
+### Añadido
+
+- **Fila «Versión» en las fichas del Manual y del Rol**: se ve una cada vez, de la más antigua a la más reciente, con un rótulo «año · volumen» que puedes cambiar; ya no salen unas debajo de otras.
+
 ### Corregido
 
 - **Las pestañas de personajes y formas del taller se veían como «…»**: ahora enseñan su nombre.
@@ -13,6 +17,13 @@ en este archivo.
 
 ### Cambiado
 
+- **En las fichas del Manual y del Rol, la imagen y los selectores van en dos columnas** cuando el panel es ancho, para ver los datos sin bajar; los botones de versión son más pequeños y el nombre ya no sale resaltado.
+- **Las páginas del Manual se ven en pequeño**, también con el panel a todo el ancho, para que queden a la vista los datos; se abren en grande al pulsarlas.
+- **Los niveles del Manual se ven como escaleras:** inteligencia, fuerza, velocidad, vuelo, aguante, resistencia, agilidad y reflejos enseñan su escala con los escalones hasta el suyo en color, y cada escalón dice su nombre al pasar el ratón. Los valores dudosos o con varias formas siguen como texto.
+- **Las fichas del Manual y de Rol se adaptan al ancho del panel:** en estrecho, una columna; en medio, los selectores pegados a la imagen (y en Rol el gráfico junto a las características si caben); en ancho, una columna fija a la izquierda con lo que identifica la ficha y los datos en dos columnas.
+- **Al estrechar el centro no se pierden botones:** la línea de búsqueda pasa a dos líneas.
+- **Fuera la frase de ayuda sobre la búsqueda:** la línea de estado solo aparece cuando hay algo que contar.
+- **Todas las imágenes de las fichas se abren en grande con un clic, con el puntero en forma de lupa**: también las de «Más imágenes» de Universo Marvel y la portada de la ficha de un número, que antes no se podían ampliar.
 - **Las relaciones de apariciones del Manual salen una por párrafo**, con el título y el número en negrita.
 - **Se puede volver a traducir**: en las fichas el botón «文A» sigue ahí cuando ya hay traducción, y en el taller se rehace un bloque o, previa confirmación, la ficha entera.
 - **«Personajes» es siempre solo su icono**, con el nombre al pasar el ratón.

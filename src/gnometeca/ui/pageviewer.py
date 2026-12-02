@@ -37,6 +37,14 @@ class _Page(Gtk.Widget):
 FixedImage = _Page   # y para quien quiera una imagen que ni crezca con el sitio ni dependa de sus píxeles
 
 
+def zoom_button(child, tip: str, action):
+    """Una imagen de una ficha: con la lupa en el puntero, y al pulsarla `action()` la abre en grande."""
+    button = Gtk.Button(child=child, halign=Gtk.Align.CENTER, css_classes=["flat", "portrait-open"], tooltip_text=tip)
+    button.set_cursor_from_name("zoom-in")
+    button.connect("clicked", lambda _b: action())
+    return button
+
+
 class PagesArea(Gtk.ScrolledWindow):
     """Las páginas, una debajo de otra: se mueven con la rueda, arrastrando o con las teclas, y con Mayús la rueda hace
     zoom hacia el ratón."""

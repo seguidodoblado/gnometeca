@@ -59,6 +59,7 @@ class Settings:
     translator: str = "google"   # con qué se traducen las fichas: «google» o «assistant»
     cover_width: int = 0            # ancho que has dado a la columna de la portada, arrastrando; 0: el de serie
     panel_widths: dict = field(default_factory=dict)   # ídem del panel derecho, por tipo de panel (ficha, asistente…)
+    version_labels: dict = field(default_factory=dict)   # nombre de archivo de un libro -> el rótulo que le has puesto
 
     @property
     def shown_name(self) -> str:
@@ -84,6 +85,9 @@ class Settings:
                    str(data.get("assistant_icon", "")), str(data.get("translate_model", "")))
         if data.get("translator") == "assistant":
             loaded.translator = "assistant"
+        labels = data.get("version_labels")
+        if isinstance(labels, dict):
+            loaded.version_labels = {str(name): str(text) for name, text in labels.items() if str(text).strip()}
         loaded.cover_width = _positive(data.get("cover_width"), 0)
         loaded.panel_widths = ({str(page): _positive(width, 0) for page, width in widths.items()
                                 if _positive(width, 0)} if isinstance(widths, dict) else {})
@@ -102,6 +106,6 @@ class Settings:
                        "assistant_background": self.assistant_background,
                        "assistant_opacity": self.assistant_opacity, "assistant_name": self.assistant_name,
                        "assistant_personality": self.assistant_personality,
-                       "assistant_icon": self.assistant_icon, "translate_model": self.translate_model, "translator": self.translator,
+                       "assistant_icon": self.assistant_icon, "translate_model": self.translate_model, "translator": self.translator, "version_labels": self.version_labels,
                        "cover_width": self.cover_width, "panel_widths": self.panel_widths},
                       handle, indent=2)

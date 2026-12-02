@@ -117,6 +117,9 @@ button.workshop-open:hover { background: #3584e4; }
 button.portrait-open { padding: 0; }
 .cv-powers > flowboxchild { padding: 0; }
 .power-chip { background-color: alpha(currentColor, 0.1); border-radius: 6px; padding: 3px 8px; }
+.versions > flowboxchild { padding: 0; }
+button.version-chip { padding: 1px 8px; min-height: 24px; font-size: 0.85em; }
+button.version-chip:checked { background: @theme_selected_bg_color; color: @theme_selected_fg_color; }
 .taller-bad { color: #e5a50a; }
 .taller-good { color: #33d17a; }
 entry.taller-wrong { outline: 2px solid #e01b24; }
@@ -138,6 +141,10 @@ button.suggested-action.ficha-gcstar-send:disabled { background: alpha(#3584e4, 
 # con las dos clases, para que no los tape el fondo de .meta-key
 CSS += "".join(f".meta-cell.rank-{level} {{ background-color: {color}; color: {'white' if light else 'black'}; }}\n"
                for level, (color, light) in enumerate(RANK_PALETTE, 1)).encode()
+# los escalones de un nivel del Manual: apagados, y pintados hasta el suyo con los mismos colores
+CSS += b".rung { background-color: alpha(currentColor, 0.14); border-radius: 2px; }\n"
+CSS += "".join(f".rung.rank-{level} {{ background-color: {color}; }}\n"
+               for level, (color, _light) in enumerate(RANK_PALETTE, 1)).encode()
+CSS += b".rung.rung-here { box-shadow: 0 0 0 1px currentColor; }\n"
 RESTORE_VARIABLE = "GNOMETECA_RESTORE"   # estado que pasa el proceso que se reinicia por el tema
 LIVE_DELAY_MS = 300   # pausa al teclear antes de buscar en GCD
-INITIAL_STATUS = _("Escribe un título para buscar, o abre, pega o arrastra un cómic (CBR/CBZ/CB7) o una imagen de portada.")

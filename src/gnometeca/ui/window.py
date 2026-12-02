@@ -40,6 +40,7 @@ from .results import ResultsMixin
 from .rpgpanel import RpgMixin
 from .settings import SettingsMixin
 from .theming import is_dark_theme, theme_variant
+from .versionrow import VersionMixin
 from .viewer import ViewerMixin
 from .widgets import (
     Gdk,
@@ -57,7 +58,7 @@ from .workshop import WorkshopMixin
 ICONS = Path(__file__).resolve().parent.parent / "assets" / "icons"
 
 
-class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixin, ChatAppsMixin, ComicVineCharactersMixin, GcstarMixin, HandbookMixin, IdentifyMixin, LibraryMixin, LocalPanelMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, RpgMixin, SettingsMixin, ViewerMixin, WorkshopMixin, Gtk.ApplicationWindow):
+class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixin, ChatAppsMixin, ComicVineCharactersMixin, GcstarMixin, HandbookMixin, IdentifyMixin, LibraryMixin, LocalPanelMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, RpgMixin, VersionMixin, SettingsMixin, ViewerMixin, WorkshopMixin, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Gnometeca")
         self.set_default_size(WINDOW_WIDTH, WINDOW_HEIGHT)
@@ -98,6 +99,7 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixi
         self._rpg_index = None        # y tus libros del juego de rol
         self._rpg_jobs: dict = {}     # traducciones suyas en marcha: ficha -> cuándo empezó
         self._rpg_view = None         # la última que se dibujó
+        self._version_choice: dict = {}   # (fuente, personaje) -> la versión que elegiste (archivo y páginas)
         self._handbook_jobs: dict = {}      # traducciones en marcha: ficha -> cuándo empezó
         self._handbook_problems: dict = {}  # y el último fallo de cada una
         self._cv_jobs: dict = {}            # lo mismo con las fichas de ComicVine: (partes hechas, partes)

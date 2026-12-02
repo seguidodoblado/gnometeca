@@ -100,6 +100,7 @@ class MediaRow(Gtk.Box):
         book.append(Gtk.Label(label=caption, wrap=True, max_width_chars=12, justify=Gtk.Justification.CENTER))
         self.pdf_button = Gtk.Button(child=book, valign=Gtk.Align.START, css_classes=["media-card"],
                                      tooltip_text=_("Ver todas las páginas de esta ficha en grande"))
+        self.pdf_button.set_cursor_from_name("zoom-in")
         self.pdf_button.connect("clicked", lambda _b: self._open_pages())
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, valign=Gtk.Align.START)
         side.append(self.pdf_button)
@@ -160,6 +161,7 @@ class MediaRow(Gtk.Box):
                                      valign=Gtk.Align.START))
             self.image_button.set_child(content)
             self.image_button.set_tooltip_text(_("Elige una imagen tuya para este personaje"))
+        self.image_button.set_cursor_from_name("zoom-in" if texture is not None else "pointer")
         # en una forma que enseña la principal, cambiar le pone la suya y no hay nada propio que quitar
         self.change.set_visible(texture is not None)
         self.change.set_tooltip_text(_("Cambiar la imagen") if self.own or not form

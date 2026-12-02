@@ -59,7 +59,7 @@ from .constants import (
     RPG_ICONS,
     SOURCE_STYLES,
 )
-from .pageviewer import FixedImage, PageViewer
+from .pageviewer import FixedImage, PageViewer, zoom_button
 from .widgets import (
     Gdk,
     GLib,
@@ -529,7 +529,8 @@ class CatalogPanelMixin:
                                       content_fit=Gtk.ContentFit.CONTAIN, valign=Gtk.Align.START, can_shrink=True)
                 picture.set_size_request(*COVER_SIZE)
                 frame = Gtk.Box(hexpand=False, valign=Gtk.Align.START)
-                frame.append(picture)
+                frame.append(zoom_button(picture, _("Ver la imagen en grande"),
+                                         lambda: self._cat_enlarge(cover, view.title, None)))
                 top.append(frame)
             except GLib.Error:
                 pass
@@ -777,9 +778,12 @@ class CatalogPanelMixin:
         name, *others = title.split(" / ")
         if english:
             others = [english.replace(" / ", " · "), *others]
-        header.append(self._cat_text(name, "char-name"))
+        lines = [self._cat_text(name, "char-name")]
         if others:
-            header.append(self._cat_text(" · ".join(others), "dim-label"))
+            lines.append(self._cat_text(" · ".join(others), "dim-label"))
+        for line in lines:
+            line.set_focusable(False)   # si coge el foco al abrirse la ficha, sale entero resaltado
+            header.append(line)
 
     def show_character_name(self, holder, spanish: str, original: bool):
         """El nombre de la cabecera de `holder`: el español si lo hay y se ve la traducción; si no, el del libro."""
@@ -836,10 +840,8 @@ class CatalogPanelMixin:
             return None
         image = FixedImage(texture)   # un Gtk.Picture crece de alto con el ancho que le den
         image.show_at(min(1.0, PORTRAIT_SIDE / max(image.size)))
-        button = Gtk.Button(child=image, halign=Gtk.Align.CENTER, css_classes=["flat", "portrait-open"],
-                            tooltip_text=_("Ver la imagen en grande"))
-        button.connect("clicked", lambda _b: self._cat_enlarge(data, title or self.preview_title.get_text(), larger))
-        return button
+        return zoom_button(image, _("Ver la imagen en grande"),
+                           lambda: self._cat_enlarge(data, title or self.preview_title.get_text(), larger))
 
     def _cat_enlarge(self, data: bytes, title: str, larger):
         def load():
@@ -887,7 +889,9 @@ class CatalogPanelMixin:
         for data, caption in images:
             if (picture := self._cat_picture(data)) is not None:
                 item = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-                item.append(picture)
+                item.append(zoom_button(picture, _("Ver la imagen en grande"),
+                                        lambda d=data, c=caption: self._cat_enlarge(
+                                            d, c or self.preview_title.get_text(), None)))
                 item.append(self._cat_text(caption, "dim-label"))
                 gallery.append(item)
 

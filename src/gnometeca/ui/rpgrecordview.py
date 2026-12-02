@@ -40,8 +40,10 @@ from .widgets import (
     pick_icon,
     release_focus,
 )
+from .wrapline import WrapLine
 
 STACKED = 60   # un dato más largo que esto va bajo su etiqueta
+SIDE_BY_SIDE = 700   # desde ese ancho, el gráfico y la tabla de características van a la par
 RANK_COLORS = len(RANK_PALETTE)   # un color por nivel, hasta Class 5000
 
 
@@ -275,7 +277,7 @@ class RecordView(Gtk.Box):
     para tus correcciones, aunque la página se lea otro día de otra forma. Con varios personajes o formas, un
     desplegable para elegir cuál se ve."""
 
-    def __init__(self, window, record: Record, ident: str, on_shown=None, on_name=None):
+    def __init__(self, window, record: Record, ident: str, on_shown=None, on_name=None, side=None, second=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.window, self.ident = window, ident
         self.on_shown = on_shown   # se le dice qué personaje y forma se ven (para tu imagen)
@@ -298,16 +300,23 @@ class RecordView(Gtk.Box):
             self.append(_text(_("No se ha podido leer el texto de esta ficha. Compruébala en el PDF de arriba."),
                               "dim-label"))
             return
-        self.append(_text(_("Ficha revisada y corregida a mano.") if record.fixed else
+        # arriba, los selectores y los botones: en `side` (junto a la imagen) si lo hay
+        self.top = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        (side if side is not None else self).append(self.top)
+        self.top.append(_text(_("Ficha revisada y corregida a mano.") if record.fixed else
                           _("Leído de la página con reconocimiento de texto: puede tener erratas."), "dim-label"))
         if len(self.members) > 1:
             self.picker = Gtk.DropDown.new_from_strings(
                 [member.name.title() or _("Personaje {number}").format(number=number)
                  for number, member in enumerate(self.members, 1)])
             self.picker.connect("notify::selected", self._picked)
-            self.append(self.picker)
+            self.top.append(self.picker)
+        self.controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.top.append(self.controls)
         self.holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.append(self.holder)
+        # los textos, aparte: en ancho van al lado de las características
+        self.texts = second if second is not None else self.holder
         self.redraw()
 
     def _picked(self, picker, _property):
@@ -348,7 +357,7 @@ class RecordView(Gtk.Box):
         picker.set_selected(selected)
         picker.connect("notify::selected", changed)
         row.append(picker)
-        self.holder.append(row)
+        self.controls.append(row)
         return picker
 
     @property
@@ -361,8 +370,10 @@ class RecordView(Gtk.Box):
     # ---- Lo que se enseña ----------------------------------------------------------------
     def redraw(self):
         release_focus(self)
-        while (child := self.holder.get_first_child()) is not None:
-            self.holder.remove(child)
+        release_focus(self.controls)
+        for box in dict.fromkeys((self.holder, self.texts, self.controls)):
+            while (child := box.get_first_child()) is not None:
+                box.remove(child)
         member: Member = self.members[self.index]
         saved = self._saved()
         self.raw = sections(member)   # lo leído del libro, sin tus correcciones del inglés
@@ -415,21 +426,24 @@ class RecordView(Gtk.Box):
             chart = RankChart(statistics, ability_names(), versus)
             self.chart = chart
             inside = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=4)
-            inside.append(chart_with_scale(chart, statistics))
+            drawing = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            drawing.append(chart_with_scale(chart, statistics))
             if versus is not None:
                 shown_names = self.form_names(forms, spanish is not None and not self.original)
-                inside.append(_text(_("En color, «{shown}»; en línea discontinua (┄), «{other}».").format(
+                drawing.append(_text(_("En color, «{shown}»; en línea discontinua (┄), «{other}».").format(
                     shown=shown_names[self.form], other=shown_names[self.versus]),
                     "rank-caption"))
-            inside.append(_statistics_table(statistics, versus, heading=False))
+            numbers = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True)
+            numbers.append(_statistics_table(statistics, versus, heading=False))
             message, style = verdict(statistics)
-            inside.append(_text(message, style))
+            numbers.append(_text(message, style))
             if any(stat.deduced for stat in statistics.abilities):
-                inside.append(_text(_("* La cifra no se leyó bien: sale de la suma del juego y coincide con su "
+                numbers.append(_text(_("* La cifra no se leyó bien: sale de la suma del juego y coincide con su "
                                       "rango."), "dim-label"))
+            inside.append(WrapLine(drawing, numbers, SIDE_BY_SIDE))   # a la par si caben
             self.holder.append(self._fold(_("Características"), inside, True))
         if self.problem:
-            self.holder.append(_text(_("No se ha podido traducir: {problem}").format(problem=self.problem),
+            self.texts.append(_text(_("No se ha podido traducir: {problem}").format(problem=self.problem),
                                      "warning"))
         self._append_sections(original, shown)
         notes = []
@@ -444,10 +458,10 @@ class RecordView(Gtk.Box):
             notes.append(ngettext("Con {count} dato corregido por ti.", "Con {count} datos corregidos por ti.",
                                   corrections).format(count=corrections))
         if notes:
-            self.holder.append(_text(" ".join(notes), "dim-label"))
+            self.texts.append(_text(" ".join(notes), "dim-label"))
 
     def _append_actions(self, original: list, translatable: bool, complete: bool, again: bool = False):
-        bar = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
+        bar = Gtk.Box(spacing=12, halign=Gtk.Align.START)
         if translatable:
             box = Gtk.Box(css_classes=["linked"])
             first = Gtk.ToggleButton(label=FLAGS["es"], active=not self.original, tooltip_text=_("En español"))
@@ -465,9 +479,9 @@ class RecordView(Gtk.Box):
         if translatable and (again or not complete) and not self.original:
             translator, waiting = self._translate_button(original, again)
             bar.append(translator)
-        self.holder.append(bar)
+        self.controls.append(bar)
         if waiting is not None:
-            self.holder.append(waiting)
+            self.controls.append(waiting)
 
     def _append_sections(self, original: list, shown: list):
         """Los datos personales en una tabla; cada apartado de texto, plegable. Los rótulos salen del original, que es lo
@@ -482,12 +496,12 @@ class RecordView(Gtk.Box):
                         table.stacked(labels.get(label, label), _value(value))
                     else:
                         table.row(labels.get(label, label), _value(value or "—"), wrap_label=True)
-                self.holder.append(self._fold(_("Datos personales"), table.grid, True))
+                self.texts.append(self._fold(_("Datos personales"), table.grid, True))
                 continue
             pairs = [("" if subtitle == source.title else (name if self.fixed and not self.original else subtitle),
                       value)
                      for (subtitle, _old), (name, value) in zip(source.fields, section.fields, strict=True)]
-            self.holder.append(self._fold(titles[source.title], _text_table(pairs),
+            self.texts.append(self._fold(titles[source.title], _text_table(pairs),
                                           source.title in ("Powers", "Talents", "Contacts")))
 
     def _fold(self, title: str, child, expanded: bool):

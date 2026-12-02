@@ -7,6 +7,7 @@ from .. import handbook, rpg, rpgfixes, rpgrecord
 from ..i18n import _, ngettext
 from ..settings import RECORDS_DB, RPG_INDEX
 from .constants import GCD_SITE, RPG_ICONS, WORKSHOP_ICONS
+from .recordlayout import RecordLayout
 from .rpgmedia import MediaRow
 from .rpgrecordview import RecordView
 from .widgets import Gio, GLib, Gtk, Pango, icon_button, later, pick_icon
@@ -137,18 +138,25 @@ class RpgMixin:
             self.cat_scroll.set_child(box)
             self._rpg_picker(box, character, queries)
             return
+        # una versión cada vez: las demás, en la fila «Versión»
+        found, selected = self._versions(SOURCE, found)
         records = []
-        for volume, entry in found:
+        for volume, entry in [found[selected]]:
             header = self._cat_character_name(box, handbook.display_name(entry.name))
-            box.append(self._cat_text(Path(volume.path).stem, "dim-label"))   # de qué libro sale
+            side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, width_request=220)
+            self._version_row(side, SOURCE, found, selected, lambda: self._cat_show_rpg(names))
+            controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)   # personaje, forma y botones
+            side.append(controls)
             # tu imagen y, al lado, la miniatura de sus páginas: la ficha no se alarga con ellas
             media = MediaRow(self, volume.path, entry.pages, entry.name, handbook.display_name(entry.name),
                              on_edit=lambda v=volume, e=entry: self._open_workshop(v.path, list(e.pages)))
-            box.append(media)
-            record = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            box.remove(header)   # pasa a la disposición de la ficha, que la coloca según el ancho
+            layout = RecordLayout(header, media, side)
+            box.append(layout)
+            record = layout.first
+            record.controls, record.second = controls, layout.second
             record.name_header, record.english_name = header, handbook.display_name(entry.name)   # nombre en español
             record.append(Gtk.Label(label=_("Abriendo la ficha…"), xalign=0, css_classes=["dim-label"]))
-            box.append(record)
             records.append((record, volume, entry, media))
         other = self._wrapped_button(_("No es este personaje: buscar otro"))
         other.connect("clicked", lambda _b: self._rpg_other(character, queries))
@@ -205,8 +213,13 @@ class RpgMixin:
             return
         while (child := holder.get_first_child()) is not None:
             holder.remove(child)
+        controls, second = getattr(holder, "controls", None), getattr(holder, "second", None)
+        for part in (controls, second):
+            while part is not None and (child := part.get_first_child()) is not None:
+                part.remove(child)
         self._rpg_view = RecordView(self, record, ident, media.show_slot if media is not None else None,
-                                    lambda name, original: self.show_character_name(holder, name, original))
+                                    lambda name, original: self.show_character_name(holder, name, original), controls,
+                                    second)
         holder.append(self._rpg_view)
 
     def _rpg_other(self, character: str, queries: list[str]):

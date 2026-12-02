@@ -38,7 +38,7 @@ from gnometeca.personajes import Character, CharacterRef
 from gnometeca.ui import cvpanel, rpgchart, rpgrecordview, taller
 from gnometeca.ui import settings as settings_ui
 from gnometeca.ui import window as window_module
-from gnometeca.ui.constants import ASSISTANT_WIDTH, INITIAL_STATUS
+from gnometeca.ui.constants import ASSISTANT_WIDTH
 from gnometeca.ui.pageviewer import FixedImage
 from gnometeca.umficha import Ficha, Story, UsaRef
 from gnometeca.wikiarticle import WikiPage
@@ -162,7 +162,7 @@ def load(window, comic: Path):
 def test_window_starts_empty(open_window):
     window = open_window()
     assert window.notebook.get_n_pages() == 3
-    assert window.status.get_text() == INITIAL_STATUS
+    assert window.status.get_text() == "" and not window.status.get_visible()
     assert not window.metadata_button.get_sensitive() and not window.gcstar_button.get_sensitive()
 
 
@@ -178,7 +178,7 @@ def test_open_cbz_and_reset(open_window, comic):
     window._reset()
     settle()
     assert window.source_file is None and window.cover_placeholder.get_visible()
-    assert window.status.get_text() == INITIAL_STATUS
+    assert window.status.get_text() == "" and not window.status.get_visible()
     assert not window.metadata_button.get_sensitive()
 
 
@@ -741,11 +741,19 @@ def test_character_wikipedia_and_comicvine_data_are_drawn_as_tables(open_window)
 
     # al pulsarla, en grande; ocupa 300 puntos de lado aunque tenga más píxeles
     portrait_button = portraits()[0].get_parent()
-    assert portrait_button.has_css_class("portrait-open")
+    assert portrait_button.has_css_class("portrait-open") and portrait_button.get_cursor().get_name() == "zoom-in"
     assert portraits()[0].texture.get_width() == 600
     portrait_button.emit("clicked")
     pump(lambda: window.page_viewer.area.pages, what="la imagen en grande")
     assert window.page_viewer.get_title() == "Aaron Stack"
+    window.page_viewer.close()
+    gallery = window_module.Gtk.FlowBox()
+    window._cat_fill_gallery(gallery, [(portrait.getvalue(), "Otra")])
+    (other,) = all_of(gallery, window_module.Gtk.Button)
+    assert other.get_cursor().get_name() == "zoom-in"
+    other.emit("clicked")
+    pump(lambda: window.page_viewer.area.pages, what="la otra, en grande")
+    assert window.page_viewer.get_title() == "Otra"
     window.page_viewer.close()
 
     page = WikiPage("Alf", facts=[("Creado por", "John Byrne"), ("", "Universo"), ("Raza", "Humano")])
@@ -962,7 +970,7 @@ def test_the_role_playing_tab_shows_your_pages_and_remembers_a_choice(open_windo
     buttons(window.cat_scroll, "Wonder Man")[0].emit("clicked")
     pump(lambda: len(pictures(window.cat_scroll)) == 1, what="la miniatura del libro")
     settle()
-    assert asked == [215] and "MU4 Gamer's Handbook" in chat_texts(window.cat_scroll)   # solo la primera
+    assert asked == [215] and [b.get_tooltip_text() for b in window.version_buttons] == ["MU4 Gamer's Handbook"]
     assert "PDF · 2 págs." in chat_texts(window.cat_scroll) and "+ Añadir imagen" in chat_texts(window.cat_scroll)
     pump(lambda: window._rpg_view is not None and window._rpg_view.get_parent() is not None, what="las tablas")
     settle()
@@ -981,6 +989,39 @@ def test_the_role_playing_tab_shows_your_pages_and_remembers_a_choice(open_windo
     window.page_viewer.close()
     window._cat_show_rpg()   # la próxima vez ya sale sola
     pump(lambda: len(pictures(window.cat_scroll)) == 1, what="la ficha recordada")
+    # con otro libro más: una fila de versiones, de la más antigua a la más reciente, y se ve una cada vez
+    update = tmp_path / "MU5 TSR6887 GHotMU 1989 Update.pdf"
+    update.write_bytes(b"%PDF")
+    again = update.stat()
+    window._rpg_read(handbook.Volume(str(update), again.st_size, again.st_mtime,
+                                     [handbook.Entry("WONDER MAN", [7, 8])]))
+    window._cat_show_rpg()
+    shown = lambda: [button.label_widget.get_text() for button in window.version_buttons]
+    assert shown()[0] == "1989 · Update" and len(shown()) == 2 and len(window.rpg_media) == 1
+    assert window.version_buttons[0].get_active()
+    window.version_buttons[1].set_active(True)
+    pump(lambda: window.version_buttons[1].get_active() and window.rpg_media[0].path == str(book), what="la otra versión")
+    window._cat_show_rpg()   # y se recuerda la que miras
+    assert window.version_buttons[1].get_active()
+    pump(lambda: window._rpg_view.get_root() is window and window.rpg_media[0].get_width() > 0, what="la cabecera")
+    from gnometeca.ui.recordlayout import RecordLayout
+    top = window.rpg_media[0].get_ancestor(RecordLayout)
+    def left_of_versions():
+        media = window.rpg_media[0].compute_bounds(top)[1]
+        chip = window.version_buttons[0].compute_bounds(top)[1]
+        return chip.get_x() >= media.get_x() + media.get_width()
+    assert not left_of_versions()                          # panel estrecho: una cosa debajo de otra
+    window.expand_button.set_active(True)
+    pump(left_of_versions, what="las dos columnas a todo el ancho")
+    window.expand_button.set_active(False)
+    assert window._rpg_view.top.get_ancestor(RecordLayout) is top   # los selectores, junto a la imagen
+    window.version_entry.set_text("El libro azul")
+    window.version_entry.emit("activate")
+    pump(lambda: shown()[1] == "El libro azul", what="el rótulo nuevo")
+    assert settings.Settings.load().version_labels == {book.name: "El libro azul"}
+    needed = window.preview.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0]
+    assert needed <= window.preview.get_size_request()[0], needed
+    window._remove_rpg(str(update))
     window._remove_rpg(str(book))
     assert not chat_texts(window.rpg_books) and book.exists()
     window._close_preview(None)
@@ -1111,7 +1152,7 @@ def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_windo
     settle()
     sizes = [(p.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0],
               p.measure(window_module.Gtk.Orientation.VERTICAL, -1)[0]) for p in sheets(window.cat_scroll)]
-    assert sizes == [(440, 293), (440, 293)]   # la lámina, girada; las dos con alto
+    assert sizes == [(420, 280), (420, 280)]   # la lámina, girada; las dos con alto
     pump(lambda: "Jean-Paul" in chat_texts(window.cat_scroll), what="la ficha leída")
     shown = chat_texts(window.cat_scroll)
     # sin consultar a nadie: apartado, etiquetas y valores comunes, ya en español
@@ -1294,10 +1335,10 @@ def test_the_title_field_stays_readable_next_to_the_assistant(open_window):
         settle()
         return window.query.get_width()
 
-    line = window.query.get_parent()
+    line = window.query.get_parent().get_parent()   # sus dos grupos: campos y botones
     texts = {label.get_text() for label in labels(line) if label.get_visible()}
     assert not {"Buscar en ComicVine", "Buscar fuera"} & texts   # solo sus iconos
-    tips, child = [], line.get_first_child()
+    tips, child = [], line.get_last_child().get_first_child()
     while child is not None:
         tips.append((child.get_tooltip_text() or "").split("\n")[0])
         child = child.get_next_sibling()
@@ -2006,7 +2047,7 @@ def test_the_workshop_sliders_draw_the_chart_and_both_languages_are_edited(open_
     assert not any(text.startswith("Traducir con") for text in shown)
     assert not hasattr(window._rpg_view, "translate_button")
     window._rpg_view._language(True)
-    assert "He flies." in chat_texts(window._rpg_view) and "ES He flies." not in chat_texts(window._rpg_view)
+    assert "He flies." in chat_texts(window.cat_scroll) and "ES He flies." not in chat_texts(window.cat_scroll)
     window._close_preview(None)
     shop.destroy()
 
@@ -2890,7 +2931,8 @@ def test_edit_and_translate_are_round_icons_beside_the_flags_above_the_sections(
     assert edit.get_width() == edit.get_height()   # redondos de verdad
     order = list(view.holder.observe_children())
     sections = [widget for widget in order if all_of(widget, Gtk.Expander)]
-    assert order.index(edit.get_parent()) < order.index(sections[0])   # encima: los apartados, seguidos
+    assert edit.get_parent().get_parent() is view.controls and sections   # arriba, aparte de los apartados
+    assert edit.compute_bounds(view)[1].get_y() < sections[0].compute_bounds(view)[1].get_y()
     assert order.index(sections[-1]) - order.index(sections[0]) == len(sections) - 1
     window._close_preview(None)
 
@@ -3044,10 +3086,14 @@ def test_a_handbook_page_keeps_its_detail_without_widening_the_panel(open_window
     open_window()
     Gtk = window_module.Gtk
     sheet = ui_handbook.Sheet(ui_handbook._texture(Image.new("RGB", (3000, 1500)), ui_handbook.SHARP_SIDE))
-    assert sheet.texture.get_width() == 2400                       # el detalle
-    assert sheet.measure(Gtk.Orientation.HORIZONTAL, -1)[:2] == (440, 440)   # sin imponer su ancho
-    assert sheet.measure(Gtk.Orientation.VERTICAL, 1400)[0] == 700   # a lo ancho que haya
-    assert sheet.measure(Gtk.Orientation.VERTICAL, 5000)[0] == 1200  # sin pasar de sus píxeles
+    assert sheet.texture.get_width() == 1260                       # el detalle
+    assert sheet.measure(Gtk.Orientation.HORIZONTAL, -1)[:2] == (420, 420)
+    assert sheet.measure(Gtk.Orientation.VERTICAL, 5000)[:2] == (210, 210)   # por ancho que sea el panel, no crece
+    opened = []
+    button = ui_handbook.zoom_button(sheet, "Ver", lambda: opened.append(1))
+    assert button.get_cursor().get_name() == "zoom-in"
+    button.emit("clicked")                                         # con un solo clic
+    assert opened == [1]
 
 
 def test_the_workshop_takes_a_spanish_name_and_finds_the_entry_by_it(open_window, tmp_path, monkeypatch):
@@ -3066,3 +3112,95 @@ def test_the_workshop_takes_a_spanish_name_and_finds_the_entry_by_it(open_window
     shop.baseline = None
     shop.destroy()
     settle()
+
+
+def test_the_search_buttons_are_never_lost_when_the_center_narrows(open_window):
+    window = open_window()
+    settle()
+    Gtk = window_module.Gtk
+    line = window.characters_button.get_parent().get_parent()
+    narrow, wide = line.measure(Gtk.Orientation.HORIZONTAL, -1)[:2]
+    one = line.measure(Gtk.Orientation.VERTICAL, wide)[0]
+    assert narrow < wide and line.measure(Gtk.Orientation.VERTICAL, narrow)[0] > one   # en dos líneas
+    window._open_preview("Prueba", "", "native")
+    settle()
+    window.panel_paned.set_position(0)   # arrastrado hasta el tope
+    pump(lambda: window.characters_button.get_height() > 0, what="la línea")
+    for _turn in range(10):
+        settle()
+        time.sleep(0.05)
+    bounds = window.characters_button.compute_bounds(line)[1]
+    assert bounds.get_x() + bounds.get_width() <= line.get_width() + 1
+    assert line.compute_bounds(window.body.get_end_child())[1].get_width() <= window.body.get_end_child().get_width() + 1
+    window._close_preview(None)
+
+
+def test_a_record_arranges_itself_by_the_width_it_gets(open_window):
+    from gnometeca.ui.recordlayout import RecordLayout
+    open_window()
+    Gtk = window_module.Gtk
+
+    def block(width, height):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.append(Gtk.Box(width_request=width, height_request=height))
+        return box
+    layout = RecordLayout(block(80, 30), block(420, 280), block(220, 100))
+    for slot, height in ((layout.first, 500), (layout.second, 400), (layout.pages, 280)):
+        slot.append(Gtk.Box(width_request=200, height_request=height))
+
+    def places(width):
+        mode, found, total = layout._plan(width)
+        return mode, {part: (x, y) for part, x, y, *_size in found}, total
+    mode, at, _total = places(500)
+    assert mode == "narrow" and at[layout.side][0] == 0 and at[layout.side][1] > at[layout.media][1]
+    assert at[layout.pages][1] > at[layout.second][1] > at[layout.first][1]
+    mode, at, _total = places(800)
+    assert mode == "medium" and at[layout.side] == (436, at[layout.media][1])   # pegados a la imagen
+    mode, at, total = places(1300)
+    assert mode == "wide" and at[layout.first][1] == at[layout.second][1] == 0
+    assert at[layout.second][0] > at[layout.first][0] >= 436
+    assert {at[part][0] for part in (layout.header, layout.media, layout.side, layout.pages)} == {0}
+    assert total < places(500)[2]
+    layout.media.set_visible(False)                      # una ficha sin lámina
+    assert places(800)[0] == "narrow"
+
+
+def test_the_left_column_of_a_wide_record_stays_while_you_scroll(open_window):
+    from gnometeca.ui.recordlayout import RecordLayout
+    open_window()
+    Gtk = window_module.Gtk
+
+    def block(width, height):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.append(Gtk.Box(width_request=width, height_request=height))
+        return box
+    layout = RecordLayout(block(80, 30), block(300, 150), block(200, 50))
+    layout.first.append(Gtk.Box(height_request=2000))
+    outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    outer.append(layout)
+    scroller = Gtk.ScrolledWindow(child=outer)
+    window = Gtk.Window(default_width=1200, default_height=600, child=scroller)
+    window.present()
+    pump(lambda: layout.get_width() >= 1100 and layout.mode == "wide", what="a lo ancho")
+    settle()
+    scroller.get_vadjustment().set_value(700)
+    pump(lambda: layout.offset == 700, what="la columna, siguiendo")
+    settle()
+    assert abs(layout.header.compute_bounds(scroller)[1].get_y()) <= 1   # arriba, a la vista
+    scroller.get_vadjustment().set_value(0)
+    pump(lambda: layout.offset == 0, what="de vuelta")
+    window.destroy()
+
+
+def test_a_handbook_level_is_drawn_as_a_ladder(open_window):
+    from gnometeca.ui import handbook as ui_handbook
+    open_window()
+    cell = ui_handbook.ladder("Sobrehumana, clase 100", "strength", 10, False)
+    rungs, child = [], cell.rungs.get_first_child()
+    while child is not None:
+        rungs.append(child)
+        child = child.get_next_sibling()
+    assert len(rungs) == 12 and [r.has_css_class("rank-1") for r in rungs].count(True) == 1
+    assert rungs[10].has_css_class("rung-here") and not rungs[11].has_css_class("rank-12")
+    assert rungs[10].get_tooltip_text() == "11 de 12: Clase 100"
+    assert chat_texts(cell) == ["Sobrehumana, clase 100"]
