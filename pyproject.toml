@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gnometeca"
-version = "0.45.0"
-description = "Identificación de cómics a partir de su portada"
+version = "1.0.0"
+description = "Identificación y catálogo de cómics, y consulta de fichas de personajes"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["Pillow>=10", "numpy>=1.26"]

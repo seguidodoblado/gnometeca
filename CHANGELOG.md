@@ -5,6 +5,8 @@ en este archivo.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-02
+
 ### Corregido
 
 - **Aire entre la lupa y el texto en los buscadores:** el texto empezaba pegado al icono (en el buscador de personajes, por ejemplo).

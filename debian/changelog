@@ -1,3 +1,28 @@
+gnometeca (1.0.0-1) noble; urgency=medium
+
+  * The application is renamed Gnometeca (formerly Comic Identify):
+    package, command, module, application id, icons and user folders.
+    The first start moves ~/.config, ~/.local/share and ~/.cache from
+    comic-identify to gnometeca (nothing is copied; if the new folder
+    exists nothing is mixed), old backups still restore, and the new
+    package replaces comic-identify. The comic-identify command is gone.
+  * Character records: a ComicVine tab, a read cache for Handbook and
+    role-playing entries, and an entry workshop to correct the TSR
+    records by hand (abilities and resources with sliders, health and
+    karma calculated by themselves, forms, pictures per form, Spanish
+    and English side by side, translation of what is missing).
+  * Handbook and role-playing records: Edit also works on the original
+    (English) and the character name can be set in Spanish, without
+    going through the workshop; the side panels can be dragged wider and
+    remember their width; the scale legend shows the 16 levels (Feeble
+    to Class 5000) with their colours.
+  * Fix the workshop freezing when dragging an ability slider, chart
+    labels covering the figure at high levels, transparent pictures
+    shown on a white box, and the search boxes leaving no room after the
+    magnifier.
+
+ -- José Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>  Wed, 02 Dec 2026 11:40:29 +0100
+
 comic-identify (0.45.0-1) noble; urgency=medium
 
   * Split the 3,500-line gui.py into one module per screen under
