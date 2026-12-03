@@ -47,6 +47,14 @@ def later(function, *args):
         return GLib.SOURCE_REMOVE
     GLib.idle_add(call)
 
+def source_chip(source: str, css_class: str):
+    """La etiqueta de color de una fuente. Va en una caja vertical, que no tiene línea base: junto a un
+    texto que salta de línea, la suya descuadraba un píxel el alto de la fila y GTK lo daba por crítico."""
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+    box.append(Gtk.Label(label=source, css_classes=["source-chip", css_class]))
+    return box
+
+
 class NotesBox(Gtk.ScrolledWindow):
     """Texto de varias líneas con la interfaz mínima de un Gtk.Entry (get_text, set_text y la señal «changed»)."""
 

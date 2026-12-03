@@ -70,6 +70,7 @@ from .widgets import (
     later,
     meta_cell,
     pick_icon,
+    source_chip,
     webkit_available,
 )
 
@@ -210,7 +211,7 @@ class CatalogPanelMixin:
         content.append(Gtk.Label(label=caption or _("Datos e imagen de"), wrap=True,
                                  natural_wrap_mode=Gtk.NaturalWrapMode.NONE))
         content.append(self._icon(host, 20))
-        content.append(Gtk.Label(label=source, valign=Gtk.Align.CENTER, css_classes=["source-chip", css_class]))
+        content.append(source_chip(source, css_class))
         return Gtk.LinkButton(uri=url, child=content, halign=Gtk.Align.CENTER, tooltip_text=url)
 
     # ---- Carga ------------------------------------------------------------------------

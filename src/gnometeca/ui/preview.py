@@ -340,7 +340,7 @@ class PreviewMixin:
             return
         rest = [c for c in self.candidates if c is not series and ficha_key(c) != ficha_key(candidate)]
         self._show_candidates([candidate, *rest])
-        self.results.select_row(self.results.get_row_at_index(0))
+        self._select_candidate(candidate)
         match = _(" · {candidate_similarity:.0%} de parecido con tu portada").format(candidate_similarity=candidate.similarity) if candidate.similarity is not None else ""
         self.status.set_text(_("Ficha de {candidate_source}: {candidate_title} · {candidate_subtitle}{match}").format(candidate_source=candidate.source, candidate_title=candidate.title, candidate_subtitle=candidate.subtitle, match=match))
 
@@ -600,9 +600,13 @@ class PreviewMixin:
         candidate.extra["ApiIssueDetails"] = json.dumps(asdict(details), ensure_ascii=False)
         self._show_gcd_candidate(candidate)
 
+    def _select_candidate(self, candidate: Candidate):
+        at = next(number for number, found in enumerate(self.candidates) if found is candidate)
+        self.results.select_row(self.results.get_row_at_index(at))
+
     def _show_gcd_candidate(self, candidate: Candidate):
         self._show_candidates([candidate, *(c for c in self.candidates if ficha_key(c) != ficha_key(candidate))])
-        self.results.select_row(self.results.get_row_at_index(0))
+        self._select_candidate(candidate)
         self.status.set_text(_("Ficha de GCD: {candidate_title} · {candidate_subtitle}").format(candidate_title=candidate.title, candidate_subtitle=candidate.subtitle))
 
     def _favicon_changed(self, webview, _param):

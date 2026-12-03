@@ -380,7 +380,7 @@ class ComicVineCharactersMixin:
 
     def _cv_store(self, key: str, part: list, found: list, done: int, total: int):
         # en el hilo de la interfaz: dos fichas traduciéndose a la vez no se pisan el archivo
-        translate.Translations(COMICVINE_TRANSLATIONS).store(part, found)
+        translate.Translations(COMICVINE_TRANSLATIONS).store(part, cvcharacters.tidy_powers(part, found))
         self._cv_jobs[key] = (done, total)
         self._cv_redraw(key)
 

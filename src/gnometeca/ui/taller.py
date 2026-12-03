@@ -17,6 +17,7 @@ from .. import (
     handbook,
     rpg,
     rpgfixes,
+    rpgforms,
     rpgimages,
     translate,
     versions,
@@ -489,7 +490,12 @@ class MemberEditor(Gtk.Box):
             grid.attach(name, 0, at, 1, 1)
             grid.attach(both(english, spanish), 1, at, 1, 1)
             self.background[label], self.background_es[label] = english, spanish
-        body.append(grid)
+        self.form_data = getattr(member, "form_data", {})
+        self.form_boxes: dict = {}   # forma -> {dato: (inglés, español, cómo venían)}
+        if boosts.distinct(member.forms):
+            body.append(self._form_tables(member, wanted, values, spanish_names, grid))
+        else:
+            body.append(grid)
 
         self.texts: dict[str, list] = {}
         self.block_buttons: dict = {}
@@ -532,6 +538,56 @@ class MemberEditor(Gtk.Box):
         self.scroll = scrolled(body)
         self.append(self.scroll)
 
+    def _form_tables(self, member: r.Member, wanted: list, values: dict, spanish_names: dict, common) -> Gtk.Widget:
+        """La tabla de todas las formas y la de cada una, que viene rellena con ella: se guarda solo lo que cambies."""
+        stack = Gtk.Stack(vhomogeneous=False)
+        stack.add_named(common, "all")
+        names = [model.form_label(form.es_name or form.name, at) for at, form in enumerate(member.forms)]
+        for form in range(len(names)):
+            grid = Gtk.Grid(column_spacing=8, row_spacing=8)
+            changed = self.form_data.get(str(form), {})
+            boxes = self.form_boxes[str(form)] = {}
+            for at, label in enumerate(wanted):
+                own = changed.get(label)
+                before = ((own.get("en", values.get(label, "")), own.get("es", "")) if own
+                          else (values.get(label, ""), member.es_background.get(label, "")))
+                english, spanish = TextBox(before[0]), TextBox(before[1])
+                grid.attach(Gtk.Label(label=spanish_names.get(label, label), xalign=0, yalign=0, wrap=True,
+                                      max_width_chars=14), 0, at, 1, 1)
+                grid.attach(both(english, spanish), 1, at, 1, 1)
+                boxes[label] = english, spanish, before
+            stack.add_named(grid, str(form))
+        picker = self.table_picker = Gtk.DropDown.new_from_strings([_("Todas"), *names])
+        picker.connect("notify::selected", lambda widget, _p: stack.set_visible_child_name(
+            str(widget.get_selected() - 1) if widget.get_selected() else "all"))
+        line = Gtk.Box(spacing=8)
+        line.append(Gtk.Label(label=_("Tabla de datos personales:")))
+        line.append(picker)
+        found = column()
+        found.append(line)
+        found.append(stack)
+        return found
+
+    def _read_form_tables(self) -> dict:
+        if not self.form_boxes:
+            return self.form_data
+        found = {}
+        for form, boxes in self.form_boxes.items():
+            rows = {}
+            for label, (english, spanish, before) in boxes.items():
+                if (english.text, spanish.text) == before:
+                    rows[label] = self.form_data.get(form, {}).get(label, {})
+                    continue
+                book, written = self.background[label].text, self.background_es[label].text
+                own = {}
+                if english.text != book:
+                    own["en"] = english.text or rpgforms.NOTHING
+                if spanish.text and spanish.text != written:
+                    own["es"] = spanish.text
+                rows[label] = own
+            found[form] = rows
+        return rpgforms.clean(found)
+
     def _mover(self, section: str, index: int):
         menu = Gtk.MenuButton(label=_("Mover a"), tooltip_text=_("Pasa este texto a otro personaje"))
         names = self.workshop.member_names()
@@ -568,6 +624,7 @@ class MemberEditor(Gtk.Box):
                          forms[0].es_name if forms else "")
         found.origin = self.origin
         found.form_origins = [editor.origin for editor in self.forms]
+        found.form_data = self._read_form_tables()
         return found
 
 
@@ -942,7 +999,11 @@ class Workshop(Gtk.Window):
     # ---- Abrir una ficha -------------------------------------------------------------------
     @property
     def dirty(self) -> bool:
-        return self.baseline is not None and self.collect() != self.baseline
+        if self.baseline is None:
+            return False
+        now = self.collect()   # lo de cada forma no es parte de la ficha: se compara aparte
+        return now != self.baseline or ([getattr(m, "form_data", {}) for m in now.members]
+                                        != [getattr(m, "form_data", {}) for m in self.baseline.members])
 
     def _enable(self, on: bool):
         for widget in (self.members_bar, self.actions, self.language_bar):
@@ -1005,6 +1066,7 @@ class Workshop(Gtk.Window):
             for at, member in enumerate(record.members):
                 member.origin = at
                 member.form_origins = list(range(len(member.forms)))
+                member.form_data = self.fixes.form_data(volume.path, entry.pages, at)
             if not record.fixed:
                 # las imágenes que pusiste en Gnometeca, a su personaje antes de quitar los vacíos
                 rpgfixes.with_images(record, self.fixes.images(volume.path, entry.pages))
@@ -1250,6 +1312,8 @@ class Workshop(Gtk.Window):
         def remove(record):
             member = record.members[number]
             forms = member.forms
+            kept = [number for number in range(len(member.forms)) if number != at]
+            member.form_data = rpgforms.renumbered(getattr(member, "form_data", {}), kept)
             if at < len(getattr(member, "form_origins", [])):
                 member.form_origins.pop(at)
             gone = forms.pop(at)
@@ -1267,7 +1331,8 @@ class Workshop(Gtk.Window):
         volume, entry = self.entries[self.current]
         key = boosts.block_keys(dict(r.TEXT_TITLES)[section], subtitles)[index]
         return (any(element.block == key for element in self.fixes.elements(volume.path, entry.pages, origin))
-                or key in self.fixes.belongs(volume.path, entry.pages, origin))
+                or key in self.fixes.belongs(volume.path, entry.pages, origin)
+                or key in self.fixes.gear(volume.path, entry.pages, origin))
 
     def edit_block(self, number: int, section: str, index: int):
         """Sus datos propios, mejora e imagen, en una ventana. Se guardan al momento, sobre la ficha ya guardada."""
@@ -1344,6 +1409,8 @@ class Workshop(Gtk.Window):
             self.fixes.move_forms(volume.path, entry.pages, entry.name,
                                   {at: member.form_origins for at, member in enumerate(record.members)
                                    if hasattr(member, "form_origins")})
+            for at, member in enumerate(record.members):
+                self.fixes.set_form_data(volume.path, entry.pages, entry.name, at, getattr(member, "form_data", {}))
             model.forget_sheet_edits(record, translate.Translations(RPG_TRANSLATIONS), self.sheet_ident)
             self.sheet_ident = f"{self.sheet_ident.removesuffix(':fixed')}:fixed"
         except (rpgfixes.FixesError, OSError) as error:

@@ -19,7 +19,7 @@ def level_color(step: int) -> tuple[float, float, float]:
     return tuple(int(code[at:at + 2], 16) / 255 for at in (1, 3, 5))
 
 
-def _level_text(stat) -> str:
+def level_text(stat) -> str:
     """«EX 20»; en los Class, la cifra ya va en el nombre («CL5000») y repetirla ensancharía la etiqueta para nada."""
     if stat.rank.startswith("CL") and stat.number == RANKS.get(stat.rank):
         return stat.rank
@@ -56,7 +56,7 @@ class RankChart(Gtk.DrawingArea):
         # la forma con la que se compara, en línea discontinua; la escala da cabida a las dos
         self.versus = [rank_step(stat) for stat in versus.abilities] if versus is not None else []
         self.rings = max([HUMAN_STEPS, *(step for step in [*self.steps, *self.versus] if step)])
-        self.labels = [f"{names[letter]}\n{_level_text(stat)}" if step else f"{names[letter]}\n?"
+        self.labels = [f"{names[letter]}\n{level_text(stat)}" if step else f"{names[letter]}\n?"
                        for letter, stat, step in zip(ABILITIES, statistics.abilities, self.steps, strict=True)]
         self.set_tooltip_text(", ".join(label.replace("\n", " ") for label in self.labels))
         self.set_draw_func(self._draw)

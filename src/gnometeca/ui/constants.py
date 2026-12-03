@@ -87,6 +87,14 @@ entry.search > text { margin-left: 8px; }
 .rank-scope { font-size: 0.85em; }
 .element-text { font-style: italic; }
 .other-form { opacity: 0.65; }
+.summary-link { padding: 0; min-height: 0; font-weight: normal; }
+.power-summary { border: 2px solid @theme_selected_bg_color; border-radius: 10px; padding: 8px;
+                 background-color: alpha(@theme_selected_bg_color, 0.08); }
+.power-summary .meta-table { font-size: 0.78em; background-color: @theme_base_color; }
+.power-summary .meta-cell { padding: 1px 6px; }
+.power-summary .meta-cell.meta-value > .summary-link { padding: 0; }
+.form-marked > button { background-color: alpha(@theme_selected_bg_color, 0.55); }
+.gear-badge { font-size: 0.8em; padding: 1px 10px; border-radius: 999px; background-color: alpha(currentColor, 0.14); }
 .other-character { font-size: 0.9em; padding: 4px 14px; border-radius: 999px;
                    border: 1px solid alpha(currentColor, 0.22); }
 .rank-caption { font-size: 0.78em; opacity: 0.6; }

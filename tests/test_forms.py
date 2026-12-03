@@ -24,3 +24,23 @@ def test_marks_follow_their_forms():
 def test_contacts_of_your_own_go_to_their_section():
     assert boosts.Element("Frigga", "contact").section == "Contacts"
     assert boosts.decode({"name": "x", "forms": ["1"]}).forms == [1]
+
+
+def test_guards_keep_their_type_keys_and_ignore_unknown_ones():
+    made = boosts.Element("Skin", guards=[boosts.Guard("resistance", "EX", ["heat", "cold"], "vacío")])
+    assert boosts.decode(boosts.encode(made)).guards == made.guards
+    odd = {"name": "x", "guards": [{"kind": "resistance", "value": "EX", "types": ["heat", "nope"]}, {"kind": "?"}]}
+    assert boosts.decode(odd).guards == [boosts.Guard("resistance", "EX", ["heat"])]
+
+
+def test_a_form_table_only_keeps_what_you_change():
+    from gnometeca import rpgforms
+    assert rpgforms.edited({}, "Soltero", "Soltero", "Soltero", "es") == {}
+    assert rpgforms.edited({}, "Soltero", "Casado", "Soltero", "es") == {"es": "Casado"}
+    assert rpgforms.edited({"es": "Casado"}, "Casado", "Soltero", "Soltero", "es") == {}
+    assert rpgforms.edited({}, "Soltero", "", "Soltero", "es") == {"es": rpgforms.NOTHING}
+    assert rpgforms.edited({"es": "x"}, "x", "Married", "Single", "en") == {"en": "Married"}
+    assert rpgforms.shown("Marital Status", "Soltero", None, True) == "Soltero"
+    assert rpgforms.shown("Occupation", "Médico", {"es": "Herrero"}, False) == "Herrero"
+    assert rpgforms.renumbered({"1": {"a": {}}, "2": {"b": {}}}, [0, 2]) == {"1": {"b": {}}}
+    assert rpgforms.clean({"0": {"a": {"en": "x", "odd": "y"}}, "1": "no"}) == {"0": {"a": {"en": "x"}}}

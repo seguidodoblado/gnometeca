@@ -62,6 +62,9 @@ class CharacterSearchMixin:
         while (child := box.get_first_child()) is not None:
             box.remove(child)
         text = self.characters_entry.get_text().strip()
+        self.characters_suggestion = self._suggested_character(text)
+        if self.characters_suggestion is not None:
+            box.append(self.characters_suggestion)
         found = charsearch.search(text, self._marvel_characters,
                                   [entry.name for _volume, entry in self._handbook().entries()],
                                   [entry.name for _volume, entry in self._rpg().entries()],
@@ -103,6 +106,22 @@ class CharacterSearchMixin:
             download.connect("clicked", self._download_characters)
             self.characters_download = download
             box.append(download)
+
+    def _suggested_character(self, text: str):
+        """Lo que haya escrito en «Identificar», ofrecido: no se busca hasta que lo aceptas."""
+        title = self.query.get_text().strip()
+        if len(title) < charsearch.MIN_LETTERS or title.casefold() == text.casefold():
+            return None
+        button = self._wrapped_button(_("Sugerencia: «{name}»").format(name=title))
+        button.set_tooltip_text(_("Es lo que tienes escrito en «Identificar»; pulsa para buscarlo aquí"))
+
+        def accept(_button):
+            self.characters_entry.set_text(title)
+            self.characters_entry.grab_focus()
+            self.characters_entry.set_position(-1)
+            self._fill_characters()
+        button.connect("clicked", accept)
+        return button
 
     # ---- En internet, solo al pulsar Intro ----------------------------------------------
     def _search_online(self):

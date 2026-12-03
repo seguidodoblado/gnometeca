@@ -24,6 +24,7 @@ from .widgets import (
     Pango,
     later,
     pick_icon,
+    source_chip,
 )
 
 BADGE_EXTRA = 24   # px que se le dan de más al hueco del logotipo
@@ -152,8 +153,7 @@ class ResultsMixin:
         if (style := SOURCE_STYLES.get(candidate.source)) is not None:   # icono de la web y etiqueta de su color
             host, css_class = style
             head.append(self._icon(host, 16))
-            head.append(Gtk.Label(label=candidate.source, valign=Gtk.Align.CENTER,
-                                  css_classes=["source-chip", css_class]))
+            head.append(source_chip(candidate.source, css_class))
         else:
             head.append(Gtk.Label(label=candidate.source, valign=Gtk.Align.CENTER, css_classes=["dim-label"]))
         if candidate.path:

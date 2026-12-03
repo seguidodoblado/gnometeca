@@ -7,6 +7,19 @@ from dataclasses import asdict, dataclass, field, fields, replace
 from . import rpgimages
 from .rpgrecord import ABILITIES, RANKS, Stat, Statistics
 
+# contra qué protege o resiste algo, como lo nombran los libros. Se guardan estas claves, no el texto traducido
+GUARD_TYPES = ("physical", "energy", "heat", "cold", "electricity", "radiation", "light", "toxins", "disease", "aging",
+               "blunt", "force", "corrosion", "pressure", "mental", "magic")
+GUARD_KINDS = ("protection", "resistance")
+
+
+@dataclass
+class Guard:
+    kind: str                                         # «protection» o «resistance»
+    value: str                                        # el nivel («EX») o lo que escribas
+    types: list[str] = field(default_factory=list)    # claves de `GUARD_TYPES`
+    other: str = ""                                   # un tipo que no esté en la lista
+
 
 @dataclass
 class Element:
@@ -25,6 +38,10 @@ class Element:
     image: str = ""                        # el nombre de su imagen (ver rpgimages), si le has puesto una
     stats: list[tuple[str, str]] = field(default_factory=list)   # las suyas, si las tiene: (dato, valor)
     forms: list[int] = field(default_factory=list)   # de qué formas del personaje es (su puesto); vacío: de todas
+    guards: list[Guard] = field(default_factory=list)   # sus protecciones y resistencias
+    gear: bool = False                     # un poder tuyo marcado como equipamiento
+    level: str = ""                        # el nivel del poder u objeto
+    material: str = ""                     # la resistencia de su material
 
     @property
     def label(self) -> str:
@@ -101,7 +118,7 @@ def moved_keys(title: str, before: Sequence[tuple[str, str]], after: Sequence[tu
 
 
 def encode(element: Element) -> dict:
-    return {key: value for key, value in asdict(element).items() if value not in ("", None, {}, [])}
+    return {key: value for key, value in asdict(element).items() if value not in ("", None, {}, []) and value is not False}
 
 
 def decode(data) -> Element | None:
@@ -113,15 +130,26 @@ def decode(data) -> Element | None:
         for name in ("health", "karma"):
             value = getattr(found, name)
             setattr(found, name, None if value is None else int(value))
-        for name in ("name", "kind", "situation", "damage", "damage_type", "reach", "ammo", "block", "text"):
+        for name in ("name", "kind", "situation", "damage", "damage_type", "reach", "ammo", "block", "text", "level",
+                     "material"):
             setattr(found, name, str(getattr(found, name)))
         if not rpgimages.valid(found.image):   # lo que diga un índice ajeno nunca se usa como ruta
             found.image = ""
         found.stats = [(str(label), str(value)) for label, value in found.stats]
         found.forms = [int(at) for at in found.forms]
+        found.gear = found.gear is True
+        found.guards = [guard for row in found.guards if (guard := _guard(row)) is not None]
     except (TypeError, ValueError, AttributeError):
         return None
     return found
+
+
+def _guard(data) -> Guard | None:
+    kind = data.get("kind")
+    if kind not in GUARD_KINDS:
+        return None
+    return Guard(kind, str(data.get("value", "")), [key for key in data.get("types", []) if key in GUARD_TYPES],
+                 str(data.get("other", "")))
 
 
 def ranked(value: str) -> Stat | None:

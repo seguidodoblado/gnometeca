@@ -148,6 +148,22 @@ def clear_match(hits: Sequence[Hit], name: str) -> Hit | None:
     return found[0] if len(found) == 1 else None
 
 
+def tidy_powers(original: Sequence, translated: Sequence) -> list:
+    """La traducción antes de guardarla: la línea de poderes es una lista, y cada uno empieza en mayúscula y sin punto
+    final (los traductores los devuelven en minúscula tras cada coma)."""
+    found = []
+    for source, section in zip(original, translated, strict=True):
+        fields = []
+        for (kind, english), (label, spanish) in zip(source.fields, section.fields, strict=True):
+            title, colon, rest = spanish.partition(":")
+            if kind == "li" and english.startswith("Powers: ") and colon:
+                names = (name.strip().rstrip(".").strip() for name in rest.split(","))
+                spanish = f"{title}: " + ", ".join(name[0].upper() + name[1:] for name in names if name)
+            fields.append((label, spanish))
+        found.append(type(section)(section.title, fields))
+    return found
+
+
 def chunks(blocks: Sequence[tuple[str, str]], size: int = CHUNK) -> list[list[tuple[str, str]]]:
     """Los bloques en grupos que se pueden traducir de una vez, sin partir ninguno."""
     found: list[list[tuple[str, str]]] = []

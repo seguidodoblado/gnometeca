@@ -779,7 +779,8 @@ class IdentifyMixin:
         while (row := self.results.get_first_child()) is not None:
             self.results.remove(row)
         self._gcstar_marks = []
-        self.candidates = list(candidates)
+        # lo que ya tienes, siempre arriba: la ficha que elijas va detrás
+        self.candidates = sorted(candidates, key=lambda found: found.source != "Mi colección")
         for candidate in self.candidates:
             self.results.append(self._row(candidate))
 

@@ -694,16 +694,16 @@ def test_the_chosen_ficha_is_marked_and_can_be_used_again(open_window, comic, mo
 
     # con un resultado de tu colección, la ficha que sigue a la vista no ofrece nada; otra que se abra, sí
     mine = Candidate("Alf 001", "Mi colección", path=Path("/no/existe/Alf 001.cbz"))
-    window._show_candidates([fresh, mine])
-    window.results.select_row(window.results.get_row_at_index(0))
+    window._show_candidates([fresh, mine])   # lo tuyo sube a la primera fila
     window.results.select_row(window.results.get_row_at_index(1))
+    window.results.select_row(window.results.get_row_at_index(0))
     settle()
     assert window.preview.get_visible()
     assert not window.use_ficha.get_visible() and not window.ficha_used.get_visible()
     window._cat_page = "esp/c.html"
     window._cat_draw_ficha("esp/c.html", view, None)
     assert window.use_ficha.get_visible()
-    window.results.select_row(window.results.get_row_at_index(0))
+    window.results.select_row(window.results.get_row_at_index(1))
     settle()
     assert window.ficha_used.get_visible()
 
@@ -885,7 +885,7 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
         assert ("Hay 16 niveles. El gráfico dibuja 10 anillos, del 1 en el centro hacia fuera, y se amplía solo si el "
                 "personaje llega más lejos de «Sobrenatural».") in popover
         assert "1 · Endeble\nFeeble · FE 2" in popover and "10 · Sobrenatural\nUnearthly · UN 100" in popover
-        assert "16 · Class 5000\nCL5000 5000" in popover   # la leyenda no se corta donde llega el personaje
+        assert "16 · Cósmico 5000\nClass 5000 · CL5000" in popover   # la leyenda no se corta donde llega el personaje
         assert {"Escala corriente", "Más allá de la escala corriente", "Escala cósmica"} <= set(popover)
         assert "Cómo se calculan la salud y el karma" in popover
         sums = [text for text in popover if text.startswith(("Lucha (Fighting, F)", "Razón (Reason, R)"))]
@@ -1811,7 +1811,7 @@ def test_a_character_with_several_forms_has_a_chart_each_and_two_can_be_compared
         pump(lambda: view.chart.versus == [10] * 7, what="la comparación")
         fits()
         shown = chat_texts(view)
-        assert "Típico · TY 6\n┄ Sobrenatural · UN 100" in shown and "999\n┄ 400" in shown and "GD (10)" in shown
+        assert "Típico · TY 6\n┄ Sobrenatural · UN 100" in shown and "999\n┄ 400" in shown and "Bueno · GD 10" in shown
         assert any("«Hela-Cursed»; en línea discontinua (┄), «Alternate Future»" in t for t in shown)
         view.edit_button.emit("clicked")   # las correcciones, de la forma que se ve y solo de ella
         settle()
@@ -3616,3 +3616,180 @@ def test_each_form_shows_what_is_its_own(open_window, tmp_path):
     view.form_picker.set_selected(1)
     settle()
     assert "Powers" not in view.others and "Contacts" in view.others
+
+
+def test_one_resistance_covers_several_types(open_window, tmp_path):
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+    member = rpgrecord.Member("THOR", texts={"powers": [("Invulnerability", "He is tough.")]})
+    window = open_window()
+    book = tmp_path / "MU2.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    settle()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    store = ElementStore(settings.RPG_INDEX, str(book), [3], "THOR")
+    view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
+    holder.append(view)
+    settle()
+    view.block_buttons["Powers/Invulnerability"].emit("clicked")
+    settle()
+    view.add_stats["resistance"].emit("clicked")
+    _kind, worth, checks, other = view.guard_rows[0]
+    worth.set_text("EX")
+    checks["heat"].set_active(True)
+    checks["cold"].set_active(True)
+    other.set_text("vacío")
+    view.keep_element.emit("clicked")
+    settle()
+    saved = store.load(0)[0].guards[0]
+    assert (saved.kind, saved.value, saved.types, saved.other) == ("resistance", "EX", ["heat", "cold"], "vacío")
+    assert "Resiste (fuego o calor, frío, vacío)" in chat_texts(view)
+
+
+def test_personal_data_change_with_the_form_and_powers_can_be_gear(open_window, tmp_path):
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+
+    def figures(rank, number):
+        return rpgrecord.Statistics([rpgrecord.Stat(rank, number)] * 7, number * 4, number * 3)
+    member = rpgrecord.Member("THOR", figures("RM", 30), background=[("Occupation", "Doctor")],
+                              texts={"powers": [("Needless", "A magic sword.")]},
+                              form="Original", others=[rpgrecord.Form("Siegfried", figures("IN", 40))])
+    window = open_window()
+    book = tmp_path / "MU2.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    settle()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    store = ElementStore(settings.RPG_INDEX, str(book), [3], "THOR")
+    view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
+    holder.append(view)
+    settle()
+    view._set_editing(True)
+    settle()
+    view.table_picker.set_selected(2)
+    view.form_fields["1"]["Occupation"][0].get_buffer().set_text("Guerrero")
+    view.save_button.emit("clicked")
+    settle()
+    assert store.form_data(0) == {"1": {"Occupation": {"es": "Guerrero"}}}
+    assert "Guerrero" not in chat_texts(view)
+    view.form_picker.set_selected(1)
+    settle()
+    assert "Guerrero" in chat_texts(view)
+    view.gear_buttons["Powers/Needless"].set_active(True)
+    settle()
+    assert store.gear(0) == {"Powers/Needless"} and "Equipamiento" in chat_texts(view)
+
+
+def test_workshop_keeps_a_table_for_each_form_and_follows_removed_forms(open_window, tmp_path, monkeypatch):
+    shop = _workshop_form(open_window, tmp_path, monkeypatch).get_root()
+    buttons(shop.editors[0], "+ Otra forma")[0].emit("clicked")
+    settle()
+    editor = shop.editors[0]
+    editor.forms[1].abilities[0].set_text("AM")
+    assert shop.save(False)
+    shop._change(lambda _record: None)   # se repinta: ahora las formas difieren
+    settle()
+    editor = shop.editors[0]
+    english, spanish, _before = editor.form_boxes["1"]["Real Name"]
+    assert english.text == "Odin"   # viene rellena con la del libro
+    spanish.get_buffer().set_text("Padre de todos")
+    assert shop.dirty and shop.save(False)
+    volume, entry = shop.entries[0]
+    assert shop.fixes.form_data(volume.path, entry.pages, 0) == {"1": {"Real Name": {"es": "Padre de todos"}}}
+    editor = shop.editors[0]
+    editor.forms_book.set_current_page(0)
+    buttons(editor, "Quitar esta forma")[0].emit("clicked")
+    settle()
+    assert shop.save(False) and shop.fixes.form_data(volume.path, entry.pages, 0)["0"]
+
+
+def test_my_collection_stays_first_when_a_ficha_is_used(open_window, tmp_path):
+    from gnometeca.identify import Candidate
+    window = open_window()
+    mine = Candidate("JLA", "Mi colección", 1.0, str(tmp_path), path=tmp_path / "jla.cbz")
+    window._show_candidates([Candidate("Otra", "GCD", url="u1"), mine])
+    assert window.candidates[0] is mine
+    chosen = Candidate("JLA #1", "GCD", url="u2", extra={"issue_id": "7"})
+    window._show_gcd_candidate(chosen)
+    settle()
+    assert window.candidates[:2] == [mine, chosen] and window.selected is chosen
+    assert window.results.get_selected_row().get_index() == 1
+
+
+def test_the_powers_section_starts_with_a_summary(open_window, tmp_path):
+    from gnometeca import boosts
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+    member = rpgrecord.Member("THOR", texts={"powers": [("Invulnerability", "Tough."), ("Mjolnir", "A hammer.")]})
+    window = open_window()
+    book = tmp_path / "MU2.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    settle()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    store = ElementStore(settings.RPG_INDEX, str(book), [3], "THOR")
+    store.save(0, [boosts.Element("Invulnerability", block="Powers/Invulnerability",
+                                  guards=[boosts.Guard("resistance", "EX", ["cold"])]),
+                   boosts.Element("Mjolnir", block="Powers/Mjolnir", damage="UN", reach="3",
+                                  stats=[("Nivel", "AM")])])
+    store.set_gear(0, "Powers/Mjolnir", True)
+    view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
+    holder.append(view)
+    settle()
+    assert [row.name for row in view.summary["powers"]] == ["Invulnerability"]
+    assert [row.name for row in view.summary["gear"]] == ["Mjolnir"]
+    assert view.summary["defense"][0].resistance == "EX"
+    texts = chat_texts(view)
+    assert {"Nivel", "Daño", "Alcance"} <= set(texts)
+    assert {"Resumen de poderes", "Defensa", "Frío", "Equipamiento"} <= set(texts)
+    view.summary_links["Powers/Mjolnir"].emit("clicked")
+    settle()
+    next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Editar este elemento").emit("clicked")
+    settle()
+    assert "level" in view.element_fields
+
+
+def test_characters_offers_what_is_typed_in_identify_without_searching_it(open_window):
+    window = open_window()
+    window.query.set_text("Thor")
+    window.characters_button.emit("clicked")
+    settle()
+    assert window.characters_entry.get_text() == ""   # solo se ofrece
+    assert window.characters_suggestion.label_widget.get_text() == "Sugerencia: «Thor»"
+    window.characters_suggestion.emit("clicked")
+    settle()
+    assert window.characters_entry.get_text() == "Thor" and window.characters_suggestion is None
+    window.query.set_text("")
+    window.characters_entry.set_text("")
+    window.characters_button.emit("clicked")
+    settle()
+    assert window.characters_suggestion is None
+
+
+def test_ranks_name_the_book_only_on_hover_and_resources_look_like_the_rest(app):
+    from gnometeca.ui import rpgrecordview
+    stats = rpgrecord.Statistics([rpgrecord.Stat("CL1000", 1000)] * 7, 4000, 3000, "CL3000", "")
+    table = rpgrecordview._statistics_table(stats)
+    cells = {label.get_text(): label.get_tooltip_text() for label in labels(table)}
+    assert cells["Cósmico 1000 · CL1000"] == "Cósmico 1000 · Class 1000 · CL1000"
+    assert cells["Cósmico 3000 · CL3000"] == "Cósmico 3000 · Class 3000 · CL3000"
+    plain = rpgrecordview._statistics_table(rpgrecord.Statistics([rpgrecord.Stat("MN", 75)] * 7, 300, 225, "", ""))
+    assert {label.get_text(): label.get_tooltip_text() for label in labels(plain)}["Monstruoso · MN 75"] == (
+        "Monstruoso · Monstrous · MN 75")

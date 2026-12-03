@@ -5,7 +5,26 @@ en este archivo.
 
 ## [Unreleased]
 
+### Añadido (personajes)
+
+- Al abrir **Personajes**, lo que tengas escrito en «Identificar» aparece como sugerencia; solo se busca si la
+  pulsas.
+
+### Cambiado (rangos)
+
+- En español, los rangos Shift se llaman **Divino X, Y y Z** y los Class, **Cósmico 1000, 3000 y 5000**; las siglas
+  no cambian, y en los Cósmicos la cifra ya no se repite. Al pasar el ratón por cualquier rango sale también su nombre
+  del libro, que además figura en la escala. Los Recursos se escriben como las características.
+
 ### Corregido (ficha y taller)
+- **Resumen de poderes** arriba de la sección, en un marco compacto, en las fichas de rol: tablas de poderes, defensa (por tipo) y equipamiento, con sus
+  niveles en color; pulsar un nombre lleva a él. Nivel y material pasan a tener su casilla. Un poder sin
+  nivel propio muestra el mayor de su protección o resistencia (al pasar el ratón, cada valor).
+- Los poderes de ComicVine traducidos se guardan cada uno con mayúscula inicial.
+- En los resultados, **Mi colección** va siempre primero, también al usar otra ficha.
+- **Datos personales por forma**: cada una tiene su tabla, que viene rellena con la del libro; solo se guarda lo que cambias.
+- La forma se elige con un botón redondo («Todas» o las que marques) y cada poder se puede marcar como **Equipamiento**.
+- **Protección** y **Resistencia** con su nivel y **contra qué** (varios tipos a la vez, o el que escribas).
 - Lo que corriges o vacías en la ficha ya llega al taller, en los dos idiomas, y al guardar allí queda en una sola
   versión: deja de reaparecer o de tapar lo que cambies después. Un bloque que dejes sin texto desaparece.
 
@@ -104,6 +123,10 @@ en este archivo.
 - **Los Handbooks pasan a llamarse «Manual»** en la aplicación, y la sección del juego de rol, «Rol».
 - **Las fuentes de una ficha de personaje, en dos grupos bien distintos:** «En la web», con el marco a trazos, y «En tu equipo», resaltado.
 - El icono del juego de rol, un dado de diez caras, con las caras macizas para que se distinga mejor en pequeño.
+
+### Corregido (resultados)
+
+- Los resultados de búsqueda ya no dejan en la terminal avisos críticos de GTK sobre el alto de sus filas (la etiqueta de color de la fuente descuadraba un píxel).
 
 ## [1.1.0] - 2026-12-02
 
