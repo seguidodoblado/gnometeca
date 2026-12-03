@@ -58,7 +58,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-4.0 python3-pytest python3-pil python3-numpy \
-            xvfb xauth dbus-daemon adwaita-icon-theme
+            xvfb xauth dbus-daemon adwaita-icon-theme gettext
+
+      # La vista en inglés de las fichas necesita el .mo compilado
+      - name: Compilar las traducciones
+        run: sh i18n-compile.sh
 
       - name: pytest (interfaz)
         env:
