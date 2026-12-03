@@ -5,6 +5,30 @@ en este archivo.
 
 ## [Unreleased]
 
+### Añadido (ficha de rol)
+
+- Los **tipos de daño** se leen sin el inglés entre paréntesis («Disparo»), que sale al pasar el ratón, y se guardan
+  con una clave fija en inglés («Shooting»); lo guardado de antes se sigue entendiendo.
+- Con la bandera 🇺🇸 la ficha de rol sale **entera en inglés**: rótulos, rangos, tipos de daño y contra qué protegen
+  o resisten; el nombre propio tiene su versión inglesa (si falta una de las dos, vale la otra). Los formularios
+  siguen en el idioma de la aplicación.
+- En el resumen, los **vehículos** tienen su tabla (Equipamiento · Vehículos) con Cuerpo, Control, Velocidad y
+  Protección.
+- **Nombre propio** para lo que añades a un poder del libro (una nave bajo «Starship», p. ej.): encabeza sus datos y es
+  el que sale en el resumen, sin tener que crear un elemento aparte; al pasar el ratón se ve el del libro.
+
+### Cambiado (ficha del Manual)
+
+- En ancho, cada apartado va **siempre a la misma columna**: Datos biográficos y Descripción física a la izquierda;
+  **Poderes y habilidades arriba a la derecha**, con Parafernalia y Bibliografía debajo.
+- La **Bibliografía** sale plegada; se recuerda si la dejas abierta.
+
+### Cambiado (ficha de rol e importar asistente)
+
+- La ficha se reordena: Características, **resumen de poderes** a la vista, los Poderes en detalle (plegados), Datos
+  personales, Talentos y Contactos; el resumen despliega y lleva a cada uno. Se recuerda lo que dejas abierto.
+- **Importar un asistente** admite elegir su personalidad, su avatar o los dos, y dice qué ha encontrado.
+
 ### Corregido (índice de rol)
 
 - Marcar un poder como Equipamiento o de una forma, o cambiar los datos personales de una forma, hacía que al volver
@@ -12,7 +36,8 @@ en este archivo.
 
 ### Cambiado (editar ficha)
 
-- Los **Recursos** se eligen en la lista de rangos, como las características; lo que no es un rango se puede escribir.
+- Los **Recursos** se eligen en la lista de rangos, como las características; lo que no es un rango se puede escribir. Las listas de rango y de nivel
+  (también las de poderes y objetos) nombran el nivel sin la cifra, que va en su casilla.
 
 ### Añadido (asistente e imágenes)
 
@@ -20,7 +45,7 @@ en este archivo.
   se borran y se importan desde un «…_personalidad.txt» con su «…_avatar.txt». Van en las copias de seguridad.
 - El asistente **saluda siempre** antes de empezar: primero un saludo en su personaje y después, sola, la búsqueda.
 - **Google Imágenes** donde se ponen imágenes de las fichas de rol: navegas en una ventana, eliges con el botón derecho
-  y la usas o la recortas.
+  y la usas o la recortas. En ese menú, «abrir en una ventana nueva» abre en la misma y no salen las descargas.
 
 ### Añadido (personajes)
 

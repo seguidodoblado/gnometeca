@@ -76,9 +76,19 @@ class ImageSearch(Gtk.Window):
         # sesión aparte y sin nada en disco: ni cookies ni historial
         view = WebKit.WebView(network_session=WebKit.NetworkSession.new_ephemeral(), vexpand=True, hexpand=True)
         view.connect("context-menu", self._menu)
+        view.connect("create", self._new_window)
         return view
 
+    def _new_window(self, view, navigation):
+        """«Abrir en una ventana nueva» (o un enlace que la pide): aquí no hay más ventanas, se abre en esta."""
+        if uri := navigation.get_request().get_uri():
+            view.load_uri(uri)
+
     def _menu(self, _view, menu, hit):
+        # descargar no lleva a ninguna parte en esta ventana: la imagen se coge con «Usar esta imagen»
+        for item in list(menu.get_items()):
+            if item.get_stock_action().value_name.rsplit("_", 1)[-1] == "DISK":
+                menu.remove(item)
         if hit.context_is_image() and (uri := hit.get_image_uri()):
             action = Gio.SimpleAction.new("use-image", None)
             action.connect("activate", lambda *_args: self.picked(uri))

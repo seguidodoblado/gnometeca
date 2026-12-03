@@ -63,9 +63,48 @@ def rows(items: Sequence[tuple[str, str, Sequence]], levels: Sequence[str] = ("N
     ninguno tiene, una con solo el nombre. `levels`, `materials` y `damages`: cómo se llaman los datos sueltos que también valen."""
     found = []
     for key, name, elements in items:
-        filled = [row for element in elements for row in _element_rows(key, name, element, levels, materials, damages)]
-        found += filled or [Row(key, name)]
+        filled = [row for element in elements
+                  for row in _element_rows(key, element.title or name, element, levels, materials, damages)]
+        found += filled or [Row(key, next((element.title for element in elements if element.title), name))]
     return found
+
+
+@dataclass
+class Vehicle:
+    key: str
+    name: str
+    body: str = ""
+    control: str = ""
+    speed: str = ""
+    protection: str = ""
+
+
+def _vehicle(key: str, name: str, element, labels: Sequence[Sequence[str]]) -> Vehicle | None:
+    """None si no lo es: hacen falta al menos dos de cuerpo, control y velocidad (un «Control» suelto no basta)."""
+    values = []
+    for wanted in labels:
+        found = _loose(element, wanted)
+        values.append(found[0][1] if len(found) == 1 and not found[0][0] else
+                      "\n".join(f"{value} ({note})" if note else value for note, value in found))
+    return Vehicle(key, element.title or name, *values) if sum(map(bool, values[:3])) >= 2 else None
+
+
+def vehicles(items: Sequence[tuple[str, str, Sequence]], labels: Sequence[Sequence[str]],
+             **loose) -> tuple[list[Vehicle], list]:
+    """Los vehículos, y `items` sin lo que ya queda dicho en su tabla. `labels`: cómo se llaman el cuerpo, el control, la
+    velocidad y la protección. Uno con nivel, daño o alcance sigue además donde estaba."""
+    found, rest = [], []
+    for key, name, elements in items:
+        made = [(element, _vehicle(key, name, element, labels)) for element in elements]
+        mine = [vehicle for _element, vehicle in made if vehicle is not None]
+        if not mine:
+            rest.append((key, name, elements))
+            continue
+        found += mine
+        kept = [element for element, _vehicle_ in made if any(not row.empty for row in rows([("", "", [element])], **loose))]
+        if kept:
+            rest.append((key, name, kept))
+    return found, rest
 
 
 @dataclass
@@ -91,12 +130,13 @@ def defenses(items: Sequence[tuple[str, str, Sequence]]) -> list[Defense]:
     """Protecciones y resistencias agrupadas por contra qué; de cada una, la mayor."""
     found: dict[tuple[str, str], Defense] = {}
     for key, name, elements in items:
-        for guard in (guard for element in elements for guard in element.guards):
+        for element, guard in ((one, each) for one in elements for each in one.guards):
             against = [(kind, "") for kind in guard.types] + ([("", guard.other)] if guard.other else [])
             for kind, other in against or [("", "")]:
                 row = found.setdefault((kind, other.lower()), Defense(kind, other))
                 setattr(row, guard.kind, better(getattr(row, guard.kind), guard.value))
-                if (key, name) not in row.origins:
-                    row.origins.append((key, name))
+                origin = (key, element.title or name)
+                if origin not in row.origins:
+                    row.origins.append(origin)
     order = {kind: at for at, kind in enumerate(boosts.GUARD_TYPES)}
     return sorted(found.values(), key=lambda row: (order.get(row.kind, len(order) + (not row.other)), row.other.lower()))

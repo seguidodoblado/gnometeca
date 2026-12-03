@@ -11,6 +11,12 @@ from .rpgrecord import ABILITIES, RANKS, Stat, Statistics
 GUARD_TYPES = ("physical", "energy", "heat", "cold", "electricity", "radiation", "light", "toxins", "disease", "aging",
                "blunt", "force", "corrosion", "pressure", "mental", "magic")
 GUARD_KINDS = ("protection", "resistance")
+# los mismos, y los tipos de daño del juego, como vienen en los libros: para la vista en inglés
+GUARD_ENGLISH = ("Physical attacks", "Energy", "Fire or heat", "Cold", "Electricity", "Radiation", "Light or laser",
+                 "Toxins and poisons", "Disease", "Aging", "Blunt attacks", "Force attacks", "Corrosion or acid",
+                 "Pressure or vacuum", "Mental attacks", "Magic")
+DAMAGE_ENGLISH = ("Slugfest", "Edged", "Shooting", "Throwing Edged", "Throwing Blunt", "Energy", "Force", "Grappling",
+                  "Charging")
 
 
 @dataclass
@@ -34,7 +40,7 @@ class Element:
     ammo: str = ""
     block: str = ""                        # el poder o talento del libro al que va; sin él, es uno que añades tú
     text: str = ""                         # su descripción, si es tuyo
-    damage_type: str = ""                  # «contundente», «cortante»… como lo llame el juego
+    damage_type: str = ""                  # una de `DAMAGE_ENGLISH` (su clave) o lo que hayas escrito
     image: str = ""                        # el nombre de su imagen (ver rpgimages), si le has puesto una
     stats: list[tuple[str, str]] = field(default_factory=list)   # las suyas, si las tiene: (dato, valor)
     forms: list[int] = field(default_factory=list)   # de qué formas del personaje es (su puesto); vacío: de todas
@@ -42,10 +48,12 @@ class Element:
     gear: bool = False                     # un poder tuyo marcado como equipamiento
     level: str = ""                        # el nivel del poder u objeto
     material: str = ""                     # la resistencia de su material
+    title: str = ""                        # en lo añadido a un bloque del libro, su nombre propio («Santuario II»)
+    title_en: str = ""                     # y en inglés («Sanctuary II»); sin uno de los dos, vale el otro
 
     @property
     def label(self) -> str:
-        return self.situation or self.name
+        return self.situation or self.title or self.title_en or self.name
 
     @property
     def section(self) -> str:
@@ -63,6 +71,23 @@ class Element:
     @property
     def boosts(self) -> bool:
         return bool(any(self.mods.values()) or self.health is not None or self.karma is not None)
+
+
+def damage_key(text: str, names: Sequence[str] = ()) -> str:
+    """La clave de un tipo de daño del juego, su nombre en inglés: de la propia clave, de su nombre en `names` (en el
+    mismo orden) o de como se guardaba antes, «Disparo (Shooting)». Lo que no es de la lista, como está."""
+    said = text.strip().casefold()
+    for key, name in zip(DAMAGE_ENGLISH, names or DAMAGE_ENGLISH, strict=False):
+        if said in (key.casefold(), name.casefold()) or said.endswith(f"({key.casefold()})"):
+            return key
+    return text
+
+
+def in_view(element: Element, original: bool) -> Element:
+    """El elemento como se lee con una bandera u otra: su nombre propio y, en inglés, su tipo de daño."""
+    if original:
+        return replace(element, title=element.title_en or element.title, damage_type=damage_key(element.damage_type))
+    return replace(element, title=element.title or element.title_en)
 
 
 def distinct(forms: Sequence) -> bool:
@@ -131,8 +156,10 @@ def decode(data) -> Element | None:
             value = getattr(found, name)
             setattr(found, name, None if value is None else int(value))
         for name in ("name", "kind", "situation", "damage", "damage_type", "reach", "ammo", "block", "text", "level",
-                     "material"):
+                     "material", "title",
+                     "title_en"):
             setattr(found, name, str(getattr(found, name)))
+        found.damage_type = damage_key(found.damage_type)
         if not rpgimages.valid(found.image):   # lo que diga un índice ajeno nunca se usa como ruta
             found.image = ""
         found.stats = [(str(label), str(value)) for label, value in found.stats]

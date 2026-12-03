@@ -132,8 +132,8 @@ def open_window(app, isolation):
     opened = []
 
     def build(**values):
-        if values:
-            settings.Settings(**values).save()
+        # los Poderes, que de serie vienen plegados, abiertos: plegado, su contenido no se puede mirar
+        settings.Settings(**{"record_folds": {"Powers": True}, **values}).save()
         window = window_module.Window(app)
         window.settings.translator = "assistant"   # el de las pruebas, de pega; Google nunca se llama de verdad
         window.present()
@@ -2102,7 +2102,7 @@ def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, acce
     view.keep_element.emit("clicked")
     settle()
     assert store.load(0)[0].stats == [("Cuerpo", "RM 30")] and store.load(0)[0].damage == "EX 20"
-    assert store.load(0)[0].damage_type == "Contundente (Slugfest)"
+    assert store.load(0)[0].damage_type == "Slugfest" and "Contundente" in chat_texts(view)
     assert "Notable · RM 30" in chat_texts(view) and "Excelente · EX 20" in chat_texts(view)
     assert store.load(0)[0].mods == dict.fromkeys("FASE", 1) and view.chart.steps[0] == 6
     assert "Datos" in chat_texts(view)
@@ -2840,11 +2840,11 @@ def test_the_side_panels_can_be_dragged_wider_and_remember_their_width(open_wind
     window._close_preview(None)
 
 
-def _handbook_with_one_entry(open_window, tmp_path, monkeypatch):
+def _handbook_with_one_entry(open_window, tmp_path, monkeypatch, sections=()):
     for path in (settings.HANDBOOK_TRANSLATIONS, settings.HANDBOOK_INDEX, settings.RECORDS_DB):   # sin lo de otras pruebas
         path.unlink(missing_ok=True)
     monkeypatch.setattr(handbook, "read_record", lambda *_args: [handbook.Section(
-        "Biographical data", [("Real name", "Jean-Paul"), ("Dual identity", "None")])])
+        "Biographical data", [("Real name", "Jean-Paul"), ("Dual identity", "None")]), *sections])
     book = tmp_path / "handbook.cbz"
     with zipfile.ZipFile(book, "w") as archive:
         data = io.BytesIO()
@@ -2860,6 +2860,38 @@ def _handbook_with_one_entry(open_window, tmp_path, monkeypatch):
     pump(lambda: "Jean-Paul" in chat_texts(window.cat_scroll), what="la ficha leída")
     settle()
     return window
+
+
+def test_each_handbook_section_keeps_its_column_and_the_bibliography_is_folded(open_window, tmp_path, monkeypatch):
+    Gtk = window_module.Gtk
+    # unos poderes cortos tras una descripción larga: por tamaño habrían caído en la primera columna
+    window = _handbook_with_one_entry(open_window, tmp_path, monkeypatch, [
+        handbook.Section("Physical description", [("Height", "6 ft. " * 200)]),
+        handbook.Section("Powers and abilities", [("Intelligence", "Normal")]),
+        handbook.Section("Bibliography", [("First appearance", "X-MEN #120")])])
+
+    def columns():
+        holder = window._handbook_view[1]
+        return chat_texts(holder), chat_texts(holder.second)
+
+    def fold():
+        return next(iter(all_of(window._handbook_view[1].second, Gtk.Expander)))
+    first, second = columns()
+    assert "Jean-Paul" in first and "Normal" in second and "Normal" not in first
+    assert not fold().get_expanded()
+    fold().set_expanded(True)
+    settle()
+    assert "X-MEN #120" in " ".join(chat_texts(fold().get_child()))
+    assert settings.Settings.load().record_folds["handbook:Bibliography"]
+    buttons(window.cat_scroll, "🇺🇸")[0].emit("clicked")   # al repintar sigue abierta
+    settle()
+    assert fold().get_expanded()
+    buttons(window.cat_scroll, "Editar")[0].emit("clicked")   # editando, todo seguido y a la vista
+    settle()
+    holder = window._handbook_view[1]
+    assert not all_of(holder, Gtk.Expander) and holder.second.get_first_child() is None
+    assert "Bibliography/First appearance" in window.handbook_entries
+    window._close_preview(None)
 
 
 def test_handbook_name_in_spanish_and_english_corrections_without_the_workshop(open_window, tmp_path, monkeypatch):
@@ -3748,13 +3780,17 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path):
     store.save(0, [boosts.Element("Invulnerability", block="Powers/Invulnerability",
                                   guards=[boosts.Guard("resistance", "EX", ["cold"])]),
                    boosts.Element("Mjolnir", block="Powers/Mjolnir", damage="UN", reach="3",
-                                  stats=[("Nivel", "AM")])])
+                                  stats=[("Nivel", "AM")]),
+                   boosts.Element("Santuario II", gear=True, stats=[("Cuerpo", "MN"), ("Control", "MN"),
+                                                                    ("Velocidad", "CL3000")])])
     store.set_gear(0, "Powers/Mjolnir", True)
     view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
     holder.append(view)
     settle()
     assert [row.name for row in view.summary["powers"]] == ["Invulnerability"]
     assert [row.name for row in view.summary["gear"]] == ["Mjolnir"]
+    assert [(row.name, row.speed) for row in view.summary["vehicles"]] == [("Santuario II", "CL3000")]
+    assert "Equipamiento · Vehículos" in chat_texts(view)
     assert view.summary["defense"][0].resistance == "EX"
     texts = chat_texts(view)
     assert {"Nivel", "Daño", "Alcance"} <= set(texts)
@@ -3764,6 +3800,28 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path):
     next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Editar este elemento").emit("clicked")
     settle()
     assert "level" in view.element_fields
+    # con nombre propio, encabeza sus datos y es el que lista el resumen: no hace falta un elemento aparte
+    view.element_fields["title"].set_text("Piel de dios")
+    view.keep_element.emit("clicked")
+    settle()
+    assert [row.name for row in view.summary["powers"]] == ["Piel de dios"]
+    assert view.summary["defense"][0].origins == [("Powers/Invulnerability", "Piel de dios")]
+    assert view.summary_links["Powers/Invulnerability"].get_tooltip_text() == "Ir a «Invulnerability»"
+    assert "Piel de dios" in chat_texts(view)
+    assert [element.title for element in store.load(0)] == ["Piel de dios", "", ""]
+    view._language(True)   # con la bandera del original: contra qué, en inglés, y el nombre propio inglés
+    settle()
+    english = set(chat_texts(view))   # y los rótulos, también los que se guardaron como datos
+    assert {"Cold", "Body", "Speed"} <= english
+    assert not {"Frío", "Resumen de poderes", "Cuerpo", "Equipamiento · Vehículos", "Poderes"} & english
+    assert [row.name for row in view.summary["vehicles"]] == ["Santuario II"]
+    next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Editar este elemento").emit("clicked")
+    settle()
+    assert view.element_fields["title"].get_placeholder_text() == "Nombre propio (opcional)"   # se rellena en el tuyo
+    view._open_element(None)
+    view._language(False)
+    settle()
+    assert "Resumen de poderes" in chat_texts(view)
 
 
 def test_characters_offers_what_is_typed_in_identify_without_searching_it(open_window):
@@ -3829,6 +3887,7 @@ def test_assistant_templates_are_imported_used_and_deleted(open_window, tmp_path
 
 def test_a_picture_chosen_from_the_web_is_previewed_and_used(open_window, monkeypatch):
     import base64
+    from types import SimpleNamespace
 
     from gnometeca.ui import imagesearch
     monkeypatch.setattr(imagesearch.ImageSearch, "_make_view", lambda _self: window_module.Gtk.Box())   # sin red
@@ -3844,7 +3903,21 @@ def test_a_picture_chosen_from_the_web_is_previewed_and_used(open_window, monkey
     found.picked("file:///etc/passwd")
     settle()
     assert found.problem.get_visible()
-    found.destroy()
+    # el menú: fuera lo de descargar; «abrir en una ventana nueva» carga aquí mismo
+    kept, loaded = [], []
+
+    def item(name):
+        return SimpleNamespace(get_stock_action=lambda: SimpleNamespace(value_name=name))
+    menu = SimpleNamespace(get_items=lambda: list(kept), remove=kept.remove)
+    kept += [item("WEBKIT_CONTEXT_MENU_ACTION_COPY_IMAGE_TO_CLIPBOARD"),
+             item("WEBKIT_CONTEXT_MENU_ACTION_DOWNLOAD_IMAGE_TO_DISK")]
+    found._menu(None, menu, SimpleNamespace(context_is_image=lambda: False))
+    assert [one.get_stock_action().value_name.rsplit("_", 1)[-1] for one in kept] == ["CLIPBOARD"]
+    request = SimpleNamespace(get_uri=lambda: "https://example.org/a.jpg")
+    assert found._new_window(SimpleNamespace(load_uri=loaded.append),
+                             SimpleNamespace(get_request=lambda: request)) is None
+    assert loaded == ["https://example.org/a.jpg"]
+    found.close()
 
 
 def test_resources_are_chosen_from_the_scale_when_editing_the_record(app):
@@ -3852,6 +3925,31 @@ def test_resources_are_chosen_from_the_scale_when_editing_the_record(app):
     entry, _line = rpgrecordview._level_input("CL3000", "")
     assert entry.get_text() == "3000" and rpgrecordview._resources_value(entry, "CL3000") == "CL3000"   # sin tocar
     entry.level.set_selected(["", *rpgrecord.RANKS].index("GD"))
+    plain, _line = rpgrecordview._level_input("GD (10)", "")   # la lista nombra el nivel; la cifra, en su casilla
+    assert plain.level.get_selected_item().get_string() == "Bueno" and plain.get_text() == "10"
     assert rpgrecordview._resources_value(entry, "CL3000") == "GD (10)"
     text, _line = rpgrecordview._level_input("Varies", "")
     assert rpgrecordview._resources_value(text, "Varies") == "Varies"
+
+
+def test_powers_go_folded_below_the_short_sections_and_the_summary_opens_them(open_window, tmp_path, monkeypatch):
+    Gtk = window_module.Gtk
+    window = open_window(record_folds={})
+    record = rpgrecord.Record([rpgrecord.Member("ANA", None, [("Real Name", "Ana")], {
+        "powers": [("Leaping", "She leaps.")], "talents": [("", "Law.")], "history": [("", "Born.")]})])
+    window._open_preview("Ficha de personaje", "", "catalog")
+    window._cat_load += 1
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    window._rpg_record(window._cat_load, holder, record, "MU1.pdf:3")
+    settle()
+    view = window._rpg_view
+    folds = [fold for fold in view.section_folds if fold.get_label_widget() is not None]
+    titles = [fold.get_label_widget().get_text() for fold in folds if fold.get_parent() is not None]
+    order = sorted(folds, key=lambda fold: list(view.texts).index(fold.get_parent()))
+    assert [fold.get_label_widget().get_text() for fold in order] == ["Poderes", "Datos personales", "Talentos", "Historia"]
+    powers = order[0]
+    assert titles and not powers.get_expanded()
+    view.block_boxes["inside"] = powers.get_child()
+    view._go_to("inside")
+    assert powers.get_expanded() and settings.Settings.load().record_folds["Powers"]

@@ -36,3 +36,36 @@ def test_without_a_level_of_its_own_a_power_shows_its_highest_guard():
     found = rpgsummary.rows([("b", "Sonda", [bare]), ("o", "Propio", [own]), ("n", "Notas", [noted])])
     assert [(row.name, row.level) for row in found] == [("Sonda", "UN"), ("Propio", "FE"), ("Notas (Mortales)", "AM")]
     assert found[0].from_guards == [("protection", "EX"), ("resistance", "UN")] and not found[1].from_guards
+
+
+def test_what_has_a_name_of_its_own_is_listed_by_it():
+    ship = boosts.Element("Starship", block="k", title="Santuario II", level="MN",
+                          guards=[boosts.Guard("protection", "MN", ["physical"])])
+    drawn = boosts.Element("Starship", block="j", title="Santuario I", image="a.webp")
+    found = rpgsummary.rows([("k", "Starship", [ship]), ("j", "Starship", [drawn])])
+    assert [(row.key, row.name) for row in found] == [("k", "Santuario II"), ("j", "Santuario I")]
+    assert rpgsummary.defenses([("k", "Starship", [ship])])[0].origins == [("k", "Santuario II")]
+    assert boosts.decode(boosts.encode(ship)) == ship and ship.label == "Santuario II"
+
+
+def test_vehicles_have_their_own_table_with_their_figures():
+    labels = (("Cuerpo", "Body"), ("Control",), ("Velocidad",), ("Protección",))
+    ship = boosts.Element("Starship", title="Santuario II", stats=[("Cuerpo", "MN"), ("Control", "MN"),
+                                                                  ("Velocidad", "CL3000"), ("Protección", "MN")])
+    tank = boosts.Element("Tank", damage="IN", stats=[("Body", "RM"), ("Velocidad (barro)", "PR"), ("Control", "TY")])
+    mind = boosts.Element("Mind", stats=[("Control", "EX")])
+    found, rest = rpgsummary.vehicles([("s", "Starship", [ship]), ("t", "Tank", [tank]), ("m", "Mind", [mind])], labels)
+    assert [(one.name, one.body, one.control, one.speed, one.protection) for one in found] == [
+        ("Santuario II", "MN", "MN", "CL3000", "MN"), ("Tank", "RM", "TY", "PR (barro)", "")]
+    assert [key for key, _name, _elements in rest] == ["t", "m"]   # el tanque, además, por su daño
+
+
+def test_the_english_view_reads_names_and_damage_types_in_english():
+    ship = boosts.Element("Starship", title="Santuario II", title_en="Sanctuary II", damage_type="Disparo (Shooting)")
+    assert (boosts.in_view(ship, True).title, boosts.in_view(ship, True).damage_type) == ("Sanctuary II", "Shooting")
+    assert boosts.in_view(ship, False).title == "Santuario II"
+    assert boosts.in_view(boosts.Element("a", title_en="Only"), False).title == "Only"
+    assert boosts.damage_key("rayos raros") == "rayos raros" and boosts.damage_key("shooting") == "Shooting"
+    assert boosts.damage_key("Disparo", ("Contundente", "Cortante", "Disparo")) == "Shooting"
+    assert boosts.decode({"name": "a", "damage_type": "Energía (Energy)"}).damage_type == "Energy"   # lo de antes
+    assert boosts.decode(boosts.encode(ship)).damage_type == "Shooting" and len(boosts.GUARD_ENGLISH) == len(boosts.GUARD_TYPES)

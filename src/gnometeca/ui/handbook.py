@@ -168,6 +168,10 @@ def ladder(text: str | None, scale: str, step: int | None, regenerates: bool = F
     return cell
 
 
+# los apartados del libro que van en la segunda columna; el resto, en la primera
+SECOND_COLUMN = ("Powers and abilities", "Paraphernalia", "Bibliography")
+
+
 class VariantEditor(Gtk.Box):
     """Las variantes de un nivel mientras editas: la situación y su escalón en cada una."""
 
@@ -476,14 +480,13 @@ class HandbookMixin:
             row.append(Gtk.Label(label=_("Nombre en español"), xalign=0))
             row.append(name_entry)
             holder.append(row)
-        # la primera mitad del texto, en la primera columna; el resto, en la segunda (solo se ven a la par en ancho)
-        sizes = [sum(len(value) + 40 for _label, value in section.fields) for section in shown]
-        target, done = holder, 0
-        for at, (section, size) in enumerate(zip(shown, sizes, strict=True)):
-            if second is not None and not editing and done and done + size / 2 > sum(sizes) / 2:
-                target = second
-            done += size
-            table = self._cat_table(section.title)
+        # cada apartado, siempre en su columna (solo se ven a la par en ancho): así «Poderes y habilidades» encabeza
+        # la segunda, midan lo que midan los demás. Estrecho y al editar, todo seguido
+        split = second is not None and not editing
+        for at, section in enumerate(shown):
+            target = second if split and sections[at].title in SECOND_COLUMN else holder
+            folds = sections[at].title == "Bibliography" and not editing
+            table = self._cat_table("" if folds else section.title)
             for row, (label, value) in enumerate(section.fields):
                 # el nivel se lee del inglés, se vea en el idioma que se vea
                 original_label, original_value = sections[at].fields[row]
@@ -531,7 +534,7 @@ class HandbookMixin:
                     table.stacked(label, cell)
                 else:
                     table.row(label, cell, wrap_label=True)
-            target.append(table.grid)
+            target.append(self._handbook_fold(section.title, table.grid) if folds else table.grid)
         self.handbook_entries, self.handbook_variants = entries, editors
         self._situation_buttons(ladders)
         if editing:   # al final también, para no tener que subir en una ficha larga
@@ -547,7 +550,18 @@ class HandbookMixin:
         if count:
             note += " " + ngettext("Con {count} dato corregido por ti.", "Con {count} datos corregidos por ti.",
                                    count).format(count=count)
-        target.append(self._cat_text(note, "dim-label"))
+        (second if split else holder).append(self._cat_text(note, "dim-label"))
+
+    def _handbook_fold(self, title: str, child):
+        """La bibliografía, plegada: es lo largo que menos se consulta. Se recuerda si la dejas abierta."""
+        key = "handbook:Bibliography"
+        fold = Gtk.Expander(label=title, child=child, expanded=self.settings.record_folds.get(key, False))
+
+        def toggled(expander, _property):
+            self.settings.record_folds[key] = expander.get_expanded()
+            self.settings.save()
+        fold.connect("notify::expanded", toggled)
+        return fold
 
     @staticmethod
     def _situation_buttons(ladders: list):

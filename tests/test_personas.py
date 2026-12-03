@@ -26,8 +26,12 @@ def test_a_template_keeps_its_own_copy_of_art_and_icon(tmp_path):
 def test_a_pair_of_files_gives_name_personality_and_art(tmp_path):
     (tmp_path / "punisher_personalidad.txt").write_text("seco\n", encoding="utf-8")
     (tmp_path / "punisher_avatar.txt").write_text("x", encoding="utf-8")
-    assert personas.from_files(tmp_path / "punisher_personalidad.txt") == (
-        "Punisher", "seco", str(tmp_path / "punisher_avatar.txt"))
+    whole = [("Punisher", "seco", str(tmp_path / "punisher_avatar.txt"))]
+    for chosen in (["punisher_personalidad.txt"], ["punisher_avatar.txt"],
+                   ["punisher_personalidad.txt", "punisher_avatar.txt"]):
+        assert personas.from_files([tmp_path / name for name in chosen]) == whole
+    (tmp_path / "solo_avatar.txt").write_text("x", encoding="utf-8")
+    assert personas.from_files([tmp_path / "solo_avatar.txt"]) == [("Solo", "", str(tmp_path / "solo_avatar.txt"))]
 
 
 def test_templates_and_their_files_go_in_the_backup(tmp_path, monkeypatch):

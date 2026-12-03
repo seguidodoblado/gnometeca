@@ -553,9 +553,9 @@ class SettingsMixin:
     def _settings_templates(self, page):
         page = self._block(page, _("Plantillas de asistente"), _("Cambia de asistente de una vez."), details=_(
             "Una plantilla reúne nombre, personalidad, saludo, fondo, opacidad e icono. «Guardar» crea una con lo que "
-            "hay puesto abajo, o sustituye la del mismo nombre; para duplicarla, cambia antes el nombre. «Importar» "
-            "toma un archivo «thor_personalidad.txt» y, si está al lado, «thor_avatar.txt». El fondo y el icono se "
-            "copian con tus datos y van en las copias de seguridad."))
+            "hay puesto abajo, o sustituye la del mismo nombre; para duplicarla, cambia antes el nombre. En «Importar» "
+            "elige «thor_personalidad.txt», «thor_avatar.txt» o los dos: el que no elijas se busca a su lado. El fondo "
+            "y el icono se copian con tus datos y van en las copias de seguridad."))
         self.persona_list = Gtk.DropDown.new_from_strings([])
         self.persona_use = icon_button(("object-select-symbolic", "emblem-ok-symbolic"), _("Usar"))
         self.persona_delete = icon_button(("user-trash-symbolic", "edit-delete-symbolic"), _("Borrar"))
@@ -644,34 +644,47 @@ class SettingsMixin:
         confirm.ask(self, _("Se borra la plantilla y su copia del fondo y del icono; tus archivos no se tocan."), gone,
                     _("¿Borrar la plantilla «{name}»?").format(name=chosen.name), _("Borrar"))
 
-    def import_persona(self, chosen: Path):
+    def import_persona(self, *chosen: Path):
+        done, said = "", []
         try:
-            name, personality, art = personas.from_files(chosen)
-            if any(item.name.casefold() == name.casefold() for item in self.persona_items):
-                raise personas.PersonaError(_("Ya tienes una plantilla «{name}»: bórrala o cambia el nombre del "
-                                              "archivo.").format(name=name))
-            personas.save(ASSISTANTS_INDEX, name, personality, art=art, opacity=self.settings.assistant_opacity)
+            for name, personality, art in personas.from_files(chosen):
+                if any(item.name.casefold() == name.casefold() for item in personas.load(ASSISTANTS_INDEX)):
+                    said.append(_("Ya tienes una plantilla «{name}»: bórrala o cambia el nombre del archivo.").format(
+                        name=name))
+                    continue
+                personas.save(ASSISTANTS_INDEX, name, personality, art=art, opacity=self.settings.assistant_opacity)
+                done = name
+                if personality and art:
+                    got = _("Plantilla «{name}» importada con personalidad y avatar.")
+                elif personality:
+                    got = _("Plantilla «{name}» importada sin avatar: no hay ningún «…_avatar» a su lado.")
+                else:
+                    got = _("Plantilla «{name}» importada solo con el avatar: no hay ningún «…_personalidad.txt» a su "
+                            "lado.")
+                said.append(got.format(name=name))
         except personas.PersonaError as error:
-            self.persona_problem.set_text(str(error))
-            return
-        self._show_personas(name)
-        self.persona_problem.set_text(_("Plantilla «{name}» importada. Pulsa «Usar» para cambiar a ella.").format(
-            name=name))
+            said.append(str(error))
+        self._show_personas(done)
+        if done:
+            said.append(_("Pulsa «Usar» para cambiar a ella."))
+        self.persona_problem.set_text("\n".join(said))
 
     def _choose_persona_file(self, _button):
-        kinds = Gtk.FileFilter(name=_("Personalidad (.txt)"))
-        kinds.add_pattern("*.txt")
+        kinds = Gtk.FileFilter(name=_("Personalidad o avatar"))
+        for pattern in ("*.txt", "*.png", "*.jpg", "*.jpeg", "*.webp"):
+            kinds.add_pattern(pattern)
         filters = Gio.ListStore.new(Gtk.FileFilter)
         filters.append(kinds)
 
         def chosen(dialog, result):
             try:
-                path = dialog.open_finish(result).get_path()
+                found = dialog.open_multiple_finish(result)
             except GLib.Error:
                 return
-            if path:
-                self.import_persona(Path(path))
-        Gtk.FileDialog(title=_("Personalidad que importar"), filters=filters).open(self, None, chosen)
+            paths = [Path(item.get_path()) for item in found if item.get_path()]
+            if paths:
+                self.import_persona(*paths)
+        Gtk.FileDialog(title=_("Personalidad, avatar o los dos"), filters=filters).open_multiple(self, None, chosen)
 
     def _choose_assistant_icon(self, _button):
         kinds = Gtk.FileFilter(name=_("Imagen"))

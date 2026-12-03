@@ -112,18 +112,36 @@ def delete(index: Path, name: str) -> None:
         raise PersonaError(_("No se pudo borrar la plantilla: {error}").format(error=error)) from error
 
 
-def from_files(chosen: Path) -> tuple[str, str, str]:
-    """(nombre, personalidad, arte) a partir de «thor_personalidad.txt»; el arte, de «thor_avatar.txt», si está."""
+_ART = ("_avatar", "-avatar")
+_PICTURES = (".txt", ".png", ".jpg", ".jpeg", ".webp")
+
+
+def _stem(chosen: Path) -> tuple[str, bool]:
+    """«thor_avatar.txt» -> («thor», True): de quién es el archivo y si es su avatar (si no, su personalidad)."""
     stem = chosen.stem
-    for suffix in _SUFFIXES:
+    for suffix in (*_ART, *_SUFFIXES):
         if stem.lower().endswith(suffix):
-            stem = stem[:-len(suffix)]
-            break
-    try:
-        personality = chosen.read_text(encoding="utf-8", errors="replace").strip()
-    except OSError as error:
-        raise PersonaError(_("No se pudo leer «{name}»: {error}").format(name=chosen.name, error=error)) from error
-    art = next((str(found) for found in (chosen.with_name(f"{stem}{end}.txt") for end in ("_avatar", "-avatar"))
-                if found.is_file()), "")
-    name = " ".join(word[:1].upper() + word[1:] for word in re.split(r"[_\-\s]+", stem) if word)
-    return name[:30], personality, art
+            return stem[:-len(suffix)], suffix in _ART
+    return stem, chosen.suffix.lower() != ".txt"
+
+
+def from_files(chosen: Sequence[Path]) -> list[tuple[str, str, str]]:
+    """(nombre, personalidad, arte) de cada asistente de lo elegido: cualquiera de sus dos archivos, o los dos. El otro
+    se busca a su lado («thor_personalidad.txt» y «thor_avatar.txt»); el que no esté queda vacío."""
+    pairs: dict[tuple[Path, str], dict[bool, Path]] = {}
+    for found in chosen:
+        stem, art = _stem(found)
+        pairs.setdefault((found.parent, stem), {})[art] = found
+    made = []
+    for (where, stem), files in pairs.items():
+        words = files.get(False) or next((found for end in _SUFFIXES if (found := where / f"{stem}{end}.txt").is_file()),
+                                         None)
+        art = files.get(True) or next((found for end in _ART for ending in _PICTURES
+                                       if (found := where / f"{stem}{end}{ending}").is_file()), None)
+        try:
+            personality = words.read_text(encoding="utf-8", errors="replace").strip() if words else ""
+        except OSError as error:
+            raise PersonaError(_("No se pudo leer «{name}»: {error}").format(name=words.name, error=error)) from error
+        name = " ".join(word[:1].upper() + word[1:] for word in re.split(r"[_\-\s]+", stem) if word)
+        made.append((name[:30], personality, str(art) if art else ""))
+    return made

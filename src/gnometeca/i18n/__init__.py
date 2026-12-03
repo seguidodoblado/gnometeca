@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import gettext
 import locale
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 DOMAIN = "gnometeca"
@@ -25,11 +27,30 @@ def install() -> None:
     gettext.textdomain(DOMAIN)
 
 
+_reading = threading.local()   # por hilo: lo que traduzca otro mientras tanto no cambia
+
+
+@contextmanager
+def reading_in_english(active: bool = True):
+    """Mientras dura, `_()` responde en inglés sea cual sea el idioma de la aplicación: para una ficha vista en su
+    original. Con `active` en falso, vuelve al de la aplicación (lo que se edita)."""
+    before = getattr(_reading, "english", None)
+    _reading.english = gettext.translation(DOMAIN, str(LOCALE_DIR), languages=["en"], fallback=True) if active else None
+    try:
+        yield
+    finally:
+        _reading.english = before
+
+
 def _(message: str) -> str:
+    if english := getattr(_reading, "english", None):
+        return english.gettext(message)
     return gettext.dgettext(DOMAIN, message)
 
 
 def ngettext(singular: str, plural: str, count: int) -> str:
+    if english := getattr(_reading, "english", None):
+        return english.ngettext(singular, plural, count)
     return gettext.dngettext(DOMAIN, singular, plural, count)
 
 
