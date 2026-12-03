@@ -24,7 +24,7 @@ from .gcd import fold
 from .i18n import _
 
 OCR_THREADS = 6
-READER = 1   # súbelo si cambia cómo se lee una ficha: las guardadas se vuelven a leer
+READER = 2   # súbelo si cambia cómo se lee una ficha: las guardadas se vuelven a leer
 TIMEOUT = 60
 _ROMAN = re.compile(r"(?<=\s)[Il1|!U]{2,3}$")            # «BLACK KNIGHT Il»: el OCR confunde el número romano
 _TRAILING = re.compile(r"(\s+([\[\]._—~=:-]+|oO))+$")   # restos del borde de la franja
@@ -57,6 +57,7 @@ class Entry:
     record: dict | None = None   # solo juego de rol: la ficha corregida a mano (ver rpgfixes)
     reviewed: bool = False
     images: dict | None = None   # y tus imágenes: «personaje:forma» -> archivo (ver rpgimages)
+    book_name: str = ""          # si le has cambiado el nombre, el que le da el libro
 
 
 @dataclass
@@ -211,6 +212,52 @@ class Section:
     fields: list[tuple[str, str]] = field(default_factory=list)
 
 
+def _blank_runs(body: Image.Image, least: float) -> list[tuple[int, int]]:
+    """Los tramos sin tinta, de lado a lado, lo bastante anchos para separar columnas."""
+    width = body.width
+    ink = body.point(lambda p: 255 if p < 128 else 0).resize((width, 1), Image.Resampling.BOX)
+    runs, start = [], None
+    for x in range(width + 1):
+        blank = x < width and ink.getpixel((x, 0)) <= 1
+        if blank and start is None:
+            start = x
+        elif not blank and start is not None:
+            if x - start > least:
+                runs.append((start, x))
+            start = None
+    return runs
+
+
+# trozos de la altura (de, a) donde buscar el corte que una ilustración tapa en el resto: primero los más altos
+_BANDS = ((0.5, 1.0), (0.0, 0.5), (0.66, 1.0), (0.0, 0.34), (0.33, 0.67))
+
+
+def _split_wide(body: Image.Image, spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Una ilustración que cruza dos columnas tapa el hueco entre ellas y se leerían como una sola, mezclando sus
+    renglones. La columna mucho más ancha que las demás se parte donde deba caer el corte, si ahí hay hueco en algún
+    trozo de la altura."""
+    widths = sorted(b - a for a, b in spans)
+    if len(widths) < 2:
+        return spans
+    usual = widths[(len(widths) - 1) // 2]
+    least = body.width * 0.008
+    found = []
+    for left, right in spans:
+        parts = round((right - left) / usual)
+        for part in range(1, parts):
+            wanted = left + (right - left) / (parts - part + 1)
+            for top, bottom in _BANDS:
+                band = body.crop((0, int(body.height * top), body.width, int(body.height * bottom)))
+                near = [run for run in _blank_runs(band, least) if abs((run[0] + run[1]) / 2 - wanted) < usual * 0.15]
+                if near:
+                    run = min(near, key=lambda r: abs((r[0] + r[1]) / 2 - wanted))
+                    found.append((left, run[0]))
+                    left = run[1]
+                    break
+        found.append((left, right))
+    return found
+
+
 def text_columns(image: Image.Image) -> list[Image.Image]:
     """Las columnas de una página de datos, de izquierda a derecha: lo que hay entre las dos franjas negras, partido por
     los huecos verticales en blanco."""
@@ -229,19 +276,9 @@ def text_columns(image: Image.Image) -> list[Image.Image]:
     if not bars:
         return []
     body = gray.crop((0, bars[0][1] + 6, width, bars[-1][0] - 6 if len(bars) > 1 else height))
-    ink = body.point(lambda p: 255 if p < 128 else 0).resize((width, 1), Image.Resampling.BOX)
-    gaps, start = [], None
-    for x in range(width + 1):
-        blank = x < width and ink.getpixel((x, 0)) <= 1
-        if blank and start is None:
-            start = x
-        elif not blank and start is not None:
-            if x - start > width * 0.008:
-                gaps.append((start, x))
-            start = None
-    spans = [(left[1], right[0]) for left, right in pairwise(gaps)]
-    return [ImageOps.expand(body.crop((a - 8, 0, b + 8, body.height)), 20, 255)
-            for a, b in spans if b - a > width * 0.1]
+    spans = [(left[1], right[0]) for left, right in pairwise(_blank_runs(body, width * 0.008))]
+    spans = _split_wide(body, [(a, b) for a, b in spans if b - a > width * 0.1])
+    return [ImageOps.expand(body.crop((a - 8, 0, b + 8, body.height)), 20, 255) for a, b in spans]
 
 
 def ocr_lines(image: Image.Image) -> str:
@@ -380,8 +417,9 @@ class Handbook:
             for entry in volume["entries"]:
                 if entry["record"] is None:
                     del entry["record"], entry["reviewed"]
-                if not entry["images"]:
-                    del entry["images"]
+                for optional in ("images", "book_name"):
+                    if not entry[optional]:
+                        del entry[optional]
         return {"volumes": volumes, "chosen": self.chosen}
 
     def add(self, volume: Volume) -> None:

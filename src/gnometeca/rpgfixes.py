@@ -68,6 +68,8 @@ def fixes_in(data: dict) -> dict[str, dict]:
             mine = {"record": entry["record"], "reviewed": bool(entry.get("reviewed"))}
         if entry.get("images"):
             mine["images"] = entry["images"]
+        if entry.get("book_name"):
+            mine["renamed"] = entry["name"]
         if mine:
             found[where] = {"name": entry["name"], **mine}
     return found
@@ -79,8 +81,12 @@ def place(data: dict, fixes: dict[str, dict]) -> dict:
     for where, entry in _slots(data):
         for field in ("record", "reviewed", "images"):
             entry.pop(field, None)
+        if original := entry.pop("book_name", ""):
+            entry["name"] = original
         if (found := fixes.get(where)) is not None:
             entry.update({field: found[field] for field in ("record", "reviewed", "images") if field in found})
+            if found.get("renamed"):
+                entry["book_name"], entry["name"] = entry["name"], found["renamed"]
             rest.pop(where, None)
     data.pop("kept", None)
     if rest:
@@ -198,6 +204,10 @@ class Fixes:
             images.pop(rpgimages.slot(member, form), None)
         self._update(book, pages, name, images=images)
 
+    def rename(self, book: str, pages: Sequence[int], name: str, new: str) -> None:
+        """Pone tu nombre a esa ficha del índice; con `new` vacío vuelve el del libro."""
+        self._update(book, pages, new or name, renamed=new)
+
     def _update(self, book: str, pages: Sequence[int], name: str, **changes) -> None:
         where = self._key(book, pages)
         if where is None:
@@ -208,9 +218,10 @@ class Fixes:
                 raise FixesError(_("Esa ficha ya no está en el índice de «{name}»: vuelve a añadir el libro.").format(
                     name=Path(book).name))
             mine = {**fixes.get(where, {}), **changes, "name": name}
-            if not mine.get("images"):
-                mine.pop("images", None)
-            if "record" in mine or "images" in mine:
+            for optional in ("images", "renamed"):
+                if not mine.get(optional):
+                    mine.pop(optional, None)
+            if any(field in mine for field in ("record", "images", "renamed")):
                 fixes[where] = mine
             else:
                 fixes.pop(where, None)
@@ -224,7 +235,7 @@ class Fixes:
 
         def drop(_data, fixes):
             mine = {k: v for k, v in fixes[where].items() if k not in ("record", "reviewed")}
-            if "images" in mine:
+            if "images" in mine or "renamed" in mine:
                 fixes[where] = mine
             else:
                 del fixes[where]

@@ -2367,6 +2367,29 @@ def _workshop_form(open_window, tmp_path, monkeypatch):
     return shop.editors[0].forms[0]
 
 
+def test_a_record_can_be_renamed_in_the_workshop_list(open_window, tmp_path, monkeypatch):
+    shop = _workshop_form(open_window, tmp_path, monkeypatch).get_root()
+    shop.start_rename(0)
+    field = shop.row_edit[0]
+    field.set_text("Odin Allfather")
+    field.emit("activate")
+    settle()
+    volume, entry = shop.entries[0]
+    assert (entry.name, entry.book_name) == ("ODIN ALLFATHER", "ODIN") and not shop.row_edit
+    assert shop.row_names[0].get_text() == "Odin Allfather" and shop.row_undo[0].get_visible()
+    assert shop.title_label.get_text().startswith("Odin Allfather · ")
+    saved = rpg.Books(shop.fixes.path)
+    assert saved.entries()[0][1].name == "ODIN ALLFATHER"
+    saved.add(handbook.Volume(volume.path, volume.size, volume.mtime, [handbook.Entry("ODIN", [1])]))
+    saved.save()   # volver a añadir el libro no lo pierde
+    assert rpg.Books(shop.fixes.path).entries()[0][1].name == "ODIN ALLFATHER"
+    shop.row_undo[0].emit("clicked")
+    settle()
+    assert shop.row_names[0].get_text() == "Odin" and not shop.row_undo[0].get_visible()
+    again = rpg.Books(shop.fixes.path).entries()[0][1]
+    assert (again.name, again.book_name) == ("ODIN", "")
+
+
 def test_workshop_resources_follow_the_scale_with_a_slider(open_window, app, tmp_path, monkeypatch):
     form = _workshop_form(open_window, tmp_path, monkeypatch)
     assert form.resources_slider.get_adjustment().get_upper() == form.sliders[0].get_adjustment().get_upper()
@@ -3204,3 +3227,13 @@ def test_a_handbook_level_is_drawn_as_a_ladder(open_window):
     assert rungs[10].has_css_class("rung-here") and not rungs[11].has_css_class("rank-12")
     assert rungs[10].get_tooltip_text() == "11 de 12: Clase 100"
     assert chat_texts(cell) == ["Sobrehumana, clase 100"]
+
+
+def test_the_workshop_names_each_book_like_the_version_row(open_window, tmp_path, monkeypatch):
+    shop = _workshop_form(open_window, tmp_path, monkeypatch).get_root()
+    volume, _entry = shop.entries[0]
+    first = shop.rows.get_row_at_index(0)
+    pump(lambda: first.get_header() is not None, what="el encabezado del libro")
+    assert first.get_header().get_text() == shop.book_label(volume.path)
+    assert shop.title_label.get_text().endswith(" · " + shop.book_label(volume.path))
+    assert not shop.row_names[0].get_text().startswith("MU")

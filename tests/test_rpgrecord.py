@@ -187,3 +187,26 @@ def test_the_spanish_written_by_hand_goes_over_the_english_and_says_what_is_miss
     assert R.missing_spanish(member) == 2
     record = R.Record([member])
     assert R._decode(R._encode(record)) == record
+
+
+def tsv(*lines):
+    rows = ["header"]
+    for number, words in enumerate(lines):
+        rows += ["\t".join(["5", "1", "1", "1", str(number), str(at), "0", "0", "1", "1", str(confidence), word])
+                 for at, (word, confidence) in enumerate(words)]
+    return "\n".join(rows)
+
+
+def test_a_smudge_before_the_heading_does_not_lose_the_statistics():
+    found = R.lines_from(tsv([("~—", 0), ("STATISTICS", 46)], [("Ss", 20), ("CL5000", 20)]))
+    assert found == ["~— STATISTICS", "Ss CL5000"]
+    record = R.parse(["-.STATISTICS", "F CL5000", "A RM (30)"])
+    assert [(a.rank, a.number) for a in record.members[0].statistics.abilities[:2]] == [("CL5000", 5000), ("RM", 30)]
+
+
+def test_a_sentence_ending_in_a_label_word_does_not_open_that_datum():
+    record = R.parse(["BACKGROUND", "Legal Status: On a visa in his civilian", "identity.",
+                              "identity: Secret"])
+    assert record.members[0].background == [("Legal Status", "On a visa in his civilian identity."),
+                                            ("Identity", "Secret")]
+    assert record.reliable

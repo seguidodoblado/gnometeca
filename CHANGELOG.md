@@ -5,8 +5,19 @@ en este archivo.
 
 ## [Unreleased]
 
+### Añadido (taller)
+- **Cambiar el nombre de una ficha en la lista del taller**: con el lápiz de su línea o F2; Intro guarda y Esc cancela.
+  Sobrevive a volver a añadir el PDF, va en el ZIP exportado y se puede volver al nombre del libro.
+
+### Corregido (lectura de fichas)
+- Manual: una ilustración que cruza dos columnas ya no hace que se lean como una sola, mezclando sus renglones.
+- Rol: ya no se pierden las características cuando el escaneo deja una mancha delante de «STATISTICS», ni los rangos de
+  clase escritos sin cifra («CL5000»); una frase partida que acaba en «identity.» ya no abre otro dato «Identity».
+- Las fichas guardadas del Manual y del Rol se vuelven a leer al abrirlas.
+
 ### Añadido
 
+- **El taller nombra cada libro como la fila «Versión»** (año y volumen, o tu rótulo): en el título de la ficha y como encabezado de sus fichas en la lista, en vez del nombre del archivo.
 - **Fila «Versión» en las fichas del Manual y del Rol**: se ve una cada vez, de la más antigua a la más reciente, con un rótulo «año · volumen» que puedes cambiar; ya no salen unas debajo de otras.
 
 ### Corregido

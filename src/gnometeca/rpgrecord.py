@@ -14,7 +14,7 @@ from PIL import Image, ImageOps
 from . import glossary, handbook, readcache, rpg, rpgtables
 
 DPI = 300
-READER = 5   # súbelo si cambia cómo se lee una ficha: las guardadas se vuelven a leer
+READER = 6   # súbelo si cambia cómo se lee una ficha: las guardadas se vuelven a leer
 COLUMNS = ((0.0, 0.352), (0.352, 0.658), (0.658, 1.0))
 TOP, BOTTOM = 0.075, 0.955          # entre la franja del nombre y el número de página
 ABILITIES = "FASERIP"
@@ -28,7 +28,10 @@ _RANKED = re.compile(r"^(.*?)\(\s*([\dOolI,]+)\s*\)")
 # la sigla de cada línea y cómo la lee a veces el OCR
 _STAT_LINE = re.compile(r"^(Ss|[FASERIPsl|1])\s+(.+)$")
 _LETTERS = {"Ss": "S", "s": "S", "l": "I", "|": "I", "1": "I"}
-_STATISTIC = re.compile(r"\(\s*[\dOolI,]+\s*\)|^(?:STATISTICS|Health|Karma|Resources|Popularity)\b", re.IGNORECASE)
+_DIRT = "~—-_.,'’| "       # lo que el escaneo deja pegado delante de una línea
+# los rangos de clase, que el libro a veces escribe sin su cifra detrás
+_CLASS = re.compile(r"^(?:CL|CLASS)\s?([135][0O]{3})$", re.IGNORECASE)
+_STATISTIC = re.compile(r"\(\s*[\dOolI,]+\s*\)|\bCL[135][0O]{3}\b|^(?:STATISTICS|Health|Karma|Resources|Popularity)\b", re.IGNORECASE)
 HEADINGS = {"STATISTICS": "statistics", "BACKGROUND": "background", "KNOWN POWERS": "powers", "TALENTS": "talents",
             "CONTACTS": "contacts", "ROLE-PLAYING NOTES": "roleplaying", "HISTORY": "history",
             "ADDITIONAL NOTES": "notes"}
@@ -41,6 +44,8 @@ BACKGROUND = ("Real Name", "Occupation", "Legal Status", "Identity", "Other Know
               "Marital Status", "Known Relatives", "Base of Operations", "Past Group Affiliations",
               "Past Group Affiliation", "Present Group Affiliations", "Present Group Affiliation", "Group Affiliation")
 _LABEL = re.compile(r"^(" + "|".join(BACKGROUND) + r")\s*[:;.]\s*(.*)$", re.IGNORECASE)
+# «identity.» al final de una frase partida no abre el dato; «identity: Secret», mal leída la mayúscula, sí
+_SENTENCE_END = re.compile(r"^[a-z][^:;.]*\.")
 _SUBHEAD = re.compile(r"^([A-Z0-9.][^:.]{1,45}):\s*(.*)$")
 
 
@@ -150,6 +155,9 @@ def _digits(text: str) -> int | None:
 def stat(value: str) -> Stat | None:
     """«EX (20)» → rango y cifra. Si uno de los dos se ha leído mal, el otro lo dice; si se contradicen, queda sin
     rango para que se vea que hay que revisarlo."""
+    if bare := _CLASS.match(value.strip()):
+        rank = "CL" + bare[1].upper().replace("O", "0")
+        return Stat(rank, RANKS[rank])
     found = _RANKED.match(value.strip())
     if not found:
         return None
@@ -213,6 +221,8 @@ def parse(lines: Sequence[str], entry: str = "") -> Record:
             page_start = True
             continue
         line = _SPECK.sub("", raw.strip().lstrip("~—-_ "))
+        if _HEADING.match(bare := line.lstrip(_DIRT)):   # «-.STATISTICS»; en el texto, unos puntos suspensivos se quedan
+            line = bare
         if not line:
             continue
         opens_page, page_start = page_start, False
@@ -258,7 +268,7 @@ def parse(lines: Sequence[str], entry: str = "") -> Record:
                     slot += 1
             continue
         if section == "background":
-            if found := _LABEL.match(line):
+            if (found := _LABEL.match(line)) and not _SENTENCE_END.match(line):
                 close()
                 label = next(name for name in BACKGROUND if name.lower() == found[1].lower())
                 pending = [found[2]] if found[2] else []
@@ -289,7 +299,8 @@ def lines_from(tsv: str) -> list[str]:
     found = []
     for words in rows.values():
         whole = " ".join(word for _confidence, word in words)
-        if len(words) <= 5 and _STATISTIC.search(whole):
+        # una mancha delante («~ STATISTICS», a la que tesseract no da ninguna confianza) no puede tirar el título
+        if len(words) <= 5 and _STATISTIC.search(whole.lstrip(_DIRT)):
             found.append(whole)
         else:
             average = sum(confidence for confidence, _word in words) / len(words)

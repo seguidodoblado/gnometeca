@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock, Thread
 
-from .. import assistant, gtranslate, handbook, rpg, rpgfixes, rpgimages, translate
+from .. import assistant, gtranslate, handbook, rpg, rpgfixes, rpgimages, translate, versions
 from .. import rpgrecord as r
 from .. import rpgworkshop as model
 from ..gcd import fold
@@ -558,7 +558,8 @@ class Workshop(Gtk.Window):
         self.progress = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
         self.rows = Gtk.ListBox()
         self.rows.set_filter_func(self._visible)
-        self.row_labels = []
+        self.rows.set_header_func(self._book_header)   # cada libro, una vez, encima de sus fichas
+        self.row_labels, self.row_undo, self.row_edit = [], [], {}
         spanish = books.spanish_names()
         self.books, self.row_names, self.spanish = books, [], []
         for volume, entry in self.entries:
@@ -567,10 +568,11 @@ class Workshop(Gtk.Window):
             state = Gtk.Label(width_chars=2)
             line.append(state)
             self.spanish.append(spanish(volume, entry))
-            title = Gtk.Label(label=self._row_title(volume, entry, self.spanish[-1]), xalign=0, hexpand=True,
+            title = Gtk.Label(label=self._row_title(entry, self.spanish[-1]), xalign=0, hexpand=True,
                               ellipsize=Pango.EllipsizeMode.END, max_width_chars=30)
             self.row_names.append(title)
             line.append(title)
+            line.append(self._rename_tools(len(self.row_names) - 1, entry, line))
             note = Gtk.Label(css_classes=["taller-row-bad"])
             line.append(note)
             row.set_child(line)
@@ -754,8 +756,102 @@ class Workshop(Gtk.Window):
         note.set_text("" if fixed and fixed["reviewed"] else marks().get(found, ""))
 
     @staticmethod
-    def _row_title(volume, entry, spanish: list[str]) -> str:
-        return " · ".join([Path(volume.path).name.split()[0], handbook.display_name(entry.name), *spanish])
+    def _row_title(entry, spanish: list[str]) -> str:
+        return " · ".join([handbook.display_name(entry.name), *spanish])
+
+    def book_label(self, path: str) -> str:
+        """El libro con el mismo rótulo que en la fila «Versión» de las fichas, el tuyo si se lo has cambiado."""
+        found = getattr(self.parent_window, "settings", None) or Settings.load()
+        return found.version_labels.get(Path(path).name) or versions.label(path)
+
+    def _book_header(self, row, before):
+        path = self.entries[row.get_index()][0].path
+        if before is not None and self.entries[before.get_index()][0].path == path:
+            row.set_header(None)
+            return
+        row.set_header(Gtk.Label(label=self.book_label(path), xalign=0, margin_top=8, margin_bottom=2, margin_start=6,
+                                 css_classes=["heading"], tooltip_text=Path(path).stem))
+
+    # ---- El nombre de la ficha en el índice --------------------------------------------------
+    def _rename_tools(self, number: int, entry, line) -> Gtk.Box:
+        """El lápiz de la línea (se ve al pasar por ella) y, si le has cambiado el nombre, el de volver al del libro."""
+        tools = Gtk.Box()
+        pencil = Gtk.Button(icon_name=pick_icon("document-edit-symbolic"), css_classes=["flat", "taller-rename"],
+                            tooltip_text=_("Cambiar el nombre en el índice (F2)"))
+        pencil.connect("clicked", lambda _b: self.start_rename(number))
+        undo = Gtk.Button(icon_name=pick_icon("edit-undo-symbolic"), css_classes=["flat", "taller-undo"],
+                          visible=bool(entry.book_name))
+        undo.set_tooltip_text(self._undo_tip(entry))
+        undo.connect("clicked", lambda _b: self.rename(number, ""))
+        self.row_undo.append(undo)
+        tools.append(undo)
+        tools.append(pencil)
+        return tools
+
+    @staticmethod
+    def _undo_tip(entry) -> str:
+        return _("Volver al nombre del libro: «{name}»").format(name=handbook.display_name(entry.book_name or entry.name))
+
+    def start_rename(self, number: int):
+        """El nombre se convierte en un campo en su propia línea: Intro guarda y Esc cancela."""
+        if number in self.row_edit:
+            self.row_edit[number].grab_focus()
+            return
+        title = self.row_names[number]
+        field = Gtk.Entry(text=handbook.display_name(self.entries[number][1].name), hexpand=True, width_chars=12)
+        self.row_edit[number] = field
+        field.connect("activate", lambda e: self.rename(number, e.get_text()))
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", lambda _c, value, *_a: value == Gdk.KEY_Escape and (self.end_rename(number) or True))
+        field.add_controller(keys)
+        title.get_parent().insert_child_after(field, title)
+        title.set_visible(False)
+        field.grab_focus()
+
+    def end_rename(self, number: int):
+        if (field := self.row_edit.pop(number, None)) is not None:
+            row = self.rows.get_row_at_index(number)
+            self.set_focus(None)
+            field.get_parent().remove(field)
+            self.row_names[number].set_visible(True)
+            row.grab_focus()
+
+    def rename(self, number: int, text: str):
+        """Guarda tu nombre para esa ficha (con `text` vacío, vuelve el del libro). Páginas, imágenes y correcciones no
+        se mueven."""
+        volume, entry = self.entries[number]
+        original = entry.book_name or entry.name
+        new = " ".join(text.split()).upper()
+        if not new and text:   # solo espacios
+            return
+        if new == handbook.display_name(entry.name).upper():
+            self.end_rename(number)
+            return
+        if new in (original.upper(), handbook.display_name(original).upper()):
+            new = ""
+        try:
+            self.fixes.rename(volume.path, entry.pages, original, new)
+        except (rpgfixes.FixesError, OSError) as error:
+            self.status.set_text(_("No se ha podido guardar: {error}").format(error=error))
+            return
+        before = entry.name
+        entry.name, entry.book_name = new or original, original if new else ""
+        self.end_rename(number)
+        # lo que habías elegido a mano para un personaje sigue apuntando a esta ficha
+        if any(before in names for names in self.books.chosen.values()):
+            self.books.chosen = {key: [entry.name if name == before else name for name in names]
+                                 for key, names in self.books.chosen.items()}
+            self.books.save()
+        self._name_row(number)
+        self.row_undo[number].set_visible(bool(entry.book_name))
+        self.row_undo[number].set_tooltip_text(self._undo_tip(entry))
+        if number == self.current:
+            self.title_label.set_text(f"{handbook.display_name(entry.name)} · {self.book_label(volume.path)}")
+        self.rows.invalidate_filter()
+        if self.parent_window is not None:
+            self.parent_window._rpg_index = None   # la ventana lo vuelve a leer del disco
+        if self.on_saved is not None:
+            self.on_saved()
 
     @staticmethod
     def _name_ident(volume, entry) -> str:
@@ -765,7 +861,7 @@ class Workshop(Gtk.Window):
         """La fila de la lista, con el nombre en español recién guardado."""
         volume, entry = self.entries[number]
         self.spanish[number] = self.books.spanish_names()(volume, entry)
-        title = self._row_title(volume, entry, self.spanish[number])
+        title = self._row_title(entry, self.spanish[number])
         self.row_names[number].set_text(title)
         self.rows.get_row_at_index(number).set_tooltip_text(" · ".join([entry.name, *self.spanish[number]]))
 
@@ -773,7 +869,8 @@ class Workshop(Gtk.Window):
         number = row.get_index()
         volume, entry = self.entries[number]
         words = fold(self.search.get_text()).split()   # sin importar mayúsculas ni acentos, en los dos idiomas
-        text = fold(" ".join([Path(volume.path).name.split()[0], entry.name, *self.spanish[number]]))
+        text = fold(" ".join([Path(volume.path).name.split()[0], self.book_label(volume.path), entry.name,
+                              *self.spanish[number]]))
         if not all(word in text for word in words):
             return False
         fixed, found = self._state(number)
@@ -809,7 +906,8 @@ class Workshop(Gtk.Window):
         load = self._load
         volume, entry = self.entries[number]
         self.rows.select_row(self.rows.get_row_at_index(number))
-        self.title_label.set_text(f"{handbook.display_name(entry.name)} · {Path(volume.path).stem}")
+        self.title_label.set_text(f"{handbook.display_name(entry.name)} · {self.book_label(volume.path)}")
+        self.title_label.set_tooltip_text(Path(volume.path).stem)   # el nombre entero del archivo
         self.status.set_text(_("Leyendo la ficha… La primera vez puede tardar un rato."))
         self.editors = []
         while self.book.get_n_pages():
@@ -1191,6 +1289,9 @@ class Workshop(Gtk.Window):
         return True
 
     def _key(self, _controller, value, _code, state) -> bool:
+        if value == Gdk.KEY_F2 and (row := self.rows.get_selected_row()) is not None:
+            self.start_rename(row.get_index())
+            return True
         if state & Gdk.ModifierType.CONTROL_MASK and value in (Gdk.KEY_s, Gdk.KEY_S):
             self.save(reviewed=False)
             return True

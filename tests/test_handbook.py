@@ -167,6 +167,19 @@ def test_a_data_page_is_split_in_its_columns():
     assert text_columns(Image.new("RGB", (3000, 2000), "white")) == []
 
 
+def test_an_illustration_over_the_gutter_does_not_merge_two_columns():
+    image = Image.new("RGB", (3000, 2000), "white")
+    draw = ImageDraw.Draw(image)
+    for top in (150, 1750):
+        draw.rectangle((0, top, 3000, top + 70), fill="black")
+    for left in (150, 850, 1550, 2250):
+        for line in range(300, 1600, 40):
+            draw.rectangle((left, line, left + 620, line + 20), fill="black")
+    draw.rectangle((850, 250, 2170, 900), fill="black")   # cruza el hueco entre la segunda y la tercera
+    widths = [column.width for column in text_columns(image)]
+    assert len(widths) == 4 and max(widths) - min(widths) < 20
+
+
 @pytest.mark.parametrize("name, shown", [
     ("CAPTAIN MARVEL II", "Captain Marvel II"), ("THOR II", "Thor II"), ("UNION JACK III", "Union Jack III"),
     ("PHANTOM RIDER IV", "Phantom Rider IV"), ("CAPTAIN MARVEL I", "Captain Marvel I"), ("THOR", "Thor"),
