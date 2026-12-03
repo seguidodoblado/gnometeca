@@ -152,3 +152,24 @@ def test_slider_steps_and_spanish_pieces():
     record.members[0].texts["powers"][0] = ("Flight", "changed")   # el inglés ha cambiado entretanto
     assert model.apply_translation(record, wanted, ["Vuelo", "texto"]) == 1
     assert record.members[0].es_texts["powers"] == [("Vuelo", "")]
+
+
+def test_marks_of_blocks_and_forms_never_empty_the_index(tmp_path):
+    """Con una marca de Equipamiento o de forma guardada, el índice dejaba de leerse y la aplicación salía sin libros."""
+    mine = book(tmp_path / "mio")
+    where = tmp_path / "rpg.json"
+    index(where, volume(mine, 3, 5))
+    fixes = rpgfixes.Fixes(where)
+    fixes.set_belongs(mine, [3], "F3", 0, "Powers/A", [1])
+    fixes.set_gear(mine, [3], "F3", 0, "Powers/A", True)
+    fixes.set_form_data(mine, [3], "F3", 0, {"Original": {"Occupation": {"en": "King", "es": "Rey"}}})
+    kept = [fixes.belongs(mine, [3], 0), fixes.gear(mine, [3], 0), fixes.form_data(mine, [3], 0)]
+    assert all(kept)
+    books = rpg.Books(where)
+    assert [entry.name for _volume, entry in books.entries()] == ["F3", "F5"]
+    books.save()   # y guardar el índice no las pierde
+    assert [fixes.belongs(mine, [3], 0), fixes.gear(mine, [3], 0), fixes.form_data(mine, [3], 0)] == kept
+    data = json.loads(where.read_text())
+    data["volumes"][0]["entries"][1]["algo_nuevo"] = 1   # un campo de una versión posterior
+    where.write_text(json.dumps(data))
+    assert len(rpg.Books(where).entries()) == 2

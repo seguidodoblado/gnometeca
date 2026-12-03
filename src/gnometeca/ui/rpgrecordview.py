@@ -205,6 +205,14 @@ def _level_value(entry) -> str:
     return f"{code} {text}" if code and text.isdigit() else code or text
 
 
+def _resources_value(entry, read: str) -> str:
+    """Los recursos como los escribe el libro, «GD (10)»; si es el mismo rango que el leído, tal como venía."""
+    found = boosts.ranked(_level_value(entry))
+    if found is None:
+        return _level_value(entry)   # sin rango: lo que hayas escrito
+    return read if boosts.ranked(read) == found else f"{found.rank} ({found.number})"
+
+
 def damage_types() -> tuple[str, ...]:
     """Las columnas de ataque de la tabla del juego, con su nombre en inglés, que es como vienen en los libros."""
     return (_("Contundente (Slugfest)"), _("Cortante (Edged)"), _("Disparo (Shooting)"),
@@ -983,14 +991,22 @@ class RecordView(Gtk.Box):
             store = self.elements
             self.window.extractor = ImageExtractor(self.window, store.path, store.pages, store.name, show, store.index)
             self.window.extractor.present()
-        buttons = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=4, max_children_per_line=3)
+        def google(_button):
+            from .imagesearch import open_search
+            entry = getattr(self, "element_fields", {}).get("name")
+            store, named = self.elements, entry.get_text().strip() if entry is not None else ""
+            self.window.image_search = open_search(self.get_root(), f"{store.name} {named}".strip(), use,
+                                                   (store.path, store.pages, store.name, store.index))
+        buttons = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=4, max_children_per_line=4)
+        search = Gtk.Button(label="Google…", tooltip_text=_("Buscar en Google Imágenes"))
+        search.connect("clicked", google)
         pick = Gtk.Button(label=_("Elegir imagen…"), tooltip_text=_("o arrastra un archivo aquí"))
         pick.connect("clicked", choose)
         cut = Gtk.Button(label=_("Extraer del PDF"), tooltip_text=_(
             "Extraer una imagen de las páginas del PDF: arrastras un rectángulo sobre la figura"))
         cut.connect("clicked", extract)
         remove.connect("clicked", lambda _b: show(""))
-        for button in (pick, cut, remove):
+        for button in (pick, cut, search, remove):
             buttons.append(button)
         box.append(preview)
         box.append(buttons)
@@ -1753,6 +1769,13 @@ class RecordView(Gtk.Box):
                                        ("karma", _("Karma"), statistics.karma),
                                        ("resources", _("Recursos"), statistics.resources),
                                        ("popularity", _("Popularidad"), statistics.popularity)):
+                if name == "resources":   # es un rango: se elige, como las características
+                    entry, line = _level_input(str(value or ""), _("o escríbelo"))
+                    line.add_css_class("meta-cell")
+                    line.set_hexpand(True)
+                    self.stat_fields[name] = entry
+                    table.row(label, line)
+                    continue
                 entry = Gtk.Entry(text="" if value is None else str(value), hexpand=True, width_chars=8,
                                   css_classes=["meta-cell", "meta-edit"])
                 self.stat_fields[name] = entry
@@ -1893,6 +1916,8 @@ class RecordView(Gtk.Box):
                     edits[letter] = value
             for name in ("health", "karma", "resources", "popularity"):
                 value, old = self.stat_fields[name].get_text().strip(), getattr(read, name)
+                if name == "resources":
+                    value = _resources_value(self.stat_fields[name], str(old or ""))
                 if value != ("" if old is None else str(old)):
                     edits[name] = value
             saved.replace_edits(self.stats_ident, edits)

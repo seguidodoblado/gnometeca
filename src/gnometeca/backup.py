@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import rpgimages, settings
+from . import personas, rpgimages, settings
 from .i18n import _
 
 MANIFEST = "manifest.json"
@@ -62,7 +62,8 @@ def default_sources() -> dict[str, Path]:
             "rpg-es.json": settings.RPG_TRANSLATIONS,
             # de ComicVine, lo que elegiste y lo traducido; las fichas se pueden volver a consultar
             "comicvine.json": settings.COMICVINE_CHOICES, "comicvine-es.json": settings.COMICVINE_TRANSLATIONS,
-            **_pictures()}
+            "assistants.json": settings.ASSISTANTS_INDEX,
+            **_pictures(), **_assistant_files()}
 
 
 def _pictures() -> dict[str, Path]:
@@ -74,11 +75,19 @@ def _pictures() -> dict[str, Path]:
             if rpgimages.valid(found.name) and found.is_file() and (used is None or found.name in used)}
 
 
+def _assistant_files() -> dict[str, Path]:
+    """El arte y los iconos de tus plantillas de asistente."""
+    return {f"{personas.FOLDER}/{found.name}": found for found in sorted(personas.folder(settings.ASSISTANTS_INDEX).glob("*"))
+            if personas.valid(found.name) and found.is_file()}
+
+
 def _picture_target(name: str) -> Path | None:
     """Dónde se restaura una imagen de la copia, aunque aquí aún no esté. Solo con un nombre válido."""
     prefix, _slash, picture = name.partition("/")
     if prefix == rpgimages.FOLDER and rpgimages.valid(picture):
         return rpgimages.folder(settings.RPG_INDEX) / picture
+    if prefix == personas.FOLDER and personas.valid(picture):
+        return personas.folder(settings.ASSISTANTS_INDEX) / picture
     return None
 
 

@@ -25,6 +25,7 @@ RPG_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "rpg-es.json"   # sus
 COMICVINE_DB = _xdg("XDG_DATA_HOME", ".local/share") / "comicvine.db"   # fichas de personajes ya consultadas
 COMICVINE_CHOICES = _xdg("XDG_DATA_HOME", ".local/share") / "comicvine.json"   # el personaje elegido para cada nombre
 COMICVINE_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "comicvine-es.json"
+ASSISTANTS_INDEX = _xdg("XDG_DATA_HOME", ".local/share") / "assistants.json"   # tus plantillas de asistente
 RECORDS_DB = _xdg("XDG_DATA_HOME", ".local/share") / "records.db"   # fichas ya leídas de tus libros
 RPG_THUMBS = _xdg("XDG_CACHE_HOME", ".cache") / "miniaturas"   # de las páginas de tus fichas; se rehacen solas
 HANDBOOK_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "handbook-es.json"   # fichas ya traducidas
@@ -57,6 +58,7 @@ class Settings:
     assistant_icon: str = ""        # imagen elegida para sus botones; el archivo no se copia. Vacío: el icono de Uatu
     translate_model: str = ""       # modelo para traducir las fichas del Handbook; vacío: el mismo del panel
     translator: str = "google"   # con qué se traducen las fichas: «google» o «assistant»
+    assistant_greeting: str = ""    # indicación para el saludo del asistente
     cover_width: int = 0            # ancho que has dado a la columna de la portada, arrastrando; 0: el de serie
     panel_widths: dict = field(default_factory=dict)   # ídem del panel derecho, por tipo de panel (ficha, asistente…)
     version_labels: dict = field(default_factory=dict)   # nombre de archivo de un libro -> el rótulo que le has puesto
@@ -88,6 +90,7 @@ class Settings:
         labels = data.get("version_labels")
         if isinstance(labels, dict):
             loaded.version_labels = {str(name): str(text) for name, text in labels.items() if str(text).strip()}
+        loaded.assistant_greeting = str(data.get("assistant_greeting", ""))
         loaded.cover_width = _positive(data.get("cover_width"), 0)
         loaded.panel_widths = ({str(page): _positive(width, 0) for page, width in widths.items()
                                 if _positive(width, 0)} if isinstance(widths, dict) else {})
@@ -106,6 +109,7 @@ class Settings:
                        "assistant_background": self.assistant_background,
                        "assistant_opacity": self.assistant_opacity, "assistant_name": self.assistant_name,
                        "assistant_personality": self.assistant_personality,
-                       "assistant_icon": self.assistant_icon, "translate_model": self.translate_model, "translator": self.translator, "version_labels": self.version_labels,
+                       "assistant_icon": self.assistant_icon, "assistant_greeting": self.assistant_greeting,
+                       "translate_model": self.translate_model, "translator": self.translator, "version_labels": self.version_labels,
                        "cover_width": self.cover_width, "panel_widths": self.panel_widths},
                       handle, indent=2)

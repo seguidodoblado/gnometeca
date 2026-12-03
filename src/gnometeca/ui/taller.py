@@ -142,6 +142,7 @@ class ImageSlot(Gtk.Box):
         actions.append(button(_("Elegir imagen…"), self.choose, _("O arrastra un archivo sobre el recuadro")))
         actions.append(button(_("Extraer del PDF…"), self.extract,
                               _("Arrastra un rectángulo sobre la figura, en las páginas de esta ficha")))
+        actions.append(button("Google…", self.google, _("Buscar en Google Imágenes")))
         self.recut = button(_("Retocar…"), lambda: self.extract(own=True),
                             _("Recortar o retocar esta imagen (se guarda como una nueva)"))
         actions.append(self.recut)
@@ -179,6 +180,15 @@ class ImageSlot(Gtk.Box):
                                                  handbook.display_name(entry.name), self.set_image,
                                                  self.workshop.fixes.path, picture=shown if own else None)
         self.workshop.extractor.present()
+
+    def google(self):
+        if self.workshop.current is None:
+            return
+        from .imagesearch import open_search
+        volume, entry = self.workshop.entries[self.workshop.current]
+        title = handbook.display_name(entry.name)
+        self.workshop.image_search = open_search(self.workshop, title, self.use_file,
+                                                 (volume.path, list(entry.pages), title, self.workshop.fixes.path))
 
     def use_file(self, source: Path):
         try:

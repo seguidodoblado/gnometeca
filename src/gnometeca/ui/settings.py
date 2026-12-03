@@ -5,11 +5,12 @@ import sys
 from pathlib import Path
 from threading import Thread
 
-from .. import __version__, assistant, translate
+from .. import __version__, assistant, personas, translate
 from ..assistant import PROMPT
 from ..gcd import GcdIndex, build_index
 from ..i18n import _, ngettext
 from ..settings import (
+    ASSISTANTS_INDEX,
     GCD_DB,
     TEBEOSFERA_DB,
     UNIVERSOMARVEL_DB,
@@ -23,6 +24,7 @@ from ..universomarvel import (
 from ..universomarvel import build_index as build_marvel_index
 from ..wikipedia import HOST as WIKIPEDIA_HOST
 from ..wikipedia import SITE as WIKIPEDIA_SITE
+from . import confirm
 from .constants import (
     AUTHOR,
     AUTHOR_EMAIL,
@@ -95,7 +97,7 @@ class SettingsMixin:
                                                     self._settings_marvel, self._settings_tebeosfera,
                                                     self._settings_wikipedia, self._settings_handbook,
                                                     self._settings_rpg)),
-                ("assistant", _("Asistente"), (self._settings_persona, self._settings_background,
+                ("assistant", _("Asistente"), (self._settings_templates, self._settings_persona, self._settings_background,
                                           self._settings_assistant,
                                           self._settings_translation)),
                 ("collection", _("Colección"), (self._settings_gcstar, self._settings_undo)),
@@ -496,7 +498,7 @@ class SettingsMixin:
         page.append(line)
         opacity = Gtk.Box(spacing=8)
         opacity.append(Gtk.Label(label=_("Opacidad del fondo (%):")))
-        spin = Gtk.SpinButton.new_with_range(2, 100, 1)
+        spin = self.uatu_opacity = Gtk.SpinButton.new_with_range(2, 100, 1)
         spin.set_value(self.settings.assistant_opacity)
         spin.connect("value-changed", lambda b: self._set_uatu(assistant_opacity=b.get_value_as_int()))
         opacity.append(spin)
@@ -538,9 +540,138 @@ class SettingsMixin:
         for widget in (self.persona_icon, choose, default):
             icon_line.append(widget)
         page.append(icon_line)
-        for widget in (self.persona_name, Gtk.Label(xalign=0, label=_("Personalidad:")), scroll, self.persona_save,
+        self.persona_greeting = Gtk.Entry(text=self.settings.assistant_greeting, placeholder_text=_(
+            "Indicación para el saludo (opcional)"), tooltip_text=_(
+            "El asistente siempre saluda antes de empezar a buscar. Aquí puedes orientar ese saludo: «menciona tu "
+            "juramento»"))
+        for widget in (self.persona_name, Gtk.Label(xalign=0, label=_("Personalidad:")), scroll, self.persona_greeting,
+                       self.persona_save,
                        self.persona_info):
             page.append(widget)
+
+    # ---- Plantillas de asistente ---------------------------------------------------------
+    def _settings_templates(self, page):
+        page = self._block(page, _("Plantillas de asistente"), _("Cambia de asistente de una vez."), details=_(
+            "Una plantilla reúne nombre, personalidad, saludo, fondo, opacidad e icono. «Guardar» crea una con lo que "
+            "hay puesto abajo, o sustituye la del mismo nombre; para duplicarla, cambia antes el nombre. «Importar» "
+            "toma un archivo «thor_personalidad.txt» y, si está al lado, «thor_avatar.txt». El fondo y el icono se "
+            "copian con tus datos y van en las copias de seguridad."))
+        self.persona_list = Gtk.DropDown.new_from_strings([])
+        self.persona_use = icon_button(("object-select-symbolic", "emblem-ok-symbolic"), _("Usar"))
+        self.persona_delete = icon_button(("user-trash-symbolic", "edit-delete-symbolic"), _("Borrar"))
+        self.persona_keep = icon_button(("document-save-symbolic",), _("Guardar como plantilla"))
+        self.persona_import = icon_button(("document-open-symbolic",), _("Importar…"))
+        self.persona_use.connect("clicked", lambda _b: self._use_persona())
+        self.persona_delete.connect("clicked", lambda _b: self._delete_persona())
+        self.persona_keep.connect("clicked", lambda _b: self._keep_persona())
+        self.persona_import.connect("clicked", self._choose_persona_file)
+        first, second = Gtk.Box(spacing=8), Gtk.Box(spacing=8)
+        self.persona_list.set_hexpand(True)
+        for widget in (self.persona_list, self.persona_use, self.persona_delete):
+            first.append(widget)
+        for widget in (self.persona_keep, self.persona_import):
+            second.append(widget)
+        self.persona_problem = Gtk.Label(xalign=0, wrap=True)
+        for widget in (first, second, self.persona_problem):
+            page.append(widget)
+        self._show_personas()
+
+    def _show_personas(self, chosen: str = ""):
+        try:
+            self.persona_items = personas.load(ASSISTANTS_INDEX)
+        except personas.PersonaError as error:
+            self.persona_items = []
+            self.persona_problem.set_text(str(error))
+        names = [item.name for item in self.persona_items]
+        self.persona_list.set_model(Gtk.StringList.new(names or [_("(ninguna)")]))
+        wanted = (chosen or self.settings.assistant_name).casefold()
+        self.persona_list.set_selected(next((at for at, name in enumerate(names) if name.casefold() == wanted), 0))
+        for widget in (self.persona_list, self.persona_use, self.persona_delete):
+            widget.set_sensitive(bool(names))
+
+    def _picked_persona(self):
+        at = self.persona_list.get_selected()
+        return self.persona_items[at] if 0 <= at < len(self.persona_items) else None
+
+    def _use_persona(self):
+        """Pasa a ser tu asistente: se rellenan sus ajustes de abajo."""
+        if (chosen := self._picked_persona()) is None:
+            return
+        index = ASSISTANTS_INDEX
+        self.settings.assistant_name = chosen.name
+        self.settings.assistant_personality = chosen.personality
+        self.settings.assistant_greeting = chosen.greeting
+        self.persona_name.set_text(chosen.name)
+        self.persona_view.get_buffer().set_text(chosen.personality)
+        self.persona_greeting.set_text(chosen.greeting)
+        self.uatu_opacity.set_value(chosen.opacity)
+        self._set_uatu(assistant_background=personas.path(index, chosen.art), assistant_opacity=chosen.opacity)
+        self._set_assistant_icon(personas.path(index, chosen.icon))
+        self._show_assistant_name()
+        self.persona_problem.set_text(_("Asistente: {name}. Se aplica la próxima vez que preguntes.").format(
+            name=chosen.name))
+
+    def _keep_persona(self):
+        self._save_persona(None)
+        name = self.settings.shown_name
+        try:
+            personas.save(ASSISTANTS_INDEX, name, self.settings.assistant_personality, self.settings.assistant_greeting,
+                          self.settings.assistant_background, self.settings.assistant_icon,
+                          self.settings.assistant_opacity)
+        except personas.PersonaError as error:
+            self.persona_problem.set_text(str(error))
+            return
+        self._show_personas(name)
+        self.persona_problem.set_text(_("Plantilla «{name}» guardada.").format(name=name))
+
+    def _delete_persona(self):
+        if (chosen := self._picked_persona()) is None:
+            return
+
+        def gone():
+            try:
+                kept = personas.path(ASSISTANTS_INDEX, chosen.art), personas.path(ASSISTANTS_INDEX, chosen.icon)
+                personas.delete(ASSISTANTS_INDEX, chosen.name)
+            except personas.PersonaError as error:
+                self.persona_problem.set_text(str(error))
+                return
+            # si lo que se usaba era una copia suya que ya no está, se deja de apuntar a ella
+            if kept[0] and self.settings.assistant_background == kept[0] and not Path(kept[0]).is_file():
+                self._set_uatu(assistant_background="")
+            if kept[1] and self.settings.assistant_icon == kept[1] and not Path(kept[1]).is_file():
+                self._set_assistant_icon("")
+            self._show_personas()
+        confirm.ask(self, _("Se borra la plantilla y su copia del fondo y del icono; tus archivos no se tocan."), gone,
+                    _("¿Borrar la plantilla «{name}»?").format(name=chosen.name), _("Borrar"))
+
+    def import_persona(self, chosen: Path):
+        try:
+            name, personality, art = personas.from_files(chosen)
+            if any(item.name.casefold() == name.casefold() for item in self.persona_items):
+                raise personas.PersonaError(_("Ya tienes una plantilla «{name}»: bórrala o cambia el nombre del "
+                                              "archivo.").format(name=name))
+            personas.save(ASSISTANTS_INDEX, name, personality, art=art, opacity=self.settings.assistant_opacity)
+        except personas.PersonaError as error:
+            self.persona_problem.set_text(str(error))
+            return
+        self._show_personas(name)
+        self.persona_problem.set_text(_("Plantilla «{name}» importada. Pulsa «Usar» para cambiar a ella.").format(
+            name=name))
+
+    def _choose_persona_file(self, _button):
+        kinds = Gtk.FileFilter(name=_("Personalidad (.txt)"))
+        kinds.add_pattern("*.txt")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(kinds)
+
+        def chosen(dialog, result):
+            try:
+                path = dialog.open_finish(result).get_path()
+            except GLib.Error:
+                return
+            if path:
+                self.import_persona(Path(path))
+        Gtk.FileDialog(title=_("Personalidad que importar"), filters=filters).open(self, None, chosen)
 
     def _choose_assistant_icon(self, _button):
         kinds = Gtk.FileFilter(name=_("Imagen"))
@@ -569,6 +700,7 @@ class SettingsMixin:
         self.settings.assistant_name = self.persona_name.get_text().strip()
         self.settings.assistant_personality = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(),
                                                               False).strip()
+        self.settings.assistant_greeting = self.persona_greeting.get_text().strip()
         self.settings.save()
         self._show_assistant_name()
         self.persona_info.set_text(_("Nombre y personalidad guardados."))
@@ -727,6 +859,10 @@ class SettingsMixin:
         self.settings = Settings.load()
         self.key.set_text(self.settings.api_key)
         self.prompt_view.get_buffer().set_text(self.settings.prompt)
+        self.persona_name.set_text(self.settings.assistant_name)
+        self.persona_view.get_buffer().set_text(self.settings.assistant_personality)
+        self.persona_greeting.set_text(self.settings.assistant_greeting)
+        self._show_personas()
         self.gcstar_entry.set_text(self.settings.gcstar_path)
         self.backup_entry.set_text(self.settings.backup_dir)
         self.backup_keep.set_value(self.settings.backup_keep)

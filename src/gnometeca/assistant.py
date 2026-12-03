@@ -45,6 +45,20 @@ def in_character(prompt: str, name: str, personality: str) -> str:
     return "\n\n".join(parts)
 
 
+def greeting_prompt(name: str, personality: str, hint: str = "") -> str:
+    """El mensaje de antes del encargo: solo que salude, en su personaje. Sin la portada, no hay nada que buscar."""
+    name = name.strip() or DEFAULT_NAME
+    parts = [_("En esta conversación te llamas {name}.").format(name=name)]
+    if personality.strip():
+        parts.append(_("Esta es tu personalidad:") + "\n" + personality.strip())
+    parts.append(_("Antes de empezar, dame la bienvenida en dos o tres frases, en tu personaje y con palabras distintas "
+                   "cada vez. No hagas nada más: no uses herramientas ni leas archivos; el encargo llega en el siguiente "
+                   "mensaje."))
+    if hint.strip():
+        parts.append(_("Para el saludo: {hint}").format(hint=hint.strip()))
+    return "\n\n".join(parts)
+
+
 def shell_argv(argv: list[str]) -> list[str]:
     """Lanza `argv` desde tu shell interactiva: así encuentra las CLIs que solo están en el PATH de tu ~/.bashrc
     (opencode en ~/.opencode/bin, por ejemplo), que una app lanzada desde el menú no ve."""

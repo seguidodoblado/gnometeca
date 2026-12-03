@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from .. import assistant
-from ..assistant import PROMPT, build_prompt, in_character, prepare_workspace
+from ..assistant import PROMPT, build_prompt, greeting_prompt, in_character, prepare_workspace
 from ..i18n import _
 from .constants import ASSISTANT_ICONS, ASSISTANT_WIDTH
 from .uatu import UatuChat
@@ -51,7 +51,9 @@ class AssistantMixin:
             self.settings.save()
         chat = UatuChat(command, work, prompt, image, self.settings.assistant_model,
                         self.settings.assistant_background, self.settings.assistant_opacity, remember,
-                        name=self.settings.shown_name)
+                        name=self.settings.shown_name,
+                        greeting=greeting_prompt(self.settings.assistant_name, self.settings.assistant_personality,
+                                                 self.settings.assistant_greeting))
         self.preview_stack.add_named(chat, "assistant")
         self.assistant_box = chat
         self._open_preview(self.settings.shown_name, "", "assistant", ASSISTANT_WIDTH)

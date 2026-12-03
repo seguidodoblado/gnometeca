@@ -3793,3 +3793,65 @@ def test_ranks_name_the_book_only_on_hover_and_resources_look_like_the_rest(app)
     plain = rpgrecordview._statistics_table(rpgrecord.Statistics([rpgrecord.Stat("MN", 75)] * 7, 300, 225, "", ""))
     assert {label.get_text(): label.get_tooltip_text() for label in labels(plain)}["Monstruoso · MN 75"] == (
         "Monstruoso · Monstrous · MN 75")
+
+
+def test_the_assistant_greets_before_getting_the_task(open_window, comic, tmp_path, monkeypatch):
+    fake_opencode(tmp_path, monkeypatch)
+    window = open_window(prompt="identifica {image}", assistant_name="Thor", assistant_personality="noble")
+    load(window, comic)
+    window.ask_button.emit("clicked")
+    chat = window.assistant_box
+    pump(lambda: chat.entry.get_sensitive(), what="el saludo y la búsqueda")
+    sent = [json.loads(line)["params"]["prompt"] for line in (tmp_path / "acp.log").read_text().splitlines()
+            if '"session/prompt"' in line]
+    assert len(sent) == 2
+    assert "bienvenida" in sent[0][0]["text"] and "identifica" not in sent[0][0]["text"]
+    assert [part["type"] for part in sent[0]] == ["text"]   # el saludo va sin la portada
+    assert "identifica" in sent[1][0]["text"] and any(part["type"] == "image" for part in sent[1])
+    window._close_preview(None)
+
+
+def test_assistant_templates_are_imported_used_and_deleted(open_window, tmp_path):
+    settings.ASSISTANTS_INDEX.unlink(missing_ok=True)
+    (tmp_path / "thor_personalidad.txt").write_text("noble", encoding="utf-8")
+    (tmp_path / "thor_avatar.txt").write_text(":MWM:", encoding="utf-8")
+    window = open_window()
+    window.import_persona(tmp_path / "thor_personalidad.txt")
+    assert [item.name for item in window.persona_items] == ["Thor"]
+    window.persona_use.emit("clicked")
+    settle()
+    assert window.settings.assistant_name == "Thor" and window.persona_view.get_buffer().get_char_count() == 5
+    assert window.settings.assistant_background.endswith(".txt") and Path(window.settings.assistant_background).is_file()
+    window.persona_delete.emit("clicked")   # la confirmación, aceptada sola en las pruebas
+    settle()
+    assert window.persona_items == [] and window.settings.assistant_background == ""
+
+
+def test_a_picture_chosen_from_the_web_is_previewed_and_used(open_window, monkeypatch):
+    import base64
+
+    from gnometeca.ui import imagesearch
+    monkeypatch.setattr(imagesearch.ImageSearch, "_make_view", lambda _self: window_module.Gtk.Box())   # sin red
+    window, taken = open_window(), []
+    found = imagesearch.ImageSearch(window, "Uatu", taken.append, ("MU7.pdf", [1], "Uatu", settings.RPG_INDEX))
+    data = io.BytesIO()
+    make_cover(1, (90, 60)).save(data, "PNG")
+    found.picked("data:image/png;base64," + base64.b64encode(data.getvalue()).decode())
+    settle()
+    assert found.stack.get_visible_child_name() == "chosen" and found.size.get_text() == "90 × 60"
+    found.use.emit("clicked")
+    assert len(taken) == 1 and taken[0].is_file()
+    found.picked("file:///etc/passwd")
+    settle()
+    assert found.problem.get_visible()
+    found.destroy()
+
+
+def test_resources_are_chosen_from_the_scale_when_editing_the_record(app):
+    from gnometeca.ui import rpgrecordview
+    entry, _line = rpgrecordview._level_input("CL3000", "")
+    assert entry.get_text() == "3000" and rpgrecordview._resources_value(entry, "CL3000") == "CL3000"   # sin tocar
+    entry.level.set_selected(["", *rpgrecord.RANKS].index("GD"))
+    assert rpgrecordview._resources_value(entry, "CL3000") == "GD (10)"
+    text, _line = rpgrecordview._level_input("Varies", "")
+    assert rpgrecordview._resources_value(text, "Varies") == "Varies"

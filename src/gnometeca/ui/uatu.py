@@ -137,10 +137,12 @@ class UatuChat(Gtk.Box):
     quedado puesto; si no, espera a que elijas uno."""
 
     def __init__(self, command: list[str], work: Path, first: str, image: Path, model: str, background: str,
-                 opacity: int, on_model, login_shell: bool = True, name: str = "Uatu"):
+                 opacity: int, on_model, login_shell: bool = True, name: str = "Uatu", greeting: str = ""):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.first, self.image, self.on_model = first, image, on_model
         self.name = name
+        self.greeting, self.greeting_turn = greeting, False   # antes del encargo, la bienvenida
+        self._greeted = False
         self.wanted = model or PREFERRED_MODEL
         self.models: list[tuple[str, str]] = []
         self.client = None
@@ -307,6 +309,24 @@ class UatuChat(Gtk.Box):
 
     # ---- Turnos -------------------------------------------------------------------------
     def _send_first(self):
+        if self.greeting and not self.greeting_turn:
+            self.greeting_turn = True
+            self._greeted = False
+            self._prompt(prompt_content(self.greeting))
+            return
+        self._send_task()
+
+    def _greeting_done(self, stop: str, problem: str):
+        """Acabado el saludo, el encargo sale solo; si lo has detenido, espera a que lo pidas."""
+        self.greeting, self.greeting_turn = "", False
+        if stop == "cancelled":
+            self._wait_for_model(_("Saludo detenido."))
+            return
+        if problem or not self._greeted:
+            self._note(_("El asistente no ha saludado: se empieza igualmente."), "warning")
+        self._send_task()
+
+    def _send_task(self):
         try:
             content = prompt_content(self.first, self.image, self.client.image_capable)
         except OSError as error:
@@ -341,6 +361,9 @@ class UatuChat(Gtk.Box):
         self.busy = False
         self._activity("")
         self._expire_permissions()
+        if self.greeting_turn:
+            self._greeting_done(stop, problem)
+            return
         if problem:
             self._note(_("El asistente ha fallado: {error}").format(error=problem), "error")
         elif stop == "cancelled":
@@ -359,6 +382,7 @@ class UatuChat(Gtk.Box):
                 answer = self._add(Answer())
                 self._answer = answer
             self._answer.add_text(content.get("text", ""))
+            self._greeted = self._greeted or bool(content.get("text", "").strip())
         elif kind == "agent_thought_chunk":
             self._activity(_("Pensando…"))
         elif kind in ("tool_call", "tool_call_update"):
@@ -386,6 +410,11 @@ class UatuChat(Gtk.Box):
             return
         call = params.get("toolCall") or {}
         call = {**self.tools.get(call.get("toolCallId", ""), ({}, None))[0], **call}
+        if self.greeting_turn:   # para saludar no hace falta nada: se deniega sin molestarte
+            refused = next((option.get("optionId") for option in params.get("options") or []
+                            if str(option.get("kind", "")).startswith("reject")), None)
+            self.client.answer_permission(ident, refused)
+            return
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["uatu-permission"])
         card.append(self._label(_("Tu asistente pide permiso ({kind}):").format(kind=call.get("kind") or "—"),
                                 "heading"))

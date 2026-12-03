@@ -12,7 +12,7 @@ import shutil
 import subprocess
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from itertools import pairwise
 from pathlib import Path
 
@@ -59,6 +59,9 @@ class Entry:
     images: dict | None = None   # y tus imágenes: «personaje:forma» -> archivo (ver rpgimages)
     book_name: str = ""          # si le has cambiado el nombre, el que le da el libro
     elements: dict | None = None   # juego de rol: lo que añades a cada personaje (ver boosts): «puesto» -> lista
+    belongs: dict | None = None     # y de qué formas es cada bloque del libro, cuáles son equipamiento y los
+    gear: dict | None = None        # datos personales que cambian en cada forma (ver rpgfixes.MARKS)
+    form_data: dict | None = None
 
 
 @dataclass
@@ -399,7 +402,10 @@ class Handbook:
         self.chosen: dict[str, list[str]] = {}   # nombre buscado -> fichas que elegiste para él
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            self.volumes = [Volume(v["path"], v["size"], v["mtime"], [Entry(**e) for e in v["entries"]])
+            known = {each.name for each in fields(Entry)}   # un campo que no se conozca no puede dejarte sin libros
+            self.volumes = [Volume(v["path"], v["size"], v["mtime"],
+                                   [Entry(**{name: value for name, value in e.items() if name in known})
+                                    for e in v["entries"]])
                             for v in data["volumes"]]
             self.chosen = {str(k): [str(n) for n in v] for k, v in data.get("chosen", {}).items()}
         except (OSError, ValueError, KeyError, TypeError):
@@ -418,7 +424,7 @@ class Handbook:
             for entry in volume["entries"]:
                 if entry["record"] is None:
                     del entry["record"], entry["reviewed"]
-                for optional in ("images", "book_name", "elements"):
+                for optional in ("images", "book_name", "elements", "belongs", "gear", "form_data"):
                     if not entry[optional]:
                         del entry[optional]
         return {"volumes": volumes, "chosen": self.chosen}

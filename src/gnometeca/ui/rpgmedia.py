@@ -82,6 +82,8 @@ class MediaRow(Gtk.Box):
         self.extract = icon(("image-crop-symbolic", "edit-cut-symbolic", "camera-photo-symbolic"),
                             _("Extraer una imagen de las páginas del PDF: arrastras un rectángulo sobre la figura"),
                             self._extract)
+        self.google = icon(("system-search-symbolic", "edit-find-symbolic"), _("Buscar en Google Imágenes"),
+                           self._google)
         self.recut = icon(("applications-graphics-symbolic", "edit-select-all-symbolic"),
                           _("Recortar o retocar esta imagen (se guarda como una nueva)"), self._recut)
         self.remove = icon(("user-trash-symbolic", "edit-delete-symbolic"),
@@ -168,7 +170,7 @@ class MediaRow(Gtk.Box):
                                      else _("Poner otra imagen a esta forma"))
         self.remove.set_visible(self.own)
         self.recut.set_visible(texture is not None)
-        self.actions.set_visible(any(button.get_visible() for button in (self.change, self.extract, self.recut,
+        self.actions.set_visible(any(button.get_visible() for button in (self.change, self.extract, self.google, self.recut,
                                                                         self.remove)))
 
     def _extract(self):
@@ -177,6 +179,11 @@ class MediaRow(Gtk.Box):
         self.window.extractor = ImageExtractor(self.window, self.path, self.pages, self.title,
                                                lambda name: self._set(name), self.index)
         self.window.extractor.present()
+
+    def _google(self):
+        from .imagesearch import open_search
+        self.window.image_search = open_search(self.window, self.entry_name, self.use_file,
+                                               (self.path, self.pages, self.title, self.index))
 
     def _recut(self):
         """La imagen que se ve, en la herramienta de extraer: lo que salga la sustituye."""

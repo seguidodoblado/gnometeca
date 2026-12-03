@@ -5,6 +5,23 @@ en este archivo.
 
 ## [Unreleased]
 
+### Corregido (índice de rol)
+
+- Marcar un poder como Equipamiento o de una forma, o cambiar los datos personales de una forma, hacía que al volver
+  a abrir la aplicación no apareciera ningún libro de rol. No había salido en ninguna versión publicada.
+
+### Cambiado (editar ficha)
+
+- Los **Recursos** se eligen en la lista de rangos, como las características; lo que no es un rango se puede escribir.
+
+### Añadido (asistente e imágenes)
+
+- **Plantillas de asistente** en Ajustes: nombre, personalidad, saludo, fondo, opacidad e icono; se guardan, se usan,
+  se borran y se importan desde un «…_personalidad.txt» con su «…_avatar.txt». Van en las copias de seguridad.
+- El asistente **saluda siempre** antes de empezar: primero un saludo en su personaje y después, sola, la búsqueda.
+- **Google Imágenes** donde se ponen imágenes de las fichas de rol: navegas en una ventana, eliges con el botón derecho
+  y la usas o la recortas.
+
 ### Añadido (personajes)
 
 - Al abrir **Personajes**, lo que tengas escrito en «Identificar» aparece como sugerencia; solo se busca si la
