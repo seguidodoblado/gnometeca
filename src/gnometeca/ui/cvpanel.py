@@ -10,6 +10,7 @@ from ..handbook import Section as Record
 from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
 from ..settings import COMICVINE_CHOICES, COMICVINE_TRANSLATIONS
+from . import confirm
 from .uatu import PREFERRED_MODEL
 from .widgets import GLib, Gtk, Pango, later, release_focus
 
@@ -176,10 +177,7 @@ class ComicVineCharactersMixin:
             box.append(self._cv_fold(ficha, section))
         self.cv_ficha = ficha
         self._cv_render(ficha)
-        box.append(Gtk.Separator())
-        other = self._wrapped_button(_("No es este personaje: buscar otro"))
-        other.connect("clicked", lambda _b: self._cv_search(name, name))
-        box.append(other)
+        box.append(self._other_character(lambda: self._cv_search(name, name)))
         box.append(Gtk.LinkButton(uri=url, label=_("Ver la ficha original en ComicVine"), halign=Gtk.Align.START))
         self.cat_scroll.set_child(box)
         self.cat_scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
@@ -268,6 +266,8 @@ class ComicVineCharactersMixin:
             row.append(stop)
         elif parts and not ficha.original:
             row.append(self._cv_translate_button(ficha, parts, done))
+        if done and ficha.key not in self._cv_jobs:
+            row.append(self._cv_reset_button(row, ficha, parts, done))
         if row.get_first_child() is not None:
             ficha.bar.append(row)
         if ficha.key in self._cv_jobs:
@@ -280,6 +280,17 @@ class ComicVineCharactersMixin:
             if done < len(parts):
                 note += " " + _("Lo que sigue en inglés aún no se ha traducido.")
             ficha.bar.append(self._cat_text(note, "dim-label"))
+
+    def _cv_reset_button(self, row, ficha, parts: list, done: int):
+        def restore():
+            translate.Translations(COMICVINE_TRANSLATIONS).forget(parts)
+            ficha.original = False
+            self._cv_problems.pop(ficha.key, None)
+            self._cv_redraw(ficha.key)
+        detail = ngettext("Se borrará la traducción guardada de {count} parte de esta ficha de ComicVine.",
+                          "Se borrará la traducción guardada de {count} partes de esta ficha de ComicVine.",
+                          done).format(count=done)
+        return confirm.reset_button(lambda: confirm.ask(row, detail, restore))
 
     def _cv_progress(self, key: str):
         """Cuántas partes lleva y cuánto tiempo desde que lo pediste: una parte puede tardar minutos, y así se ve que

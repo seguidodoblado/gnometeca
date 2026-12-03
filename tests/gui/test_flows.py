@@ -35,7 +35,7 @@ from gnometeca.comicinfo import read_info
 from gnometeca.identify import Candidate
 from gnometeca.library import Library
 from gnometeca.personajes import Character, CharacterRef
-from gnometeca.ui import cvpanel, rpgchart, rpgrecordview, taller
+from gnometeca.ui import confirm, cvpanel, rpgchart, rpgrecordview, taller
 from gnometeca.ui import settings as settings_ui
 from gnometeca.ui import window as window_module
 from gnometeca.ui.constants import ASSISTANT_WIDTH
@@ -64,6 +64,19 @@ def pump(condition=lambda: False, timeout: float = 15, what: str = ""):
             pytest.fail(f"Se agotó el tiempo esperando: {what}")
         if not context.iteration(False):
             time.sleep(0.01)
+
+
+def reset_record(widget):
+    """Pulsa «Restablecer» (la confirmación se da por aceptada: ver `accept_resets`)."""
+    found = all_of(widget, window_module.Gtk.Button)
+    next(b for b in found if b.get_tooltip_text() == "Restablecer").emit("clicked")
+
+
+@pytest.fixture(autouse=True)
+def accept_resets(monkeypatch):
+    asked = []
+    monkeypatch.setattr(confirm, "ask", lambda _widget, detail, action, *_more: (asked.append(detail), action()))
+    return asked
 
 
 def settle():
@@ -935,7 +948,7 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
         assert "probadora" in chat_texts(again) and "SEES FAR AWAY." in chat_texts(again)
         again.edit_button.emit("clicked")
         settle()
-        buttons(again, "Quitar mis correcciones")[0].emit("clicked")
+        reset_record(again)
         settle()
         assert again.chart.steps[-1] is None and "A TESTER" in chat_texts(again)
         window._close_preview(None)
@@ -1210,7 +1223,7 @@ def test_a_handbook_tab_shows_the_pages_and_remembers_a_manual_choice(open_windo
     pump(lambda: "Corregido a mano" in chat_texts(window.cat_scroll), what="la corrección guardada")
     buttons(window.cat_scroll, "Editar")[0].emit("clicked")
     settle()
-    buttons(window.cat_scroll, "Quitar mis correcciones")[0].emit("clicked")
+    reset_record(window.cat_scroll)
     settle()
     window._cat_show_handbook()   # la próxima vez ya sale sola, traducida y sin volver a preguntar
     pump(lambda: "JEAN-PAUL" in chat_texts(window.cat_scroll), what="la traducción guardada")
@@ -1233,7 +1246,9 @@ def test_the_translation_model_has_its_own_selector(open_window, tmp_path, monke
     window.translate_list.set_selected(0)
     assert settings.Settings.load().translate_model == ""
     window.translator_list.set_selected(0)
+    assert not window.translate_line.get_visible()   # con Google no hay modelo que elegir
     window.translator_list.set_selected(1)   # con tu asistente en vez de con Google
+    assert window.translate_line.get_visible()
     assert settings.Settings.load().translator == "assistant"
     window.translator_list.set_selected(0)
     assert settings.Settings.load().translator == "google"
@@ -1465,6 +1480,10 @@ def test_a_comicvine_character_is_chosen_remembered_and_translated_by_section(op
         original.emit("clicked")
         assert "ES She" not in shown(window) and "She was born." in shown(window)
         assert [e.get_label_widget().get_text() for e in expanders] == ["Powers and Abilities", "Origin"]
+        reset_record(window.cat_scroll)   # y restablecer olvida la traducción guardada
+        settle()
+        assert "Traducción automática" not in shown(window) and "A wrestler." in shown(window)
+        assert json.loads(settings.COMICVINE_TRANSLATIONS.read_text()) == {}
         # «Detener»: termina la parte en curso, no pide más y la conserva
         settings.COMICVINE_TRANSLATIONS.unlink()
         sent.clear()
@@ -1942,7 +1961,8 @@ def test_the_workshop_corrects_a_record_that_the_application_then_shows(open_win
     saved = shop.collect()
     assert saved.members[0].name == "THOR" and [f.name for f in saved.members[0].forms] == ["", "Hela-Cursed"]
     assert saved.members[0].statistics.abilities[0] == rpgrecord.Stat("UN", 100)
-    assert saved.members[1].statistics == readings[5].members[1].statistics
+    assert not any(stat.deduced for stat in saved.members[1].statistics.abilities)   # revisada: ya sin «*»
+    assert [(s.rank, s.number) for s in saved.members[1].statistics.abilities] == [("TY", 6)] * 7
 
     # y Gnometeca la enseña corregida
     monkeypatch.setattr(rpg, "page_image", lambda _path, page, _upright=False: make_cover(page, (600, 800)))
@@ -1964,6 +1984,254 @@ def test_the_workshop_corrects_a_record_that_the_application_then_shows(open_win
     pump(lambda: shop.baseline is not None, what="volver a lo leído")
     assert '"record"' not in settings.RPG_INDEX.read_text() and shop.collect() == readings[5]
     shop.destroy()
+    window._close_preview(None)
+
+
+def test_a_plain_save_in_the_workshop_keeps_the_deduced_mark(open_window, tmp_path, monkeypatch):
+    for path in (settings.RECORDS_DB, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+    book = tmp_path / "MU4.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window = open_window()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [5])]))
+    stats = rpgrecord.Statistics([rpgrecord.Stat("TY", 6, True)] * 7, 24, 18)
+    monkeypatch.setattr(rpgrecord, "read", lambda *_a, **_k: rpgrecord.Record([
+        rpgrecord.Member("THOR", stats, texts={"powers": [("Flight", "He flies.")]})]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
+    settle()
+    shop.editors[0].name.set_text("Thor")
+    shop.edit_block(0, "powers", 0)   # con cambios sin guardar, primero se guarda
+    assert shop.block_window is None and "Guarda la ficha" in shop.status.get_text()
+    assert shop.save(reviewed=False)
+    settle()
+    shop.edit_block(0, "powers", 0)
+    settle()
+    form = shop.block_elements
+    form.block_buttons["Powers/Flight"].emit("clicked")
+    settle()
+    form.fill_button.emit("clicked")   # «He flies.» no dice nada que proponer
+    assert "No he encontrado nada más que proponer en el texto." in chat_texts(form)
+    form.element_fields["damage"].set_text("5")
+    form.keep_element.emit("clicked")
+    settle()
+    shop.block_window.close()
+    settle()
+    assert shop.editors[0].block_buttons["powers", 0].get_label() == "Datos e imagen ✓"
+    shop.editors[0].texts["powers"][0][0].set_text("Vuelo")   # cambiar el título no le quita lo añadido
+    assert shop.save(reviewed=False)
+    from gnometeca import rpgfixes
+    assert rpgfixes.Fixes(settings.RPG_INDEX).elements(str(book), [5], 0)[0].block == "Powers/Vuelo"
+    shop.editors[0].name.set_text("Thor Odinson")
+    assert shop.save(reviewed=False) and shop.collect().members[0].statistics.abilities[0].deduced
+    assert shop.save(reviewed=True) and not shop.dirty
+    settle()
+    assert not shop.collect().members[0].statistics.abilities[0].deduced and not shop.dirty
+    shop.destroy()
+    window._close_preview(None)
+
+
+def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, accept_resets, monkeypatch):
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+    numbers = [("RM", 30), ("EX", 20), ("EX", 20), ("EX", 20), ("GD", 10), ("EX", 20), ("RM", 30)]
+    stats = rpgrecord.Statistics([rpgrecord.Stat(rank, number) for rank, number in numbers], 90, 60)
+    record = rpgrecord.Record([rpgrecord.Member("MOON KNIGHT", stats, texts={
+        "powers": [("", "He has these."), ("Lunar Strength", "Under the moon, Fighting and Strength rise +1CS. Range 3.")]})])
+    window = open_window()
+    book = tmp_path / "MU4.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
+                                     [handbook.Entry("MOON KNIGHT", [9])]))
+    settle()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    window._cat_load += 1
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    store = ElementStore(settings.RPG_INDEX, str(book), [9], "MOON KNIGHT")
+    view = RecordView(window, record, "MU4.pdf:9", elements=store)
+    holder.append(view)
+    settle()
+    assert sorted(view.add_buttons) == ["Contacts", "Powers", "Talents"]
+    assert "Equipamiento" not in chat_texts(view)
+    view.add_buttons["Talents"].emit("clicked")   # el personaje no trae talentos: el apartado está para añadirlos
+    settle()
+    view.element_fields["name"].set_text("Rastreo")
+    view.element_fields["text"].set_text("Sigue cualquier rastro.")
+    view.keep_element.emit("clicked")
+    settle()
+    assert store.load(0)[0].section == "Talents" and "Sigue cualquier rastro." in chat_texts(view)
+    next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Quitar este elemento").emit("clicked")
+    settle()
+    view.add_buttons["Powers"].emit("clicked")
+    settle()
+    view.keep_element.emit("clicked")   # sin nombre no se guarda
+    assert store.load(0) == []
+    next(b for b in all_of(view, Gtk.Button) if b.get_label() == "Cancelar").emit("clicked")
+    settle()
+    assert list(view.block_buttons) == ["Powers/Lunar Strength"]   # el párrafo sin título no lleva «+»
+    view.block_buttons["Powers/Lunar Strength"].emit("clicked")   # la mejora va en el propio poder
+    settle()
+    assert not any(check.get_active() for check in view.part_checks.values())   # plegado hasta que lo pidas
+    view.keep_element.emit("clicked")   # sin nada que añadir no se guarda, y abre «Datos»
+    assert store.load(0) == [] and "name" not in view.element_fields and view.part_checks["data"].get_active()
+    view.part_checks["data"].set_active(False)
+    view.fill_button.emit("clicked")   # propone lo que dice el texto, sin guardar
+    assert view.part_checks["data"].get_active() and view.part_checks["boost"].get_active()
+    assert view.element_fields["S"].get_value_as_int() == 1 and view.element_fields["reach"].get_text() == "3 áreas"
+    assert store.load(0) == []
+    view.element_fields["reach"].set_text("")
+    view.element_fields["situation"].set_text("Luna llena")
+    for letter in "FASE":
+        view.element_fields[letter].set_value(1)
+    view.element_fields["damage"].set_text("EX (20)")
+    view.type_choices[0].emit("clicked")
+    view.add_stats["vehicle"].emit("clicked")
+    view.stat_rows[0][1].set_text("30")   # una cifra no elige nivel: manda la lista, que respeta la tuya o pone la suya
+    assert view.stat_rows[0][1].level.get_selected() == 0
+    view.stat_rows[0][1].level.set_selected(list(rpgrecord.RANKS).index("RM") + 1)
+    assert view.stat_rows[0][1].get_text() == "30"
+    view.element_fields["damage"].level.set_selected(list(rpgrecord.RANKS).index("EX") + 1)
+    view.keep_element.emit("clicked")
+    settle()
+    assert store.load(0)[0].stats == [("Cuerpo", "RM 30")] and store.load(0)[0].damage == "EX 20"
+    assert store.load(0)[0].damage_type == "Contundente (Slugfest)"
+    assert "Notable · RM 30" in chat_texts(view) and "Excelente · EX 20" in chat_texts(view)
+    assert store.load(0)[0].mods == dict.fromkeys("FASE", 1) and view.chart.steps[0] == 6
+    assert "Datos" in chat_texts(view)
+    assert store.load(0)[0].block == "Powers/Lunar Strength" and view.chart.steps[0] != 7
+    view.switches[0].set_active(True)
+    settle()
+    assert view.chart.steps[0] == 7 and any(t.startswith("130") for t in chat_texts(view))
+    view.switches[0].set_active(False)
+    settle()
+    assert view.chart.steps[0] == 6 and not any(t.startswith("130") for t in chat_texts(view))
+    next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Quitar este elemento").emit("clicked")
+    settle()
+    assert store.load(0) == [] and accept_resets
+    from PIL import Image
+
+    from gnometeca import boosts, rpgfixes
+    picture = tmp_path / "bola.png"
+    Image.new("RGB", (300, 200), "red").save(picture)
+    view.block_buttons["Powers/Lunar Strength"].emit("clicked")
+    settle()
+    view.use_element_image(picture)
+    settle()
+    view.keep_element.emit("clicked")   # con solo la imagen ya es algo
+    settle()
+    saved = store.load(0)[0].image
+    assert saved and saved in rpgfixes.Fixes(settings.RPG_INDEX).used_images()
+    shown = []
+    monkeypatch.setattr(rpgrecordview, "PageViewer", lambda _w, title, _room, load: shown.append((title, len(load()))))
+    small = view.pictures[0].get_child()   # nunca estirada, y preparada con más detalle del que ocupa
+    assert small.size == (270, 180) and small.texture.get_width() == 300
+    cell = view.pictures[0].get_parent()   # la imagen y, debajo, lo que dice el libro, en cursiva
+    below = view.pictures[0].get_next_sibling()
+    assert below.get_text() == "Under the moon, Fighting and Strength rise +1CS. Range 3." and below.has_css_class("element-text") and cell
+    view.pictures[0].emit("clicked")
+    assert shown == [("Lunar Strength", 1)]
+    next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Quitar este elemento").emit("clicked")
+    settle()
+    store.save(1, [boosts.Element("Traje")])   # en el taller, lo añadido sigue a su personaje
+    fixes = rpgfixes.Fixes(settings.RPG_INDEX)
+    fixes.move_elements(str(book), [9], "MOON KNIGHT", [1, 0])
+    assert store.load(0)[0].name == "Traje" and store.load(1) == []
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
+                                     [handbook.Entry("MOON KNIGHT", [9])]))   # volver a añadir el libro no lo pierde
+    settle()
+    assert store.load(0)[0].name == "Traje"
+    window._close_preview(None)
+
+
+def test_enter_in_the_character_search_asks_wikipedia_and_comicvine(open_window, monkeypatch):
+    from gnometeca import cvcharacters, wikipedia
+    from gnometeca.ui import catalog
+    asked = []
+
+    class Fake:
+        def __init__(self, source):
+            self.source = source
+
+        def search(self, *words):
+            asked.append((self.source, words[-1]))
+            if self.source == "Wikipedia":
+                return wikipedia.Found([wikipedia.Article("Punisher", "", "")], [])
+            return [cvcharacters.Hit(7, "Punisher", "Frank Castle", "Marvel")]
+    monkeypatch.setattr(catalog, "new_client", Fake)
+    window = open_window()
+    window.settings.api_key = "clave"
+    window._show_character_search()
+    window.characters_entry.set_text("Punisher")
+    window._fill_characters()
+    settle()
+    assert asked == []   # escribir no sale a internet
+    window.characters_entry.emit("activate")
+    settle()
+    assert sorted(asked) == [("ComicVine", "Punisher"), ("Wikipedia", "Punisher")]
+    assert len(window.characters_online["Wikipedia"]) == len(window.characters_online["ComicVine"]) == 1
+    window.characters_entry.set_text("Punish")
+    window._fill_characters()
+    settle()
+    assert "Pulsa Intro para buscar también en Wikipedia y ComicVine." in chat_texts(window.characters_results)
+    window._close_preview(None)
+
+
+def test_editing_a_power_does_not_move_the_scroll(open_window, tmp_path):
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+    book = tmp_path / "MU4.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window = open_window()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [9])]))
+    settle()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    window._cat_load += 1
+    holder, second = (Gtk.Box(orientation=Gtk.Orientation.VERTICAL) for _ in range(2))
+    both = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    both.append(holder)
+    both.append(second)   # como en la ficha de verdad: los textos van en otra columna, fuera de la vista
+    window.cat_scroll.set_child(both)
+    window.cat_scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    stats = rpgrecord.Statistics([rpgrecord.Stat("EX", 20)] * 7, 80, 60)
+    record = rpgrecord.Record([rpgrecord.Member("THOR", stats, texts={
+        "powers": [(f"P{number}", "Words of power. " * 12) for number in range(10)]})])
+    view = RecordView(window, record, "MU4.pdf:9", second=second,
+                      elements=ElementStore(settings.RPG_INDEX, str(book), [9], "THOR"))
+    holder.append(view)
+    scrolled = window.cat_scroll.get_vadjustment()
+
+    def calm():
+        for _turn in range(5):
+            settle()
+            time.sleep(0.06)
+
+    def press(button):
+        button().grab_focus()   # como al pulsarlo con el ratón
+        calm()
+        scrolled.set_value((scrolled.get_upper() - scrolled.get_page_size()) / 2)
+        calm()
+        before = scrolled.get_value()
+        assert before > 100, before
+        button().emit("clicked")
+        calm()
+        assert abs(scrolled.get_value() - before) <= 5, (before, scrolled.get_value())
+    calm()
+    press(lambda: view.block_buttons["Powers/P4"])
+    view.element_fields["damage"].set_text("6")
+    press(lambda: view.keep_element)
+    press(lambda: next(b for b in all_of(second, Gtk.Button) if b.get_tooltip_text() == "Editar este elemento"))
+    press(lambda: next(b for b in all_of(second, Gtk.Button) if b.get_label() == "Cancelar"))
     window._close_preview(None)
 
 
@@ -2630,23 +2898,67 @@ def test_handbook_name_in_spanish_and_english_corrections_without_the_workshop(o
     buttons(window.cat_scroll, "🇪🇸")[0].emit("clicked")   # la traducción parte del inglés ya corregido
     settle()
     assert "Jean-Pierre" in chat_texts(window.cat_scroll) and "Estrella Boreal" in chat_texts(window.cat_scroll)
-    # quitar las correcciones del inglés devuelve lo leído; las del español (y el nombre) son otras
+    # restablecer deja la ficha como se leyó, en los dos idiomas y sin tu nombre
     buttons(window.cat_scroll, "🇺🇸")[0].emit("clicked")
     settle()
     buttons(window.cat_scroll, "Editar")[0].emit("clicked")
     settle()
-    buttons(window.cat_scroll, "Quitar mis correcciones")[0].emit("clicked")
+    reset_record(window.cat_scroll)
     settle()
     assert "Jean-Paul" in chat_texts(window.cat_scroll)
-    assert translate.Translations(settings.HANDBOOK_TRANSLATIONS).name("NORTHSTAR:1") == "Estrella Boreal"
-    buttons(window.cat_scroll, "🇪🇸")[0].emit("clicked")
-    settle()
-    buttons(window.cat_scroll, "Editar")[0].emit("clicked")
-    settle()
-    buttons(window.cat_scroll, "Quitar mis correcciones")[0].emit("clicked")
-    settle()
     assert translate.Translations(settings.HANDBOOK_TRANSLATIONS).name("NORTHSTAR:1") == ""
     assert "Estrella Boreal" not in chat_texts(window.cat_scroll)
+    window._close_preview(None)
+
+
+def test_a_handbook_level_can_be_chosen_on_its_ladder(open_window, tmp_path, monkeypatch):
+    window = _handbook_with_one_entry(open_window, tmp_path, monkeypatch)
+    monkeypatch.setattr(handbook, "read_record", lambda *_args: [handbook.Section(
+        "Powers", [("Strength", "Athlete")])])
+    settings.RECORDS_DB.unlink(missing_ok=True)
+    window._cat_show_handbook(["NORTHSTAR"])
+    pump(lambda: any("Atleta" in text for text in chat_texts(window.cat_scroll)), what="la fuerza")
+    settle()
+
+    def edit():
+        buttons(window.cat_scroll, "Editar")[0].emit("clicked")
+        settle()
+
+    def rung(number):
+        found = all_of(window.cat_scroll, window_module.Gtk.Button)
+        return next(b for b in found if (b.get_tooltip_text() or "").startswith(f"{number} de 12"))
+    edit()
+    rung(11).emit("clicked")
+    buttons(window.cat_scroll, "Guardar cambios")[0].emit("clicked")
+    settle()
+    store = translate.Translations(settings.HANDBOOK_TRANSLATIONS)
+    assert store.levels("NORTHSTAR:1") == {"Powers/Strength": 10}
+    assert store.original_edits("NORTHSTAR:1") == {} and store.edits("NORTHSTAR:1") == {}   # el texto no se toca
+    assert "Clase 100" in chat_texts(window.cat_scroll)
+    edit()
+    reset_record(window.cat_scroll)
+    settle()
+    assert translate.Translations(settings.HANDBOOK_TRANSLATIONS).levels("NORTHSTAR:1") == {}
+    assert "Clase 100" not in chat_texts(window.cat_scroll)
+    # una variante a mano: su línea y su botón, bajo la escalera
+    edit()
+    editor = window.handbook_variants["Powers/Strength"][0]
+    editor.add.emit("clicked")
+    editor.rows[0]["entry"].set_text("Luna llena")
+    next(b for b in all_of(editor, window_module.Gtk.Button)
+         if (b.get_tooltip_text() or "").startswith("5 de 12")).emit("clicked")
+    buttons(window.cat_scroll, "Guardar cambios")[0].emit("clicked")
+    settle()
+    assert translate.Translations(settings.HANDBOOK_TRANSLATIONS).variants("NORTHSTAR:1") == {
+        "Powers/Strength": [("Luna llena", 4)]}
+    assert "▨ Luna llena: Humano mejorado" in chat_texts(window.cat_scroll)
+    toggle = next(b for b in all_of(window.cat_scroll, window_module.Gtk.ToggleButton) if b.get_label() == "Luna llena")
+    assert "▨ Luna llena: Humano mejorado" in chat_texts(toggle.get_parent())   # junto a su variante
+    toggle.set_active(True)
+    settle()
+    fifth = next(w for w in all_of(window.cat_scroll, window_module.Gtk.Box)
+                 if (w.get_tooltip_text() or "").startswith("5 de 12"))
+    assert fifth.has_css_class("rung-here") and fifth.has_css_class("rank-5")
     window._close_preview(None)
 
 
@@ -2700,10 +3012,15 @@ def test_role_playing_record_spanish_name_and_english_corrections_without_the_wo
     settle()
     buttons(view, "Editar")[0].emit("clicked")
     settle()
-    buttons(view, "Quitar mis correcciones")[0].emit("clicked")
+    reset_record(view)
     settle()
     assert "Physician" in chat_texts(view) and store().original_edits("MU1.pdf:3:0") == {}
-    assert store().name("MU1.pdf:3:0") == "Thor el Poderoso"   # quitar lo del inglés no toca el nombre
+    assert store().name("MU1.pdf:3:0") == ""   # restablecer también quita tu nombre
+    buttons(view, "🇺🇸")[0].emit("clicked")
+    settle()
+    assert "He flies." in chat_texts(view)
+    edit(field_part="Powers/Flight", text="")   # un bloque que dejas sin texto desaparece
+    assert "He flies." not in chat_texts(view) and "Flight" not in chat_texts(view)
     window._close_preview(None)
 
 
@@ -3226,7 +3543,22 @@ def test_a_handbook_level_is_drawn_as_a_ladder(open_window):
     assert len(rungs) == 12 and [r.has_css_class("rank-1") for r in rungs].count(True) == 1
     assert rungs[10].has_css_class("rung-here") and not rungs[11].has_css_class("rank-12")
     assert rungs[10].get_tooltip_text() == "11 de 12: Clase 100"
-    assert chat_texts(cell) == ["Sobrehumana, clase 100"]
+    assert chat_texts(cell)[0] == "Sobrehumana, clase 100"
+    assert len(cell.legend) == 12 and cell.legend[0].get_text().startswith("1 · Por")
+    assert cell.legend[10].get_text() == "11 · Clase 100  ◀"
+    picked = {}
+    pick = window_module.Window._level_pick
+    editable = ui_handbook.ladder(None, "strength", 10, pick=pick(picked, "A/Strength", 10))
+    buttons_ = []
+    child = editable.rungs.get_first_child()
+    while child is not None:
+        buttons_.append(child)
+        child = child.get_next_sibling()
+    buttons_[3].emit("clicked")
+    assert picked == {"A/Strength": 3} and buttons_[3].has_css_class("rung-here")
+    assert not buttons_[10].has_css_class("rank-11")
+    buttons_[3].emit("clicked")   # otra vez: vuelve el del libro
+    assert picked == {} and buttons_[10].has_css_class("rung-here")
 
 
 def test_the_workshop_names_each_book_like_the_version_row(open_window, tmp_path, monkeypatch):
@@ -3237,3 +3569,50 @@ def test_the_workshop_names_each_book_like_the_version_row(open_window, tmp_path
     assert first.get_header().get_text() == shop.book_label(volume.path)
     assert shop.title_label.get_text().endswith(" · " + shop.book_label(volume.path))
     assert not shop.row_names[0].get_text().startswith("MU")
+
+
+def test_each_form_shows_what_is_its_own(open_window, tmp_path):
+    Gtk = window_module.Gtk
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+
+    def figures(rank, number):
+        return rpgrecord.Statistics([rpgrecord.Stat(rank, number)] * 7, number * 4, number * 3)
+    member = rpgrecord.Member("THOR", figures("RM", 30), texts={
+        "powers": [("Needless", "A magic sword."), ("Flight", "He flies.")]},
+        form="Original", others=[rpgrecord.Form("Siegfried", figures("IN", 40))])
+    window = open_window()
+    book = tmp_path / "MU2.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    settle()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    store = ElementStore(settings.RPG_INDEX, str(book), [3], "THOR")
+    view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
+    holder.append(view)
+    settle()
+    assert not view.others and "Powers/Needless" in view.form_menus
+    checks, apply = view.form_menus["Powers/Needless"]
+    checks[1].set_active(True)   # la espada es de Siegfried
+    apply()
+    settle()
+    assert store.belongs(0) == {"Powers/Needless": [1]} and "Powers" in view.others
+    assert not view.others["Powers"].get_expanded()   # plegado
+    view.others["Powers"].set_expanded(True)
+    settle()
+    assert "Forma: Siegfried" in chat_texts(view)
+    view.add_buttons["Contacts"].emit("clicked")
+    settle()
+    assert not view.part_checks["data"].get_visible()
+    view.element_fields["name"].set_text("Frigga")
+    view.element_forms[0].set_active(True)
+    view.keep_element.emit("clicked")
+    settle()
+    assert store.load(0)[0].section == "Contacts" and store.load(0)[0].forms == [0] and "Contacts" not in view.others
+    view.form_picker.set_selected(1)
+    settle()
+    assert "Powers" not in view.others and "Contacts" in view.others

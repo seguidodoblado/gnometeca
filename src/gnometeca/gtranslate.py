@@ -110,6 +110,14 @@ def _batches(texts: Sequence[str]) -> list[list[int]]:
     return found
 
 
+def capitalized(english: str, spanish: str) -> str:
+    """Google devuelve a veces la primera palabra en minúscula: si el inglés empieza en mayúscula, el español también."""
+    first, mine = (next((at for at, char in enumerate(text) if char.isalpha()), None) for text in (english, spanish))
+    if first is None or mine is None or not english[first].isupper() or not spanish[mine].islower():
+        return spanish
+    return spanish[:mine] + spanish[mine].upper() + spanish[mine + 1:]
+
+
 def translate_texts(texts: Sequence[str], ask: Callable[[str], str] = request, pause: float = PAUSE) -> list[str]:
     """Cada texto (de una línea), traducido. Van varios por petición; si no vuelven tantas líneas, de uno en uno."""
     asked = [0]
@@ -126,7 +134,7 @@ def translate_texts(texts: Sequence[str], ask: Callable[[str], str] = request, p
         if len(lines) != len(batch):
             lines = [once(short[n]).strip() for n in batch]
         for number, line in zip(batch, lines, strict=True):
-            done[number] = line
+            done[number] = capitalized(short[number], line)
     found, at = [], 0
     for text in texts:
         count = len(pieces(" ".join(text.split())))

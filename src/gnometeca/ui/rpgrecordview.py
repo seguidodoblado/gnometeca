@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 from threading import Thread
 
-from .. import glossary, translate
+from .. import boosts, glossary, rpgfill, rpgfixes, rpgimages, translate
 from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
 from ..rpgrecord import (
@@ -24,10 +24,14 @@ from ..rpgrecord import (
 from ..rpgrecord import (
     stat as read_stat,
 )
-from ..rpgworkshop import form_label
+from ..rpgworkshop import form_label, stats_key
 from ..settings import RPG_TRANSLATIONS
+from . import confirm
 from .constants import RANK_PALETTE
+from .handbook import LARGE_SIDE, Sheet
+from .pageviewer import PageViewer
 from .rpgchart import RankChart
+from .rpgmedia import accept_drop, image_filters, texture_from
 from .uatu import PREFERRED_MODEL
 from .widgets import (
     Gdk,
@@ -110,6 +114,99 @@ def _shown_stat(stat) -> str:
     return " · ".join(part for part in (rank_name(stat.rank) or _("Rango por revisar"),
                                         f"{stat.rank} {stat.number}".strip() if stat.number is not None
                                         else stat.rank) if part)
+
+
+ELEMENT_ROOM = (280, 180)   # lo más que ocupa en la ficha la imagen de un objeto o un poder
+DETAIL = 3                  # y con cuántos puntos por cada uno se prepara, para que se vea nítida
+
+
+def _element_image(found: Path) -> Gtk.Widget | None:
+    """La imagen en su sitio, sin estirarla nunca: se prepara con más detalle del que ocupa."""
+    texture = texture_from(found, (ELEMENT_ROOM[0] * DETAIL, ELEMENT_ROOM[1] * DETAIL))
+    return None if texture is None else Sheet(texture, ELEMENT_ROOM)
+BOOSTING = ("Powers", "Talents")
+KEYED = (*BOOSTING, "Contacts")   # los apartados a cuyos bloques se les puede marcar la forma, y añadir los tuyos   # los apartados cuyos bloques admiten mejoras
+
+
+def _changes(element) -> list[tuple[str, str]]:
+    names = ability_names()
+    found = [(names[letter], f"{steps:+d}CS") for letter, steps in element.mods.items()]
+    return found + [(label, str(value)) for label, value in ((_("Salud"), element.health), (_("Karma"), element.karma))
+                    if value is not None]
+
+
+def _details(element) -> list[tuple[str, str]]:
+    return [(label, value) for label, value in ((_("Daño"), element.damage), (_("Tipo"), element.damage_type),
+                                                (_("Alcance"), element.reach),
+                                                (_("Munición"), element.ammo)) if value]
+
+
+def _level_input(value: str, hint: str):
+    """Un dato propio: su nivel, si lo es, elegido en la lista, y la cifra (o lo que quieras escribir). Manda la lista:
+    escribir una cifra no elige nivel. Devuelve la casilla, de la que `_level_value` saca lo que se guarda, y el
+    conjunto."""
+    ranks = ["", *RANKS]
+    found = boosts.ranked(value)
+    choice = Gtk.DropDown.new_from_strings(
+        [f"{rank_name(code)} ({RANKS[code]})" if code else _("(sin nivel)") for code in ranks])
+    choice.set_selected(ranks.index(found.rank) if found else 0)
+    entry = Gtk.Entry(text=str(found.number) if found else value, placeholder_text=hint, hexpand=True, width_chars=7)
+
+    def typed(_entry):
+        text = entry.get_text().strip()
+        if text and not text.isdigit():   # con letras no es la cifra de un nivel
+            choice.set_selected(0)
+
+    def chosen(_choice, _property):
+        code, text = ranks[choice.get_selected()], entry.get_text().strip()
+        # una cifra suya (36 en Notable) se respeta; la corriente de otro nivel, no
+        if code and (not text.isdigit() or int(text) in {number for other, number in RANKS.items() if other != code}):
+            entry.set_text(str(RANKS[code]))
+    entry.connect("changed", typed)
+    choice.connect("notify::selected", chosen)
+    entry.level = choice
+    line = Gtk.Box(spacing=4)
+    line.append(choice)
+    line.append(entry)
+    return entry, line
+
+
+def _level_value(entry) -> str:
+    ranks = ["", *RANKS]
+    code, text = ranks[entry.level.get_selected()], entry.get_text().strip()
+    return f"{code} {text}" if code and text.isdigit() else code or text
+
+
+def damage_types() -> tuple[str, ...]:
+    """Las columnas de ataque de la tabla del juego, con su nombre en inglés, que es como vienen en los libros."""
+    return (_("Contundente (Slugfest)"), _("Cortante (Edged)"), _("Disparo (Shooting)"),
+            _("Arrojadiza cortante (Throwing Edged)"), _("Arrojadiza contundente (Throwing Blunt)"),
+            _("Energía (Energy)"), _("Fuerza (Force)"), _("Presa (Grappling)"), _("Embestida (Charging)"))
+
+
+class ElementStore:
+    """Los elementos de una ficha, en tu índice de los libros."""
+
+    def __init__(self, index, path: str, pages, name: str):
+        self.index, self.path, self.pages, self.name = index, path, list(pages), name
+
+    def load(self, member: int) -> list:
+        try:
+            return rpgfixes.Fixes(self.index).elements(self.path, self.pages, member)
+        except rpgfixes.FixesError:
+            return []
+
+    def belongs(self, member: int) -> dict:
+        try:
+            return rpgfixes.Fixes(self.index).belongs(self.path, self.pages, member)
+        except rpgfixes.FixesError:
+            return {}
+
+    def set_belongs(self, member: int, block: str, forms: list) -> None:
+        rpgfixes.Fixes(self.index).set_belongs(self.path, self.pages, self.name, member, block, forms)
+
+    def save(self, member: int, elements: list) -> None:
+        rpgfixes.Fixes(self.index).set_elements(self.path, self.pages, self.name, member, elements)
 
 
 def _statistics_table(statistics: Statistics, versus: Statistics | None = None, heading: bool = True):
@@ -256,33 +353,48 @@ def chart_with_scale(chart: RankChart, statistics: Statistics | None = None) -> 
     return overlay
 
 
-def _text_table(pairs: list):
+def _text_table(pairs: list, extra=None, after=None, skip=()):
     """Un apartado de texto en tabla: cada subtítulo (el nombre de un poder) a la izquierda y lo que dice a la derecha;
     lo que no lleva subtítulo, a todo el ancho."""
     table = MetaTable()
-    for subtitle, value in pairs:
-        if subtitle and value:
+    for at, (subtitle, value) in enumerate(pairs):
+        if at in skip:
+            continue
+        below = extra(at) if extra is not None else None   # `extra(puesto)`: lo que va debajo del bloque
+        if subtitle and below is not None:   # a todo el ancho: su nombre y debajo, con lo añadido, lo que dice
+            table.full(meta_cell(subtitle, "meta-key"))
+        elif subtitle and value:
             key = meta_cell(subtitle, "meta-key")
             key.set_width_chars(8)
             key.set_max_width_chars(12)   # la descripción se lleva casi todo el ancho
             table.full_row(key, _value(value))
         elif subtitle or value:
             table.full(_value(value) if value else meta_cell(subtitle, "meta-key"))
+        if below is not None:
+            table.full(below)
+    if after is not None:   # `after(tabla)`: filas de más al final
+        after(table)
     table.grid.set_margin_top(6)
     return table.grid
 
 
 class RecordView(Gtk.Box):
+    switchable = True   # las mejoras se pueden aplicar: hay características a la vista
+
     """La ficha entera de una entrada. `window` es la ventana (ajustes y trabajos en marcha); `ident` reconoce la ficha
     para tus correcciones, aunque la página se lea otro día de otra forma. Con varios personajes o formas, un
     desplegable para elegir cuál se ve."""
 
-    def __init__(self, window, record: Record, ident: str, on_shown=None, on_name=None, side=None, second=None):
+    def __init__(self, window, record: Record, ident: str, on_shown=None, on_name=None, side=None, second=None,
+                 elements=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.window, self.ident = window, ident
         self.on_shown = on_shown   # se le dice qué personaje y forma se ven (para tu imagen)
         self.on_name = on_name     # y el nombre en español de ese personaje (vacío si no lo has puesto), y si ves el original
         self.fixed = record.fixed
+        self.elements = elements   # dónde se guarda lo que añades (ver `ElementStore`); sin él, no se ofrece
+        self.applied: set[tuple[str, str]] = set()   # las mejoras activadas (ver `Element.switch`)
+        self.element_form: tuple[str, int] | None = None   # el que se edita: (poder o talento, puesto; -1: nuevo)
         self.original, self.editing, self.problem = False, False, ""
         self.folds: dict[str, bool] = {}   # qué apartados has abierto o cerrado
         self.members = [member for member in record.members if member.statistics or member.background or member.texts]
@@ -322,6 +434,7 @@ class RecordView(Gtk.Box):
     def _picked(self, picker, _property):
         self.index, self.editing, self.problem = picker.get_selected(), False, ""
         self.form, self.versus = 0, None
+        self.applied, self.element_form = set(), None
         self.redraw()
 
     def _form_picked(self, picker, _property):
@@ -337,7 +450,7 @@ class RecordView(Gtk.Box):
         GLib.idle_add(lambda: self.redraw() and False)
 
     def _stats_ident(self, form: int) -> str:
-        return f"{self.member_ident}:stats" + (f":{form}" if form else "")
+        return stats_key(self.member_ident, form)
 
     @property
     def stats_ident(self) -> str:
@@ -370,6 +483,7 @@ class RecordView(Gtk.Box):
     # ---- Lo que se enseña ----------------------------------------------------------------
     def redraw(self):
         release_focus(self)
+        release_focus(self.texts)   # en ancho es otra columna, fuera de la vista: ahí están los poderes
         release_focus(self.controls)
         for box in dict.fromkeys((self.holder, self.texts, self.controls)):
             while (child := box.get_first_child()) is not None:
@@ -422,13 +536,35 @@ class RecordView(Gtk.Box):
             versus = forms[self.versus].statistics
             if not self.original:
                 versus = corrected(versus, saved.edits(self._stats_ident(self.versus)))
+        mine = self.elements.load(self.positions[self.index]) if self.elements is not None else []
+        self.mine, self.blocks = mine, self._block_keys()
+        self.english = original
+        self.form_choices = (self.form_names(forms, spanish is not None and not self.original)
+                             if self.elements is not None and boosts.distinct(forms) else [])
+        self.shown_form = self.form if self.form_choices else None
+        self.belongs = self.elements.belongs(self.positions[self.index]) if self.form_choices else {}
+        self.form_menus: dict = {}
+        self.others: dict = {}
+        self.applied &= {element.switch for element in mine if element.boosts}
+        active = [element for element in mine if element.boosts and element.switch in self.applied and self._here(element)]
+        self.switches: list = []
+        self.block_buttons: dict = {}
+        self.add_buttons: dict = {}
+        self.pictures: list = []
+        unboosted = None
+        if statistics is not None and active:
+            unboosted, statistics = statistics, boosts.apply(statistics, active)
+            versus = versus or unboosted
         if statistics is not None:
             chart = RankChart(statistics, ability_names(), versus)
             self.chart = chart
             inside = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=4)
             drawing = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             drawing.append(chart_with_scale(chart, statistics))
-            if versus is not None:
+            if unboosted is not None and versus is unboosted:
+                drawing.append(_text(_("En color, con {what}; en línea discontinua (┄), sin mejoras.").format(
+                    what=", ".join(dict.fromkeys(f"«{element.label}»" for element in active))), "rank-caption"))
+            elif versus is not None:
                 shown_names = self.form_names(forms, spanish is not None and not self.original)
                 drawing.append(_text(_("En color, «{shown}»; en línea discontinua (┄), «{other}».").format(
                     shown=shown_names[self.form], other=shown_names[self.versus]),
@@ -442,6 +578,10 @@ class RecordView(Gtk.Box):
                                       "rango."), "dim-label"))
             inside.append(WrapLine(drawing, numbers, SIDE_BY_SIDE))   # a la par si caben
             self.holder.append(self._fold(_("Características"), inside, True))
+        if self.elements is not None:
+            self.element_problem = _text("", "warning")
+            self.element_problem.set_visible(False)
+            self.texts.append(self.element_problem)
         if self.problem:
             self.texts.append(_text(_("No se ha podido traducir: {problem}").format(problem=self.problem),
                                      "warning"))
@@ -459,6 +599,572 @@ class RecordView(Gtk.Box):
                                   corrections).format(count=corrections))
         if notes:
             self.texts.append(_text(" ".join(notes), "dim-label"))
+
+    # ---- Tus elementos y sus mejoras ----------------------------------------------------
+    def _later_redraw(self):
+        GLib.idle_add(lambda: self.redraw() and False)   # fuera del aviso: al redibujar se quita lo que se ha pulsado
+
+    def _book_text(self, key: str) -> str:
+        """El texto en inglés de ese poder o talento, con lo que hayas corregido."""
+        for section in self.english:
+            keys = self.blocks.get(section.title, [])
+            if key in keys:
+                return section.fields[keys.index(key)][1]
+        return ""
+
+    def _fill_button(self, text: str) -> Gtk.Widget:
+        """«Rellenar desde el texto» y lo que dice al terminar. Solo escribe en el formulario, y en lo que esté vacío."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        said = _text("", "dim-label")
+        said.set_visible(False)
+        button = self.fill_button = Gtk.Button(label=_("Rellenar desde el texto"), halign=Gtk.Align.START, tooltip_text=_(
+            "Propone datos leyendo el texto en inglés del libro, en tu equipo. Revísalos antes de guardar"))
+
+        def fill(_button):
+            count = self._fill_from(rpgfill.propose(text))
+            said.set_text(ngettext("{count} dato propuesto: revísalo antes de guardar.",
+                                   "{count} datos propuestos: revísalos antes de guardar.", count).format(count=count)
+                          if count else _("No he encontrado nada más que proponer en el texto."))
+            said.set_visible(True)
+        button.connect("clicked", fill)
+        box.append(button)
+        box.append(said)
+        return box
+
+    def _fill_from(self, found) -> int:
+        fields, count = self.element_fields, 0
+        ranks = ["", *RANKS]
+
+        def put(entry, value: str):
+            if value in RANKS:
+                entry.level.set_selected(ranks.index(value))
+            else:
+                entry.set_text(value)
+        damage = fields["damage"]
+        if found.damage and not _level_value(damage):
+            put(damage, _("{points} ({burst} en ráfaga)").format(points=found.damage, burst=found.burst)
+                if found.burst else found.damage)
+            count += 1
+        wanted = [("damage_type", "" if found.damage_type is None else damage_types()[found.damage_type]),
+                  ("reach", "" if found.reach is None else ngettext("{count} área", "{count} áreas",
+                                                                     found.reach).format(count=found.reach)),
+                  ("ammo", "" if found.ammo is None else ngettext("{count} disparo", "{count} disparos",
+                                                                   found.ammo).format(count=found.ammo))]
+        for name, value in wanted:
+            if value and not fields[name].get_text().strip():
+                fields[name].set_text(value)
+                count += 1
+        present = {label.get_text().strip() for label, _value, _line in self.stat_rows}
+        for label, rank in ((_("Nivel"), found.level), (_("Protección"), found.protection),
+                            (_("Resistencia al daño"), found.resistance),
+                            (_("Resistencia del material"), found.material)):
+            if rank and label not in present:
+                self.add_stat_row(label)
+                put(self.stat_rows[-1][1], rank)
+                count += 1
+        for letter, steps in found.mods.items():
+            if not fields[letter].get_value_as_int():
+                fields[letter].set_value(steps)
+                count += 1
+        # lo propuesto tiene que verse para revisarlo
+        if _level_value(fields["damage"]) or self.stat_rows or any(
+                fields[name].get_text().strip() for name, _value in wanted):
+            self.part_checks["data"].set_active(True)
+        if any(fields[letter].get_value_as_int() for letter in found.mods):
+            self.part_checks["boost"].set_active(True)
+        return count
+
+    # ---- De qué forma es cada cosa --------------------------------------------------------
+    def _block_here(self, key: str) -> bool:
+        return boosts.of_form(self.belongs.get(key, []), self.shown_form)
+
+    def _here(self, element) -> bool:
+        """Si es de la forma que se ve: ni él ni su bloque están marcados para otras."""
+        if not self.form_choices:
+            return True
+        return boosts.of_form(element.forms, self.shown_form) and self._block_here(element.block)
+
+    def _form_note(self, forms: list) -> Gtk.Widget:
+        names = ", ".join(self.form_choices[at] for at in forms if at < len(self.form_choices))
+        return _text(_("Forma: {names}").format(names=names), "dim-label")
+
+    def _form_checks(self, forms: list) -> tuple[Gtk.Widget, list]:
+        """Una casilla por forma. Ninguna marcada es lo mismo que todas."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        checks = [Gtk.CheckButton(label=name, active=at in forms) for at, name in enumerate(self.form_choices)]
+        for check in checks:
+            box.append(check)
+        box.append(_text(_("Sin marcar ninguna, vale para todas."), "dim-label"))
+        return box, checks
+
+    def _form_menu(self, key: str) -> Gtk.Widget:
+        """«Forma» de un bloque del libro; se guarda al cerrar la lista."""
+        before = self.belongs.get(key, [])
+        box, checks = self._form_checks(before)
+        popover = Gtk.Popover(child=box)
+
+        def apply(*_args):
+            chosen = boosts.marked([at for at, check in enumerate(checks) if check.get_active()], len(checks))
+            if chosen == before:
+                return
+            try:
+                self.elements.set_belongs(self.positions[self.index], key, chosen)
+            except (rpgfixes.FixesError, OSError) as error:
+                self.element_problem.set_text(_("No se ha podido guardar: {error}").format(error=error))
+                self.element_problem.set_visible(True)
+                return
+            self._later_redraw()
+        popover.connect("closed", apply)
+        self.form_menus[key] = checks, apply
+        return Gtk.MenuButton(label=_("Forma"), popover=popover, css_classes=["flat"],
+                              tooltip_text=_("De qué formas del personaje es"))
+
+    def _other_forms(self, section: str, count: int, child: Gtk.Widget) -> Gtk.Widget:
+        """Lo que es de otras formas: plegado y, al abrirlo, atenuado."""
+        child.add_css_class("other-form")
+        title = ngettext("{count} de otra forma", "{count} de otras formas", count).format(count=count)
+        fold = f"{section}:others"
+        expander = Gtk.Expander(label=title, child=child, expanded=self.folds.get(fold, False))
+        expander.connect("notify::expanded", lambda widget, _p: self.folds.__setitem__(fold, widget.get_expanded()))
+        self.others[section] = expander
+        return expander
+
+    def _block_keys(self) -> dict[str, list[str]]:
+        """Cómo se reconoce cada poder y talento: por su apartado y su título tal como se leyeron del libro (o su puesto,
+        si no tiene), que no cambian al traducir ni al corregir."""
+        found = {}
+        for section in self.raw:
+            if section.title not in KEYED:
+                continue
+            found[section.title] = boosts.block_keys(section.title, [label for label, _value in section.fields])
+        return found
+
+    def _switch(self, element) -> Gtk.Widget:
+        switch = Gtk.Switch(active=element.switch in self.applied, valign=Gtk.Align.CENTER,
+                            tooltip_text=_("Aplicar esta mejora a las características"))
+
+        def toggled(widget, _property, wanted=element.switch):
+            (self.applied.add if widget.get_active() else self.applied.discard)(wanted)
+            self._later_redraw()
+        switch.connect("notify::active", toggled)
+        self.switches.append(switch)
+        return switch
+
+    def _element_card(self, mine: list, at: int, key: str | None = None) -> Gtk.Widget | None:
+        """Lo de un elemento, en dos tablas aparte: sus datos propios, si los tiene, y lo que mejora al personaje, con
+        el interruptor en su título. Con `key`, la primera lleva además cómo editarlo y quitarlo (a los tuyos les va
+        junto a su nombre)."""
+        element = mine[at]
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        buttons = [] if key is None else self._element_buttons(mine, at, key)
+
+        def heading(table, title: str, *more):
+            top = Gtk.Box(spacing=4, css_classes=["meta-cell", "meta-heading"], hexpand=True)
+            top.append(Gtk.Label(label=title, xalign=0, hexpand=True, wrap=True, max_width_chars=24))
+            for part in (*more, *buttons):
+                top.append(part)
+            buttons.clear()
+            table.head(top)
+        # (rótulo, valor, si es un nivel): el alcance y la munición son cantidades
+        own = [(label, value, True) for label, value in element.stats]
+        own += [(label, value, label == _("Daño")) for label, value in _details(element)]
+        if own:
+            table = MetaTable()
+            heading(table, _("Datos"))
+            for label, value, level in own:
+                found = boosts.ranked(value) if level else None
+                table.row(label, _value(_shown_stat(found), rank_step(found)) if found else _value(value),
+                          wrap_label=True)
+            card.append(table.grid)
+        if element.boosts:
+            table = MetaTable()
+            heading(table, element.situation or _("Mejora al personaje"),
+                    *([self._switch(element)] if self.switchable and self._here(element) else []))
+            for label, value in _changes(element):
+                table.row(label, _value(value))
+            card.append(table.grid)
+        if buttons:   # solo tiene imagen: no hay tabla en cuyo título ponerlos
+            line = Gtk.Box(spacing=2, halign=Gtk.Align.END)
+            for button in buttons:
+                line.append(button)
+            card.append(line)
+        return card if card.get_first_child() is not None else None
+
+    def _element_picture(self, element) -> Gtk.Widget | None:
+        """Su imagen en pequeño; al pulsarla, en grande."""
+        found = rpgimages.path(self.elements.index, element.image) if element.image else None
+        picture = _element_image(found) if found is not None else None
+        if picture is None:
+            return None
+        button = Gtk.Button(child=picture, css_classes=["media-card"],
+                            halign=Gtk.Align.CENTER, tooltip_text=_("Ver la imagen en grande"))
+        button.set_cursor_from_name("zoom-in")
+
+        def large(_button):
+            def load():
+                full = texture_from(found, (LARGE_SIDE, LARGE_SIDE))
+                return [full] if full is not None else []
+            self.window.page_viewer = PageViewer(self.window, element.name, self.window._screen_room(), load)
+        button.connect("clicked", large)
+        self.pictures.append(button)
+        return button
+
+    def _image_editor(self, name: str) -> Gtk.Widget:
+        """La imagen de lo que se edita: un archivo tuyo (se puede arrastrar) o un recorte de las páginas del PDF."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        preview = Gtk.Box(halign=Gtk.Align.CENTER)
+        problem = _text("", "warning")
+        problem.set_visible(False)
+        self.element_image = name
+        remove = Gtk.Button(label=_("Quitar imagen"))
+
+        def show(new: str):
+            self.element_image = new
+            while (child := preview.get_first_child()) is not None:
+                preview.remove(child)
+            found = rpgimages.path(self.elements.index, new) if new else None
+            if found is not None and (picture := _element_image(found)) is not None:
+                preview.append(picture)
+            remove.set_visible(bool(new))
+            problem.set_visible(False)
+
+        def failed(message: str):
+            problem.set_text(message)
+            problem.set_visible(True)
+
+        def use(source: Path):
+            def run():   # en un hilo: puede ser grande
+                try:
+                    later(show, rpgimages.add(self.elements.index, source))
+                except (rpgimages.ImageError, OSError) as error:
+                    later(failed, str(error))
+            Thread(target=run, daemon=True).start()
+        self.use_element_image = use
+
+        def choose(_button):
+            def chosen(dialog, result):
+                try:
+                    found = dialog.open_finish(result)
+                except GLib.Error:
+                    return
+                if found.get_path() is not None:
+                    use(Path(found.get_path()))
+            Gtk.FileDialog(title=_("Imagen del objeto o poder"), filters=image_filters()).open(self.get_root(), None,
+                                                                                              chosen)
+
+        def extract(_button):
+            from .extractor import ImageExtractor
+            store = self.elements
+            self.window.extractor = ImageExtractor(self.window, store.path, store.pages, store.name, show, store.index)
+            self.window.extractor.present()
+        buttons = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=4, max_children_per_line=3)
+        pick = Gtk.Button(label=_("Elegir imagen…"), tooltip_text=_("o arrastra un archivo aquí"))
+        pick.connect("clicked", choose)
+        cut = Gtk.Button(label=_("Extraer del PDF"), tooltip_text=_(
+            "Extraer una imagen de las páginas del PDF: arrastras un rectángulo sobre la figura"))
+        cut.connect("clicked", extract)
+        remove.connect("clicked", lambda _b: show(""))
+        for button in (pick, cut, remove):
+            buttons.append(button)
+        box.append(preview)
+        box.append(buttons)
+        box.append(problem)
+        accept_drop(box, use)
+        show(name)
+        return box
+
+    def _block_extra(self, key: str, title: str, section: str, titled: bool = True,
+                     text: str = "") -> Gtk.Widget:
+        """Bajo un bloque del libro: lo que le has añadido (con su interruptor, si mejora algo), de qué formas es y el
+        botón para añadir (a los contactos no se les añaden datos)."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["meta-cell", "meta-value"],
+                      hexpand=True)
+        mine = self.mine
+        here = self._block_here(key)
+        if not here:
+            box.append(self._form_note(self.belongs[key]))
+        attached = [at for at, element in enumerate(mine) if element.block == key]
+        # en un bloque de esta forma, lo que has marcado para otras va aparte
+        away = [at for at in attached if here and not boosts.of_form(mine[at].forms, self.shown_form)
+                and self.element_form != (key, at)]
+        shown = [at for at in attached if at not in away]
+        for at in shown:   # primero las imágenes y, debajo, lo que dice el libro
+            if self.element_form != (key, at) and (picture := self._element_picture(mine[at])) is not None:
+                box.append(picture)
+        if text:
+            box.append(_text(text, "element-text"))
+        for at in shown:
+            if self.element_form == (key, at):
+                box.append(self._element_editor(mine, at, key, title, section))
+                continue
+            if self.form_choices and mine[at].forms and (self.shown_form is None or not self._here(mine[at])):
+                box.append(self._form_note(mine[at].forms))
+            if (card := self._element_card(mine, at, key)) is not None:
+                box.append(card)
+        if away:
+            others = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            for at in away:
+                others.append(self._form_note(mine[at].forms))
+                for part in (self._element_picture(mine[at]), self._element_card(mine, at, key)):
+                    if part is not None:
+                        others.append(part)
+            box.append(self._other_forms(key, len(away), others))
+        if self.element_form == (key, -1):
+            box.append(self._element_editor(mine, -1, key, title, section))
+            return box
+        bar = Gtk.Box(spacing=4, halign=Gtk.Align.END)
+        if self.form_choices:
+            bar.append(self._form_menu(key))
+        if self.element_form is None and titled and section != "Contacts":
+            add = Gtk.Button(icon_name=pick_icon("list-add-symbolic"), css_classes=["flat"],
+                             tooltip_text=_("Añadir datos, imagen o una mejora a «{name}»").format(name=title))
+            add.connect("clicked", lambda _b: self._open_element((key, -1)))
+            self.block_buttons[key] = add
+            bar.append(add)
+        if bar.get_first_child() is not None:
+            box.append(bar)
+        return box
+
+    def _element_buttons(self, mine: list, at: int, key: str) -> list:
+        edit = Gtk.Button(icon_name=pick_icon("document-edit-symbolic"), css_classes=["flat"], valign=Gtk.Align.START,
+                          tooltip_text=_("Editar este elemento"))
+        edit.connect("clicked", lambda _b: self._open_element((key, at)))
+        drop = Gtk.Button(icon_name=pick_icon("user-trash-symbolic", "edit-delete-symbolic"), css_classes=["flat"],
+                          valign=Gtk.Align.START, tooltip_text=_("Quitar este elemento"))
+        drop.connect("clicked", lambda _b: self._drop_element(mine, at))
+        return [edit, drop]
+
+    def _own(self, section: str) -> list[int]:
+        """Los puestos de lo que has añadido a ese apartado (y lo de un poder que ya no se llama igual: no se pierde)."""
+        present = {key for keys in self.blocks.values() for key in keys}
+        return [at for at, element in enumerate(self.mine)
+                if element.block not in present and element.section == section]
+
+    def _own_away(self, section: str) -> list[int]:
+        """De lo tuyo en ese apartado, lo que es de otras formas."""
+        return [at for at in self._own(section)
+                if not self._here(self.mine[at]) and self.element_form != ("", at)]
+
+    def _own_rows(self, table, section: str, away: bool = False):
+        """Al final del apartado: lo tuyo, como un bloque más, y el botón para añadir otro. Con `away`, solo lo de otras
+        formas, sin botón."""
+        mine, marker = self.mine, f"+{section}"
+        others = self._own_away(section)
+        for at in others if away else [at for at in self._own(section) if at not in others]:
+            element = mine[at]
+            if self.element_form == ("", at):
+                table.full(self._element_editor(mine, at, section=section))
+                continue
+            top = Gtk.Box(spacing=4, css_classes=["meta-cell", "meta-key"], hexpand=True)
+            top.append(Gtk.Label(label=element.name, xalign=0, hexpand=True, wrap=True, max_width_chars=28))
+            for button in self._element_buttons(mine, at, ""):
+                top.append(button)
+            table.full(top)
+            parts = [self._form_note(element.forms) if away else None, self._element_picture(element),
+                     _text(element.text, "element-text") if element.text else None,
+                     self._element_card(mine, at)]
+            if any(part is not None for part in parts):
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["meta-cell", "meta-value"],
+                              hexpand=True)
+                for part in parts:
+                    if part is not None:
+                        box.append(part)
+                table.full(box)
+        if away:
+            return
+        if self.element_form == (marker, -1):
+            table.full(self._element_editor(mine, -1, section=section))
+        elif self.element_form is None:
+            labels = {"Powers": _("+ Añadir poder"), "Talents": _("+ Añadir talento"), "Contacts": _("+ Añadir contacto")}
+            add = Gtk.Button(label=labels[section],
+                             halign=Gtk.Align.START, css_classes=["flat"])
+            add.connect("clicked", lambda _b: self._open_element((marker, -1)))
+            self.add_buttons[section] = add
+            table.full(add)
+
+    def _open_element(self, which: tuple[str, int] | None):
+        self.element_form = which
+        self._later_redraw()
+
+    def _keep_elements(self, elements: list) -> bool:
+        """Guarda los elementos; si no se puede, lo dice junto a ellos y no se pierde lo escrito."""
+        try:
+            self.elements.save(self.positions[self.index], elements)
+        except (rpgfixes.FixesError, OSError) as error:
+            self.element_problem.set_text(_("No se ha podido guardar: {error}").format(error=error))
+            self.element_problem.set_visible(True)
+            return False
+        self._later_redraw()
+        return True
+
+    def _drop_element(self, mine: list, number: int):
+        def drop():
+            self.element_form = None
+            self._keep_elements(mine[:number] + mine[number + 1:])
+        confirm.ask(self, _("Se quitará «{name}» de esta ficha.").format(name=mine[number].name), drop,
+                    _("¿Quitar este elemento?"), _("Quitar"))
+
+    def _type_input(self, value: str) -> Gtk.Widget:
+        """El tipo de daño: lo que escribas, o uno de los del juego elegido en la lista."""
+        line = Gtk.Box(spacing=4)
+        entry = self.element_fields["damage_type"] = Gtk.Entry(
+            text=value, placeholder_text=_("Tipo (opcional)"), hexpand=True, width_chars=12)
+        menu = Gtk.MenuButton(icon_name="pan-down-symbolic", tooltip_text=_("Los tipos de daño del juego"))
+        choices = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        popover = Gtk.Popover(child=choices)
+        self.type_choices: list = []
+        for name in damage_types():
+            choice = Gtk.Button(label=name, css_classes=["flat"])
+            choice.connect("clicked", lambda _b, wanted=name: (entry.set_text(wanted), popover.popdown()))
+            self.type_choices.append(choice)
+            choices.append(choice)
+        menu.set_popover(popover)
+        line.append(entry)
+        line.append(menu)
+        return line
+
+    def _stats_editor(self, stats: list) -> Gtk.Widget:
+        """Los datos propios de un objeto o un poder, cada uno con su nivel: las filas que quieras, o las de un
+        vehículo de golpe."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.stat_rows: list = []
+
+        def add(label: str = "", value: str = ""):
+            line = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            top = Gtk.Box(spacing=4)
+            name = Gtk.Entry(text=label, placeholder_text=_("Dato (p. ej. Ataque de presa)"), hexpand=True,
+                             width_chars=12)
+            worth, level = _level_input(value, _("Cifra"))
+            drop = Gtk.Button(icon_name=pick_icon("user-trash-symbolic", "edit-delete-symbolic"), css_classes=["flat"],
+                              tooltip_text=_("Quitar este dato"))
+            row = (name, worth, line)
+            drop.connect("clicked", lambda _b: (self.stat_rows.remove(row), rows.remove(line)))
+            for part in (name, drop):
+                top.append(part)
+            line.append(top)
+            line.append(level)
+            self.stat_rows.append(row)
+            rows.append(line)
+        for label, value in stats:
+            add(label, value)
+        self.add_stat_row = add
+        more = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=4, max_children_per_line=3)
+        vehicle = (_("Cuerpo"), _("Control"), _("Velocidad"), _("Protección"))
+        self.add_stats: dict = {}
+        for which, title, labels in (("one", _("+ Dato"), ("",)),
+                                     ("abilities", _("+ Características"), tuple(ability_names().values())),
+                                     ("vehicle", _("+ Vehículo"), vehicle),
+                                     ("level", _("+ Nivel"), (_("Nivel"),)),
+                                     ("protection", _("+ Protección"), (_("Protección"),)),
+                                     ("resistance", _("+ Resistencia"), (_("Resistencia al daño"),))):
+            button = self.add_stats[which] = Gtk.Button(label=title)
+            button.connect("clicked", lambda _b, found=labels: [add(label) for label in found])
+            more.append(button)
+        box.append(rows)
+        box.append(more)
+        return box
+
+    def _element_editor(self, mine: list, number: int, key: str = "", title: str = "",
+                        section: str = "") -> Gtk.Widget:
+        """Con `key`, lo que se añade a un poder o talento del libro: su nombre ya se sabe. Sin él, uno tuyo."""
+        element = mine[number] if number >= 0 else boosts.Element(
+            title, {"Talents": "talent", "Contacts": "contact"}.get(section, "power"), block=key)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        fields = self.element_fields = {}
+
+        def entry(name: str, value, hint: str, where: Gtk.Box = box):
+            fields[name] = Gtk.Entry(text="" if value is None else str(value), placeholder_text=hint, hexpand=True,
+                                     width_chars=12)
+            where.append(fields[name])
+        if not key:
+            entry("name", element.name, _("Nombre"))
+            words = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False, top_margin=4, bottom_margin=4,
+                                 left_margin=8, right_margin=8, css_classes=["meta-cell", "meta-edit"])
+            words.get_buffer().set_text(element.text)
+            fields["text"] = words.get_buffer()
+            box.append(Gtk.Label(label=_("Descripción (opcional)"), xalign=0, css_classes=["dim-label"]))
+            box.append(Gtk.Frame(child=words))
+        if key and (english := self._book_text(key)):
+            box.append(self._fill_button(english))
+        self.element_forms: list = []
+        if self.form_choices:
+            box.append(Gtk.Label(label=_("Forma"), xalign=0, css_classes=["heading"]))
+            chooser, self.element_forms = self._form_checks(element.forms)
+            box.append(chooser)
+        checks = self.part_checks = {}
+
+        def part(name: str, label: str, filled) -> Gtk.Box:
+            """Un trozo del formulario, plegado hasta que lo marcas (o ya con lo suyo). Plegarlo no borra nada."""
+            check = checks[name] = Gtk.CheckButton(label=label, active=bool(filled), css_classes=["heading"])
+            inside = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, visible=bool(filled))
+            check.bind_property("active", inside, "visible")
+            box.append(check)
+            box.append(inside)
+            return inside
+        part("image", _("Imagen"), element.image).append(self._image_editor(element.image))
+        data = part("data", _("Datos"), element.stats or element.damage_type or _details(element))
+        damage, level = _level_input(element.damage, _("Daño (opcional)"))
+        fields["damage"] = damage
+        data.append(level)
+        data.append(self._type_input(element.damage_type))
+        entry("reach", element.reach, _("Alcance (opcional)"), data)
+        entry("ammo", element.ammo, _("Munición (opcional)"), data)
+        data.append(self._stats_editor(element.stats))
+        boost = part("boost", _("Mejora al personaje"), element.boosts or element.situation
+                     or element.health is not None or element.karma is not None)
+        entry("situation", element.situation, _("Cuándo se aplica (opcional)"), boost)
+        boost.append(Gtk.Label(label=_("Niveles que sube o baja (CS)"), xalign=0, css_classes=["dim-label"]))
+        grid = Gtk.Grid(column_spacing=8, row_spacing=4)
+        for at, letter in enumerate(ABILITIES):
+            spin = fields[letter] = Gtk.SpinButton.new_with_range(-9, 9, 1)
+            spin.set_value(element.mods.get(letter, 0))
+            grid.attach(Gtk.Label(label=ability_names()[letter], xalign=0), 0, at, 1, 1)
+            grid.attach(spin, 1, at, 1, 1)
+        boost.append(grid)
+        entry("health", element.health, _("Salud, si no es la calculada"), boost)
+        entry("karma", element.karma, _("Karma, si no es el calculado"), boost)
+        if (section or element.section) == "Contacts":   # un contacto no lleva datos ni mejora a nadie
+            for name in ("data", "boost"):
+                checks[name].set_active(False)
+                checks[name].set_visible(False)
+        buttons = Gtk.Box(spacing=8)
+        keep = self.keep_element = Gtk.Button(label=_("Guardar"), css_classes=["suggested-action"])
+
+        def save(_button):
+            def text(name):
+                return fields[name].get_text().strip()
+
+            def number_in(name):
+                return int(text(name)) if text(name).isdigit() else None
+            if not key and not text("name"):
+                fields["name"].grab_focus()
+                return
+            made = boosts.Element(
+                element.name if key else text("name"),
+                {"Talents": "talent", "Contacts": "contact"}.get(section or element.section, "power"), text("situation"),
+                {letter: fields[letter].get_value_as_int() for letter in ABILITIES if fields[letter].get_value_as_int()},
+                number_in("health"), number_in("karma"), _level_value(damage), text("reach"), text("ammo"),
+                key, "" if key else fields["text"].get_text(*fields["text"].get_bounds(), False).strip(),
+                stats=[(label.get_text().strip(), _level_value(value)) for label, value, _line in self.stat_rows
+                 if label.get_text().strip() and _level_value(value)], image=self.element_image,
+                damage_type=text("damage_type"),
+                forms=boosts.marked([at for at, check in enumerate(self.element_forms) if check.get_active()],
+                                    len(self.element_forms)) if self.element_forms else element.forms)
+            if key and not (made.boosts or made.stats or made.image or _details(made)):   # nada que añadir a ese bloque
+                checks["data"].set_active(made.section != "Contacts")
+                damage.grab_focus()
+                return
+            changed = [*mine, made] if number < 0 else [*mine[:number], made, *mine[number + 1:]]
+            if self._keep_elements(changed):
+                self._open_element(None)
+        keep.connect("clicked", save)
+        cancel = Gtk.Button(label=_("Cancelar"))
+        cancel.connect("clicked", lambda _b: self._open_element(None))
+        buttons.append(keep)
+        buttons.append(cancel)
+        box.append(buttons)
+        return box
 
     def _append_actions(self, original: list, translatable: bool, complete: bool, again: bool = False):
         bar = Gtk.Box(spacing=12, halign=Gtk.Align.START)
@@ -483,12 +1189,47 @@ class RecordView(Gtk.Box):
         if waiting is not None:
             self.controls.append(waiting)
 
+    def _removed(self, source) -> set[int]:
+        """Los bloques de ese apartado que has dejado sin texto: no se enseñan (editando siguen, para rehacerlos).
+        Si les has añadido datos, se quedan."""
+        gone = self._saved().emptied(self.member_ident, self.raw, spanish=not self.original)
+        if not gone:
+            return set()
+        names = translate.fields(self.raw)
+        start = sum(len(section.fields) for section in self.raw[:next(
+            at for at, section in enumerate(self.raw) if section.title == source.title)])
+        keys = self.blocks.get(source.title, []) if self.elements is not None else []
+        used = {element.block for element in self.mine} if self.elements is not None else set()
+        return {at for at in range(len(source.fields))
+                if names[start + at] in gone and not (at < len(keys) and keys[at] in used)}
+
     def _append_sections(self, original: list, shown: list):
         """Los datos personales en una tabla; cada apartado de texto, plegable. Los rótulos salen del original, que es lo
         que no cambia al traducir."""
         titles = {title: section_names()[name] for name, title in TEXT_TITLES}
         labels = background_names()
+        order = ["Background", *(title for _name, title in TEXT_TITLES)]
+        present = {source.title for source in original}
+        lacking = [title for title in KEYED if title not in present] if self.elements is not None else []
+
+        def empty(until: int):
+            """Poderes o talentos que el personaje no trae: el apartado, en su sitio, para añadirle los tuyos."""
+            while lacking and order.index(lacking[0]) < until:
+                title = lacking.pop(0)
+                table = MetaTable()
+                self._own_rows(table, title)
+                table.grid.set_margin_top(6)
+                body = table.grid
+                if away := self._own_away(title):
+                    rest = MetaTable()
+                    self._own_rows(rest, title, away=True)
+                    body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+                    body.append(table.grid)
+                    body.append(self._other_forms(title, len(away), rest.grid))
+                self.texts.append(self._fold(titles[title], body, bool(self._own(title))
+                                             or self.element_form == (f"+{title}", -1)))
         for source, section in zip(original, shown, strict=True):
+            empty(order.index(source.title))
             if source.title == "Background":
                 table = MetaTable()
                 for (label, _old), (_name, value) in zip(source.fields, section.fields, strict=True):
@@ -498,11 +1239,39 @@ class RecordView(Gtk.Box):
                         table.row(labels.get(label, label), _value(value or "—"), wrap_label=True)
                 self.texts.append(self._fold(_("Datos personales"), table.grid, True))
                 continue
+            extra = None
+            if self.elements is not None and source.title in self.blocks:
+                def extra(at, keys=self.blocks[source.title], book=source.fields, fields=section.fields,
+                          name=source.title):
+                    # un párrafo sin título presenta lo que se desglosa debajo: no se le añade nada (pero puede ser de
+                    # una forma); a los contactos solo se les marca la forma
+                    titled = book[at][0] not in ("", name)
+                    bare = name == "Contacts" or not titled
+                    if bare and not self.form_choices and all(element.block != keys[at] for element in self.mine):
+                        return None
+                    return self._block_extra(keys[at], fields[at][0] if titled else titles[name], name, titled,
+                                             fields[at][1] if titled else "")
+            after = None
+            if self.elements is not None and source.title in KEYED:
+                def after(table, name=source.title):
+                    self._own_rows(table, name)
             pairs = [("" if subtitle == source.title else (name if self.fixed and not self.original else subtitle),
                       value)
                      for (subtitle, _old), (name, value) in zip(source.fields, section.fields, strict=True)]
-            self.texts.append(self._fold(titles[source.title], _text_table(pairs),
-                                          source.title in ("Powers", "Talents", "Contacts")))
+            removed = self._removed(source)
+            away = {at for at, block in enumerate(self.blocks.get(source.title, []) if extra else [])
+                    if not self._block_here(block) and at not in removed}
+            body = _text_table(pairs, extra, after, removed | away)
+            if extra and (away or self._own_away(source.title)):
+                def rest(table, name=source.title):
+                    self._own_rows(table, name, away=True)
+                group = _text_table(pairs, extra, rest, set(range(len(pairs))) - away)
+                whole = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+                whole.append(body)
+                whole.append(self._other_forms(source.title, len(away) + len(self._own_away(source.title)), group))
+                body = whole
+            self.texts.append(self._fold(titles[source.title], body, source.title in KEYED))
+        empty(len(order))
 
     def _fold(self, title: str, child, expanded: bool):
         """Un apartado plegable, con su título. Lo que abres o cierras se recuerda aunque la ficha se redibuje (al
@@ -632,26 +1401,28 @@ class RecordView(Gtk.Box):
         box.append(keep)
         box.append(cancel)
         saved = self._saved()
-        mine = (saved.original_edits(self.member_ident) if self.original else
-                saved.edits(self.member_ident) or saved.edits(self.stats_ident) or saved.member_name(self.member_ident))
-        if mine:
-            undo = Gtk.Button(label=_("Quitar mis correcciones"), tooltip_text=(
-                _("Vuelve a lo leído del libro") if self.original else
-                _("Vuelve a lo leído y traducido automáticamente")))
+        stats = [self._stats_ident(at) for at in range(max(1, len(member.forms)))]
+        idents = [self.member_ident, *stats]
+        texts = (len(saved.original_edits(self.member_ident)) + sum(len(saved.edits(ident)) for ident in idents))
+        keys = [self.member_ident, *(saved.form_key(self.member_ident, at) for at in range(len(member.forms)))]
+        named = any(saved.member_name(key) for key in keys)
 
-            def restore(_button):
-                again = self._saved()
-                if self.original:
-                    again.forget_original_edits(self.member_ident)
-                else:
-                    again.forget_edits(self.member_ident)
-                    again.forget_edits(self.stats_ident)
-                    again.set_member_name(self.member_ident, "")
-                    for at in range(len(member.forms)):
-                        again.set_member_name(again.form_key(self.member_ident, at), "")
-                self._set_editing(False)
-            undo.connect("clicked", restore)
-            box.append(undo)
+        def restore():
+            again = self._saved()
+            again.forget_original_edits(self.member_ident)
+            for ident in idents:
+                again.forget_edits(ident)
+            for key in keys:
+                again.set_member_name(key, "")
+            self._set_editing(False)
+        lost = []
+        if texts:
+            lost.append(ngettext("{count} dato corregido", "{count} datos corregidos", texts).format(count=texts))
+        if named:
+            lost.append(_("los nombres en español"))
+        if lost:
+            detail = _("Se borrará de esta ficha, en los dos idiomas: {what}.").format(what=", ".join(lost))
+            box.append(confirm.reset_button(lambda: confirm.ask(box, detail, restore)))
         return box
 
     def _save_edits(self, member: Member, original: list, base: list):
@@ -682,3 +1453,36 @@ class RecordView(Gtk.Box):
                     edits[name] = value
             saved.replace_edits(self.stats_ident, edits)
         self._set_editing(False)
+
+
+class BlockElements(RecordView):
+    """Lo añadido a un solo poder o talento, con el mismo formulario que en la ficha: para el taller."""
+    switchable = False   # aquí no se ve el gráfico
+
+    def __init__(self, window, store: ElementStore, member: int, key: str, title: str, section: str, english: str = "",
+                 forms: tuple = ()):
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=10, margin_bottom=10,
+                         margin_start=10, margin_end=10)
+        self.window, self.elements, self.key, self.title, self.section = window, store, key, title, section
+        self.positions, self.index = [member], 0
+        self.applied, self.element_form, self.folds = set(), None, {}
+        self.text, self.form_choices, self.shown_form = english, list(forms), None
+        self.redraw()
+
+    def redraw(self):
+        release_focus(self)
+        while (child := self.get_first_child()) is not None:
+            self.remove(child)
+        self.mine, self.blocks = self.elements.load(self.positions[0]), {self.section: [self.key]}
+        self.switches, self.block_buttons, self.add_buttons, self.pictures = [], {}, {}, []
+        self.belongs = self.elements.belongs(self.positions[0]) if self.form_choices else {}
+        self.form_menus, self.others = {}, {}
+        self.element_problem = _text("", "warning")
+        self.element_problem.set_visible(False)
+        self.append(self.element_problem)
+        if marked := self.belongs.get(self.key):
+            self.append(self._form_note(marked))
+        self.append(self._block_extra(self.key, self.title, self.section))
+
+    def _book_text(self, key: str) -> str:
+        return self.text

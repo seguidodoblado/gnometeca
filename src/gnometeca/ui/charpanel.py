@@ -1,7 +1,7 @@
 """El buscador de personajes: llegar a sus fichas sin depender de que un cómic los nombre."""
 from threading import Thread
 
-from .. import charsearch
+from .. import charsearch, cvcharacters, wikipedia
 from ..i18n import _
 from ..personajes import INDEX_PAGE, parse_character_index
 from ..settings import UNIVERSOMARVEL_DB
@@ -14,6 +14,8 @@ from ..universomarvel import (
 )
 from .constants import CHARACTER_ICONS, HANDBOOK_ICONS, RPG_ICONS
 from .widgets import GLib, Gtk, Pango, later, pick_icon
+
+ONLINE_LIMIT = 8   # resultados por fuente; para más, el botón de cada una
 
 
 class CharacterSearchMixin:
@@ -29,6 +31,8 @@ class CharacterSearchMixin:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.characters_entry = Gtk.SearchEntry(placeholder_text=_("Nombre del personaje"), margin_end=6)
         self.characters_entry.connect("search-changed", lambda _e: self._fill_characters())
+        self.characters_entry.connect("activate", lambda _e: self._search_online())
+        self._online: dict = {}   # lo pedido con Intro: «text» y, por fuente, lo que va llegando
         self.characters_results = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_end=10)
         scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         scroll.set_child(self.characters_results)
@@ -60,21 +64,26 @@ class CharacterSearchMixin:
         text = self.characters_entry.get_text().strip()
         found = charsearch.search(text, self._marvel_characters,
                                   [entry.name for _volume, entry in self._handbook().entries()],
-                                  [entry.name for _volume, entry in self._rpg().entries()])
+                                  [entry.name for _volume, entry in self._rpg().entries()],
+                                  spanish=self._spanish_aliases())
         for hit in found:
             box.append(self._character_row(hit))
         if len(text) < charsearch.MIN_LETTERS:
             box.append(self._cat_text(_("Escribe parte del nombre. Se busca en lo que tienes en tu equipo; en tus "
-                                        "libros los nombres están en inglés."), "dim-label"))
+                                        "libros, en inglés o con el nombre en español que les hayas puesto."), "dim-label"))
         else:
             if not found:
                 box.append(self._cat_text(_("Ningún personaje con ese nombre en lo que tienes."), "dim-label"))
             elif len(found) == charsearch.LIMIT:
                 box.append(self._cat_text(_("Hay más: afina el nombre."), "dim-label"))
-            wikipedia = self._wrapped_button(_("Buscar «{name}» en Wikipedia").format(name=text))
-            wikipedia.connect("clicked", lambda _b: self._open_found_character(charsearch.Found(text), source="Wikipedia"))
-            self.characters_wikipedia = wikipedia
-            box.append(wikipedia)
+            if self._online.get("text") == text:
+                self._append_online(box)
+            else:
+                box.append(self._cat_text(_("Pulsa Intro para buscar también en Wikipedia y ComicVine."), "dim-label"))
+            article = self._wrapped_button(_("Buscar «{name}» en Wikipedia").format(name=text))
+            article.connect("clicked", lambda _b: self._open_found_character(charsearch.Found(text), source="Wikipedia"))
+            self.characters_wikipedia = article
+            box.append(article)
             vine = self._wrapped_button(_("Buscar «{name}» en ComicVine").format(name=text))
             vine.connect("clicked", lambda _b: self._open_found_character(charsearch.Found(text), source="ComicVine"))
             self.characters_comicvine = vine
@@ -94,6 +103,92 @@ class CharacterSearchMixin:
             download.connect("clicked", self._download_characters)
             self.characters_download = download
             box.append(download)
+
+    # ---- En internet, solo al pulsar Intro ----------------------------------------------
+    def _search_online(self):
+        text = self.characters_entry.get_text().strip()
+        if len(text) < charsearch.MIN_LETTERS:
+            return
+        if self._online.get("text") == text and None in self._online.values():
+            return   # ya se está pidiendo
+        online = self._online = {"text": text, "Wikipedia": None, "ComicVine": None}
+        key = self.settings.api_key.strip()
+        if not key:
+            online["ComicVine"] = _("Para consultar ComicVine hace falta tu clave de su API, que es gratuita.")
+        self._fill_characters()
+        asked = {"Wikipedia": lambda client: client.search(text)}
+        if key:
+            asked["ComicVine"] = lambda client: client.search(key, text)
+
+        def run(source, work):
+            from .catalog import ERRORS, new_client
+            try:
+                with self._cat_lock:   # de una en una, como el resto de consultas
+                    if source not in self._cat_clients:
+                        self._cat_clients[source] = new_client(source)
+                    found = work(self._cat_clients[source])
+            except ERRORS as error:
+                found = str(error)
+            later(done, source, found)
+
+        def done(source, found):
+            online[source] = found
+            if self._online is online and self._panel_page == "characters":
+                self._fill_characters()
+        for source, work in asked.items():
+            Thread(target=run, args=(source, work), daemon=True).start()
+
+    def _append_online(self, box):
+        """Bajo lo tuyo, lo que dicen Wikipedia y ComicVine de ese texto."""
+        self.characters_online: dict[str, list] = {}
+        for source in ("Wikipedia", "ComicVine"):
+            found = self._online[source]
+            box.append(Gtk.Label(label=source, xalign=0, css_classes=["heading"], margin_top=6))
+            if found is None:
+                box.append(self._cat_text(_("Buscando…"), "dim-label"))
+                continue
+            if isinstance(found, str):
+                box.append(self._cat_text(found, "warning"))
+                continue
+            if source == "Wikipedia":
+                hits = [(article.title, article) for article in [*found.clear, *found.possible]]
+            else:
+                marvel, others = cvcharacters.ordered(found)
+                hits = [(" · ".join(part for part in (hit.name, hit.real_name, hit.publisher) if part), hit)
+                        for hit in [*marvel, *others]]
+            if not hits:
+                box.append(self._cat_text(_("Nada con ese nombre."), "dim-label"))
+            buttons = self.characters_online[source] = []
+            for label, hit in hits[:ONLINE_LIMIT]:
+                button = self._wrapped_button(label)
+                button.connect("clicked", lambda _b, s=source, h=hit: self._open_online(s, h))
+                buttons.append(button)
+                box.append(button)
+
+    def _open_online(self, source: str, hit):
+        """La ficha de lo elegido, con las pestañas de siempre."""
+        name = wikipedia.clean_name(hit.title if source == "Wikipedia" else hit.name)
+        self._cat_leave_ficha()
+        self._cat_from_search = True
+        self._cat_character = (name, self._marvel_characters, [])
+        self._cat_titles = []
+        site = wikipedia.SITE if source == "Wikipedia" else cvcharacters.SITE
+        self._cat_open(_("Ficha de personaje"), site, source)
+        self._cat_set_source(source)
+        if source == "Wikipedia":
+            self._cat_load_article(hit)
+        else:
+            self._cv_choose(name, hit.ident)
+
+    def _spanish_aliases(self) -> dict[str, list[str]]:
+        """Nombre en el índice -> los que le has puesto en español, en tu Manual y en tus libros de rol."""
+        found: dict[str, list[str]] = {}
+        for books in (self._handbook(), self._rpg()):
+            lookup = books.spanish_names()
+            for volume, entry in books.entries():
+                if names := lookup(volume, entry):
+                    found.setdefault(entry.name, []).extend(names)
+        return found
 
     @staticmethod
     def _wrapped_button(text: str):
@@ -132,7 +227,8 @@ class CharacterSearchMixin:
     def _character_row(self, hit: charsearch.Found):
         """El nombre y, a la derecha, el icono de cada fuente en la que tiene datos."""
         line = Gtk.Box(spacing=8)
-        line.append(Gtk.Label(label=hit.name, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END,
+        shown = " · ".join([*hit.spanish[:1], hit.name])
+        line.append(Gtk.Label(label=shown, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END,
                               max_width_chars=28))
         if hit.marvel:
             line.append(self._source_mark(self._icon("fichas.universomarvel.com", 18), "Universo Marvel"))
@@ -141,7 +237,7 @@ class CharacterSearchMixin:
         if hit.rpg:
             line.append(self._source_mark(Gtk.Image(icon_name=pick_icon(*RPG_ICONS), pixel_size=18),
                                           _("Rol")))
-        button = Gtk.Button(child=line, tooltip_text=hit.name)
+        button = Gtk.Button(child=line, tooltip_text=" · ".join([*hit.spanish, hit.name]))
         button.connect("clicked", lambda _b: self._open_found_character(hit))
         return button
 

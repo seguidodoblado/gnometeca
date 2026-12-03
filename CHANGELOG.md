@@ -5,6 +5,59 @@ en este archivo.
 
 ## [Unreleased]
 
+### Corregido (ficha y taller)
+- Lo que corriges o vacías en la ficha ya llega al taller, en los dos idiomas, y al guardar allí queda en una sola
+  versión: deja de reaparecer o de tapar lo que cambies después. Un bloque que dejes sin texto desaparece.
+
+### Cambiado (fichas y buscador)
+- «No es este personaje: buscar otro» pasa a ser un botón discreto al pie de la ficha, con su explicación.
+- El botón de cada situación (p. ej. «Bajo luna llena») está bajo su escalera, no arriba de la ficha.
+- El buscador de personajes encuentra también por los nombres en español que hayas puesto, y los enseña.
+
+### Añadido (buscador de personajes)
+- Al pulsar **Intro**, además de lo tuyo, se consultan Wikipedia y ComicVine y sus resultados salen debajo. Escribir sin
+  pulsarlo sigue sin salir a internet.
+
+### Añadido (mejoras en Rol)
+- En el taller, cada bloque de Poderes y Talentos tiene **Datos e imagen**; si le cambias el título, lo suyo le sigue.
+- Campo **Tipo** (de daño) en cada poder u objeto, escrito o elegido entre los del juego.
+- En Poderes y Talentos, cada bloque va a todo el ancho: título, imagen, su texto como **descripción en cursiva** y
+  los datos.
+- En personajes con formas de características distintas puedes marcar **de qué forma** es cada poder, talento, contacto o
+  elemento tuyo: lo de otras formas queda plegado y atenuado, y sus mejoras no se aplican.
+- **+ Añadir contacto** en la ficha, con nombre, descripción, imagen y forma.
+- El formulario de un poder u objeto va plegado en tres casillas: **Imagen**, **Datos** y **Mejora al personaje**.
+- **Rellenar desde el texto**: propone nivel, daño y su tipo, alcance, munición, protección, resistencia y ±CS leyendo
+  el inglés del libro, sin red; lo revisas antes de guardar. Y botones **+ Nivel**, **+ Protección** y **+ Resistencia**.
+- Cada poder u objeto puede llevar su **imagen** (un archivo tuyo o un recorte del PDF), que se ve en grande al
+  pulsarla.
+- Cada poder u objeto puede tener además **sus propios datos** (daño, ataques, o los de un vehículo), con su nivel y
+  su color si lo eliges (una cifra suelta se queda como cantidad), en una tabla aparte de la de la mejora.
+- **Mejoras en cada poder y talento**: cuándo se aplican, los niveles que suben o bajan, daño, alcance y munición. Un
+  interruptor en el propio poder enseña las características mejoradas, con la salud y el karma recalculados, sin tocar
+  las cifras del libro. Al final de Poderes y de Talentos puedes añadir los tuyos, con su
+  descripción. Todo va en el ZIP exportado.
+- Al guardar una ficha como revisada, las cifras deducidas dejan de llevar «*».
+
+### Corregido (traducción)
+- Google ya no deja en minúscula la primera palabra de un texto que en inglés empieza en mayúscula.
+- Las fichas de ComicVine tienen el botón **Restablecer**, que borra su traducción guardada tras confirmarlo.
+
+### Cambiado (Ajustes)
+- En «Traducción», el modelo solo aparece al elegir «Asistente» (antes «Tu asistente»).
+
+### Cambiado (restablecer)
+- «Quitar mis correcciones» y «Volver a lo leído» son ahora un botón con icono, **Restablecer**, que deja la ficha como
+  se leyó, en los dos idiomas, y pide confirmación diciendo lo que se va a borrar.
+
+### Añadido (escaleras del Manual)
+- **El nivel se elige pulsando su escalón** al editar la ficha, también cuando el texto del libro no es un nivel claro.
+  No cambia el texto ni obliga a traducir de nuevo.
+- Cada escalera tiene su **leyenda** con colores, que se abre en un cuadro flotante con su ⓘ o pulsándola.
+- **Variantes según la situación** («con luna llena»): lo que añaden va rayado, un botón arriba las activa y se pueden
+  poner a mano; las escritas claramente en el libro se leen solas.
+- **Los niveles no revelados** se dibujan rayados en gris con «?», y las suposiciones del libro llegan hasta su escalón.
+
 ### Añadido (taller)
 - **Cambiar el nombre de una ficha en la lista del taller**: con el lápiz de su línea o F2; Intro guarda y Esc cancela.
   Sobrevive a volver a añadir el PDF, va en el ZIP exportado y se puede volver al nombre del libro.

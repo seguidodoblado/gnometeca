@@ -916,6 +916,20 @@ class CatalogPanelMixin:
         return Gtk.Label(label=text, xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True,
                          max_width_chars=40, css_classes=[css] if css else [])
 
+    @staticmethod
+    def _other_character(action) -> Gtk.Widget:
+        """Al pie de una ficha, discreto: cambiar la que se asocia a este personaje."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=6, margin_bottom=6)
+        box.append(Gtk.Separator())
+        line = Gtk.Box(spacing=8)
+        line.append(Gtk.Image(icon_name=pick_icon("system-search-symbolic", "edit-find-symbolic")))
+        line.append(Gtk.Label(label=_("¿No es este personaje? Buscar otro"), wrap=True, max_width_chars=30))
+        button = Gtk.Button(child=line, halign=Gtk.Align.CENTER, css_classes=["flat", "other-character"],
+                            tooltip_text=_("Elige otra ficha para este personaje: se recordará, y no se borra nada"))
+        button.connect("clicked", lambda _b: action())
+        box.append(button)
+        return box
+
     def _use_catalog_ficha(self):
         """La ficha que se ve pasa a ser el resultado elegido, con todos sus datos."""
         page, title, collection = self._cat_page, self._cat_title, self._cat_collection

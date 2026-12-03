@@ -209,6 +209,12 @@ class Translations:
             return None
         return localize(list(original), values)
 
+    def forget(self, originals: Sequence[Sequence[Section]]) -> None:
+        """Olvida la traducción guardada de esos textos: se vuelven a ver en inglés."""
+        for original in originals:
+            self.known.pop(self.key(original), None)
+        self._save()
+
     # ---- Tus correcciones --------------------------------------------------------------
     # Van aparte de la traducción y ligadas a la ficha del libro y a cada dato, no al texto leído: mandan sobre lo
     # automático, y no se pierden al volver a traducir ni si algún día la página se lee de otra forma.
@@ -253,6 +259,12 @@ class Translations:
                 edits[key] = value
         self._set_original_edits(record, edits)
 
+    def emptied(self, record: str, original: Sequence[Section], spanish: bool = True) -> set[str]:
+        """Los datos cuyo texto has dejado vacío (en inglés o, con `spanish`, también en español): es quitarlos."""
+        found = {**(self.edits(record) if spanish else {}), **{
+            name: value for name, value in self.original_edits(record).items() if value == ""}}
+        return {name for name in fields(original) if found.get(name) == ""}
+
     def forget_original_edits(self, record: str) -> None:
         self._set_original_edits(record, {})
 
@@ -260,6 +272,36 @@ class Translations:
         every = self.known.setdefault("original_edits", {})
         if edits:
             every[record] = edits
+        else:
+            every.pop(record, None)
+        self._save()
+
+    # ---- El nivel que eliges en una escalera -------------------------------------------------
+    # Aparte de las correcciones del texto: cambiar un nivel no obliga a traducir la ficha otra vez.
+    def levels(self, record: str) -> dict[str, int]:
+        found = self.known.get("levels", {}).get(record, {})
+        return {key: step for key, step in found.items() if isinstance(step, int)} if isinstance(found, dict) else {}
+
+    def set_levels(self, record: str, chosen: dict[str, int]) -> None:
+        every = self.known.setdefault("levels", {})
+        if chosen:
+            every[record] = dict(chosen)
+        else:
+            every.pop(record, None)
+        self._save()
+
+    def variants(self, record: str) -> dict[str, list[tuple[str, int]]]:
+        """Las variantes que has puesto: dato -> [(situación, escalón)]. Una lista vacía quita las del libro."""
+        found = self.known.get("variants", {}).get(record, {})
+        try:
+            return {key: [(str(name), int(step)) for name, step in rows] for key, rows in found.items()}
+        except (AttributeError, TypeError, ValueError):
+            return {}
+
+    def set_variants(self, record: str, chosen: dict[str, list[tuple[str, int]]]) -> None:
+        every = self.known.setdefault("variants", {})
+        if chosen:
+            every[record] = {key: [list(row) for row in rows] for key, rows in chosen.items()}
         else:
             every.pop(record, None)
         self._save()

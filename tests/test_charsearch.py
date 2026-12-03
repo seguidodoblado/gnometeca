@@ -22,3 +22,11 @@ def test_it_matches_other_names_and_what_is_in_brackets_exact_first():
         "Thor", "Thor II", "Thoran", "Beta Thor"]
     assert search("t", rpg=["THOR"]) == [] == search("  ", marvel)
     assert len(search("hero", rpg=[f"HERO {n}" for n in range(60)])) == 40
+
+
+def test_your_spanish_names_find_the_character_in_every_source():
+    found = search("caballero lu", handbook=["MOON KNIGHT"], rpg=["MOON KNIGHT", "THOR"],
+                   spanish={"MOON KNIGHT": ["Caballero Luna"]})
+    assert [(hit.handbook, hit.rpg, hit.spanish) for hit in found] == [
+        (["MOON KNIGHT"], ["MOON KNIGHT"], ["Caballero Luna"])]
+    assert search("moon", rpg=["MOON KNIGHT"])[0].spanish == []

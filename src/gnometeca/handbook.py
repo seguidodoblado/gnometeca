@@ -58,6 +58,7 @@ class Entry:
     reviewed: bool = False
     images: dict | None = None   # y tus imágenes: «personaje:forma» -> archivo (ver rpgimages)
     book_name: str = ""          # si le has cambiado el nombre, el que le da el libro
+    elements: dict | None = None   # juego de rol: lo que añades a cada personaje (ver boosts): «puesto» -> lista
 
 
 @dataclass
@@ -417,7 +418,7 @@ class Handbook:
             for entry in volume["entries"]:
                 if entry["record"] is None:
                     del entry["record"], entry["reviewed"]
-                for optional in ("images", "book_name"):
+                for optional in ("images", "book_name", "elements"):
                     if not entry[optional]:
                         del entry[optional]
         return {"volumes": volumes, "chosen": self.chosen}

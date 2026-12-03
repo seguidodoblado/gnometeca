@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
 
-from . import rpgimages, rpgrecord
+from . import boosts, rpgimages, rpgrecord
 from .i18n import _
 
 MAX_INDEX = 100_000_000
@@ -68,6 +68,10 @@ def fixes_in(data: dict) -> dict[str, dict]:
             mine = {"record": entry["record"], "reviewed": bool(entry.get("reviewed"))}
         if entry.get("images"):
             mine["images"] = entry["images"]
+        if entry.get("elements"):
+            mine["elements"] = entry["elements"]
+        if entry.get("belongs"):
+            mine["belongs"] = entry["belongs"]
         if entry.get("book_name"):
             mine["renamed"] = entry["name"]
         if mine:
@@ -79,12 +83,13 @@ def place(data: dict, fixes: dict[str, dict]) -> dict:
     """Deja en `data` exactamente eso: cada cosa en su ficha y, las de libros que no están, en «kept»."""
     rest = dict(fixes)
     for where, entry in _slots(data):
-        for field in ("record", "reviewed", "images"):
+        for field in ("record", "reviewed", "images", "elements", "belongs"):
             entry.pop(field, None)
         if original := entry.pop("book_name", ""):
             entry["name"] = original
         if (found := fixes.get(where)) is not None:
-            entry.update({field: found[field] for field in ("record", "reviewed", "images") if field in found})
+            entry.update({field: found[field] for field in ("record", "reviewed", "images", "elements", "belongs")
+                          if field in found})
             if found.get("renamed"):
                 entry["book_name"], entry["name"] = entry["name"], found["renamed"]
             rest.pop(where, None)
@@ -204,6 +209,88 @@ class Fixes:
             images.pop(rpgimages.slot(member, form), None)
         self._update(book, pages, name, images=images)
 
+    def elements(self, book: str, pages: Sequence[int], member: int) -> list[boosts.Element]:
+        """Lo que has añadido a ese personaje de la ficha."""
+        where = self._key(book, pages)
+        found = None if where is None else self.entries.get(where)
+        rows = (found or {}).get("elements", {})
+        rows = rows.get(str(member), []) if isinstance(rows, dict) else []
+        return [element for row in rows if (element := boosts.decode(row)) is not None]
+
+    def set_elements(self, book: str, pages: Sequence[int], name: str, member: int,
+                     elements: Sequence[boosts.Element]) -> None:
+        where = self._key(book, pages)
+        every = dict((self.entries.get(where) or {}).get("elements", {}))
+        if elements:
+            every[str(member)] = [boosts.encode(element) for element in elements]
+        else:
+            every.pop(str(member), None)
+        self._update(book, pages, name, elements=every)
+
+    def _mine(self, book: str, pages: Sequence[int], field: str) -> dict:
+        """Lo guardado en `field` por personaje (su puesto en texto)."""
+        where = self._key(book, pages)
+        found = (self.entries.get(where) or {}).get(field, {}) if where is not None else {}
+        return found if isinstance(found, dict) else {}
+
+    def belongs(self, book: str, pages: Sequence[int], member: int) -> dict[str, list[int]]:
+        """De qué formas es cada bloque marcado de ese personaje: clave -> puestos."""
+        rows = self._mine(book, pages, "belongs").get(str(member), {})
+        if not isinstance(rows, dict):
+            return {}
+        return {key: [at for at in forms if isinstance(at, int)] for key, forms in rows.items()
+                if isinstance(forms, list)}
+
+    def set_belongs(self, book: str, pages: Sequence[int], name: str, member: int, block: str,
+                    forms: Sequence[int]) -> None:
+        every = dict(self._mine(book, pages, "belongs"))
+        rows = {**every.get(str(member), {}), block: list(forms)}
+        if not forms:
+            del rows[block]
+        if rows:
+            every[str(member)] = rows
+        else:
+            every.pop(str(member), None)
+        self._update(book, pages, name, belongs=every)
+
+    def move_forms(self, book: str, pages: Sequence[int], name: str,
+                   origins: dict[int, Sequence[int | None]]) -> None:
+        """Al guardar la ficha con las formas cambiadas, las marcas les siguen. `origins`: personaje -> el puesto que
+        tenía antes cada forma de ahora."""
+        elements, belongs = self._mine(book, pages, "elements"), self._mine(book, pages, "belongs")
+        moved = {member: [{**row, "forms": boosts.renumbered(row["forms"], origins[int(member)])}
+                          if row.get("forms") and int(member) in origins else row for row in rows]
+                 for member, rows in elements.items()}
+        blocks = {member: {block: found for block, forms in rows.items() if (found := (
+            boosts.renumbered(forms, origins[int(member)]) if int(member) in origins else forms))}
+            for member, rows in belongs.items()}
+        blocks = {member: rows for member, rows in blocks.items() if rows}
+        if moved != elements or blocks != belongs:
+            self._update(book, pages, name, elements=moved, belongs=blocks)
+
+    def move_elements(self, book: str, pages: Sequence[int], name: str, origins: Sequence[int | None]) -> None:
+        """Al guardar la ficha con los personajes en otro orden (o con alguno menos), lo añadido a cada uno le sigue.
+        `origins`: el puesto que tenía antes cada personaje de ahora (None si es nuevo)."""
+        changes = {}
+        for field in ("elements", "belongs"):
+            every = self._mine(book, pages, field)
+            moved = {str(now): every[str(before)] for now, before in enumerate(origins) if str(before) in every}
+            if moved != every:
+                changes[field] = moved
+        if changes:
+            self._update(book, pages, name, **changes)
+
+    def follow_blocks(self, book: str, pages: Sequence[int], name: str,
+                      moved: dict[int, dict[str, str]]) -> None:
+        """Lo añadido a un bloque, y de qué formas es, le sigue. `moved`: personaje -> {clave de antes: la de ahora}."""
+        elements, belongs = self._mine(book, pages, "elements"), self._mine(book, pages, "belongs")
+        changed = {member: [{**row, "block": moved.get(int(member), {}).get(row.get("block"), row.get("block"))}
+                            if row.get("block") else row for row in rows] for member, rows in elements.items()}
+        blocks = {member: {moved.get(int(member), {}).get(block, block): forms for block, forms in rows.items()}
+                  for member, rows in belongs.items()}
+        if changed != elements or blocks != belongs:
+            self._update(book, pages, name, elements=changed, belongs=blocks)
+
     def rename(self, book: str, pages: Sequence[int], name: str, new: str) -> None:
         """Pone tu nombre a esa ficha del índice; con `new` vacío vuelve el del libro."""
         self._update(book, pages, new or name, renamed=new)
@@ -218,10 +305,10 @@ class Fixes:
                 raise FixesError(_("Esa ficha ya no está en el índice de «{name}»: vuelve a añadir el libro.").format(
                     name=Path(book).name))
             mine = {**fixes.get(where, {}), **changes, "name": name}
-            for optional in ("images", "renamed"):
+            for optional in ("images", "renamed", "elements", "belongs"):
                 if not mine.get(optional):
                     mine.pop(optional, None)
-            if any(field in mine for field in ("record", "images", "renamed")):
+            if any(field in mine for field in ("record", "images", "renamed", "elements", "belongs")):
                 fixes[where] = mine
             else:
                 fixes.pop(where, None)
@@ -235,7 +322,7 @@ class Fixes:
 
         def drop(_data, fixes):
             mine = {k: v for k, v in fixes[where].items() if k not in ("record", "reviewed")}
-            if "images" in mine or "renamed" in mine:
+            if any(field in mine for field in ("images", "renamed", "elements", "belongs")):
                 fixes[where] = mine
             else:
                 del fixes[where]
@@ -243,7 +330,10 @@ class Fixes:
 
     def used_images(self, entries: dict | None = None) -> set[str]:
         found = self.entries if entries is None else entries
-        return {name for mine in found.values() for name in mine.get("images", {}).values() if rpgimages.valid(name)}
+        names = [name for mine in found.values() for name in mine.get("images", {}).values()]
+        names += [row.get("image") for mine in found.values() for rows in mine.get("elements", {}).values()
+                  for row in rows if isinstance(row, dict)]   # las de tus poderes y objetos
+        return {name for name in names if rpgimages.valid(name)}
 
     def export(self, target: Path) -> int:
         """Un ZIP con una copia del índice (con tus correcciones y sin las rutas de tu equipo: solo los nombres de los
@@ -283,8 +373,9 @@ class Fixes:
             for where, theirs in incoming.items():
                 ours = fixes.get(where, {})
                 fixes[where] = {**ours, **theirs}
-                if "images" in ours or "images" in theirs:
-                    fixes[where]["images"] = {**ours.get("images", {}), **theirs.get("images", {})}
+                for each in ("images", "elements", "belongs"):
+                    if each in ours or each in theirs:
+                        fixes[where][each] = {**ours.get(each, {}), **theirs.get(each, {})}
         self._change(join)
         return new, replaced
 

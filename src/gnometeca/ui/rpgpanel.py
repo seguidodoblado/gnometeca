@@ -9,7 +9,7 @@ from ..settings import RECORDS_DB, RPG_INDEX
 from .constants import GCD_SITE, RPG_ICONS, WORKSHOP_ICONS
 from .recordlayout import RecordLayout
 from .rpgmedia import MediaRow
-from .rpgrecordview import RecordView
+from .rpgrecordview import ElementStore, RecordView
 from .widgets import Gio, GLib, Gtk, Pango, icon_button, later, pick_icon
 
 SOURCE = "Juego de rol"   # el nombre interno de la pestaña; en pantalla se traduce
@@ -158,9 +158,7 @@ class RpgMixin:
             record.name_header, record.english_name = header, handbook.display_name(entry.name)   # nombre en español
             record.append(Gtk.Label(label=_("Abriendo la ficha…"), xalign=0, css_classes=["dim-label"]))
             records.append((record, volume, entry, media))
-        other = self._wrapped_button(_("No es este personaje: buscar otro"))
-        other.connect("clicked", lambda _b: self._rpg_other(character, queries))
-        box.append(other)
+        box.append(self._other_character(lambda: self._rpg_other(character, queries)))
         self.cat_scroll.set_child(box)
         self.rpg_media = [media for *_rest, media in records]
         # con el alto mínimo, el de serie, los párrafos largos salen cortados
@@ -219,7 +217,8 @@ class RpgMixin:
                 part.remove(child)
         self._rpg_view = RecordView(self, record, ident, media.show_slot if media is not None else None,
                                     lambda name, original: self.show_character_name(holder, name, original), controls,
-                                    second)
+                                    second, None if media is None else
+                                    ElementStore(media.index, media.path, media.pages, media.entry_name))
         holder.append(self._rpg_view)
 
     def _rpg_other(self, character: str, queries: list[str]):

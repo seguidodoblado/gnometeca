@@ -139,6 +139,78 @@ def prefill(member: r.Member, translated=None, edits: dict[str, str] | None = No
             set_spanish(member, section_name, spanish)
 
 
+def stats_key(member: str, form: int) -> str:
+    """Con qué se guardan las correcciones hechas en la ficha a las características de una forma."""
+    return f"{member}:stats" + (f":{form}" if form else "")
+
+
+def take_sheet_edits(record: r.Record, saved, ident: str) -> None:
+    """Lo que corregiste en la ficha (va aparte, encima de lo leído o de tu copia del taller) pasa a estar en `record`,
+    en los dos idiomas: así el taller parte de lo que ves. Un bloque que dejaste sin texto se quita. `ident`: «libro:
+    página», con «:fixed» si `record` es tu copia."""
+    by_title = {title: name for name, title in r.TEXT_TITLES}
+    for number, member in enumerate(record.members):
+        key = f"{ident}:{number}"
+        for at, form in enumerate(member.forms):
+            if changes := saved.edits(stats_key(key, at)):
+                statistics = r.corrected(form.statistics, changes)
+                if at:
+                    member.others[at - 1].statistics = statistics
+                else:
+                    member.statistics = statistics
+        read = r.sections(member)
+        if not read:
+            continue
+        english = translate.with_edits(read, read, saved.original_edits(key))
+        gone = saved.emptied(key, read)
+        for section in english:
+            if section.title == "Background":
+                member.background = list(section.fields)
+            else:
+                name = by_title[section.title]
+                member.texts[name] = [(subtitle, value) for (subtitle, _old), (_label, value) in zip(
+                    member.texts[name], section.fields, strict=True)]
+        original = r.sections(member)
+        edits = saved.edits(key)
+        if record.fixed:   # tu copia ya trae su español: encima, lo que cambiaste después en la ficha
+            names = iter(translate.fields(original))
+            for section in original:
+                name = by_title.get(section.title)
+                spanish = aligned(member, name) if name else []
+                for at, (label, _value) in enumerate(section.fields):
+                    if value := edits.get(next(names)):
+                        if name:
+                            spanish[at] = (spanish[at][0], value)
+                        else:
+                            member.es_background[label] = value
+                if name:
+                    set_spanish(member, name, spanish)
+        else:
+            prefill(member, saved.get(original), edits)
+        names = translate.fields(original)
+        places = [(by_title.get(section.title), at) for section in original for at in range(len(section.fields))]
+        for ident_, (name, at) in reversed(list(zip(names, places, strict=True))):
+            if name and ident_ in gone:
+                drop_block(record, number, name, at)
+
+
+def forget_sheet_edits(record: r.Record, saved, ident: str) -> None:
+    """Ya están en tu copia del taller: la capa de la ficha se vacía para que no tape lo que cambies después. `record`:
+    la copia, con sus personajes todavía marcados con el puesto que tenían (`origin`)."""
+    head = ident.removesuffix(":fixed")
+    places = {at for at in range(len(record.members))}
+    places |= {origin for member in record.members if (origin := getattr(member, "origin", None)) is not None}
+    forms = max((len(member.forms) for member in record.members), default=0)
+    for key in (f"{base}:{at}" for base in {ident, f"{head}:fixed"} for at in places):
+        if saved.original_edits(key):
+            saved.forget_original_edits(key)
+        if saved.edits(key):
+            saved.forget_edits(key)
+        for form in range(max(1, forms)):
+            if saved.edits(stats_key(key, form)):
+                saved.forget_edits(stats_key(key, form))
+
+
 def pending(record: r.Record) -> list[tuple[tuple, str, str]]:
     """Lo que falta por traducir: (dónde va, etiqueta de contexto, texto en inglés)."""
     found = []

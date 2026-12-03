@@ -1,0 +1,160 @@
+"""Lo que añades a una ficha de rol (un poder o un talento, o datos a los que trae el libro) y las mejoras que dan
+cuando se aplican (sin interfaz). Las cifras del libro no se tocan: lo mejorado se calcula para enseñarlo."""
+import re
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass, field, fields, replace
+
+from . import rpgimages
+from .rpgrecord import ABILITIES, RANKS, Stat, Statistics
+
+
+@dataclass
+class Element:
+    name: str
+    kind: str = "power"                    # «power», «talent» o «contact»: en qué apartado va si es tuyo
+    situation: str = ""                    # cuándo se aplica («luna llena»); sin ella, el nombre hace de rótulo
+    mods: dict[str, int] = field(default_factory=dict)   # característica (letra) -> niveles que sube o baja
+    health: int | None = None              # si la ficha da otra cifra que la calculada, manda la tuya
+    karma: int | None = None
+    damage: str = ""
+    reach: str = ""
+    ammo: str = ""
+    block: str = ""                        # el poder o talento del libro al que va; sin él, es uno que añades tú
+    text: str = ""                         # su descripción, si es tuyo
+    damage_type: str = ""                  # «contundente», «cortante»… como lo llame el juego
+    image: str = ""                        # el nombre de su imagen (ver rpgimages), si le has puesto una
+    stats: list[tuple[str, str]] = field(default_factory=list)   # las suyas, si las tiene: (dato, valor)
+    forms: list[int] = field(default_factory=list)   # de qué formas del personaje es (su puesto); vacío: de todas
+
+    @property
+    def label(self) -> str:
+        return self.situation or self.name
+
+    @property
+    def section(self) -> str:
+        """El apartado de la ficha en el que va."""
+        for kind, title in (("talent", "Talents"), ("contact", "Contacts")):
+            if self.kind == kind or self.block.startswith(f"{title}/"):
+                return title
+        return "Powers"
+
+    @property
+    def switch(self) -> tuple[str, str]:
+        """Lo que se activa con un interruptor: los de un mismo sitio y situación van a la vez."""
+        return self.block, self.label
+
+    @property
+    def boosts(self) -> bool:
+        return bool(any(self.mods.values()) or self.health is not None or self.karma is not None)
+
+
+def distinct(forms: Sequence) -> bool:
+    """Si hay formas con características distintas: solo entonces tiene sentido decir de cuál es cada cosa."""
+    def figures(statistics):
+        return ([(stat.rank, stat.number) for stat in statistics.abilities], statistics.health, statistics.karma,
+                statistics.resources, statistics.popularity)
+    return any(figures(form.statistics) != figures(forms[0].statistics) for form in forms[1:])
+
+
+def of_form(chosen: Sequence[int], form: int | None) -> bool:
+    """Si algo marcado para `chosen` es de la forma `form`. Sin marcar es de todas; sin forma, no se filtra."""
+    return not chosen or form is None or form in chosen
+
+
+def marked(chosen: Sequence[int], total: int) -> list[int]:
+    """Cómo se guarda una marca: todas o ninguna es lo mismo que no marcar."""
+    found = sorted({at for at in chosen if 0 <= at < total})
+    return [] if len(found) == total else found
+
+
+def renumbered(chosen: Sequence[int], origins: Sequence[int | None]) -> list[int]:
+    """La marca cuando cambian las formas: `origins`, el puesto que tenía antes cada una de ahora (None si es nueva).
+    Lo que era solo de formas quitadas vuelve a ser de todas."""
+    return marked([now for now, before in enumerate(origins) if before in chosen], len(origins))
+
+
+def block_keys(title: str, subtitles: Sequence[str]) -> list[str]:
+    """Cómo se reconoce cada bloque de un apartado («Powers», «Talents»): por su título o, si no tiene, por su puesto."""
+    keys: list[str] = []
+    for at, subtitle in enumerate(subtitles):
+        key = f"{title}/{subtitle if subtitle and subtitle != title else at}"
+        keys.append(f"{key}#{at}" if key in keys else key)
+    return keys
+
+
+def moved_keys(title: str, before: Sequence[tuple[str, str]], after: Sequence[tuple[str, str]]) -> dict[str, str]:
+    """Al corregir los bloques (título, texto) de un apartado: a qué clave pasa cada una. Se sigue al bloque por su
+    título; si lo has cambiado, por su texto; y si cambiaste las dos cosas sin añadir ni quitar, por su puesto."""
+    old = block_keys(title, [subtitle for subtitle, _text in before])
+    new = block_keys(title, [subtitle for subtitle, _text in after])
+    found = {key: key for (subtitle, _text), key in zip(before, old, strict=True) if subtitle and key in new}
+    for at, key in enumerate(old):
+        if key in found:
+            continue
+        taken = set(found.values())
+        same = [new[to] for to, block in enumerate(after) if block[1] == before[at][1] and new[to] not in taken]
+        if same:
+            found[key] = same[0]
+        elif len(old) == len(new) and new[at] not in taken:
+            found[key] = new[at]
+    return {key: to for key, to in found.items() if key != to}
+
+
+def encode(element: Element) -> dict:
+    return {key: value for key, value in asdict(element).items() if value not in ("", None, {}, [])}
+
+
+def decode(data) -> Element | None:
+    """None si no se entiende: viene de un archivo que puede ser de otro."""
+    try:
+        known = {f.name for f in fields(Element)}
+        found = Element(**{key: value for key, value in data.items() if key in known})
+        found.mods = {letter: int(steps) for letter, steps in found.mods.items() if letter in ABILITIES and steps}
+        for name in ("health", "karma"):
+            value = getattr(found, name)
+            setattr(found, name, None if value is None else int(value))
+        for name in ("name", "kind", "situation", "damage", "damage_type", "reach", "ammo", "block", "text"):
+            setattr(found, name, str(getattr(found, name)))
+        if not rpgimages.valid(found.image):   # lo que diga un índice ajeno nunca se usa como ruta
+            found.image = ""
+        found.stats = [(str(label), str(value)) for label, value in found.stats]
+        found.forms = [int(at) for at in found.forms]
+    except (TypeError, ValueError, AttributeError):
+        return None
+    return found
+
+
+def ranked(value: str) -> Stat | None:
+    """«EX», «ex 20» o «CL1000 (1000)»: el nivel y su cifra. None si no se dice el nivel, y se enseña como está escrito:
+    una cifra suelta («10» puntos de daño, 14 rondas) es una cantidad, aunque coincida con la de un nivel."""
+    text = value.strip()
+    found = re.fullmatch(r"(CL\s?\d{4}|[A-Za-z]{2,3})\s*\(?\s*(\d*)\s*\)?", text, re.IGNORECASE)
+    rank = found[1].upper().replace(" ", "") if found else ""
+    return Stat(rank, int(found[2]) if found[2] else RANKS[rank]) if rank in RANKS else None
+
+
+def shift(stat: Stat, steps: int) -> Stat:
+    """El rango tantos niveles más arriba (o abajo), con su cifra corriente. Sin rango conocido, se queda como está."""
+    ranks = list(RANKS)
+    if not steps or stat.rank not in RANKS:
+        return stat
+    rank = ranks[max(0, min(len(ranks) - 1, ranks.index(stat.rank) + steps))]
+    return stat if rank == stat.rank else Stat(rank, RANKS[rank])
+
+
+def apply(statistics: Statistics, elements: Sequence[Element]) -> Statistics:
+    """Las características con esos elementos aplicados. Las mejoras sobre una misma se suman; la salud y el karma
+    cambian lo que cambien sus características, salvo que un elemento diga su cifra."""
+    total = {letter: sum(element.mods.get(letter, 0) for element in elements) for letter in ABILITIES}
+    abilities = [shift(stat, total[letter]) for letter, stat in zip(ABILITIES, statistics.abilities, strict=True)]
+    result = replace(statistics, abilities=abilities)
+    for name, part in (("health", slice(0, 4)), ("karma", slice(4, 7))):
+        value = getattr(statistics, name)
+        if value is not None:
+            value += sum((new.number or 0) - (old.number or 0)
+                         for new, old in zip(abilities[part], statistics.abilities[part], strict=True))
+        for element in elements:
+            if getattr(element, name) is not None:
+                value = getattr(element, name)
+        setattr(result, name, value)
+    return result

@@ -58,3 +58,11 @@ def test_long_and_joined_answers_are_asked_piece_by_piece():
     parts = gtranslate.pieces(long.strip())
     assert all(len(part) <= gtranslate.LIMIT and part.endswith(".") for part in parts)
     assert gtranslate.translate_texts([long], str.upper, 0) == [long.strip().upper()]
+
+
+def test_a_first_word_google_leaves_in_lower_case_is_capitalized():
+    assert gtranslate.capitalized("The hero.", "el héroe.") == "El héroe."
+    assert gtranslate.capitalized('"He" flies.', "«él» vuela.") == "«Él» vuela."
+    assert gtranslate.capitalized("and then", "y entonces") == "y entonces"
+    assert gtranslate.capitalized("100", "100") == "100"
+    assert gtranslate.translate_texts(["A man."], lambda _text: "un hombre.", 0) == ["Un hombre."]

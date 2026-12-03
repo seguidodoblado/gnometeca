@@ -10,6 +10,7 @@ from .. import assistant, glossary, gtranslate, handbook, levels, reflist, trans
 from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
 from ..settings import HANDBOOK_INDEX, HANDBOOK_TRANSLATIONS, RECORDS_DB
+from . import confirm
 from .constants import GCD_SITE, HANDBOOK_ICONS, TRANSLATE_ICONS
 from .pageviewer import PageViewer, zoom_button
 from .recordlayout import RecordLayout
@@ -58,33 +59,165 @@ def rung_names(scale: str) -> list[str]:
     return [names.get(step) or _("Clase {tons}").format(tons=step.rsplit(" ", 1)[1]) for step in levels.SCALES[scale]]
 
 
-def ladder(text: str, scale: str, step: int, regenerates: bool):
-    """La celda de un nivel: lo que dice el libro y, debajo, su escala con los escalones hasta él pintados."""
-    cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True, css_classes=["meta-cell"])
-    cell.append(Gtk.Label(label=text + (" ↻" if regenerates else ""), xalign=0, wrap=True, selectable=True,
-                          max_width_chars=30))
-    rungs = cell.rungs = Gtk.Box(spacing=2, homogeneous=True)
-    names = rung_names(scale)
+def _rung_row(scale: str, paint_in: list, pick=None) -> Gtk.Box:
+    """Los escalones de una escala (pulsables con `pick(escalón)`), que quedan en `paint_in`."""
+    rungs, names = Gtk.Box(spacing=2, homogeneous=True), rung_names(scale)
     for at, name in enumerate(names):
-        style = ["rung", f"rank-{at + 1}"] if at <= step else ["rung"]
-        if at == step:
-            style.append("rung-here")
-        rungs.append(Gtk.Box(css_classes=style, height_request=9, hexpand=True,
-                             tooltip_text=_("{number} de {total}: {name}").format(number=at + 1, total=len(names),
-                                                                                  name=name)))
-    cell.append(rungs)
+        tip = _("{number} de {total}: {name}").format(number=at + 1, total=len(names), name=name)
+        if pick is None:
+            rung = Gtk.Box(css_classes=["rung"], height_request=9, hexpand=True, tooltip_text=tip)
+        else:
+            rung = Gtk.Button(css_classes=["rung"], hexpand=True, tooltip_text=tip)
+            rung.set_cursor_from_name("pointer")
+            rung.connect("clicked", lambda _b, number=at: pick(number))
+        paint_in.append(rung)
+        rungs.append(rung)
+    return rungs
+
+
+def _paint(rungs: list, solid: int | None, here: int | None, striped=(), unknown=()):
+    """`solid`: pintados hasta ese; `here`: el marcado; `striped`: los que añade una variante; `unknown`: sin saber."""
+    for at, rung in enumerate(rungs):
+        plain = at not in striped and at not in unknown
+        for style, on in ((f"rank-{at + 1}", plain and solid is not None and at <= solid), ("rung-here", at == here),
+                          ("rung-variant", at in striped), ("rung-unknown", at in unknown)):
+            (rung.add_css_class if on else rung.remove_css_class)(style)
+
+
+def ladder(text: str | None, scale: str, step: int | None, regenerates: bool = False, pick=None, variants=(),
+           unknown: bool = False, guess: bool = False):
+    """La celda de un nivel: lo que dice el libro y, debajo, su escala con los escalones hasta el suyo pintados; lo que
+    añade cada variante va rayado, y lo que no se revela, en gris con «?». La leyenda numerada, con sus colores, se abre en un
+    cuadro flotante con su ⓘ (o pulsando la escala). Con `pick`, los escalones se pulsan: `pick(escalón)` devuelve el que queda marcado. `text` None:
+    solo la escala, para ponerla debajo de un campo que se edita. `variants`: (situación, escalón)."""
+    cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True, css_classes=["meta-cell"])
+    if text is not None:
+        cell.append(Gtk.Label(label=text + (" ↻" if regenerates else ""), xalign=0, wrap=True, selectable=True,
+                              max_width_chars=30))
+    names, steps = rung_names(scale), []
+    rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6, margin_start=6,
+                   margin_end=6)
+    legend = []
+    for at in range(len(names)):
+        legend.append(Gtk.Label(xalign=0, css_classes=["meta-cell", "rank-key", f"rank-{at + 1}"]))
+        rows.append(legend[at])
+    cell.legend = legend
+    popover = cell.popover = Gtk.Popover(child=Gtk.ScrolledWindow(
+        child=rows, propagate_natural_height=True, propagate_natural_width=True, max_content_height=460,
+        hscrollbar_policy=Gtk.PolicyType.NEVER))
+    info = Gtk.MenuButton(icon_name=pick_icon("help-about-symbolic", "dialog-information-symbolic"), popover=popover,
+                          valign=Gtk.Align.CENTER, css_classes=["flat", "ladder-info"],
+                          tooltip_text=_("Los niveles de esta escala"))
+    caption = cell.caption = Gtk.Label(xalign=0, wrap=True, max_width_chars=30, css_classes=["rank-caption"])
+    state = {"step": step, "unknown": unknown, "guess": guess}
+    lit: set[str] = set()
+
+    def paint():
+        current, doubt = state["step"], state["guess"]
+        active = [at for name, at in variants if name in lit]
+        top = max(active) if active else current
+        striped = set()
+        for name, at in variants:
+            if name not in lit:
+                striped |= set(range(current + 1, at + 1)) if current is not None and at > current else {at}
+        grey = set(range(len(names))) if state["unknown"] else {current} if doubt else set()
+        _paint(steps, None if state["unknown"] else top, top if active else current, striped - set(range((top or -1) + 1)),
+               grey)
+        escape = GLib.markup_escape_text
+        for at, name in enumerate(names):
+            line = escape(f"{at + 1} · {name}")
+            for situation, found in variants:
+                if found == at:
+                    line += escape(f"  ▨ {situation}")
+            legend[at].set_markup(f"<b>{line}  ◀</b>" if at == current else line)
+        lines = []
+        if state["unknown"]:
+            lines.append(escape("? " + _("No revelado")))
+        elif doubt:
+            lines.append(escape("? " + _("Posiblemente: {name}").format(name=names[current])))
+        for name, at in variants:
+            line = escape(f"▨ {name}: {names[at]}")
+            lines.append(f"<b>{line}</b>" if name in lit else line)
+        caption.set_markup("\n".join(lines))
+        caption.set_visible(bool(lines))
+
+    def chosen(number: int):
+        state.update(step=pick(number), unknown=False, guess=False)
+        if state["step"] is None:   # vuelve a lo del libro
+            state.update(unknown=unknown, guess=guess, step=step)
+        paint()
+
+    def light(name: str, on: bool):
+        (lit.add if on else lit.discard)(name)
+        paint()
+    cell.light = light
+    cell.rungs = _rung_row(scale, steps, chosen if pick is not None else None)
+    if pick is None:
+        cell.rungs.set_cursor_from_name("pointer")
+        click = Gtk.GestureClick()
+        click.connect("released", lambda *_a: info.popup())
+        cell.rungs.add_controller(click)
+    paint()
+    cell.rungs.set_hexpand(True)
+    cell.rungs.set_valign(Gtk.Align.CENTER)
+    scale_row = Gtk.Box(spacing=4)
+    scale_row.append(cell.rungs)
+    scale_row.append(info)
+    cell.append(scale_row)
+    cell.append(caption)
     return cell
+
+
+class VariantEditor(Gtk.Box):
+    """Las variantes de un nivel mientras editas: la situación y su escalón en cada una."""
+
+    def __init__(self, scale: str, rows):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.scale, self.rows = scale, []
+        self.add = Gtk.Button(label=_("+ Variante"), halign=Gtk.Align.START,
+                              tooltip_text=_("Otro nivel para una situación concreta, como las noches de luna llena"))
+        self.add.connect("clicked", lambda _b: self._row("", None))
+        self.append(self.add)
+        for name, step in rows:
+            self._row(name, step)
+
+    def _row(self, name: str, step: int | None):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        top = Gtk.Box(spacing=4)
+        entry = Gtk.Entry(text=name, hexpand=True, width_chars=12, placeholder_text=_("Situación"))
+        remove = Gtk.Button(icon_name=pick_icon("user-trash-symbolic", "edit-delete-symbolic"), css_classes=["flat"],
+                            tooltip_text=_("Quitar esta variante"))
+        row = {"entry": entry, "step": step, "box": box, "rungs": []}
+        remove.connect("clicked", lambda _b: (self.rows.remove(row), self.remove(box)))
+        top.append(entry)
+        top.append(remove)
+
+        def pick(number: int):
+            row["step"] = number
+            _paint(row["rungs"], number, number)
+        rungs = _rung_row(self.scale, row["rungs"], pick)
+        _paint(row["rungs"], step, step)
+        box.append(top)
+        box.append(rungs)
+        self.rows.append(row)
+        self.insert_child_after(box, self.add.get_prev_sibling())
+
+    def value(self) -> list[tuple[str, int]]:
+        """Las que tienen situación y escalón."""
+        return [(row["entry"].get_text().strip(), row["step"]) for row in self.rows
+                if row["entry"].get_text().strip() and row["step"] is not None]
 
 
 class Sheet(Gtk.Widget):
     """Una página en pequeño, siempre del mismo tamaño por ancho que sea el panel, dibujada con todo el detalle que
     tiene. En grande se ve en su ventana, al pulsarla."""
 
-    def __init__(self, texture):
+    def __init__(self, texture, room: tuple[int, int] | None = None):
         super().__init__(halign=Gtk.Align.CENTER)
         self.texture = texture
         wide, tall = texture.get_width(), texture.get_height()
-        factor = min(PANEL_SIDE / max(wide, tall), 1.0)
+        across, down = room or (PANEL_SIDE, PANEL_SIDE)
+        factor = min(across / wide, down / tall, 1.0)
         self.size = (round(wide * factor), round(tall * factor))
 
     def do_measure(self, orientation, _for_size):
@@ -229,9 +362,7 @@ class HandbookMixin:
             record.name_header, record.english_name = header, handbook.display_name(entry.name)   # nombre en español
             record.append(Gtk.Label(label=_("Leyendo la ficha…"), xalign=0, css_classes=["dim-label"]))
             pages.append((holder, record, originals, volume, entry))
-        other = self._wrapped_button(_("No es este personaje: buscar otro"))
-        other.connect("clicked", lambda _b: self._handbook_other(character, queries))
-        box.append(other)
+        box.append(self._other_character(lambda: self._handbook_other(character, queries)))
         self.cat_scroll.set_child(box)
         # con el alto mínimo, el de serie, los párrafos largos salen cortados (como pasó con el resumen del ComicInfo)
         self.cat_scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
@@ -326,13 +457,18 @@ class HandbookMixin:
         if problem and not editing:
             holder.append(self._cat_text(_("No se ha podido traducir: {problem}").format(problem=problem), "warning"))
         entries: dict[str, Gtk.TextView] = {}
-        names = iter(translate.fields(sections))
+        idents = iter(translate.fields(sections))
+        picked = store.levels(ident) if ident else {}
+        own = store.variants(ident) if ident else {}
+        editors: dict[str, tuple] = {}   # dato -> (sus variantes en el editor, las del libro)
+        ladders: list[tuple] = []        # (celda, sus situaciones)
         english = original or spanish is None   # lo que se corrige: el inglés del libro o la traducción
         name_entry = None
         if editing and not english:   # el nombre del personaje, en español
             name_entry = Gtk.Entry(text=store.name(ident), hexpand=True, placeholder_text=_("Nombre en español"))
+        changes = (picked, own, editors)
         buttons = (self._handbook_edit_buttons(load, holder, sections, raw, ident, automatic, entries, name_entry,
-                                               english) if editing else None)
+                                               english, changes) if editing else None)
         if buttons is not None:
             holder.append(buttons)
         if name_entry is not None:
@@ -350,15 +486,43 @@ class HandbookMixin:
             table = self._cat_table(section.title)
             for row, (label, value) in enumerate(section.fields):
                 # el nivel se lee del inglés, se vea en el idioma que se vea
-                level = None if editing else levels.read(*sections[at].fields[row])
+                original_label, original_value = sections[at].fields[row]
+                key = next(idents)
+                read = levels.parse(original_label, original_value)
+                variants = list(read.variants) if read else []
+                if variants and shown is spanish and (names := levels.situations(value, len(variants))):
+                    variants = [(name, step) for name, (_english, step) in zip(names, variants, strict=True)]
+                automatic_variants = [(name[:1].upper() + name[1:], step) for name, step in variants]
+                variants = own.get(key, automatic_variants)
+                mine = levels.chosen_step(original_label, picked.get(key))
                 if editing:
                     cell = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, hexpand=True, top_margin=4,
                                         bottom_margin=4, left_margin=8, right_margin=8, accepts_tab=False,
                                         css_classes=["meta-cell", "meta-edit"])
                     cell.get_buffer().set_text(value)
-                    entries[next(names)] = cell
-                elif level is not None:
-                    cell = ladder(value, *level)
+                    entries[key] = cell
+                    if scale := levels.LABELS.get(original_label) if ident else None:
+                        field, cell = cell, Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
+                        cell.append(field)
+                        step = read.step if read else None
+                        cell.append(ladder(None, scale, mine[1] if mine else step,
+                                           pick=self._level_pick(picked, key, step),
+                                           unknown=bool(read and read.unknown and not mine),
+                                           guess=bool(read and read.guess and not mine)))
+                        editors[key] = (VariantEditor(scale, variants), automatic_variants)
+                        cell.append(editors[key][0])
+                elif mine is not None or read is not None or (variants and original_label in levels.LABELS):
+                    scale = levels.LABELS[original_label]
+                    step = mine[1] if mine else read.step if read else None
+                    if mine and read and not (read.variants or read.unknown or read.guess):
+                        # el texto era solo el nivel: dice el que has elegido
+                        value = (rung_names(scale)[step] if shown is spanish else
+                                 levels.SCALES[scale][step].capitalize())
+                    cell = ladder(value, scale, step, bool(read and read.regenerates), variants=variants,
+                                  unknown=bool(read and read.unknown and not mine),
+                                  guess=bool(read and read.guess and not mine))
+                    if variants:
+                        ladders.append((cell, [name for name, _step in variants]))
                 else:
                     cell = self._cat_value(value)
                     if found := reflist.split(value):
@@ -368,24 +532,57 @@ class HandbookMixin:
                 else:
                     table.row(label, cell, wrap_label=True)
             target.append(table.grid)
-        self.handbook_entries = entries
+        self.handbook_entries, self.handbook_variants = entries, editors
+        self._situation_buttons(ladders)
         if editing:   # al final también, para no tener que subir en una ficha larga
             holder.append(self._handbook_edit_buttons(load, holder, sections, raw, ident, automatic, entries,
-                                                      name_entry, english))
+                                                      name_entry, english, changes))
             return
         note = _("Texto leído automáticamente de la página: puede tener errores. La original está debajo.")
         if shown is spanish and not complete:
             note += " " + _("Lo que sigue en inglés es lo que no se repite de una ficha a otra.")
         elif shown is spanish and glossary.pending(sections):
             note += " " + _("Traducción automática: puede no ser fiel.")
-        count = len(edits) if shown is spanish else len(fixed)
+        count = len(set(edits if shown is spanish else fixed) | set(picked) | set(own))
         if count:
             note += " " + ngettext("Con {count} dato corregido por ti.", "Con {count} datos corregidos por ti.",
                                    count).format(count=count)
         target.append(self._cat_text(note, "dim-label"))
 
+    @staticmethod
+    def _situation_buttons(ladders: list):
+        """Bajo cada escalera, un botón por variante suya. Una misma situación se activa a la vez en todas."""
+        buttons: dict[str, list] = {}
+
+        def toggled(button, wanted):
+            on = button.get_active()
+            for cell, found in ladders:
+                if wanted in found:
+                    cell.light(wanted, on)
+            for other in buttons[wanted]:
+                if other.get_active() != on:
+                    other.set_active(on)
+        for cell, found in ladders:
+            for name in dict.fromkeys(found):
+                toggle = Gtk.ToggleButton(label=name, halign=Gtk.Align.START,
+                                          tooltip_text=_("Ver los niveles en esta situación"))
+                toggle.connect("toggled", toggled, name)
+                buttons.setdefault(name, []).append(toggle)
+                cell.append(toggle)
+
+    @staticmethod
+    def _level_pick(picked: dict, key: str, read: int | None):
+        """Al pulsar un escalón: lo anota en `picked` (volver a pulsar el elegido, o el del libro, lo olvida)."""
+        def pick(step: int) -> int | None:
+            if step == read or picked.get(key) == step:
+                picked.pop(key, None)
+            else:
+                picked[key] = step
+            return picked.get(key, read)
+        return pick
+
     def _handbook_edit_buttons(self, load: int, holder, sections: list, raw: list, ident: str, automatic: list,
-                               entries: dict, name_entry=None, english: bool = False):
+                               entries: dict, name_entry=None, english: bool = False, changes: tuple | None = None):
         """Guardar, cancelar y quitar tus correcciones. `english`: corriges lo leído del libro; si no, la traducción
         (y el nombre en español)."""
         def close():
@@ -397,6 +594,16 @@ class HandbookMixin:
                 buffer = view.get_buffer()
                 typed[name] = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False).strip()
             store = translate.Translations(HANDBOOK_TRANSLATIONS)
+            if ident and changes is not None:
+                picked, own, editors = changes
+                store.set_levels(ident, picked)
+                for key, (editor, read) in editors.items():
+                    typed_variants = editor.value()
+                    if typed_variants == read:
+                        own.pop(key, None)
+                    else:
+                        own[key] = typed_variants
+                store.set_variants(ident, own)
             if english:
                 store.edit_original(ident, raw, typed)
             else:
@@ -405,13 +612,13 @@ class HandbookMixin:
                     store.set_name(ident, name_entry.get_text())
             close()
 
-        def restore(_button):
+        def restore():
             store = translate.Translations(HANDBOOK_TRANSLATIONS)
-            if english:
-                store.forget_original_edits(ident)
-            else:
-                store.forget_edits(ident)
-                store.set_name(ident, "")
+            store.set_levels(ident, {})
+            store.set_variants(ident, {})
+            store.forget_original_edits(ident)
+            store.forget_edits(ident)
+            store.set_name(ident, "")
             close()
         box = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
         keep = Gtk.Button(label=_("Guardar cambios"), css_classes=["suggested-action"])
@@ -421,11 +628,21 @@ class HandbookMixin:
         box.append(keep)
         box.append(cancel)
         store = translate.Translations(HANDBOOK_TRANSLATIONS)
-        if store.original_edits(ident) if english else (store.edits(ident) or store.name(ident)):
-            undo = Gtk.Button(label=_("Quitar mis correcciones"), tooltip_text=_(
-                "Vuelve a lo leído y traducido automáticamente") if not english else _("Vuelve a lo leído del libro"))
-            undo.connect("clicked", restore)
-            box.append(undo)
+        texts = len(store.original_edits(ident)) + len(store.edits(ident))
+        marked, others = len(store.levels(ident)), len(store.variants(ident))
+        lost = []
+        if texts:
+            lost.append(ngettext("{count} texto corregido", "{count} textos corregidos", texts).format(count=texts))
+        if store.name(ident):
+            lost.append(_("el nombre en español"))
+        if marked:
+            lost.append(ngettext("{count} nivel elegido", "{count} niveles elegidos", marked).format(count=marked))
+        if others:
+            lost.append(ngettext("las variantes de {count} dato", "las variantes de {count} datos", others).format(
+                count=others))
+        if lost:
+            detail = _("Se borrará de esta ficha, en los dos idiomas: {what}.").format(what=", ".join(lost))
+            box.append(confirm.reset_button(lambda: confirm.ask(box, detail, restore)))
         return box
 
     def _handbook_language(self, load: int, holder, sections: list, original: bool):

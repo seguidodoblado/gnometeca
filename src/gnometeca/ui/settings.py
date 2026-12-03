@@ -401,7 +401,7 @@ class SettingsMixin:
             "pide a OpenCode sin enviar ningún mensaje al modelo."))
         engine = Gtk.Box(spacing=8)
         engine.append(Gtk.Label(label=_("Traducir con"), xalign=0, wrap=True, max_width_chars=18))
-        self.translator_list = Gtk.DropDown.new_from_strings(["Google", _("Tu asistente")])
+        self.translator_list = Gtk.DropDown.new_from_strings(["Google", _("Asistente")])
         self.translator_list.set_hexpand(True)
         self.translator_list.set_selected(0 if self.settings.translator == "google" else 1)
         self.translator_list.set_tooltip_text(_("Google no necesita clave ni asistente: al pulsar «Traducir» recibe el "
@@ -424,11 +424,20 @@ class SettingsMixin:
         self.translate_info = Gtk.Label(xalign=0, wrap=True)
         page.append(line)
         page.append(self.translate_info)
+        self.translate_line = line
         self._show_translate_models()
+        self._show_translate_engine()
 
     def _translator_picked(self, picker, _property):
         self.settings.translator = "google" if picker.get_selected() == 0 else "assistant"
         self.settings.save()
+        self._show_translate_engine()
+
+    def _show_translate_engine(self):
+        """El modelo solo se elige para el asistente: Google no usa ninguno."""
+        assistant = self.settings.translator != "google"
+        self.translate_line.set_visible(assistant)
+        self.translate_info.set_visible(assistant)
 
     def _show_translate_models(self):
         """La primera entrada es «el mismo del panel»; el elegido está siempre, aunque la lista no se haya cargado."""

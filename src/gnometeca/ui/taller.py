@@ -10,18 +10,35 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock, Thread
 
-from .. import assistant, gtranslate, handbook, rpg, rpgfixes, rpgimages, translate, versions
+from .. import (
+    assistant,
+    boosts,
+    gtranslate,
+    handbook,
+    rpg,
+    rpgfixes,
+    rpgimages,
+    translate,
+    versions,
+)
 from .. import rpgrecord as r
 from .. import rpgworkshop as model
 from ..gcd import fold
 from ..i18n import _, spanish_interface
 from ..naming import FLAGS
 from ..settings import RECORDS_DB, RPG_INDEX, RPG_TRANSLATIONS, Settings
+from . import confirm
 from .constants import TRANSLATE_ICONS
 from .pageviewer import PagesArea, zoom_bar
 from .rpgchart import RankChart
 from .rpgmedia import accept_drop, image_filters, texture_from
-from .rpgrecordview import ability_names, background_names, chart_with_scale
+from .rpgrecordview import (
+    BlockElements,
+    ElementStore,
+    ability_names,
+    background_names,
+    chart_with_scale,
+)
 from .uatu import PREFERRED_MODEL
 from .widgets import Gdk, Gio, GLib, Gtk, Pango, later, pick_icon
 
@@ -382,12 +399,36 @@ def name_form_tab(label, editor, number: int):
     name_tab(label, model.form_label(spanish or editor.name.get_text().strip(), number), 16)
 
 
+def _block_label(section: str, has: bool) -> str:
+    if section == "contacts":
+        return _("Forma ✓") if has else _("Forma")
+    return _("Datos e imagen ✓") if has else _("Datos e imagen")
+
+
+def _moved_blocks(before: r.Record, after: r.Record) -> dict[int, dict[str, str]]:
+    """Personaje (por su puesto de ahora) -> claves de bloques que cambian al guardar (ver `boosts.moved_keys`)."""
+    old = {getattr(member, "origin", None): member for member in before.members}
+    found = {}
+    for at, member in enumerate(after.members):
+        if (was := old.get(getattr(member, "origin", None))) is None:
+            continue
+        moved = {}
+        for section in ("powers", "talents", "contacts"):
+            moved.update(boosts.moved_keys(dict(r.TEXT_TITLES)[section], was.texts.get(section, []),
+                                           member.texts.get(section, [])))
+        if moved:
+            found[at] = moved
+    return found
+
+
 class MemberEditor(Gtk.Box):
     """El panel de un personaje: su nombre, sus formas, sus datos personales y sus textos."""
 
     def __init__(self, workshop, number: int, member: r.Member, form_shown: int = 0):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6, margin_start=6, margin_end=6)
         self.workshop, self.number = workshop, number
+        # qué personaje era al abrir la ficha: lo que le hayas añadido le sigue si cambias el orden
+        self.origin: int | None = getattr(member, "origin", None)
         line = Gtk.Box(spacing=8)
         line.append(Gtk.Label(label=_("Personaje")))
         self.name = Gtk.Entry(text=member.name, hexpand=True)
@@ -409,6 +450,8 @@ class MemberEditor(Gtk.Box):
         self.forms: list[FormEditor] = []
         for form in member.forms:
             editor = FormEditor(workshop, form, member.image if self.forms else "")
+            origins = getattr(member, "form_origins", [])
+            editor.origin = origins[len(self.forms)] if len(self.forms) < len(origins) else None
             label = tab_label("", 16)
             place = len(self.forms)
             name_form_tab(label, editor, place)
@@ -449,6 +492,7 @@ class MemberEditor(Gtk.Box):
         body.append(grid)
 
         self.texts: dict[str, list] = {}
+        self.block_buttons: dict = {}
         for section, title in model.SECTIONS:
             head = Gtk.Box(spacing=8)
             head.append(Gtk.Label(label=title, xalign=0, hexpand=True, css_classes=["meta-title"]))
@@ -469,6 +513,13 @@ class MemberEditor(Gtk.Box):
                 again.connect("clicked", lambda _b, s=section, i=index: workshop.translate_block(number, s, i))
                 tools.append(again)
                 tools.append(self._mover(section, index))
+                if section in ("powers", "talents") or (section == "contacts" and boosts.distinct(member.forms)):
+                    extra = button("", lambda s=section, i=index: workshop.edit_block(number, s, i),
+                                   _("Los datos, la mejora, la imagen y la forma de este bloque"))
+                    extra.set_label(_block_label(section, workshop.block_has(
+                        self.origin, section, [pair[0] for pair in member.texts[section]], index)))
+                    self.block_buttons[section, index] = extra
+                    tools.append(extra)
                 tools.append(button("✕", lambda s=section, i=index: workshop.remove_block(number, s, i),
                                     _("Quitar este bloque")))
                 top.append(tools)
@@ -515,6 +566,8 @@ class MemberEditor(Gtk.Box):
                          es_background, es_texts, forms[0].name if forms else "", forms[1:],
                          forms[0].image if forms else self.picture.name_of_image, self.es_name.get_text().strip(),
                          forms[0].es_name if forms else "")
+        found.origin = self.origin
+        found.form_origins = [editor.origin for editor in self.forms]
         return found
 
 
@@ -527,6 +580,7 @@ class Workshop(Gtk.Window):
         self.set_default_size(1800, 980)
         self.parent_window, self.on_saved = parent, on_saved
         self.records = records
+        self.block_window: Gtk.Window | None = None
         self.fixes = rpgfixes.Fixes(index)   # si está estropeado, no se abre: nunca se pisa
         if index.exists():
             pristine = index.with_name(index.name + ".antes-del-taller")
@@ -622,7 +676,7 @@ class Workshop(Gtk.Window):
                                   _("Guarda tus cambios (Gnometeca ya los usa); la ficha sigue sin revisar"))
         self.next_button = button(_("Guardar como revisada y siguiente"), lambda: self.save(reviewed=True, advance=True),
                                   css_classes=["suggested-action"])
-        self.revert_button = button(_("Volver a lo leído"), self.revert, _("Borra tus cambios de esta ficha"))
+        self.revert_button = confirm.reset_button(self.ask_revert)
         for widget in (self.save_button, self.next_button, self.revert_button):
             self.actions.append(widget)
         language = Gtk.Box(spacing=6)
@@ -901,6 +955,7 @@ class Workshop(Gtk.Window):
             self._pending = lambda: self.open_entry(number)
             self.unsaved.set_visible(True)
             return
+        self._close_block()
         self.current, self.baseline = number, None
         self._load += 1
         load = self._load
@@ -947,6 +1002,9 @@ class Workshop(Gtk.Window):
         def show_text(record, problem):
             if load != self._load:
                 return
+            for at, member in enumerate(record.members):
+                member.origin = at
+                member.form_origins = list(range(len(member.forms)))
             if not record.fixed:
                 # las imágenes que pusiste en Gnometeca, a su personaje antes de quitar los vacíos
                 rpgfixes.with_images(record, self.fixes.images(volume.path, entry.pages))
@@ -974,18 +1032,11 @@ class Workshop(Gtk.Window):
         Thread(target=text, daemon=True).start()
 
     def _known_spanish(self, record: r.Record, volume, entry):
-        """Lo que ya tengas en español para lo recién leído: tus traducciones y correcciones de Gnometeca (también
-        las de características, que se aplican a lo leído) y lo que se repite de una ficha a otra."""
-        saved = translate.Translations(RPG_TRANSLATIONS)
+        """Lo que ya tengas de Gnometeca para esta ficha: lo que corregiste en ella y, en lo recién leído, tus
+        traducciones y lo que se repite de una ficha a otra."""
         ident = f"{Path(volume.path).name}:{entry.pages[0]}"
-        for number, member in enumerate(record.members):
-            if record.fixed:
-                continue   # ya guardada: es como la dejaste
-            if member.statistics is not None and (changes := saved.edits(f"{ident}:{number}:stats")):
-                member.statistics = r.corrected(member.statistics, changes)
-            original = r.sections(member)
-            if original:
-                model.prefill(member, saved.get(original), saved.edits(f"{ident}:{number}"))
+        self.sheet_ident = f"{ident}:fixed" if record.fixed else ident
+        model.take_sheet_edits(record, translate.Translations(RPG_TRANSLATIONS), self.sheet_ident)
 
     # ---- Traducir desde el taller ----------------------------------------------------------
     @property
@@ -1190,6 +1241,7 @@ class Workshop(Gtk.Window):
                 member.statistics = new
             else:
                 member.others.append(r.Form("", new))
+            member.form_origins = [*getattr(member, "form_origins", []), None]
         self._change(add, form=len(self.editors[number].forms))
 
     def remove_form(self, number: int):
@@ -1198,6 +1250,8 @@ class Workshop(Gtk.Window):
         def remove(record):
             member = record.members[number]
             forms = member.forms
+            if at < len(getattr(member, "form_origins", [])):
+                member.form_origins.pop(at)
             gone = forms.pop(at)
             member.image = forms[0].image if forms else gone.image
             member.statistics = forms[0].statistics if forms else None
@@ -1205,6 +1259,50 @@ class Workshop(Gtk.Window):
             member.es_form = forms[0].es_name if forms else ""
             member.others = forms[1:]
         self._change(remove, form=max(0, at - 1))
+
+    # ---- Lo añadido a un poder o talento -------------------------------------------------
+    def block_has(self, origin: int | None, section: str, subtitles: list[str], index: int) -> bool:
+        if self.current is None or origin is None:
+            return False
+        volume, entry = self.entries[self.current]
+        key = boosts.block_keys(dict(r.TEXT_TITLES)[section], subtitles)[index]
+        return (any(element.block == key for element in self.fixes.elements(volume.path, entry.pages, origin))
+                or key in self.fixes.belongs(volume.path, entry.pages, origin))
+
+    def edit_block(self, number: int, section: str, index: int):
+        """Sus datos propios, mejora e imagen, en una ventana. Se guardan al momento, sobre la ficha ya guardada."""
+        editor = self.editors[number]
+        if self.dirty or editor.origin is None:
+            self.status.set_text(_("Guarda la ficha antes de añadir datos a un bloque."))
+            return
+        volume, entry = self.entries[self.current]
+        title = dict(r.TEXT_TITLES)[section]
+        headings = [row[0].get_text().strip() for row in editor.texts[section]]
+        store = ElementStore(self.fixes.path, volume.path, entry.pages, entry.name)
+        shown = headings[index] or dict(model.SECTIONS)[section]
+        forms = self.baseline.members[number].forms
+        names = [model.form_label(form.es_name or form.name, at) for at, form in enumerate(forms)]
+        self.block_elements = BlockElements(self.parent_window, store, editor.origin,
+                                            boosts.block_keys(title, headings)[index], shown, title,
+                                            editor.texts[section][index][1].text,
+                                            tuple(names) if boosts.distinct(forms) else ())
+        self._close_block()
+        window = self.block_window = Gtk.Window(title=shown, transient_for=self, destroy_with_parent=True,
+                                                default_width=520, default_height=720)
+        window.set_child(scrolled(self.block_elements))
+        clicked = editor.block_buttons[section, index]
+
+        def closed(_window):
+            has = self.block_has(editor.origin, section, headings, index)
+            clicked.set_label(_block_label(section, has))
+            self.block_window = None
+            return False
+        window.connect("close-request", closed)
+        window.present()
+
+    def _close_block(self):
+        if self.block_window is not None:
+            self.block_window.close()
 
     def add_block(self, number: int, section: str):
         self._change(lambda rec: rec.members[number].texts.setdefault(section, []).append(("", "")))
@@ -1223,17 +1321,44 @@ class Workshop(Gtk.Window):
             self.status.set_text(_("No se ha guardado: hay características que no se entienden (en rojo)."))
             return False
         volume, entry = self.entries[self.current]
+        self._close_block()
         record = self.collect()
         before = self.fixes.get(volume.path, entry.pages)
+        checked = reviewed or bool(before and before["reviewed"])
+        if checked:   # revisada: las cifras deducidas ya las has comprobado y dejan de llevar «*»
+            for statistics in record.statistics:
+                for stat in statistics.abilities:
+                    stat.deduced = False
         opened = self.baseline
         try:
-            self.fixes.put(volume.path, entry.pages, entry.name, record,
-                           reviewed or bool(before and before["reviewed"]))
+            if RPG_TRANSLATIONS.exists():   # como estaba antes de integrar en la copia lo corregido en la ficha
+                first = RPG_TRANSLATIONS.with_name(RPG_TRANSLATIONS.name + ".antes-de-integrar")
+                if not first.exists():
+                    shutil.copy2(RPG_TRANSLATIONS, first)   # tal como estaba la primera vez
+                shutil.copy2(RPG_TRANSLATIONS, RPG_TRANSLATIONS.with_name(RPG_TRANSLATIONS.name + ".bak"))
+            self.fixes.put(volume.path, entry.pages, entry.name, record, checked)
             model.write_names(record, opened, translate.Translations(RPG_TRANSLATIONS), self._name_ident(volume, entry))
+            self.fixes.move_elements(volume.path, entry.pages, entry.name,
+                                     [getattr(member, "origin", None) for member in record.members])
+            self.fixes.follow_blocks(volume.path, entry.pages, entry.name, _moved_blocks(opened, record))
+            self.fixes.move_forms(volume.path, entry.pages, entry.name,
+                                  {at: member.form_origins for at, member in enumerate(record.members)
+                                   if hasattr(member, "form_origins")})
+            model.forget_sheet_edits(record, translate.Translations(RPG_TRANSLATIONS), self.sheet_ident)
+            self.sheet_ident = f"{self.sheet_ident.removesuffix(':fixed')}:fixed"
         except (rpgfixes.FixesError, OSError) as error:
             self.status.set_text(_("No se ha podido guardar: {error}").format(error=error))
             return False
+        for at, (editor, member) in enumerate(zip(self.editors, record.members, strict=True)):
+            editor.origin = member.origin = at
+            member.form_origins = list(range(len(editor.forms)))
+            for place, form in enumerate(editor.forms):
+                form.origin = place
         self.baseline = record
+        if checked:   # lo que se ve parte ya de lo guardado, sin las marcas
+            self._change(lambda shown: [setattr(stat, "deduced", False) for statistics in shown.statistics
+                                        for stat in statistics.abilities])
+            self.baseline = self.collect()
         self.unsaved.set_visible(False)
         self._name_row(self.current)
         self._mark(self.current)
@@ -1252,6 +1377,16 @@ class Workshop(Gtk.Window):
                 self.open_entry(number)
                 break
         self.rows.invalidate_filter()
+
+    def ask_revert(self):
+        if self.current is None:
+            return
+        volume, entry = self.entries[self.current]
+        if self.fixes.get(volume.path, entry.pages) is None and not self.dirty:
+            self.revert()   # no hay nada tuyo que perder
+            return
+        confirm.ask(self, _("Se borrarán tus cambios de esta ficha y su marca de revisada: vuelve a lo leído."),
+                    self.revert)
 
     def revert(self):
         if self.current is None:

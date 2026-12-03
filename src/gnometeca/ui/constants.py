@@ -85,6 +85,10 @@ entry.search > text { margin-left: 8px; }
 /* niveles del juego de rol, de frio a calido; con las dos clases para que no los tape el fondo de .meta-key */
 .meta-cell.rank-key { font-size: 0.85em; }
 .rank-scope { font-size: 0.85em; }
+.element-text { font-style: italic; }
+.other-form { opacity: 0.65; }
+.other-character { font-size: 0.9em; padding: 4px 14px; border-radius: 999px;
+                   border: 1px solid alpha(currentColor, 0.22); }
 .rank-caption { font-size: 0.78em; opacity: 0.6; }
 .meta-head { background-color: alpha(currentColor, 0.12); }
 .meta-key { background-color: alpha(currentColor, 0.06); font-size: 0.9em; font-weight: bold; }
@@ -146,8 +150,14 @@ CSS += "".join(f".meta-cell.rank-{level} {{ background-color: {color}; color: {'
                for level, (color, light) in enumerate(RANK_PALETTE, 1)).encode()
 # los escalones de un nivel del Manual: apagados, y pintados hasta el suyo con los mismos colores
 CSS += b".rung { background-color: alpha(currentColor, 0.14); border-radius: 2px; }\n"
+CSS += b".ladder-info > button { min-height: 20px; min-width: 20px; padding: 0 2px; }\n"
+CSS += b"button.rung { min-height: 18px; min-width: 8px; padding: 0; }\n"
 CSS += "".join(f".rung.rank-{level} {{ background-color: {color}; }}\n"
                for level, (color, _light) in enumerate(RANK_PALETTE, 1)).encode()
+CSS += (b".rung.rung-variant { background-image: repeating-linear-gradient(45deg, #e5a50a 0px, #e5a50a 3px, "
+        b"transparent 3px, transparent 6px); }\n"
+        b".rung.rung-unknown { background-image: repeating-linear-gradient(45deg, alpha(currentColor, 0.45) 0px, "
+        b"alpha(currentColor, 0.45) 3px, transparent 3px, transparent 6px); }\n")
 CSS += b".rung.rung-here { box-shadow: 0 0 0 1px currentColor; }\n"
 RESTORE_VARIABLE = "GNOMETECA_RESTORE"   # estado que pasa el proceso que se reinicia por el tema
 LIVE_DELAY_MS = 300   # pausa al teclear antes de buscar en GCD
