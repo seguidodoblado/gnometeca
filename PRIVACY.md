@@ -2,7 +2,7 @@
 
 ## 🇪🇸 Español
 
-Última actualización: 1 de diciembre de 2026.
+Última actualización: 3 de diciembre de 2026.
 
 Gnometeca es una aplicación de escritorio de uso personal. No tiene servidor ni cuenta propios, y su
 autor no recibe ningún dato de quien la usa.
@@ -44,6 +44,10 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
 - **Wikipedia** en español (es.wikipedia.org), solo cuando pulsas el nombre de un personaje que no tiene ficha en
   Universo Marvel o pulsas su pestaña «Wikipedia»: se le envía ese nombre, y se descargan el artículo y su imagen
   (esta, de los servidores de Wikimedia). Todo se guarda en tu equipo para no repetir las consultas.
+- **Google Imágenes**, solo cuando pulsas «Google» donde se pone una imagen de una ficha de rol: se le envía el texto
+  de la búsqueda (de entrada, el nombre del personaje y del poder u objeto; puedes cambiarlo), en una ventana con una
+  sesión aparte que no guarda cookies ni historial en disco. La imagen que elijas se descarga del sitio que la aloja a
+  tu caché y, si la usas, se copia con tus imágenes. Sin WebKit, la búsqueda se abre en tu navegador.
 - Las webs de búsqueda y de compra que abres desde la aplicación, en el panel web integrado o en tu navegador.
   Esas webs tienen sus propias políticas; la aplicación bloquea en el panel la medición y la publicidad de
   Tebeosfera y de Universo Marvel, y consulta esas dos sin cookies. No guarda ninguna cookie en disco: la de
@@ -78,6 +82,8 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
   a Google solo cuando lo pulsas.
 - **El nombre y la personalidad** que pongas al asistente se guardan en tus ajustes y viajan con el primer mensaje al
   modelo que uses.
+- Las **plantillas de asistente** que guardes (nombre, personalidad, saludo, fondo e icono) quedan en tu carpeta de
+  datos (`assistants.json` y `asistentes/`) y van en las copias de seguridad.
 - **El asistente de IA («Preguntar a Uatu») es opcional y usa tu propia sesión.** Si lo usas, la aplicación ejecuta tu
   OpenCode y le entrega un mensaje y la portada (su ruta y, si lo admite, la imagen). Lo que OpenCode envíe
   al proveedor del modelo se rige por sus políticas, no por esta. Qué puede hacer
@@ -103,7 +109,7 @@ Jose Antonio Seguido Doblado · jose.antonio.seguido@gmail.com
 
 ## 🇺🇸 English
 
-Last updated: December 1, 2026.
+Last updated: December 3, 2026.
 
 Gnometeca is a desktop application for personal use. It has no server or account of its own, and its
 author does not receive any data from the people who use it.
@@ -143,6 +149,11 @@ used when you ask for it, and requests go from your computer to:
 - Spanish **Wikipedia** (es.wikipedia.org), only when you click the name of a character with no page on Universo
   Marvel, or open its "Wikipedia" tab: it receives that name, and the article and its picture are downloaded (the
   latter from Wikimedia's servers). Everything is stored on your computer so queries are not repeated.
+- **Google Images**, only when you press "Google" where a role-playing record takes a picture: it receives the search
+  text (to start with, the character's name and that of the power or item; you can change it), in a window with a
+  separate session that stores no cookies or history on disk. The picture you choose is downloaded from the site
+  hosting it to your cache and, if you use it, copied with your pictures. Without WebKit, the search opens in your
+  browser.
 - The search and shopping websites you open from the application, in the built-in web panel or in your
   browser. Those sites have their own policies; the application blocks the measurement and advertising of
   Tebeosfera and Universo Marvel in the panel, and browses those two without cookies. It stores no cookie on disk:
@@ -177,6 +188,8 @@ used when you ask for it, and requests go from your computer to:
   pictures) is sent to Google only when you press it.
 - **The name and personality** you give the assistant are stored in your settings and travel with the first message to
   the model you use.
+- The **assistant templates** you save (name, personality, greeting, background and icon) are kept in your data folder
+  (`assistants.json` and `asistentes/`) and are included in backups.
 - **The AI assistant ("Ask Uatu") is optional and uses your own session.** If you use it, the application runs your
   OpenCode and hands it a message and the cover (its path and, if supported, the image). What OpenCode sends
   to the model provider is governed by their policies, not this one. What the assistant may do

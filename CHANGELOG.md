@@ -5,6 +5,8 @@ en este archivo.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-03
+
 ### Añadido (ficha de rol)
 
 - Los **tipos de daño** se leen sin el inglés entre paréntesis («Disparo»), que sale al pasar el ratón, y se guardan

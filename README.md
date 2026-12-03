@@ -48,7 +48,11 @@ todo vive en tu equipo.
 - **Consulta personajes**: sus fichas de Universo Marvel y Wikipedia y, si los añades, las de tus *Official Handbook*
   y tus libros del juego de rol de Marvel de TSR (con un taller para corregir sus fichas a mano, poner su nombre también en español y una imagen a cada
   personaje, sacada de tus páginas y retocada), y los de ComicVine (las fichas en inglés se traducen con Google, sin clave, o con tu asistente), con un buscador propio.
-- **Asistente de IA opcional** (con tu [OpenCode](https://opencode.ai)) para los cómics que ninguna fuente reconoce.
+- **Fichas de rol que se completan**: a cada poder u objeto, sus datos, defensas, imagen (de un archivo, del PDF o
+  buscada en Google Imágenes) y mejoras; resumen de poderes, defensas, equipamiento y vehículos; formas del personaje,
+  y la ficha entera en español o en inglés.
+- **Asistente de IA opcional** (con tu [OpenCode](https://opencode.ai)) para los cómics que ninguna fuente reconoce, con
+  plantillas de personalidad y avatar, que saluda antes de ponerse a buscar.
 
 ## Documentación
 
@@ -119,7 +123,11 @@ everything lives on your own machine.
 - **Looks up characters**: their Universo Marvel and Wikipedia pages and, if you add them, those in your *Official
   Handbook* volumes and your TSR Marvel role-playing books (with a workshop to correct their entries by hand and their name in Spanish too, plus a picture for each character, cut from your pages and retouched), and
   those from ComicVine (records in English are translated with Google, with no key, or with your assistant), with its own search.
-- **Optional AI assistant** (using your [OpenCode](https://opencode.ai)) for comics no source recognizes.
+- **Role-playing records you can complete**: each power or item gets its figures, defenses, picture (from a file, from
+  the PDF or searched on Google Images) and boosts; a summary of powers, defenses, equipment and vehicles; the
+  character's forms, and the whole record in Spanish or in English.
+- **Optional AI assistant** (using your [OpenCode](https://opencode.ai)) for comics no source recognizes, with
+  personality-and-avatar templates, which greets you before it starts searching.
 
 ## Documentation
 

@@ -1,3 +1,21 @@
+gnometeca (1.2.0-1) noble; urgency=medium
+
+  * Role-playing records: power, defense, equipment and vehicle summary;
+    own figures, defenses, pictures (also searched on Google Images) and
+    boosts for each power; a name of its own in both languages; per-form
+    personal data; the whole record in English under its flag; damage
+    types saved by a fixed key; ranks named in Spanish.
+  * Official Handbook records keep each section in its column, with the
+    bibliography folded.
+  * AI assistant: personality templates with avatar, and a greeting
+    before each search.
+  * Characters offers the title typed in Identify; pressing Enter also
+    asks Wikipedia and ComicVine.
+  * Fix the role-playing library showing empty after reopening when a
+    power was marked.
+
+ -- José Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>  Thu, 03 Dec 2026 23:39:56 +0100
+
 gnometeca (1.1.0-1) noble; urgency=medium
 
   * Extract a character picture from the book's PDF or from your own
