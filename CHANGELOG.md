@@ -5,6 +5,8 @@ en este archivo.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-04
+
 ### Añadido (ficha de rol)
 
 - Al usar **«Comparar con»**, el resumen de poderes también compara: debajo sale la cifra de la otra forma solo donde

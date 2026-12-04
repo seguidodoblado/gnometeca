@@ -1,3 +1,14 @@
+gnometeca (1.3.0-1) noble; urgency=medium
+
+  * Role-playing records: compare forms with the column shifts gained or
+    lost, highlight ranks in power descriptions, replace words across
+    all texts, English versions of situations and data names, and same-
+    size pictures. Marvel handbook records: word replacement and English
+    names for variants. The vehicle summary table is now called
+    Vehicles.
+
+ -- José Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>  Fri, 04 Dec 2026 01:45:40 +0100
+
 gnometeca (1.2.0-1) noble; urgency=medium
 
   * Role-playing records: power, defense, equipment and vehicle summary;
