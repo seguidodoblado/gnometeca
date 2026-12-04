@@ -94,7 +94,7 @@ def place(data: dict, fixes: dict[str, dict]) -> dict:
         if (found := fixes.get(where)) is not None:
             entry.update({field: found[field] for field in ("record", "reviewed", "images", "elements", *MARKS)
                           if field in found})
-            if found.get("renamed"):
+            if found.get("renamed") not in (None, "", entry["name"]):   # el libro ya puede decirlo así
                 entry["book_name"], entry["name"] = entry["name"], found["renamed"]
             rest.pop(where, None)
     data.pop("kept", None)

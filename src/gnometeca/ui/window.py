@@ -97,6 +97,9 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixi
         self._generation = 0   # sube al limpiar: descarta los resultados de una búsqueda ya en marcha
         self._handbook_index = None   # tu Official Handbook, si lo has añadido
         self._rpg_index = None        # y tus libros del juego de rol
+        self._layout_drafts: dict = {}   # repartos de textos largos por aceptar: texto -> trozos
+        self._layout_jobs: dict = {}     # los pedidos en marcha: textos -> cómo redibujar su ficha
+        self._layout_problems: dict = {}
         self._rpg_jobs: dict = {}     # traducciones suyas en marcha: ficha -> cuándo empezó
         self._rpg_view = None         # la última que se dibujó
         self._version_choice: dict = {}   # (fuente, personaje) -> la versión que elegiste (archivo y páginas)

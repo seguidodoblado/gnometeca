@@ -60,6 +60,8 @@ def default_sources() -> dict[str, Path]:
             "handbook.json": settings.HANDBOOK_INDEX, "handbook-es.json": settings.HANDBOOK_TRANSLATIONS,
             "rpg.json": settings.RPG_INDEX,      # y de los libros del juego de rol, su índice, traducciones y correcciones
             "rpg-es.json": settings.RPG_TRANSLATIONS,
+            "wikipedia.json": settings.WIKIPEDIA_CHOICES,   # el artículo que elegiste para cada nombre
+            "layouts.json": settings.LAYOUTS,   # cómo has aceptado repartir los textos largos
             # de ComicVine, lo que elegiste y lo traducido; las fichas se pueden volver a consultar
             "comicvine.json": settings.COMICVINE_CHOICES, "comicvine-es.json": settings.COMICVINE_TRANSLATIONS,
             "assistants.json": settings.ASSISTANTS_INDEX,

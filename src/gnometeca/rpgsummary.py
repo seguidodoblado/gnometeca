@@ -19,6 +19,8 @@ class Row:
     material: str = ""
     from_guards: list[tuple[str, str]] = field(default_factory=list)   # sin nivel propio: (clase, valor) de donde sale
 
+    note: str = ""    # bajo su nombre: lo que otorga un objeto, o por cuál se tiene un poder
+
     @property
     def empty(self) -> bool:
         return not (self.level or self.damage or self.damage_type or self.reach or self.ammo or self.material)
@@ -55,6 +57,15 @@ def _element_rows(key: str, name: str, element, levels: Sequence[str], materials
     if noted and not (main.level or main.damage or main.damage_type or main.reach or main.ammo or main.material):
         return noted
     return [*([] if main.empty else [main]), *noted]
+
+
+def grants(element, levels: Sequence[str] = ("Nivel",)) -> bool:
+    """Si, dentro de un objeto, es un poder que este da: lo que tiene nombre propio y nivel de poder, salvo que digas
+    otra cosa."""
+    if element.grant:
+        return element.grant == "yes"
+    return bool((element.title or element.title_en) and (element.level or any(
+        not note for note, _value in _loose(element, levels))))
 
 
 def rows(items: Sequence[tuple[str, str, Sequence]], levels: Sequence[str] = ("Nivel",),

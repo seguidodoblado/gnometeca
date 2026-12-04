@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from threading import Thread
 
+from .. import quota
 from ..acp import AcpClient, prompt_content, select_options
 from ..chatmarkup import Table, blocks
 from ..i18n import _
@@ -319,6 +320,10 @@ class UatuChat(Gtk.Box):
     def _greeting_done(self, stop: str, problem: str):
         """Acabado el saludo, el encargo sale solo; si lo has detenido, espera a que lo pidas."""
         self.greeting, self.greeting_turn = "", False
+        if problem == quota.message():   # sin cuota no se manda la portada: se espera a que elijas otro modelo
+            self._note(problem, "error")
+            self._wait_for_model(_("No se ha enviado la portada."))
+            return
         if stop == "cancelled":
             self._wait_for_model(_("Saludo detenido."))
             return
@@ -364,7 +369,9 @@ class UatuChat(Gtk.Box):
         if self.greeting_turn:
             self._greeting_done(stop, problem)
             return
-        if problem:
+        if problem == quota.message():
+            self._note(problem, "error")
+        elif problem:
             self._note(_("El asistente ha fallado: {error}").format(error=problem), "error")
         elif stop == "cancelled":
             self._note(_("La respuesta se ha detenido. Escribe para continuar."), "warning")

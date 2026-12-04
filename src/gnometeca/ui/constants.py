@@ -32,6 +32,7 @@ GCSTAR_ICONS = ("gnometeca-gcstar-symbolic", "emblem-ok-symbolic")
 CHARACTER_ICONS = ("system-users-symbolic", "avatar-default-symbolic")
 RPG_ICONS = ("gnometeca-rpg-symbolic", "applications-games-symbolic")   # un dado de diez caras, dibujo propio
 WORKSHOP_ICONS = ("gnometeca-workshop-symbolic", "applications-engineering-symbolic")   # una llave, dibujo propio
+LABEL_ICONS = ("gnometeca-label-symbolic", "tag-symbolic")   # una etiqueta, dibujo propio: el rótulo de un libro, no «editar»
 TRANSLATE_ICONS = ("gnometeca-translate-symbolic", "preferences-desktop-locale-symbolic")   # «文A», dibujo propio
 OPENCODE_SITE = "https://opencode.ai"
 ASSISTANT_WIDTH = 760   # caben las tablas de las respuestas
@@ -128,6 +129,8 @@ button.workshop-open { min-width: 56px; min-height: 56px; padding: 0; background
 button.workshop-open:hover { background: #3584e4; }
 button.portrait-open { padding: 0; }
 .cv-powers > flowboxchild { padding: 0; }
+.quick-boosts label { font-size: 0.82em; }
+.quick-boosts switch { transform: scale(0.72); margin: -3px -7px; }
 .power-chip { background-color: alpha(currentColor, 0.1); border-radius: 6px; padding: 3px 8px; }
 .versions > flowboxchild { padding: 0; }
 button.version-chip { padding: 1px 8px; min-height: 24px; font-size: 0.85em; }

@@ -15,8 +15,10 @@ from .. import (
     rpgforms,
     rpgimages,
     rpgsummary,
+    textlayout,
     textsub,
     translate,
+    units,
 )
 from ..i18n import _, ngettext, reading_in_english, spanish_interface
 from ..naming import FLAGS
@@ -40,7 +42,7 @@ from ..rpgrecord import (
 )
 from ..rpgworkshop import form_label, stats_key
 from ..settings import RPG_TRANSLATIONS
-from . import confirm
+from . import confirm, layoutbar, unitinput
 from .constants import RANK_PALETTE
 from .handbook import LARGE_SIDE, Sheet
 from .pageviewer import PageViewer
@@ -119,24 +121,32 @@ def _text(text: str, style: str = ""):
                      max_width_chars=40, css_classes=[style] if style else [])
 
 
+def _long_value(text: str):
+    """La celda de un texto de la ficha, maquetado si lo pide."""
+    made = _value(text)
+    if marked := layoutbar.laid(text):
+        made.set_markup(marked)
+    return made
+
+
 def _description(text: str, original: str | None = None):
-    """La descripción de un poder, en cursiva, con cada nivel que nombra en negrita y en su color. `original`: el
-    inglés del libro; None si lo que se enseña ya está en inglés."""
+    """La descripción de un poder, en cursiva, maquetada y con cada nivel que nombra en negrita y en su color.
+    `original`: el inglés del libro; None si lo que se enseña ya está en inglés."""
     found = rankwords.english(text)
-    if original is not None and spanish_interface():   # lo que aún no está traducido sigue en inglés
+    in_spanish = original is not None and spanish_interface()
+    if in_spanish:   # lo que aún no está traducido sigue en inglés
         found = sorted({*found, *rankwords.spanish(text, original)})
     label = _text(text, "element-text")
-    in_spanish = original is not None and spanish_interface()
-    marked, at = "", 0
+    spans, at = [], 0
     for start, end, code in found:
         if start < at or not (rank := boosts.ranked(code)) or not (step := rank_step(rank)):
             continue
         color = rankwords.readable(RANK_PALETTE[min(step, RANK_COLORS) - 1][0], theme_state["dark"])
         word = rankwords.written(text[start:end], code, in_spanish)
-        marked += f'{_markup(text[at:start])}<span foreground="{color}"><b>{_markup(word)}</b></span>'
+        spans.append((start, end, f'<span foreground="{color}"><b>{_markup(word)}</b></span>'))
         at = end
-    if at:
-        label.set_markup(marked + _markup(text[at:]))
+    if marked := layoutbar.laid(text, spans):
+        label.set_markup(marked)
     return label
 
 
@@ -188,10 +198,19 @@ def _changes(element) -> list[tuple[str, str]]:
                     if value is not None]
 
 
+def _rank_label(code: str) -> str:
+    return f"{rank_name(code)} · {code}"
+
+
+def _measure(name: str, value: str) -> str:
+    """El alcance o la munición como se leen (ver `units`)."""
+    return units.shown(value, units.REACH if name == "reach" else units.AMMO, _rank_label)
+
+
 def _details(element) -> list[tuple[str, str]]:
     return [(label, value) for label, value in ((_("Daño"), element.damage), (_("Tipo"), damage_name(element.damage_type)),
-                                                (_("Alcance"), element.reach),
-                                                (_("Munición"), element.ammo)) if value]
+                                                (_("Alcance"), _measure("reach", element.reach)),
+                                                (_("Munición"), _measure("ammo", element.ammo))) if value]
 
 
 def _level_input(value: str, hint: str):
@@ -342,14 +361,14 @@ def _gain(mine, other) -> str:
     return f'<span foreground="{GAINED if steps > 0 else LOST}"><b>{steps:+d}{unit}</b></span> '
 
 
-def _versus(gain: str, text: str, step: int | None = None) -> Gtk.Label:
+def _versus(gain: str, text: str, step: int | None = None, lead: str = "") -> Gtk.Label:
     """Lo de la forma con la que se compara, bajo lo de la que se ve: antes del nivel, lo que se gana o se pierde."""
     made = _value("")
     said = _markup(text)
     if step:
         color, light = RANK_PALETTE[min(step, RANK_COLORS) - 1]
         said = f'<span background="{color}" foreground="{"white" if light else "black"}"> {said} </span>'
-    made.set_markup(gain + said)
+    made.set_markup(gain + (_markup(lead) + " " if lead else "") + said)
     made.add_css_class("versus-value")
     return made
 
@@ -362,13 +381,19 @@ def _compared(top: Gtk.Widget, below: Gtk.Widget) -> Gtk.Box:
     return both
 
 
-def _statistics_table(statistics: Statistics, versus: Statistics | None = None, heading: bool = True):
+def _statistics_table(statistics: Statistics, versus: Statistics | None = None, heading: bool = True,
+                      boosted: bool = False):
     """Con `versus`, cada dato distinto lleva debajo el de la forma con la que se compara. `heading`: el título dentro de
-    la tabla; si ya va en el apartado plegable que la contiene, sobra."""
+    la tabla; si ya va en el apartado plegable que la contiene, sobra. `boosted`: `versus` es lo de antes de las mejoras,
+    así que se cuenta lo que han hecho ellas, no lo que se perdería al volver."""
     table = MetaTable()
     if heading:
         table.head(meta_cell(_("Características"), "meta-heading"))
     names = ability_names()
+    lead = _("antes:") if boosted else ""
+
+    def gain(mine, other) -> str:
+        return _gain(other, mine) if boosted else _gain(mine, other)
     for at, (letter, stat) in enumerate(zip(ABILITIES, statistics.abilities, strict=True)):
         shown = _shown_stat(stat)
         if stat.deduced:
@@ -378,7 +403,7 @@ def _statistics_table(statistics: Statistics, versus: Statistics | None = None, 
             other = None
         made = _stat_value(shown, rank_step(stat), stat)
         if other is not None:
-            below = _versus(_gain(stat, other), _shown_stat(other), rank_step(other))
+            below = _versus(gain(stat, other), _shown_stat(other), rank_step(other), lead)
             below.set_tooltip_text(_book_stat(other))
             made = _compared(made, below)
         table.row(names[letter], made)
@@ -395,9 +420,9 @@ def _statistics_table(statistics: Statistics, versus: Statistics | None = None, 
             ranked = read_stat(str(value)) if field == "resources" and value else None
             made = _stat_value(shown, rank_step(ranked) if ranked else None, found)
             if other not in (None, ""):
-                gain = _gain(found, rest) if field == "resources" else _gain(value, other)
-                made = _compared(made, _versus(gain, _shown_stat(rest) if rest else str(other),
-                                               rank_step(rest) if rest else None))
+                won = gain(found, rest) if field == "resources" else gain(value, other)
+                made = _compared(made, _versus(won, _shown_stat(rest) if rest else str(other),
+                                               rank_step(rest) if rest else None, lead))
             table.row(label, made)
     return table.grid
 
@@ -532,9 +557,9 @@ def _text_table(pairs: list, extra=None, after=None, skip=()):
             key = meta_cell(subtitle, "meta-key")
             key.set_width_chars(8)
             key.set_max_width_chars(12)   # la descripción se lleva casi todo el ancho
-            table.full_row(key, _value(value))
+            table.full_row(key, _long_value(value))
         elif subtitle or value:
-            table.full(_value(value) if value else meta_cell(subtitle, "meta-key"))
+            table.full(_long_value(value) if value else meta_cell(subtitle, "meta-key"))
         if below is not None:
             table.full(below)
     if after is not None:   # `after(tabla)`: filas de más al final
@@ -559,6 +584,7 @@ class RecordView(Gtk.Box):
         self.fixed = record.fixed
         self.elements = elements   # dónde se guarda lo que añades (ver `ElementStore`); sin él, no se ofrece
         self.applied: set[tuple[str, str]] = set()   # las mejoras activadas (ver `Element.switch`)
+        self.seeded: set[tuple[str, str]] = set()    # las que ya se activaron solas
         self.element_form: tuple[str, int] | None = None   # el que se edita: (poder o talento, puesto; -1: nuevo)
         self.original, self.editing, self.problem = False, False, ""
         self.folds: dict[str, bool] = dict(window.settings.record_folds)   # qué apartados dejas abiertos o cerrados
@@ -600,7 +626,7 @@ class RecordView(Gtk.Box):
     def _picked(self, picker, _property):
         self.index, self.editing, self.problem = picker.get_selected(), False, ""
         self.form, self.versus = 0, None
-        self.applied, self.element_form = set(), None
+        self.applied, self.seeded, self.element_form = set(), set(), None
         self.redraw()
 
     def _form_picked(self, picker, _property):
@@ -649,8 +675,25 @@ class RecordView(Gtk.Box):
     # ---- Lo que se enseña ----------------------------------------------------------------
     def redraw(self):
         """Con la bandera del original, la ficha en inglés, rótulos incluidos; los controles y lo que se edita, no."""
-        with reading_in_english(self.original and not self.editing):
+        shown: list = []
+        kept = layoutbar.kept()
+        with reading_in_english(self.original and not self.editing), \
+                textlayout.using(layoutbar.lookup(self.window, kept), shown):
             self._draw()
+        if shown and not self.editing:
+            icons, below = layoutbar.controls(self.window, self, list(dict.fromkeys(shown)), kept, self._redraw_seen)
+            after = self.edit_button
+            for made in icons:
+                self.actions_bar.insert_child_after(made, after)
+                after = made
+            if below is not None:
+                self.controls.append(below)
+
+    def _redraw_seen(self):
+        """Puede que ahora se vea otra vista de la misma ficha; mientras editas no se redibuja."""
+        view = self.window._rpg_view or self
+        if not view.editing:
+            view.redraw()
 
     def _draw(self):
         release_focus(self)
@@ -728,6 +771,10 @@ class RecordView(Gtk.Box):
         mine = self.elements.load(self.positions[self.index]) if self.elements is not None else []
         self.mine, self.blocks = mine, self._block_keys()
         self.english = original
+        for element in mine:   # lo que viene activado, la primera vez que se ve; si lo apagas, apagado se queda
+            if element.boosts and element.default_on and element.switch not in self.seeded:
+                self.seeded.add(element.switch)
+                self.applied.add(element.switch)
         self.applied &= {element.switch for element in mine if element.boosts}
         active = [element for element in mine if element.boosts and element.switch in self.applied and self._here(element)]
         self.switches: list = []
@@ -742,6 +789,8 @@ class RecordView(Gtk.Box):
             chart = RankChart(statistics, ability_names(), versus)
             self.chart = chart
             inside = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=4)
+            if (quick := self._boost_switches()) is not None:
+                inside.append(quick)
             drawing = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             drawing.append(chart_with_scale(chart, statistics))
             if unboosted is not None and versus is unboosted:
@@ -753,7 +802,8 @@ class RecordView(Gtk.Box):
                     shown=shown_names[self.form], other=shown_names[self.versus]),
                     "rank-caption"))
             numbers = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True)
-            numbers.append(_statistics_table(statistics, versus, heading=False))
+            numbers.append(_statistics_table(statistics, versus, heading=False,
+                                             boosted=unboosted is not None and versus is unboosted))
             message, style = verdict(statistics)
             numbers.append(_text(message, style))
             if any(stat.deduced for stat in statistics.abilities):
@@ -829,10 +879,8 @@ class RecordView(Gtk.Box):
                 if found.burst else found.damage)
             count += 1
         wanted = [("damage_type", "" if found.damage_type is None else damage_types()[found.damage_type]),
-                  ("reach", "" if found.reach is None else ngettext("{count} área", "{count} áreas",
-                                                                     found.reach).format(count=found.reach)),
-                  ("ammo", "" if found.ammo is None else ngettext("{count} disparo", "{count} disparos",
-                                                                   found.ammo).format(count=found.ammo))]
+                  ("reach", "" if found.reach is None else units.encode(units.Measure("area", str(found.reach)))),
+                  ("ammo", "" if found.ammo is None else units.encode(units.Measure("shot", str(found.ammo))))]
         for name, value in wanted:
             if value and not fields[name].get_text().strip():
                 fields[name].set_text(value)
@@ -974,6 +1022,23 @@ class RecordView(Gtk.Box):
         switch.connect("notify::active", toggled)
         self.switches.append(switch)
         return switch
+
+    def _boost_switches(self) -> Gtk.Widget | None:
+        """Todas las mejoras de la forma que se ve, juntas sobre las características: el mismo interruptor que en cada
+        poder."""
+        found = {element.switch: element for element in self.mine if element.boosts and self._here(element)}
+        if not found:
+            return None
+        box = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=12, row_spacing=4,
+                                    max_children_per_line=4, css_classes=["cv-powers", "quick-boosts"])
+        for element in found.values():
+            seen = boosts.in_view(element, self.original)
+            said = " · ".join(dict.fromkeys(part for part in (seen.title, seen.label) if part))
+            row = Gtk.Box(spacing=6)
+            row.append(self._switch(element))
+            row.append(Gtk.Label(label=said, xalign=0, wrap=True, max_width_chars=30))
+            box.append(row)
+        return box
 
     def _element_card(self, mine: list, at: int, key: str | None = None) -> Gtk.Widget | None:
         """Lo de un elemento, en dos tablas aparte: sus datos propios, si los tiene, y lo que mejora al personaje, con
@@ -1442,8 +1507,11 @@ class RecordView(Gtk.Box):
         fields["damage"] = damage
         data.append(level)
         data.append(self._type_input(element.damage_type))
-        entry("reach", element.reach, _("Alcance (opcional)"), data)
-        entry("ammo", element.ammo, _("Munición (opcional)"), data)
+        for name, kinds, caption, value in (("reach", units.REACH, _("Alcance (opcional)"), element.reach),
+                                            ("ammo", units.AMMO, _("Munición (opcional)"), element.ammo)):
+            data.append(Gtk.Label(label=caption, xalign=0, css_classes=["dim-label"]))
+            fields[name] = unitinput.UnitInput(kinds, value, _("Cantidad"), _rank_label)
+            data.append(fields[name])
         guards, self.add_guard = self._guards_editor(element.guards)
         data.append(guards)
         data.append(self._stats_editor(stats, element.labels_en))
@@ -1459,6 +1527,17 @@ class RecordView(Gtk.Box):
             grid.attach(Gtk.Label(label=ability_names()[letter], xalign=0), 0, at, 1, 1)
             grid.attach(spin, 1, at, 1, 1)
         boost.append(grid)
+        lasting = self.default_check = Gtk.CheckButton(
+            label=_("Activada de serie"), active=element.default_on,
+            tooltip_text=_("Para lo que el personaje siempre lleva encima: al abrir la ficha ya está aplicada"))
+        boost.append(lasting)
+        self.grant_check = None
+        if key and key in getattr(self, "gear", ()):
+            levels_named = (_("Nivel"), "Nivel", "Rank", "Level")
+            self.grant_check = Gtk.CheckButton(
+                label=_("Es un poder que da el objeto"), active=rpgsummary.grants(element, levels_named),
+                tooltip_text=_("Sale también entre los poderes, con el nombre del objeto"))
+            data.append(self.grant_check)
         entry("health", element.health, _("Salud, si no es la calculada"), boost)
         entry("karma", element.karma, _("Karma, si no es el calculado"), boost)
         if (section or element.section) == "Contacts":   # un contacto no lleva datos ni mejora a nadie
@@ -1491,7 +1570,7 @@ class RecordView(Gtk.Box):
                 forms=boosts.marked([at for at, check in enumerate(self.element_forms) if check.get_active()],
                                     len(self.element_forms)) if self.element_forms else element.forms,
                 title=text("title") if key else "", title_en=text("title_en") if key else "",
-                situation_en=text("situation_en"),
+                situation_en=text("situation_en"), default_on=lasting.get_active(), grant=element.grant,
                 labels_en={label.get_text().strip(): said for label, _value_, _line in self.stat_rows
                            if label.get_text().strip() and self.stat_english[label].get_visible()
                            and (said := self.stat_english[label].get_text().strip())})
@@ -1500,6 +1579,10 @@ class RecordView(Gtk.Box):
                 checks["data"].set_active(made.section != "Contacts")
                 damage.grab_focus()
                 return
+            if self.grant_check is not None:   # solo se anota si no es lo que saldría sin decir nada
+                wanted = self.grant_check.get_active()
+                automatic = rpgsummary.grants(replace(made, grant=""), (_("Nivel"), "Nivel", "Rank", "Level"))
+                made.grant = "" if wanted == automatic else ("yes" if wanted else "no")
             changed = [*mine, made] if number < 0 else [*mine[:number], made, *mine[number + 1:]]
             if self._keep_elements(changed):
                 self._open_element(None)
@@ -1532,6 +1615,7 @@ class RecordView(Gtk.Box):
             translator, waiting = self._translate_button(original, again)
             bar.append(translator)
         self.controls.append(bar)
+        self.actions_bar = bar
         if waiting is not None:
             self.controls.append(waiting)
 
@@ -1563,10 +1647,28 @@ class RecordView(Gtk.Box):
         wheels = tuple(tuple(dict.fromkeys(names)) for names in (
             (_("Cuerpo"), "Cuerpo", "Body"), (_("Control"), "Control"), (_("Velocidad"), "Velocidad", "Speed"),
             (_("Protección"), "Protección", "Protection")))
+        # lo que da un objeto: sus poderes van también con los poderes, y bajo el objeto se dice qué otorga
+        given, notes = [], {}
+        for at, (key, name, elements) in enumerate(gear):
+            if key.startswith("own:"):
+                continue
+            powers_given = [element for element in elements if rpgsummary.grants(element, loose["levels"])]
+            said = [element.title or name for element in powers_given]
+            said += [f"{label} {value}" for element in elements if element.boosts for label, value in _changes(element)]
+            if said:
+                notes[key] = _("otorga: {what}").format(what=" · ".join(said))
+            for element in powers_given:
+                for row in rpgsummary.rows([(key, element.title or name, [element])], **loose):
+                    row.note = _("por: {name}").format(name=name)
+                    given.append(row)
+            gear[at] = (key, name, [element for element in elements if element not in powers_given])
         flown, powers = rpgsummary.vehicles(powers, wheels, **loose)
         driven, gear = rpgsummary.vehicles(gear, wheels, **loose)
-        found = {"powers": rpgsummary.rows(powers, **loose), "defense": rpgsummary.defenses(guarding),
-                 "gear": rpgsummary.rows(gear, **loose), "vehicles": [*flown, *driven]}
+        carried = rpgsummary.rows(gear, **loose)
+        for row in carried:
+            row.note = notes.pop(row.key, "")
+        found = {"powers": [*rpgsummary.rows(powers, **loose), *given], "defense": rpgsummary.defenses(guarding),
+                 "gear": carried, "vehicles": [*flown, *driven]}
         return {name: rows for name, rows in found.items() if rows}, named
 
     def _summary(self, source=None, fields=()) -> Gtk.Widget | None:
@@ -1599,6 +1701,8 @@ class RecordView(Gtk.Box):
                 found["level_tip"] = " · ".join(
                     f"{names[kind]}: {_book_stat(ranked) if (ranked := boosts.ranked(value)) else value}"
                     for kind, value in row.from_guards)
+            if row.note:
+                found["note"] = row.note
             return found
 
         def named_row(row):
@@ -1644,7 +1748,8 @@ class RecordView(Gtk.Box):
                     elif row is not None and twin is not None and mine != its:
                         differ[name] = its or "—"
                 self.summary_versus += [(table, first[0][1], name, value) for name, value in differ.items()]
-                rows.append((first, {**values, "versus": differ, "note": note}))
+                rows.append((first, {**values, "versus": differ,
+                                     "note": "\n".join(filter(None, (values.get("note", ""), note)))}))
             if rows:
                 box.append(self._summary_table(title, wanted, rows, named=named, **options))
         if box.get_first_child() is None:
@@ -1708,7 +1813,10 @@ class RecordView(Gtk.Box):
             """`against`: si es lo de la otra forma, la cifra de la que se ve."""
             value, kind = value if isinstance(value, tuple) else (value, "")
             found = boosts.ranked(value) if name not in ("reach", "ammo") else None
-            shown = level_text(found) if found else value   # corto: el nombre, al pasar el ratón
+            if name == "reach" and (said := units.parse(value, units.REACH)) and said.kind == "rank":
+                found = boosts.ranked(said.amount)   # un alcance dado como nivel: de su color
+            shown = (level_text(found) if found else
+                     _measure(name, value) if name in ("reach", "ammo") else value)   # corto: el nombre, al pasar
             text = "\n".join(part for part in (shown, kind) if part)
             if against is None:
                 made = _value(text, rank_step(found) if found else None)
@@ -2195,7 +2303,7 @@ class BlockElements(RecordView):
                          margin_start=10, margin_end=10)
         self.window, self.elements, self.key, self.title, self.section = window, store, key, title, section
         self.positions, self.index = [member], 0
-        self.applied, self.element_form, self.folds, self.section_folds = set(), None, {}, []
+        self.applied, self.seeded, self.element_form, self.folds, self.section_folds = set(), set(), None, {}, []
         self.text, self.form_choices, self.shown_form = english, list(forms), None
         self.redraw()
 

@@ -10,6 +10,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from . import __version__
 from .covers import thumbnail_bytes
@@ -79,10 +80,13 @@ class Fetcher:
         return data
 
 
-def search_url(name: str) -> str:
+def search_url(name: str, free: bool = False) -> str:
+    """`free`: se busca tal cual lo que escribas, y con más resultados."""
+    limit = 12 if free else 6
     return API + "?" + urllib.parse.urlencode({
-        "action": "query", "format": "json", "maxlag": 5, "generator": "search", "gsrsearch": f"{name} Marvel",
-        "gsrlimit": 6, "prop": "extracts|info|pageprops", "exintro": 1, "explaintext": 1, "exlimit": 6,
+        "action": "query", "format": "json", "maxlag": 5, "generator": "search",
+        "gsrsearch": name if free else f"{name} Marvel",
+        "gsrlimit": limit, "prop": "extracts|info|pageprops", "exintro": 1, "explaintext": 1, "exlimit": limit,
         "inprop": "url", "ppprop": "disambiguation"})
 
 
@@ -121,7 +125,8 @@ def _mentions(name: str, article: Article) -> bool:
                      _plain(f"{article.title} {article.extract}")) is not None
 
 
-def parse_search(data: bytes, name: str) -> Found:
+def parse_results(data: bytes) -> list[tuple[int, Article]]:
+    """(puesto, artículo) de cada resultado que sirve: sin las desambiguaciones ni los vacíos."""
     try:
         payload = json.loads(data)
         pages = sorted(payload.get("query", {}).get("pages", {}).values(), key=lambda page: page["index"])
@@ -129,12 +134,15 @@ def parse_search(data: bytes, name: str) -> Found:
         raise WikipediaError(_("La respuesta de Wikipedia no se entiende.")) from error
     if "error" in payload:
         raise WikipediaError(str(payload["error"].get("info", payload["error"])))
+    return [(position, Article(page["title"], extract, page.get("fullurl", "")))
+            for position, page in enumerate(pages)
+            if (extract := page.get("extract", "").strip()) and "disambiguation" not in page.get("pageprops", {})]
+
+
+def parse_search(data: bytes, name: str) -> Found:
     found, outsiders = Found([], []), []
-    for position, page in enumerate(pages):
-        extract = page.get("extract", "").strip()
-        if "disambiguation" in page.get("pageprops", {}) or not extract:
-            continue
-        article = Article(page["title"], extract, page.get("fullurl", ""))
+    for position, article in parse_results(data):
+        extract = article.extract
         if not (_COMICS.search(extract) and _BEING.search(extract)):
             # solo el primer resultado de la búsqueda: más abajo, un tocayo ajeno a los cómics es más probable
             if position == 0 and _own_character(name, article):
@@ -196,3 +204,33 @@ class WikipediaClient:
     def search(self, name: str) -> Found:
         wanted = clean_name(name)
         return self._cached(f"wikipedia:{_plain(wanted)}", search_url(wanted), lambda raw: parse_search(raw, wanted))
+
+    def results(self, text: str) -> list[Article]:
+        """Todo lo que da Wikipedia para `text`, sin filtrar: para elegir tú."""
+        return self._cached(f"wikipedia-free:{_plain(text)}", search_url(text, True),
+                            lambda raw: [article for _position, article in parse_results(raw)])
+
+
+class Choices:
+    """El artículo que elegiste para cada nombre."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        try:
+            found = json.loads(path.read_text(encoding="utf-8"))
+            self.known: dict = found if isinstance(found, dict) else {}
+        except (OSError, ValueError):
+            self.known = {}
+
+    def get(self, name: str) -> Article | None:
+        found = self.known.get(_plain(clean_name(name)))
+        if isinstance(found, list) and len(found) == 2 and all(isinstance(part, str) for part in found):
+            return Article(found[0], "", found[1])
+        return None
+
+    def choose(self, name: str, article: Article) -> None:
+        self.known[_plain(clean_name(name))] = [article.title, article.url]
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        draft = self.path.with_suffix(".tmp")
+        draft.write_text(json.dumps(self.known, ensure_ascii=False), encoding="utf-8")
+        draft.replace(self.path)

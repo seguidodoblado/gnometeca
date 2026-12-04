@@ -5,6 +5,60 @@ en este archivo.
 
 ## [Unreleased]
 
+### Añadido (aviso de cuota agotada)
+
+- Si tu asistente se queda **sin cuota** (los modelos gratuitos de OpenCode tienen un límite), el chat, las
+  traducciones y «Maquetar con el asistente» lo dicen al momento en vez de quedarse esperando. En el saludo, la
+  portada no se envía hasta que elijas modelo. Una maquetación que se corte a medias dice por qué.
+
+### Añadido (alcance y munición)
+
+- El **alcance** y la **munición** se eligen con cantidad y unidad (áreas, millas, años luz, nivel de poder,
+  disparos, ráfagas, flechas…, «por cargador», o texto libre) y se leen en cada idioma. Lo ya escrito se reconoce.
+
+### Añadido (Wikipedia)
+
+- **«¿No es este personaje? Buscar otro»** en las fichas de Wikipedia (y «Buscar otro» en la lista de dudosos): buscas
+  con las palabras que quieras, eliges el artículo y se recuerda para ese personaje. Entra en la copia de seguridad.
+
+### Corregido
+
+- Al añadir el volumen 3 del Gamer's Handbook, se deshace la errata de su índice impreso, que cambia entre sí
+  **Moondragon** y **Moon Knight**. Si ya lo tenías añadido y renombrado, no cambia nada.
+
+### Añadido (mejoras)
+
+- Un **objeto puede otorgar poderes y mejoras**: dentro de un bloque marcado como equipamiento, lo que tiene nombre
+  propio y nivel sale también entre los poderes («por: Ankh»), y bajo el objeto se lee qué otorga. Una casilla al
+  editarlo lo corrige si no acierta.
+- Casilla **«Activada de serie»** en cada mejora, para lo que el personaje siempre lleva encima.
+- Los interruptores de las mejoras están también juntos al principio de «Características», además de en cada poder.
+- Con una mejora activada (sin «Comparar con»), debajo de cada cifra cambiada se lee lo que ha hecho la mejora
+  (**+1 CS** en verde si sube) y **«antes:»** con el valor de partida; ya no parece que reste.
+
+### Cambiado
+
+- El botón que cambia el rótulo de un libro en la fila «Versión» lleva ahora el icono de una etiqueta, para no
+  confundirlo con el lápiz de editar la ficha. «Maquetar con el asistente» y «Quitar la maquetación» son iconos junto
+  a ese lápiz.
+
+### Añadido (ficha de rol)
+
+- Los textos largos se maquetan también en las fichas del **Handbook** y de **ComicVine**, con las mismas reglas y el
+  mismo botón. Las historias muy largas se piden en varias partes.
+- **«Maquetar con el asistente»**: para la prosa larga sin marcas, solo al pulsarlo. Tu modelo recibe las frases
+  numeradas y contesta únicamente con los números donde empieza cada párrafo, lista o título, así que las palabras no
+  pueden cambiar. Ves el resultado y decides si guardarlo; se puede quitar después, y si el texto cambia deja de
+  aplicarse. Cada idioma tiene el suyo y entra en la copia de seguridad.
+- Los **textos largos se maquetan solos** cuando ellos mismos lo marcan: listas con guiones (con el nombre de cada
+  elemento en negrita), relaciones separadas por «;» y apartados «Nombre (P):». No cambia ninguna palabra ni envía
+  nada, y lo que ya tiene tus saltos de línea se queda como está.
+
+### Añadido (Handbook)
+
+- Al editar una ficha del Handbook, cada escala, y cada variante, tiene la casilla «Solo posible»: el nivel se pinta en gris como
+  «Posiblemente», sin tener que escribirlo en el texto inglés.
+
 ## [1.3.0] - 2026-12-04
 
 ### Añadido (ficha de rol)

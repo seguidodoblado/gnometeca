@@ -148,3 +148,10 @@ def test_a_pdf_is_indexed_from_its_contents_and_only_the_doubts_look_at_the_stri
     assert [entry.name for _volume, entry in Handbook(tmp_path / "rpg.json").find(["Thor"])] == ["THOR"]
     with pytest.raises(HandbookError):
         rpg.read_volume(book, reader=lambda _image: "", titles=titles)
+
+
+def test_the_known_slip_of_the_printed_contents_is_undone_only_when_read_exactly_so():
+    assert rpg.without_errata({79: "Moon Knight", 81: "Moondragon", 83: "Moonstone"}) == {
+        79: "Moondragon", 81: "Moon Knight", 83: "Moonstone"}
+    for right in ({79: "Moondragon", 81: "Moon Knight"}, {5: "Moon Knight", 7: "Moondragon"}, {79: "Moon Knight"}):
+        assert rpg.without_errata(right) == right

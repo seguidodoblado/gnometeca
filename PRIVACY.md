@@ -2,7 +2,7 @@
 
 ## 🇪🇸 Español
 
-Última actualización: 3 de diciembre de 2026.
+Última actualización: 4 de diciembre de 2026.
 
 Gnometeca es una aplicación de escritorio de uso personal. No tiene servidor ni cuenta propios, y su
 autor no recibe ningún dato de quien la usa.
@@ -42,7 +42,8 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
   respuestas y las imágenes se guardan en tu equipo). A los demás, la consulta
   o la dirección de la ficha.
 - **Wikipedia** en español (es.wikipedia.org), solo cuando pulsas el nombre de un personaje que no tiene ficha en
-  Universo Marvel o pulsas su pestaña «Wikipedia»: se le envía ese nombre, y se descargan el artículo y su imagen
+  Universo Marvel o pulsas su pestaña «Wikipedia»: se le envía ese nombre (o lo que escribas en «Buscar otro»; el
+  artículo que elijas se recuerda en `wikipedia.json`), y se descargan el artículo y su imagen
   (esta, de los servidores de Wikimedia). Todo se guarda en tu equipo para no repetir las consultas.
 - **Google Imágenes**, solo cuando pulsas «Google» donde se pone una imagen de una ficha de rol: se le envía el texto
   de la búsqueda (de entrada, el nombre del personaje y del poder u objeto; puedes cambiarlo), en una ventana con una
@@ -62,6 +63,9 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
 - **Tus libros del juego de rol (PDF)**, si los añades, se leen y se enseñan solo en tu equipo: el índice (nombres y
   números de página, con la ruta de tus archivos) se guarda en tu carpeta de datos y no se envía nada, salvo que pulses «Traducir» en una ficha: entonces los datos y textos de ese personaje que sigan
   en inglés (no las páginas) van al traductor elegido. La traducción y tus correcciones se guardan en tu carpeta.
+- **«Maquetar con el asistente»**, en una ficha de rol, del Handbook o de ComicVine y solo al pulsarlo, envía al modelo de tu asistente (OpenCode)
+  los textos largos sin párrafos de esa ficha, tal como los estás viendo. Si aceptas el resultado, dónde se parte cada
+  texto se guarda en `layouts.json`, en tu carpeta de datos (y en las copias de seguridad).
 - **Lo leído de las fichas de tus libros** (Handbook y juego de rol) se guarda en tu carpeta de datos, en
   `records.db`, para no leerlas cada vez. No sale de tu equipo ni va en las copias de seguridad.
 - **«Traducir lo que falta», en el taller de fichas,** envía al traductor elegido solo el texto en inglés que no
@@ -88,6 +92,9 @@ cuando tú lo pides, y las peticiones salen de tu equipo hacia:
   OpenCode y le entrega un mensaje y la portada (su ruta y, si lo admite, la imagen). Lo que OpenCode envíe
   al proveedor del modelo se rige por sus políticas, no por esta. Qué puede hacer
   el asistente y qué te pregunta antes lo decide su propia configuración, no Gnometeca.
+- Para **avisarte de que tu asistente se ha quedado sin cuota**, mientras contesta se mira el registro de OpenCode
+  (`~/.local/share/opencode/log/opencode.log`): solo lo añadido desde que arrancó y solo lo del agente de la
+  aplicación. No se copia, no se guarda y no se envía.
 
 Las portadas de tus archivos no se envían a ningún servidor de la aplicación, que no existe.
 
@@ -109,7 +116,7 @@ Jose Antonio Seguido Doblado · jose.antonio.seguido@gmail.com
 
 ## 🇺🇸 English
 
-Last updated: December 3, 2026.
+Last updated: December 4, 2026.
 
 Gnometeca is a desktop application for personal use. It has no server or account of its own, and its
 author does not receive any data from the people who use it.
@@ -149,6 +156,7 @@ used when you ask for it, and requests go from your computer to:
 - Spanish **Wikipedia** (es.wikipedia.org), only when you click the name of a character with no page on Universo
   Marvel, or open its "Wikipedia" tab: it receives that name, and the article and its picture are downloaded (the
   latter from Wikimedia's servers). Everything is stored on your computer so queries are not repeated.
+  With "search another one" what you type is sent instead, and the article you pick is remembered in `wikipedia.json`.
 - **Google Images**, only when you press "Google" where a role-playing record takes a picture: it receives the search
   text (to start with, the character's name and that of the power or item; you can change it), in a window with a
   separate session that stores no cookies or history on disk. The picture you choose is downloaded from the site
@@ -168,6 +176,9 @@ used when you ask for it, and requests go from your computer to:
 - **Your role-playing books (PDF)**, if you add them, are read and shown only on your computer: the index (names and
   page numbers, with your files' paths) is stored in your data folder and nothing is sent unless you press "Translate" on a record: then that character's data and texts still in English
   (not the pages) go to the chosen translator. The translation and your corrections are stored in your folder.
+- **"Lay out with the assistant"**, on a role-playing, Handbook or ComicVine record and only when you press it, sends your assistant's model
+  (OpenCode) the long texts without paragraphs in that record, as you are seeing them. If you keep the result, where
+  each text is split is stored in `layouts.json`, in your data folder (and in backups).
 - **What is read from your books' records** (Handbook and role-playing) is stored in your data folder, in
   `records.db`, so they aren't read every time. It doesn't leave your computer and isn't included in backups.
 - **"Translate what is missing", in the records workshop,** sends the chosen translator only the English text that
@@ -194,6 +205,9 @@ used when you ask for it, and requests go from your computer to:
   OpenCode and hands it a message and the cover (its path and, if supported, the image). What OpenCode sends
   to the model provider is governed by their policies, not this one. What the assistant may do
   and what it asks you first is decided by its own configuration, not by Gnometeca.
+- To **tell you that your assistant has run out of quota**, while it answers the OpenCode log is read
+  (`~/.local/share/opencode/log/opencode.log`): only what was added since it started and only the lines of the
+  application's agent. It is not copied, stored or sent.
 
 The covers of your files are not sent to any server of the application, which does not exist.
 

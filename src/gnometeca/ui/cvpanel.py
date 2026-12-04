@@ -10,7 +10,7 @@ from ..handbook import Section as Record
 from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
 from ..settings import COMICVINE_CHOICES, COMICVINE_TRANSLATIONS
-from . import confirm
+from . import confirm, layoutbar
 from .uatu import PREFERRED_MODEL
 from .widgets import GLib, Gtk, Pango, later, release_focus
 
@@ -210,9 +210,7 @@ class ComicVineCharactersMixin:
 
     def _cv_fill(self, ficha, unit):
         """El texto de un apartado (si está abierto) y su título."""
-        blocks = unit.blocks
-        if spanish_interface() and not ficha.original:
-            blocks = self._cv_shown(unit, translate.Translations(COMICVINE_TRANSLATIONS))[0]
+        blocks = self._cv_blocks(ficha, unit)
         if unit.title is not None:   # el primer bloque es el título: va en el desplegable, no repetido dentro
             unit.title.set_text(blocks[0][1])
             unit.title.set_tooltip_text(blocks[0][1])
@@ -224,12 +222,19 @@ class ComicVineCharactersMixin:
         shown = blocks[1:] if unit.title is not None else list(blocks)
         powers = next((at for at, (kind, text) in enumerate(unit.blocks)
                        if unit.title is None and kind == "li" and text.startswith("Powers: ")), None)
+        lookup = layoutbar.lookup(self, layoutbar.kept())
         if powers is None:
-            self._cat_blocks(unit.body, shown)
+            self._cat_blocks(unit.body, shown, lookup)
             return
-        self._cat_blocks(unit.body, shown[:powers])
+        self._cat_blocks(unit.body, shown[:powers], lookup)
         self._cv_powers(unit.body, shown[powers][1])
-        self._cat_blocks(unit.body, shown[powers + 1:])
+        self._cat_blocks(unit.body, shown[powers + 1:], lookup)
+
+    def _cv_blocks(self, ficha, unit) -> list:
+        """Los bloques de un apartado en el idioma que se ve."""
+        if spanish_interface() and not ficha.original:
+            return self._cv_shown(unit, translate.Translations(COMICVINE_TRANSLATIONS))[0]
+        return unit.blocks
 
     def _cv_powers(self, box, text: str):
         """«Poderes: a, b, c»: cada uno en su casilla, por orden alfabético, en vez de un párrafo de comas."""
@@ -250,14 +255,27 @@ class ComicVineCharactersMixin:
             ficha.bar.remove(child)
         for unit in ficha.units:
             self._cv_fill(ficha, unit)
-        if not spanish_interface() or not ficha.units:
+        if not ficha.units:
+            return
+        prose = [text for unit in ficha.units for kind, text in self._cv_blocks(ficha, unit) if kind not in ("h", "li")]
+        icons, below = layoutbar.controls(self, self, list(dict.fromkeys(prose)), layoutbar.kept(),
+                                          lambda: self._cv_redraw(ficha.key))
+        row = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
+        if not spanish_interface():
+            for made in icons:
+                row.append(made)
+            if icons:
+                ficha.bar.append(row)
+            if below is not None:
+                ficha.bar.append(below)
             return
         saved = translate.Translations(COMICVINE_TRANSLATIONS)
         done = sum(self._cv_shown(unit, saved)[1] for unit in ficha.units)
         parts = [part for unit in ficha.units for part in unit.parts]
-        row = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
         if done:
             row.append(self._cv_language(ficha))
+        for made in icons:
+            row.append(made)
         if ficha.key in self._cv_jobs:
             stop = Gtk.Button(label=_("Detener"), tooltip_text=_(
                 "No pide más partes; la que está en curso termina y lo traducido se conserva"),
@@ -270,6 +288,8 @@ class ComicVineCharactersMixin:
             row.append(self._cv_reset_button(row, ficha, parts, done))
         if row.get_first_child() is not None:
             ficha.bar.append(row)
+        if below is not None:
+            ficha.bar.append(below)
         if ficha.key in self._cv_jobs:
             ficha.bar.append(self._cv_progress(ficha.key))
         if problem := self._cv_problems.get(ficha.key):

@@ -4,7 +4,7 @@ import sqlite3
 from threading import Lock, Thread
 from urllib.parse import urlencode, urljoin
 
-from .. import cvcharacters, wikipedia
+from .. import cvcharacters, textlayout, wikipedia
 from .. import tebeosfera as tb
 from ..catalogview import (
     LOCAL_SITES,
@@ -40,7 +40,7 @@ from ..identify import (
     tebeosfera_page_candidate,
 )
 from ..personajes import INDEX_PAGE, CharacterRef, match_character
-from ..settings import COMICVINE_DB, GCD_DB, TEBEOSFERA_DB, UNIVERSOMARVEL_DB
+from ..settings import COMICVINE_DB, GCD_DB, TEBEOSFERA_DB, UNIVERSOMARVEL_DB, WIKIPEDIA_CHOICES
 from ..universomarvel import (
     BASE,
     Entry,
@@ -51,6 +51,7 @@ from ..universomarvel import (
     UniversoMarvelIndex,
 )
 from ..wikipedia import HOST as WIKIPEDIA_HOST
+from . import layoutbar
 from .constants import (
     COMICVINE_HOST,
     GCD_LICENSE_URL,
@@ -666,6 +667,9 @@ class CatalogPanelMixin:
         self._cat_leave_ficha()
         self._cat_open(_("Ficha de personaje"), url, "Wikipedia")
         self._cat_set_source("Wikipedia")
+        if (chosen := wikipedia.Choices(WIKIPEDIA_CHOICES).get(name)) is not None:
+            self._cat_load_article(chosen)
+            return
         self._cat_fetch("Wikipedia", lambda client: client.search(name),
                         lambda found: self._cat_wikipedia_found(name, found), url)
 
@@ -684,9 +688,49 @@ class CatalogPanelMixin:
         buttons = []
         for article in choices:
             button = self._wrapped_button(article.title)
-            button.connect("clicked", lambda _b, a=article: self._cat_load_article(a))
+            button.connect("clicked", lambda _b, a=article: self._cat_choose_article(name, a))
             buttons.append(button)
-        self._cat_message(text, *buttons)
+        other = Gtk.Button(label=_("Buscar otro"), halign=Gtk.Align.START)
+        other.connect("clicked", lambda _b: self._cat_wiki_picker(name, wikipedia.clean_name(name)))
+        self.wiki_other = other
+        self._cat_message(text, *buttons, other)
+
+    def _cat_choose_article(self, name: str, article):
+        wikipedia.Choices(WIKIPEDIA_CHOICES).choose(name, article)
+        self._cat_load_article(article)
+
+    def _cat_wiki_picker(self, name: str, text: str, found: list | None = None):
+        """Buscar a mano el artículo de `name`: lo que elijas se recuerda. Sin `found`, se pide lo que haya de `text`."""
+        if found is None:
+            self._cat_fetch("Wikipedia", lambda client: client.results(text),
+                            lambda results: self._cat_wiki_picker(name, text, results), wikipedia.SITE)
+            return
+        self._cat_load += 1
+        box = self._cat_character_box()
+        box.append(self._cat_text(_("Elige el artículo de «{name}» en Wikipedia; tu elección se recordará.").format(
+            name=name)))
+        search = Gtk.SearchEntry(text=text, placeholder_text=_("Qué buscar en Wikipedia"))
+        search.connect("activate", lambda entry: entry.get_text().strip() and self._cat_wiki_picker(
+            name, entry.get_text().strip()))
+        again = Gtk.Button(label=_("Buscar"), halign=Gtk.Align.START)
+        again.connect("clicked", lambda _b: search.emit("activate"))
+        box.append(search)
+        box.append(again)
+        self.wiki_search_entry, self.wiki_results = search, []
+        if not found:
+            box.append(self._cat_text(_("Wikipedia no da nada con esas palabras: prueba con otras."), "dim-label"))
+        for article in found:
+            words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            words.append(Gtk.Label(label=article.title, xalign=0, wrap=True, max_width_chars=34,
+                                   css_classes=["heading"]))
+            words.append(Gtk.Label(label=article.extract.split("\n")[0], xalign=0, wrap=True, lines=3,
+                                   ellipsize=Pango.EllipsizeMode.END, max_width_chars=34,
+                                   css_classes=["dim-label"]))
+            row = Gtk.Button(child=words)
+            row.connect("clicked", lambda _b, a=article: self._cat_choose_article(name, a))
+            box.append(row)
+            self.wiki_results.append(row)
+        self.cat_scroll.set_child(box)
 
     def _cat_load_article(self, article):
         """Pide el artículo entero (la búsqueda solo trae su introducción) y la imagen de su ficha lateral."""
@@ -730,6 +774,9 @@ class CatalogPanelMixin:
         box.append(Gtk.Separator())
         box.append(Gtk.LinkButton(uri=url, label=_("Ver el artículo en Wikipedia"), halign=Gtk.Align.START))
         box.append(self._cat_text(_("Texto de Wikipedia adaptado: sin referencias ni tablas."), "dim-label"))
+        if (character := getattr(self, "_cat_character", None)) is not None:
+            name = character[0]
+            box.append(self._other_character(lambda: self._cat_wiki_picker(name, wikipedia.clean_name(name))))
         self.cat_scroll.set_child(box)
 
     def _cat_fold(self, section):
@@ -748,7 +795,8 @@ class CatalogPanelMixin:
         expander.connect("notify::expanded", opened)
         return expander
 
-    def _cat_blocks(self, box, blocks: list[tuple[str, str]]):
+    def _cat_blocks(self, box, blocks: list[tuple[str, str]], lookup=None):
+        """`lookup`: con él, los párrafos largos se reparten (ver `textlayout`)."""
         for kind, text in blocks:
             if kind == "h":
                 box.append(self._cat_text(text, "heading"))
@@ -757,7 +805,12 @@ class CatalogPanelMixin:
                 item.set_margin_start(8)
                 box.append(item)
             else:
-                box.append(self._cat_text(text, "char-text"))
+                made = self._cat_text(text, "char-text")
+                if lookup is not None:
+                    with textlayout.using(lookup, []):
+                        if marked := layoutbar.laid(text):
+                            made.set_markup(marked)
+                box.append(made)
 
     @staticmethod
     def _cat_character_box():

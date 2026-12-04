@@ -1,6 +1,8 @@
 """Un agente ACP de mentira para las pruebas: sin red ni IA. Lo que hace depende del texto del mensaje."""
 import json
+import os
 import sys
+from pathlib import Path
 
 MODELS = [{"value": "fake/default", "name": "Por defecto"},
           {"value": "opencode/deepseek-v4.1-flash-free", "name": "DeepSeek de mentira"}]
@@ -48,6 +50,14 @@ while True:
         if "muere" in text:
             print("fallo simulado", file=sys.stderr, flush=True)
             sys.exit(3)
+        if "sin cuota" in text:   # como OpenCode: solo lo deja en su registro y no contesta
+            log_file = Path(os.environ["XDG_DATA_HOME"]) / "opencode" / "log" / "opencode.log"
+            log_file.parent.mkdir(parents=True, exist_ok=True)
+            with log_file.open("a") as out:
+                out.write(f"level=INFO run=ab12 message=\"location services booted\" directory={os.getcwd()} x=1\n")
+                out.write('level=ERROR run=ab12 message="Failed to drain Session" cause="AI.Error: Free usage limit '
+                          'reached."\n')
+            continue
         update(sessionUpdate="agent_thought_chunk", content={"type": "text", "text": "pienso"})
         stop = "end_turn"
         if text.startswith("Traduce al español") and "permiso" not in text.split("\n\n", 1)[1]:

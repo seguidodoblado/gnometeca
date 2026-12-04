@@ -10,13 +10,14 @@ import signal
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 
-from . import __version__
+from . import __version__, quota
 from .assistant import shell_argv
 from .i18n import _
 
 PROTOCOL_VERSION = 1
+QUOTA_POLL = 1.0   # segundos entre miradas al registro del agente mientras contesta
 IMAGE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
                ".gif": "image/gif"}
 
@@ -66,6 +67,9 @@ class AcpClient:
         self._lock = Lock()
         self._closed = False
         self._errors: list[str] = []
+        self._watch = quota.Watch(cwd)   # antes de arrancarlo: solo cuenta lo que escriba desde ahora
+        self._watching = Lock()
+        self._spoken = False   # si en el turno en marcha ya ha escrito algo
         # con tu shell: así encuentra una CLI que solo esté en el PATH de tu ~/.bashrc. Sesión de
         # proceso aparte: una shell interactiva no toca el terminal desde el que se lanzó la app, y se cierra con todo
         self.process = subprocess.Popen(
@@ -113,9 +117,39 @@ class AcpClient:
                       {"sessionId": self.session_id, "configId": option, "value": value}, changed)
 
     def prompt(self, content: list[dict], done: Callable[[str, str], None]) -> None:
-        """Envía un mensaje; al acabar el turno, `done(motivo_de_parada, problema)`."""
-        self._request("session/prompt", {"sessionId": self.session_id, "prompt": content},
-                      lambda result, problem: done((result or {}).get("stopReason", ""), problem))
+        """Envía un mensaje; al acabar el turno, `done(motivo_de_parada, problema)`. Si el agente se queda sin cuota,
+        el turno acaba con ese problema aunque él no conteste."""
+        finished = Event()
+        once = Lock()
+
+        def finish(stop: str, problem: str):
+            with once:
+                if finished.is_set():
+                    return
+                finished.set()
+            done(stop, problem)
+
+        def answered(result: dict | None, problem: str):
+            stop = (result or {}).get("stopReason", "")
+            failed = problem or stop not in ("", "end_turn") or not self._spoken
+            if quota.mentions(problem) or (stop != "cancelled" and failed and self._exhausted()):
+                problem = quota.message()
+            finish(stop, problem)
+
+        def wait():
+            while not finished.wait(QUOTA_POLL) and not self._closed:
+                if self._exhausted() and not finished.is_set():
+                    self.cancel()
+                    finish("", quota.message())
+
+        self._exhausted()   # lo escrito antes de este mensaje no es suyo
+        self._spoken = False
+        self._request("session/prompt", {"sessionId": self.session_id, "prompt": content}, answered)
+        Thread(target=wait, daemon=True).start()
+
+    def _exhausted(self) -> bool:
+        with self._watching:
+            return self._watch.exhausted()
 
     def cancel(self) -> None:
         """Detiene el turno en marcha. Los permisos sin contestar quedan como cancelados, sin decidir nada."""
@@ -197,7 +231,9 @@ class AcpClient:
         if self._closed:
             return
         if method == "session/update":
-            self.on_update((message.get("params") or {}).get("update") or {})
+            update = (message.get("params") or {}).get("update") or {}
+            self._spoken = self._spoken or update.get("sessionUpdate") == "agent_message_chunk"
+            self.on_update(update)
         elif method == "session/request_permission" and ident is not None:
             self._permissions.add(ident)
             self.on_permission(ident, message.get("params") or {})

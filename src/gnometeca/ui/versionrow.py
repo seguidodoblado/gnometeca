@@ -4,6 +4,7 @@ from pathlib import Path
 
 from .. import handbook, versions
 from ..i18n import _
+from .constants import LABEL_ICONS
 from .widgets import Gtk, later, pick_icon
 
 
@@ -70,7 +71,7 @@ class VersionMixin:
         keep = Gtk.Button(label=_("Guardar"), css_classes=["suggested-action"])
         keep.connect("clicked", save)
         content.append(keep)
-        button = Gtk.MenuButton(popover=popover, icon_name=pick_icon("document-edit-symbolic"), valign=Gtk.Align.START,
+        button = Gtk.MenuButton(popover=popover, icon_name=pick_icon(*LABEL_ICONS), valign=Gtk.Align.START,
                                 css_classes=["flat"], tooltip_text=_("Cambiar el rótulo de esta versión"))
         self.version_entry = entry
         return button

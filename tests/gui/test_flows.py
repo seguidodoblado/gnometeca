@@ -25,6 +25,7 @@ from gnometeca import (
     gtranslate,
     handbook,
     pagelayout,
+    quota,
     rpg,
     rpgrecord,
     settings,
@@ -485,6 +486,7 @@ def buttons(widget, label: str) -> list:
 
 def test_the_uatu_panel_sends_the_cover_with_the_chosen_model_and_asks_every_permission(open_window, comic, tmp_path, monkeypatch):
     fake_opencode(tmp_path, monkeypatch)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     art = tmp_path / "fondo.txt"
     art.write_text("  :ox:\n :MWWM:\n  :ox:\n", encoding="utf-8")
     window = open_window(prompt="identifica {image}",
@@ -505,6 +507,11 @@ def test_the_uatu_panel_sends_the_cover_with_the_chosen_model_and_asks_every_per
     log = (tmp_path / "acp.log").read_text()
     assert log.index("session/set_config_option") < log.index("session/prompt")   # el modelo, antes que la portada
     assert "deepseek-v4.1-flash-free" in log and '"type": "image"' in log
+
+    chat.entry.set_text("esto va sin cuota")
+    chat.send_button.emit("clicked")
+    pump(lambda: chat.entry.get_sensitive(), what="el aviso de cuota")
+    assert quota.message() in chat_texts(chat)
 
     chat.entry.set_text("pide permiso")
     chat.send_button.emit("clicked")
@@ -2086,7 +2093,7 @@ def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, acce
     view.part_checks["data"].set_active(False)
     view.fill_button.emit("clicked")   # propone lo que dice el texto, sin guardar
     assert view.part_checks["data"].get_active() and view.part_checks["boost"].get_active()
-    assert view.element_fields["S"].get_value_as_int() == 1 and view.element_fields["reach"].get_text() == "3 áreas"
+    assert view.element_fields["S"].get_value_as_int() == 1 and view.element_fields["reach"].get_text() == "area:3"
     assert store.load(0) == []
     view.element_fields["reach"].set_text("")
     view.element_fields["situation"].set_text("Luna llena")
@@ -2108,9 +2115,13 @@ def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, acce
     assert store.load(0)[0].mods == dict.fromkeys("FASE", 1) and view.chart.steps[0] == 6
     assert "Datos" in chat_texts(view)
     assert store.load(0)[0].block == "Powers/Lunar Strength" and view.chart.steps[0] != 7
+    assert len(view.switches) == 2   # junto a las características y en su poder
     view.switches[0].set_active(True)
     settle()
+    assert all(switch.get_active() for switch in view.switches)
     assert view.chart.steps[0] == 7 and any(t.startswith("130") for t in chat_texts(view))
+    assert any(t.startswith("+1 CS antes: ") for t in chat_texts(view))   # lo que ha hecho la mejora
+    assert not any(t.startswith("-1 CS") for t in chat_texts(view))
     view.switches[0].set_active(False)
     settle()
     assert view.chart.steps[0] == 6 and not any(t.startswith("130") for t in chat_texts(view))
@@ -2973,6 +2984,20 @@ def test_a_handbook_level_can_be_chosen_on_its_ladder(open_window, tmp_path, mon
     settle()
     assert translate.Translations(settings.HANDBOOK_TRANSLATIONS).levels("NORTHSTAR:1") == {}
     assert "Clase 100" not in chat_texts(window.cat_scroll)
+    # «Solo posible»: sin escribir nada, y aguanta aunque cambies de escalón
+    edit()
+    cell = window.handbook_variants["Powers/Strength"][0].get_prev_sibling()
+    cell.doubt.set_active(True)
+    rung(11).emit("clicked")
+    assert cell.doubt.get_active()
+    buttons(window.cat_scroll, "Guardar cambios")[0].emit("clicked")
+    settle()
+    assert translate.Translations(settings.HANDBOOK_TRANSLATIONS).doubts("NORTHSTAR:1") == {"Powers/Strength": True}
+    assert "Posiblemente: Clase 100" in "\n".join(chat_texts(window.cat_scroll))
+    edit()
+    reset_record(window.cat_scroll)
+    settle()
+    assert translate.Translations(settings.HANDBOOK_TRANSLATIONS).doubts("NORTHSTAR:1") == {}
     # una variante a mano: su línea y su botón, bajo la escalera
     edit()
     editor = window.handbook_variants["Powers/Strength"][0]
@@ -2987,15 +3012,16 @@ def test_a_handbook_level_can_be_chosen_on_its_ladder(open_window, tmp_path, mon
     window.handbook_replace.new.set_text("llena")
     window.handbook_replace.button.emit("clicked")
     editor.rows[0]["english"].set_text("Full moon")
+    editor.rows[0]["doubt"].set_active(True)
     next(b for b in all_of(editor, window_module.Gtk.Button)
          if (b.get_tooltip_text() or "").startswith("5 de 12")).emit("clicked")
     buttons(window.cat_scroll, "Guardar cambios")[0].emit("clicked")
     settle()
     assert translate.Translations(settings.HANDBOOK_TRANSLATIONS).variants("NORTHSTAR:1") == {
         "Powers/Strength": [("Luna llena", 4)]}
-    assert "▨ Luna llena: Humano mejorado" in chat_texts(window.cat_scroll)
+    assert "▨ Luna llena: Posiblemente: Humano mejorado" in chat_texts(window.cat_scroll)
     toggle = next(b for b in all_of(window.cat_scroll, window_module.Gtk.ToggleButton) if b.get_label() == "Luna llena")
-    assert "▨ Luna llena: Humano mejorado" in chat_texts(toggle.get_parent())   # junto a su variante
+    assert "▨ Luna llena: Posiblemente: Humano mejorado" in chat_texts(toggle.get_parent())   # junto a su variante
     toggle.set_active(True)
     settle()
     fifth = next(w for w in all_of(window.cat_scroll, window_module.Gtk.Box)
@@ -3926,6 +3952,182 @@ def test_your_situations_and_data_names_have_an_english_version(open_window, tmp
     assert store.load(0)[0].situation == "Con luna"
 
 
+def test_long_texts_marked_as_lists_are_laid_out(open_window):
+    from gnometeca.ui.rpgrecordview import RecordView
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+    story = "He knows these: - Shield (O): it protects him. - Bolt (U): it reaches far." + " And so on." * 30
+    member = rpgrecord.Member("STRANGE", texts={"history": [("", story)]})
+    window = open_window()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    view = RecordView(window, rpgrecord.Record([member]), "strange")
+    holder.append(view)
+    settle()
+    for fold in view.section_folds:
+        fold.set_expanded(True)
+    settle()
+    assert any("\n• Bolt (U): it reaches far." in label.get_text() for label in all_of(view, Gtk.Label))
+
+
+def test_long_prose_is_laid_out_by_the_assistant_only_when_asked_and_kept_if_you_want(open_window, monkeypatch):
+    from gnometeca import layouts, translate
+    from gnometeca.ui.rpgrecordview import RecordView
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX, settings.LAYOUTS):
+        path.unlink(missing_ok=True)
+    story = " ".join(f"Sentence number {n} tells a part of a very long story with no marks." for n in range(1, 12))
+    member = rpgrecord.Member("STRANGE", texts={"history": [("", story)]})
+    asked = []
+    monkeypatch.setattr(translate, "ask", lambda _c, _w, prompt, *_a: asked.append(prompt) or '[[[6, "p"]]]')
+    window = open_window()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    view = window._rpg_view = RecordView(window, rpgrecord.Record([member]), "strange")
+    holder.append(view)
+    view.original = True
+    view.redraw()
+
+    def broken():
+        for fold in view.section_folds:
+            fold.set_expanded(True)
+        settle()
+        return any("marks.\n\nSentence number 6" in label.get_text() for label in all_of(view, Gtk.Label))
+    assert not asked and not broken()
+    view.layout_button.emit("clicked")
+    pump(lambda: window._layout_drafts, what="el reparto del asistente")
+    settle()
+    assert broken() and not settings.LAYOUTS.exists()   # a la vista, sin guardar
+    view.layout_discard.emit("clicked")
+    settle()
+    assert not broken() and not window._layout_drafts
+    view.layout_button.emit("clicked")
+    pump(lambda: window._layout_drafts, what="otra vez")
+    settle()
+    view.layout_save.emit("clicked")
+    settle()
+    assert broken() and layouts.Layouts(settings.LAYOUTS).get(story)
+    view.layout_forget.emit("clicked")
+    settle()
+    assert not broken() and not layouts.Layouts(settings.LAYOUTS).get(story)
+
+
+def test_long_prose_can_be_laid_out_in_the_handbook_and_in_comicvine_too(open_window, monkeypatch):
+    from gnometeca import handbook, layouts, translate
+    from gnometeca.ui import cvpanel
+    Gtk = window_module.Gtk
+    for path in (settings.LAYOUTS, settings.HANDBOOK_TRANSLATIONS, settings.COMICVINE_TRANSLATIONS):
+        path.unlink(missing_ok=True)
+
+    def story(who):
+        return " ".join(f"Sentence number {n} about {who} goes on and on with no marks." for n in range(1, 14))
+    monkeypatch.setattr(translate, "ask", lambda *_a: '[[[6, "p"]]]')
+    window = open_window()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+
+    def broken(who):
+        settle()
+        return any(f"marks.\n\nSentence number 6 about {who}" in label.get_text()
+                   for label in all_of(window.cat_scroll, Gtk.Label))
+
+    def asked(who):
+        window.layout_button.emit("clicked")
+        pump(lambda: window._layout_drafts, what="el reparto")
+        settle()
+        assert broken(who)
+        window.layout_save.emit("clicked")
+        settle()
+        assert broken(who) and layouts.Layouts(settings.LAYOUTS).get(story(who))
+        window.layout_forget.emit("clicked")
+        settle()
+        assert not broken(who)
+    sections = [handbook.Section("Powers and abilities", [("Powers", story("Thor"))])]
+    window._handbook_record(window._cat_load, holder, sections, original=True)
+    assert not broken("Thor")
+    asked("Thor")
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(box)
+    ficha = window.cv_ficha = cvpanel._Ficha(window._cat_load)
+    ficha.original = True
+    ficha.add([("p", story("Hela"))], Gtk.Box(orientation=Gtk.Orientation.VERTICAL))
+    box.append(ficha.bar)
+    box.append(ficha.units[0].body)
+    window._cv_render(ficha)
+    assert not broken("Hela")
+    asked("Hela")
+
+
+def test_an_object_gives_powers_and_boosts_and_a_boost_can_start_on(open_window, tmp_path):
+    from gnometeca import boosts
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+    stats = rpgrecord.Statistics([rpgrecord.Stat("EX", 20)] * 7, 80, 60)
+    member = rpgrecord.Member("MOON KNIGHT", stats, texts={"powers": [("Ankh", "A charm.")]})
+    window = open_window()
+    book = tmp_path / "MU3.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("MOON KNIGHT", [3])]))
+    settle()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    store = ElementStore(settings.RPG_INDEX, str(book), [3], "MOON KNIGHT")
+    store.save(0, [boosts.Element("Ankh", block="Powers/Ankh", mods={"I": 3}, default_on=True),
+                   boosts.Element("Ankh", block="Powers/Ankh", damage="GD 10"),
+                   boosts.Element("Ankh", block="Powers/Ankh", level="MN 75", title="Sentido del peligro")])
+    store.set_gear(0, "Powers/Ankh", True)
+    view = RecordView(window, rpgrecord.Record([member]), "moon", elements=store)
+    holder.append(view)
+    settle()
+    assert view.switches[0].get_active() and view.chart.steps[5] != view.chart.steps[4]   # la mejora, ya puesta
+    assert [(row.name, row.note) for row in view.summary["powers"]] == [("Sentido del peligro", "por: Ankh")]
+    carried = view.summary["gear"]
+    assert [row.name for row in carried] == ["Ankh"] and carried[0].damage == "GD 10"
+    assert carried[0].note == "otorga: Sentido del peligro · Intuición +3CS"
+    assert "por: Ankh" in chat_texts(view)
+    view.switches[0].set_active(False)
+    settle()
+    assert not any(switch.get_active() for switch in view.switches)   # apagada se queda
+    # puedes decir que no es un poder que dé el objeto
+    view._open_element(("Powers/Ankh", 2))
+    settle()
+    assert view.grant_check.get_active() and not view.default_check.get_active()
+    view.grant_check.set_active(False)
+    view.keep_element.emit("clicked")
+    settle()
+    assert store.load(0)[2].grant == "no" and not view.summary.get("powers")
+    assert store.load(0)[0].default_on
+
+
+def test_a_wrong_wikipedia_article_can_be_replaced_and_the_choice_is_remembered(open_window, monkeypatch):
+    from gnometeca import wikipedia
+    settings.WIKIPEDIA_CHOICES.unlink(missing_ok=True)
+    window = open_window()
+    loaded = []
+    monkeypatch.setattr(window, "_cat_load_article", loaded.append)
+    window._open_preview("Ficha de personaje", "", "catalog")
+    window._cat_character = ("Caballero Luna", [], [])
+    window._cat_wiki_picker("Caballero Luna", "Caballero Luna",
+                            [Article("Caballero Luna (serie)", "Una serie.", "u1"),
+                             Article("Moon Knight", "Un personaje.", "u2")])
+    settle()
+    assert window.wiki_search_entry.get_text() == "Caballero Luna" and "Un personaje." in chat_texts(window.cat_scroll)
+    window.wiki_results[1].emit("clicked")
+    assert loaded[-1].title == "Moon Knight"
+    assert wikipedia.Choices(settings.WIKIPEDIA_CHOICES).get("Caballero Luna (II)").title == "Moon Knight"
+    window._cat_search_wikipedia("Caballero Luna")   # ya no pregunta ni busca
+    assert [article.title for article in loaded] == ["Moon Knight", "Moon Knight"]
+    settings.WIKIPEDIA_CHOICES.unlink()
+
+
 def test_characters_offers_what_is_typed_in_identify_without_searching_it(open_window):
     window = open_window()
     window.query.set_text("Thor")
@@ -3968,6 +4170,18 @@ def test_the_assistant_greets_before_getting_the_task(open_window, comic, tmp_pa
     assert "bienvenida" in sent[0][0]["text"] and "identifica" not in sent[0][0]["text"]
     assert [part["type"] for part in sent[0]] == ["text"]   # el saludo va sin la portada
     assert "identifica" in sent[1][0]["text"] and any(part["type"] == "image" for part in sent[1])
+    window._close_preview(None)
+
+
+def test_without_quota_the_greeting_says_so_and_the_cover_stays(open_window, comic, tmp_path, monkeypatch):
+    fake_opencode(tmp_path, monkeypatch)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    window = open_window(prompt="identifica {image}", assistant_name="Thor", assistant_personality="sin cuota")
+    load(window, comic)
+    window.ask_button.emit("clicked")
+    chat = window.assistant_box
+    pump(lambda: quota.message() in chat_texts(chat) and not chat.busy, what="el aviso de cuota")
+    assert not chat.sent_first and buttons(chat, "Identificar con este modelo")
     window._close_preview(None)
 
 

@@ -69,13 +69,10 @@ def from_json(text: str, wanted: Sequence[tuple[str, str]]) -> list[str]:
     raise TranslationError(_("La respuesta no tiene la misma estructura que la ficha: se deja en inglés."))
 
 
-def translate(command: list[str], work: Path, sections: Sequence[Section], model: str, login_shell: bool = True,
-              timeout: float = TIMEOUT) -> list[Section]:
-    """La ficha en español: lo que se repite sale del glosario y al agente solo se le piden los demás valores. Bloquea
-    hasta que conteste: se llama desde un hilo. Solo se envía si se puede poner el modelo pedido."""
-    wanted = pending(list(sections))
-    if not wanted:
-        return localize(list(sections))
+def ask(command: list[str], work: Path, prompt: str, model: str, login_shell: bool = True, timeout: float = TIMEOUT,
+        refused: str = "") -> str:
+    """Una pregunta suelta a tu asistente: lo que conteste. Solo se envía si se puede poner el modelo pedido; si pide
+    permiso para algo, se cierra sin contestarle (`refused`: cómo decirlo)."""
     finished = Event()
     answer: list[str] = []
     problems: list[str] = []
@@ -92,14 +89,14 @@ def translate(command: list[str], work: Path, sections: Sequence[Section], model
             answer.append(content.get("text", ""))
 
     def permission(_ident, _params):
-        end(_("El agente ha pedido permiso para usar una herramienta y la traducción se ha detenido, sin concederlo "
-              "ni denegarlo."))
+        end(refused or _("El agente ha pedido permiso para usar una herramienta y la traducción se ha detenido, sin "
+                         "concederlo ni denegarlo."))
 
     def turned(stop: str, problem: str):
         end(problem or ("" if stop in ("", "end_turn") else _("La respuesta se ha cortado ({stop}).").format(stop=stop)))
 
     def send():
-        client.prompt(prompt_content(PROMPT + to_json(wanted)), turned)
+        client.prompt(prompt_content(prompt), turned)
 
     def ready(problem: str):
         if problem:
@@ -125,7 +122,18 @@ def translate(command: list[str], work: Path, sections: Sequence[Section], model
         client.close()
     if problems:
         raise TranslationError(problems[0])
-    return localize(list(sections), from_json("".join(answer), wanted))
+    return "".join(answer)
+
+
+def translate(command: list[str], work: Path, sections: Sequence[Section], model: str, login_shell: bool = True,
+              timeout: float = TIMEOUT) -> list[Section]:
+    """La ficha en español: lo que se repite sale del glosario y al agente solo se le piden los demás valores. Bloquea
+    hasta que conteste: se llama desde un hilo. Solo se envía si se puede poner el modelo pedido."""
+    wanted = pending(list(sections))
+    if not wanted:
+        return localize(list(sections))
+    answer = ask(command, work, PROMPT + to_json(wanted), model, login_shell, timeout)
+    return localize(list(sections), from_json(answer, wanted))
 
 
 def list_models(command: list[str], work: Path, login_shell: bool = True, timeout: float = 60) -> list[str]:
@@ -286,6 +294,20 @@ class Translations:
         every = self.known.setdefault("levels", {})
         if chosen:
             every[record] = dict(chosen)
+        else:
+            every.pop(record, None)
+        self._save()
+
+    def doubts(self, record: str) -> dict[str, bool]:
+        """Dato (o «dato\\tsituación», para una variante) -> si has dicho que su nivel es solo posible (o, con False, que
+        es seguro aunque el libro dude)."""
+        found = self.known.get("doubts", {}).get(record, {})
+        return {key: said for key, said in found.items() if isinstance(said, bool)} if isinstance(found, dict) else {}
+
+    def set_doubts(self, record: str, said: dict[str, bool]) -> None:
+        every = self.known.setdefault("doubts", {})
+        if said:
+            every[record] = dict(said)
         else:
             every.pop(record, None)
         self._save()

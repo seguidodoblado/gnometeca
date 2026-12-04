@@ -52,6 +52,8 @@ class Element:
     title_en: str = ""                     # y en inglés («Sanctuary II»); sin uno de los dos, vale el otro
     situation_en: str = ""                 # «cuándo se aplica», en inglés
     labels_en: dict[str, str] = field(default_factory=dict)   # datos tuyos en inglés: «Nivel (Mortales)» -> «Level (Mortals)»
+    default_on: bool = False               # la mejora viene activada: lo que el personaje siempre lleva encima
+    grant: str = ""                        # en un objeto, si es un poder que da («yes» o «no»; sin decirlo, ver `grants`)
 
     @property
     def label(self) -> str:
@@ -162,7 +164,7 @@ def decode(data) -> Element | None:
             setattr(found, name, None if value is None else int(value))
         for name in ("name", "kind", "situation", "damage", "damage_type", "reach", "ammo", "block", "text", "level",
                      "material", "title",
-                     "title_en", "situation_en"):
+                     "title_en", "situation_en", "grant"):
             setattr(found, name, str(getattr(found, name)))
         found.damage_type = damage_key(found.damage_type)
         if not rpgimages.valid(found.image):   # lo que diga un índice ajeno nunca se usa como ruta
@@ -171,6 +173,9 @@ def decode(data) -> Element | None:
         found.labels_en = {str(label): str(said) for label, said in found.labels_en.items() if said}
         found.forms = [int(at) for at in found.forms]
         found.gear = found.gear is True
+        found.default_on = found.default_on is True
+        if found.grant not in ("yes", "no"):
+            found.grant = ""
         found.guards = [guard for row in found.guards if (guard := _guard(row)) is not None]
     except (TypeError, ValueError, AttributeError):
         return None

@@ -233,6 +233,20 @@ def entries_from(names: dict[int, str], pages: int) -> list[Entry]:
             for start, end in zip(starts, ends, strict=True)]
 
 
+# Erratas conocidas del índice impreso: ((página, lo que dice), (página, lo que dice)) con los dos nombres cambiados.
+# Solo se corrige si el índice se lee exactamente así. En el volumen 3, Moondragon va antes que Moon Knight.
+ERRATA = (((79, "Moon Knight"), (81, "Moondragon")),)
+
+
+def without_errata(names: dict[int, str]) -> dict[int, str]:
+    """`names` (página -> nombre) con las erratas conocidas deshechas."""
+    fixed = dict(names)
+    for (first, one), (second, other) in ERRATA:
+        if key(fixed.get(first, "")) == key(one) and key(fixed.get(second, "")) == key(other):
+            fixed[first], fixed[second] = fixed[second], fixed[first]
+    return fixed
+
+
 def read_volume(path: Path, progress: Callable[[int, int], None] | None = None,
                 reader: Callable[[Image.Image], str] | None = None,
                 titles: Callable[[Image.Image], str] | None = None) -> Volume:
@@ -279,7 +293,7 @@ def read_volume(path: Path, progress: Callable[[int, int], None] | None = None,
                 if not previous or not (_same(previous, read) or _part_of(previous, read)):
                     names[page] = read
     status = path.stat()
-    return Volume(str(path), status.st_size, status.st_mtime, entries_from(names, count))
+    return Volume(str(path), status.st_size, status.st_mtime, entries_from(without_errata(names), count))
 
 
 def book_order(name: str) -> tuple:

@@ -7,11 +7,11 @@ from threading import Thread
 
 import gi
 
-from .. import assistant, glossary, gtranslate, handbook, levels, reflist, translate
+from .. import assistant, glossary, gtranslate, handbook, levels, reflist, textlayout, translate
 from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
 from ..settings import HANDBOOK_INDEX, HANDBOOK_TRANSLATIONS, RECORDS_DB
-from . import confirm
+from . import confirm, layoutbar
 from .constants import GCD_SITE, HANDBOOK_ICONS, TRANSLATE_ICONS
 from .pageviewer import PageViewer, zoom_button
 from .recordlayout import RecordLayout
@@ -87,11 +87,12 @@ def _paint(rungs: list, solid: int | None, here: int | None, striped=(), unknown
 
 
 def ladder(text: str | None, scale: str, step: int | None, regenerates: bool = False, pick=None, variants=(),
-           unknown: bool = False, guess: bool = False):
+           unknown: bool = False, guess: bool = False, doubtable: bool = False, doubted=()):
     """La celda de un nivel: lo que dice el libro y, debajo, su escala con los escalones hasta el suyo pintados; lo que
     añade cada variante va rayado, y lo que no se revela, en gris con «?». La leyenda numerada, con sus colores, se abre en un
     cuadro flotante con su ⓘ (o pulsando la escala). Con `pick`, los escalones se pulsan: `pick(escalón)` devuelve el que queda marcado. `text` None:
-    solo la escala, para ponerla debajo de un campo que se edita. `variants`: (situación, escalón)."""
+    solo la escala, para ponerla debajo de un campo que se edita. `variants`: (situación, escalón). Con `doubtable`,
+    una casilla (`cell.doubt`) para decir que el nivel es solo posible. `doubted`: las situaciones cuyo nivel lo es."""
     cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True, css_classes=["meta-cell"])
     if text is not None:
         cell.append(Gtk.Label(label=text + (" ↻" if regenerates else ""), xalign=0, wrap=True, selectable=True,
@@ -115,7 +116,8 @@ def ladder(text: str | None, scale: str, step: int | None, regenerates: bool = F
     lit: set[str] = set()
 
     def paint():
-        current, doubt = state["step"], state["guess"]
+        current = state["step"]
+        doubt = state["guess"] and current is not None
         active = [at for name, at in variants if name in lit]
         top = max(active) if active else current
         striped = set()
@@ -123,6 +125,9 @@ def ladder(text: str | None, scale: str, step: int | None, regenerates: bool = F
             if name not in lit:
                 striped |= set(range(current + 1, at + 1)) if current is not None and at > current else {at}
         grey = set(range(len(names))) if state["unknown"] else {current} if doubt else set()
+        maybe = {at for name, at in variants if name in doubted and name not in lit}
+        striped -= maybe
+        grey |= maybe
         _paint(steps, None if state["unknown"] else top, top if active else current, striped - set(range((top or -1) + 1)),
                grey)
         escape = GLib.markup_escape_text
@@ -138,15 +143,20 @@ def ladder(text: str | None, scale: str, step: int | None, regenerates: bool = F
         elif doubt:
             lines.append(escape("? " + _("Posiblemente: {name}").format(name=names[current])))
         for name, at in variants:
-            line = escape(f"▨ {name}: {names[at]}")
+            said = _("Posiblemente: {name}").format(name=names[at]) if name in doubted else names[at]
+            line = escape(f"▨ {name}: {said}")
             lines.append(f"<b>{line}</b>" if name in lit else line)
         caption.set_markup("\n".join(lines))
         caption.set_visible(bool(lines))
 
     def chosen(number: int):
-        state.update(step=pick(number), unknown=False, guess=False)
+        state.update(step=pick(number), unknown=False)
+        if not doubtable:   # sin casilla, elegir un escalón lo da por seguro
+            state["guess"] = False
         if state["step"] is None:   # vuelve a lo del libro
-            state.update(unknown=unknown, guess=guess, step=step)
+            state.update(unknown=unknown, step=step)
+            if not doubtable:
+                state["guess"] = guess
         paint()
 
     def light(name: str, on: bool):
@@ -166,6 +176,15 @@ def ladder(text: str | None, scale: str, step: int | None, regenerates: bool = F
     scale_row.append(cell.rungs)
     scale_row.append(info)
     cell.append(scale_row)
+    if doubtable:
+        cell.doubt = Gtk.CheckButton(label=_("Solo posible"), active=guess,
+                                     tooltip_text=_("El nivel no es seguro: se pinta en gris como «Posiblemente»"))
+
+        def doubted(check):
+            state["guess"] = check.get_active()
+            paint()
+        cell.doubt.connect("toggled", doubted)
+        cell.append(cell.doubt)
     cell.append(caption)
     return cell
 
@@ -177,9 +196,10 @@ SECOND_COLUMN = ("Powers and abilities", "Paraphernalia", "Bibliography")
 class VariantEditor(Gtk.Box):
     """Las variantes de un nivel mientras editas: la situación y su escalón en cada una."""
 
-    def __init__(self, scale: str, rows, english: dict | None = None):
+    def __init__(self, scale: str, rows, english: dict | None = None, doubted=()):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.scale, self.rows, self.known = scale, [], english or {}
+        self.maybe = set(doubted)
         self.add = Gtk.Button(label=_("+ Variante"), halign=Gtk.Align.START,
                               tooltip_text=_("Otro nivel para una situación concreta, como las noches de luna llena"))
         self.add.connect("clicked", lambda _b: self._row("", None))
@@ -195,21 +215,34 @@ class VariantEditor(Gtk.Box):
                             tooltip_text=_("Quitar esta variante"))
         other = Gtk.Entry(text=self.known.get(name, ""), width_chars=12, placeholder_text=_("En inglés (opcional)"),
                           tooltip_text=_("Cómo se llama esta variante con la bandera 🇺🇸"))
-        row = {"entry": entry, "english": other, "step": step, "box": box, "rungs": []}
+        doubt = Gtk.CheckButton(label=_("Solo posible"), active=name in self.maybe,
+                                tooltip_text=_("El nivel no es seguro: se pinta en gris como «Posiblemente»"))
+        row = {"entry": entry, "english": other, "step": step, "box": box, "rungs": [], "doubt": doubt}
         remove.connect("clicked", lambda _b: (self.rows.remove(row), self.remove(box)))
         top.append(entry)
         top.append(remove)
 
+        def paint(*_args):
+            current = row["step"]
+            _paint(row["rungs"], current, current, unknown={current} if doubt.get_active() else ())
+
         def pick(number: int):
             row["step"] = number
-            _paint(row["rungs"], number, number)
+            paint()
         rungs = _rung_row(self.scale, row["rungs"], pick)
-        _paint(row["rungs"], step, step)
+        doubt.connect("toggled", paint)
+        paint()
         box.append(top)
         box.append(other)
         box.append(rungs)
+        box.append(doubt)
         self.rows.append(row)
         self.insert_child_after(box, self.add.get_prev_sibling())
+
+    def doubted(self) -> set[str]:
+        """Las situaciones cuyo nivel has marcado como solo posible."""
+        return {row["entry"].get_text().strip() for row in self.rows
+                if row["doubt"].get_active() and row["entry"].get_text().strip() and row["step"] is not None}
 
     def english(self) -> dict[str, str]:
         """Situación -> cómo la has llamado en inglés."""
@@ -475,9 +508,13 @@ class HandbookMixin:
         if problem and not editing:
             holder.append(self._cat_text(_("No se ha podido traducir: {problem}").format(problem=problem), "warning"))
         entries: dict[str, Gtk.TextView] = {}
+        long_texts: list = []   # los que enseña seguidos: se pueden repartir
+        kept = layoutbar.kept()
         idents = iter(translate.fields(sections))
         picked = store.levels(ident) if ident else {}
         own = store.variants(ident) if ident else {}
+        doubts = store.doubts(ident) if ident else {}
+        checks: dict[str, tuple] = {}   # dato -> (su casilla «Solo posible», si el libro ya lo dudaba)
         in_english = store.variant_names(ident) if ident else {}
         editors: dict[str, tuple] = {}   # dato -> (sus variantes en el editor, las del libro)
         ladders: list[tuple] = []        # (celda, sus situaciones)
@@ -485,7 +522,7 @@ class HandbookMixin:
         name_entry = None
         if editing and not english:   # el nombre del personaje, en español
             name_entry = Gtk.Entry(text=store.name(ident), hexpand=True, placeholder_text=_("Nombre en español"))
-        changes = (picked, own, editors)
+        changes = (picked, own, editors, doubts, checks)
         buttons = (self._handbook_edit_buttons(load, holder, sections, raw, ident, automatic, entries, name_entry,
                                                english, changes) if editing else None)
         if buttons is not None:
@@ -517,8 +554,10 @@ class HandbookMixin:
                     variants = [(name, step) for name, (_english, step) in zip(names, variants, strict=True)]
                 automatic_variants = [(name[:1].upper() + name[1:], step) for name, step in variants]
                 variants = own.get(key, automatic_variants)
+                maybe = {name for name, _step in variants if doubts.get(f"{key}\t{name}")}
                 if not editing and shown is sections and key in own:   # con la bandera del original, sus nombres en inglés
                     variants = [(in_english.get(name, name), step) for name, step in variants]
+                    maybe = {in_english.get(name, name) for name in maybe}
                 mine = levels.chosen_step(original_label, picked.get(key))
                 if editing:
                     cell = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, hexpand=True, top_margin=4,
@@ -530,11 +569,14 @@ class HandbookMixin:
                         field, cell = cell, Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
                         cell.append(field)
                         step = read.step if read else None
-                        cell.append(ladder(None, scale, mine[1] if mine else step,
-                                           pick=self._level_pick(picked, key, step),
-                                           unknown=bool(read and read.unknown and not mine),
-                                           guess=bool(read and read.guess and not mine)))
-                        editors[key] = (VariantEditor(scale, variants, in_english), automatic_variants)
+                        guessed = bool(read and read.guess)
+                        scaled = ladder(None, scale, mine[1] if mine else step,
+                                        pick=self._level_pick(picked, key, step),
+                                        unknown=bool(read and read.unknown and not mine),
+                                        guess=doubts.get(key, guessed and not mine), doubtable=True)
+                        checks[key] = (scaled.doubt, guessed)
+                        cell.append(scaled)
+                        editors[key] = (VariantEditor(scale, variants, in_english, maybe), automatic_variants)
                         cell.append(editors[key][0])
                 elif mine is not None or read is not None or (variants and original_label in levels.LABELS):
                     scale = levels.LABELS[original_label]
@@ -543,21 +585,36 @@ class HandbookMixin:
                         # el texto era solo el nivel: dice el que has elegido
                         value = (rung_names(scale)[step] if shown is spanish else
                                  levels.SCALES[scale][step].capitalize())
-                    cell = ladder(value, scale, step, bool(read and read.regenerates), variants=variants,
+                    cell = ladder(value, scale, step, bool(read and read.regenerates), variants=variants, doubted=maybe,
                                   unknown=bool(read and read.unknown and not mine),
-                                  guess=bool(read and read.guess and not mine))
+                                  guess=doubts.get(key, bool(read and read.guess and not mine)))
                     if variants:
                         ladders.append((cell, [name for name, _step in variants]))
                 else:
                     cell = self._cat_value(value)
                     if found := reflist.split(value):
                         cell.set_markup(_appearances(*found))
+                    else:
+                        with textlayout.using(layoutbar.lookup(self, kept), long_texts):
+                            if marked := layoutbar.laid(value):
+                                cell.set_markup(marked)
                 if len(value) > STACKED:   # un texto largo, a todo el ancho
                     table.stacked(label, cell)
                 else:
                     table.row(label, cell, wrap_label=True)
             target.append(self._handbook_fold(section.title, table.grid) if folds else table.grid)
         self.handbook_entries, self.handbook_variants = entries, editors
+        if not editing and long_texts:
+            def seen():
+                if load == self._cat_load and self._handbook_editing is not holder:
+                    self._handbook_record(load, holder, sections, original)
+            icons, below = layoutbar.controls(self, self, list(dict.fromkeys(long_texts)), kept, seen)
+            after = edit
+            for made in icons:
+                bar.insert_child_after(made, after)
+                after = made
+            if below is not None:
+                above.append(below)
         self._situation_buttons(ladders)
         if editing:   # al final también, para no tener que subir en una ficha larga
             holder.append(self._handbook_edit_buttons(load, holder, sections, raw, ident, automatic, entries,
@@ -568,7 +625,8 @@ class HandbookMixin:
             note += " " + _("Lo que sigue en inglés es lo que no se repite de una ficha a otra.")
         elif shown is spanish and glossary.pending(sections):
             note += " " + _("Traducción automática: puede no ser fiel.")
-        count = len(set(edits if shown is spanish else fixed) | set(picked) | set(own))
+        count = len(set(edits if shown is spanish else fixed) | set(picked) | set(own)
+                    | {key.split("\t")[0] for key in doubts})
         if count:
             note += " " + ngettext("Con {count} dato corregido por ti.", "Con {count} datos corregidos por ti.",
                                    count).format(count=count)
@@ -643,8 +701,18 @@ class HandbookMixin:
                 typed[name] = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False).strip()
             store = translate.Translations(HANDBOOK_TRANSLATIONS)
             if ident and changes is not None:
-                picked, own, editors = changes
+                picked, own, editors, doubts, checks = changes
                 store.set_levels(ident, picked)
+                for key, (check, guessed) in checks.items():
+                    if check.get_active() == (guessed and key not in picked):   # lo que saldría sin decir nada
+                        doubts.pop(key, None)
+                    else:
+                        doubts[key] = check.get_active()
+                for key, (editor, _read) in editors.items():
+                    for gone in [found for found in doubts if found.startswith(f"{key}\t")]:
+                        del doubts[gone]
+                    doubts.update({f"{key}\t{name}": True for name in editor.doubted()})
+                store.set_doubts(ident, doubts)
                 for key, (editor, read) in editors.items():
                     typed_variants = editor.value()
                     if typed_variants == read:
@@ -668,6 +736,7 @@ class HandbookMixin:
         def restore():
             store = translate.Translations(HANDBOOK_TRANSLATIONS)
             store.set_levels(ident, {})
+            store.set_doubts(ident, {})
             store.set_variants(ident, {})
             store.set_variant_names(ident, {})
             store.forget_original_edits(ident)
@@ -691,6 +760,9 @@ class HandbookMixin:
             lost.append(_("el nombre en español"))
         if marked:
             lost.append(ngettext("{count} nivel elegido", "{count} niveles elegidos", marked).format(count=marked))
+        if doubted := len(store.doubts(ident)):
+            lost.append(ngettext("{count} marca «Solo posible»", "{count} marcas «Solo posible»",
+                                   doubted).format(count=doubted))
         if others:
             lost.append(ngettext("las variantes de {count} dato", "las variantes de {count} datos", others).format(
                 count=others))
