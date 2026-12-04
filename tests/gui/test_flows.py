@@ -4352,3 +4352,83 @@ def test_a_character_without_a_record_is_marked_and_no_other_is_proposed(open_wi
     settle()
     assert not rpg.Books(settings.RPG_INDEX).without(["Genis-Vell"])
     assert buttons(window.cat_scroll, "Marcar como «Sin ficha»")
+
+
+def test_a_durability_can_be_marked_as_regenerating(open_window, tmp_path, monkeypatch):
+    window = _handbook_with_one_entry(open_window, tmp_path, monkeypatch)
+    monkeypatch.setattr(handbook, "read_record", lambda *_args: [handbook.Section(
+        "Powers", [("Strength", "Athlete"), ("Durability", "Superhuman")])])
+    settings.RECORDS_DB.unlink(missing_ok=True)
+    window._cat_show_handbook(["NORTHSTAR"])
+    pump(lambda: any("Atleta" in text for text in chat_texts(window.cat_scroll)), what="la ficha")
+    settle()
+
+    def edit():
+        buttons(window.cat_scroll, "Editar")[0].emit("clicked")
+        settle()
+
+    def save():
+        buttons(window.cat_scroll, "Guardar cambios")[0].emit("clicked")
+        settle()
+
+    def renewal():
+        return window.handbook_variants["Powers/Durability"][0].get_prev_sibling().renewal
+
+    def marked():
+        return any(text.endswith("↻") and "regenera" not in text for text in chat_texts(window.cat_scroll))
+    edit()
+    strength = window.handbook_variants["Powers/Strength"][0].get_prev_sibling()
+    assert not hasattr(strength, "renewal")   # solo la durabilidad
+    assert not renewal().get_active()
+    renewal().set_active(True)
+    save()
+    store = translate.Translations(settings.HANDBOOK_TRANSLATIONS)
+    assert store.renewals("NORTHSTAR:1") == {"Powers/Durability": True}
+    assert store.edits("NORTHSTAR:1") == {} and store.original_edits("NORTHSTAR:1") == {}
+    assert marked()
+    edit()
+    assert renewal().get_active()
+    renewal().set_active(False)
+    save()
+    assert translate.Translations(settings.HANDBOOK_TRANSLATIONS).renewals("NORTHSTAR:1") == {}
+    assert not marked()
+    window._close_preview(None)
+
+
+def test_translating_a_character_record_translates_the_block_titles_too(open_window, tmp_path, monkeypatch):
+    settings.RPG_TRANSLATIONS.unlink(missing_ok=True)
+    monkeypatch.setattr(rpgrecordview, "spanish_interface", lambda: True)
+    asked = []
+
+    def fake(_command, _work, wanted, _model, **_kwargs):
+        asked.append([value for section in wanted for _label, value in section.fields])
+        return [handbook.Section(section.title, [(label, f"ES {value}") for label, value in section.fields])
+                for section in wanted]
+    monkeypatch.setattr(translate, "translate", fake)
+    record = rpgrecord.Record([rpgrecord.Member("THOR", None, [], {"powers": [("Storm Call", "Words of power.")]})])
+    window = open_window(translator="assistant")
+    window._open_preview("Ficha de personaje", "", "catalog")
+    window._cat_load += 1
+    holder = window_module.Gtk.Box(orientation=window_module.Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    window._rpg_record(window._cat_load, holder, record, "x:1")
+    view = window._rpg_view
+    view.translate_button.emit("clicked")
+    pump(lambda: "ES Storm Call" in " ".join(chat_texts(view)), what="el título traducido")
+    original = rpgrecord.sections(record.members[0])
+    saved = translate.Translations(settings.RPG_TRANSLATIONS)
+    assert saved.titles(original) == {"Storm Call": "ES Storm Call"}
+    # una traducción de antes, sin títulos: el botón sigue ahí y solo pide los títulos
+    saved.known["titles"] = {}
+    saved._save()
+    view.redraw()
+    asked.clear()
+    view.translate_button.emit("clicked")
+    pump(lambda: "ES Storm Call" in " ".join(chat_texts(view)), what="solo el título")
+    assert asked == [["Storm Call"]]
+    # y el taller parte de ellos
+    from gnometeca import rpgworkshop
+    taken = rpgrecord.Record([rpgrecord.Member("THOR", None, [], {"powers": [("Storm Call", "Words of power.")]})])
+    rpgworkshop.take_sheet_edits(taken, translate.Translations(settings.RPG_TRANSLATIONS), "x:1")
+    assert taken.members[0].es_texts["powers"] == [("ES Storm Call", "ES Words of power.")]
+    window._close_preview(None)

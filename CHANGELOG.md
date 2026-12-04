@@ -5,6 +5,21 @@ en este archivo.
 
 ## [Unreleased]
 
+### Corregido (títulos de bloque en rol)
+
+- El botón de traducir de una ficha de rol traduce también los **títulos de bloque** (nombres de poderes, talentos y demás subtítulos), sin pasar por el taller; el taller los recoge.
+
+### Cambiado (regeneración)
+
+- Al editar una ficha, la durabilidad tiene la casilla **Se regenera ↻**, para marcarlo cuando el libro no lo dice (o quitarlo).
+- El símbolo **↻** de una durabilidad regenerativa se explica al pasar el ratón y en la leyenda del ⓘ.
+
+### Corregido (dos trajes en el Handbook)
+
+- Un personaje con **dos láminas y dos fichas seguidas** (Lobezno, Sabretooth, Nébula, Hércules…) ya no se junta
+  en una: son dos versiones, cada una con su lámina, numeradas en la fila «Versión». Los libros añadidos antes hay
+  que volver a añadirlos.
+
 ### Cambiado (poderes de ComicVine)
 
 - Los **poderes** de una ficha de ComicVine van **agrupados por familias** (físicos, mente y sentidos, energía y

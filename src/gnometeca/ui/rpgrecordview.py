@@ -35,6 +35,9 @@ from ..rpgrecord import (
     missing_spanish,
     rank_step,
     sections,
+    subtitles,
+    untitled,
+    with_titles,
     written_spanish,
 )
 from ..rpgrecord import (
@@ -708,10 +711,14 @@ class RecordView(Gtk.Box):
         fixed = saved.original_edits(self.member_ident)
         original = translate.with_edits(self.raw, self.raw, fixed) if fixed else self.raw
         spanish, complete, automatic = None, False, None
+        self.titles, self.titles_pending = {}, []
         if spanish_interface() and original:
             automatic = saved.get(original)
             complete = automatic is not None or not glossary.pending(original)
             automatic = automatic or glossary.localize(original)
+            self.titles = saved.titles(original)
+            self.titles_pending = untitled(member, original, self.titles)
+            automatic = with_titles(original, automatic, self.titles)
             by_hand = bool(member.es_background or member.es_texts)
             if by_hand:   # lo escrito a mano en la ficha corregida manda; si está todo, no hay nada que pedir
                 automatic = written_spanish(member, automatic)
@@ -760,9 +767,9 @@ class RecordView(Gtk.Box):
             self._show_editor(member, original, base, shown, statistics)
             return
         # lo que escribiste en una ficha corregida se rehace en el taller, bloque a bloque: aquí no se toca
-        again = (complete and saved.get(original) is not None and not (member.es_background or member.es_texts))
-        self._append_actions(original, spanish is not None, complete and not self.form_pending,
-                             again and not self.form_pending)   # arriba: los apartados van seguidos
+        done = complete and not self.form_pending and not self.titles_pending
+        again = (done and saved.get(original) is not None and not (member.es_background or member.es_texts))
+        self._append_actions(original, spanish is not None, done, again)   # arriba: los apartados van seguidos
         versus = None
         if self.versus is not None and self.versus < len(forms):
             versus = forms[self.versus].statistics
@@ -1954,7 +1961,8 @@ class RecordView(Gtk.Box):
             if self.elements is not None and source.title in KEYED:
                 def after(table, name=source.title):
                     self._own_rows(table, name)
-            pairs = [("" if subtitle == source.title else (name if self.fixed and not self.original else subtitle),
+            pairs = [("" if subtitle == source.title else
+                      (name if not self.original and (self.fixed or subtitle in self.titles) else subtitle),
                       value)
                      for (subtitle, _old), (name, value) in zip(source.fields, section.fields, strict=True)]
             removed = self._removed(source)
@@ -2024,15 +2032,23 @@ class RecordView(Gtk.Box):
             self.redraw()
             work = Path(GLib.get_user_cache_dir()) / "gnometeca" / "translate"
 
-            translator = window._translation_job(model, [member.name for member in self.members if member.name])
+            names = [member.name for member in self.members if member.name]
+            translator, failed = window._translation_job(model, names), set()
+            headed = window._translation_job(model, names, failed)
             wanted, position = list(self.form_pending), self.positions[self.index]
-            main = self.main_pending or again or not wanted
+            main = self.main_pending or again
+            headings = subtitles(original) if again else list(self.titles_pending)
 
             def run():
-                found, forms, problem = None, [], ""
+                found, forms, named, problem = None, [], {}, ""
                 try:
                     if main:
                         found = translator(work, original)
+                    if headings:
+                        made = headed(work, [handbook.Section("Ficha", [("Nombre de un poder o subtítulo", text)
+                                                                             for text in headings])])
+                        named = {text: value for text, (_name, value) in zip(headings, made[0].fields, strict=True)
+                                 if text not in failed}   # lo que Google no devolvió bien sigue pendiente
                     if wanted:
                         made = translator(work, [handbook.Section("Background", [(label, text)
                                                                                 for _form, label, text in wanted])])
@@ -2040,14 +2056,16 @@ class RecordView(Gtk.Box):
                                  in zip(wanted, made[0].fields, strict=True)]
                 except translate.TranslationError as error:
                     problem = str(error)
-                later(self._translated, job, original, found, problem, position, forms)
+                later(self._translated, job, original, found, problem, position, forms, named)
             Thread(target=run, daemon=True).start()
         button.connect("clicked", go)
         return button, None
 
     def _translated(self, job: str, original: list, found: list | None, problem: str, position: int = 0,
-                    forms: list | None = None):
+                    forms: list | None = None, titles: dict | None = None):
         self.window._rpg_jobs.pop(job, None)
+        if titles:
+            self._saved().store_titles(original, titles)
         if found is not None:
             self._saved().store(original, found)   # aunque ya mires otra cosa
         if forms:

@@ -221,7 +221,18 @@ class Translations:
         """Olvida la traducción guardada de esos textos: se vuelven a ver en inglés."""
         for original in originals:
             self.known.pop(self.key(original), None)
+            self.known.get("titles", {}).pop(self.key(original), None)
         self._save()
+
+    def titles(self, original: Sequence[Section]) -> dict[str, str]:
+        """Los subtítulos traducidos de esa ficha (nombres de poderes y bloques): en inglés -> en español."""
+        found = self.known.get("titles", {}).get(self.key(original), {})
+        return {str(key): str(value) for key, value in found.items() if value} if isinstance(found, dict) else {}
+
+    def store_titles(self, original: Sequence[Section], titles: dict[str, str]) -> None:
+        if titles:
+            self.known.setdefault("titles", {})[self.key(original)] = {**self.titles(original), **titles}
+            self._save()
 
     # ---- Tus correcciones --------------------------------------------------------------
     # Van aparte de la traducción y ligadas a la ficha del libro y a cada dato, no al texto leído: mandan sobre lo
@@ -306,6 +317,19 @@ class Translations:
 
     def set_doubts(self, record: str, said: dict[str, bool]) -> None:
         every = self.known.setdefault("doubts", {})
+        if said:
+            every[record] = dict(said)
+        else:
+            every.pop(record, None)
+        self._save()
+
+    def renewals(self, record: str) -> dict[str, bool]:
+        """Dato -> si has dicho que además se regenera (o, con False, que no, aunque el libro lo diga)."""
+        found = self.known.get("renewals", {}).get(record, {})
+        return {key: said for key, said in found.items() if isinstance(said, bool)} if isinstance(found, dict) else {}
+
+    def set_renewals(self, record: str, said: dict[str, bool]) -> None:
+        every = self.known.setdefault("renewals", {})
         if said:
             every[record] = dict(said)
         else:

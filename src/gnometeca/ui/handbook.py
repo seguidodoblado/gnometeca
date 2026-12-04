@@ -87,16 +87,18 @@ def _paint(rungs: list, solid: int | None, here: int | None, striped=(), unknown
 
 
 def ladder(text: str | None, scale: str, step: int | None, regenerates: bool = False, pick=None, variants=(),
-           unknown: bool = False, guess: bool = False, doubtable: bool = False, doubted=()):
+           unknown: bool = False, guess: bool = False, doubtable: bool = False, doubted=(), renewable: bool = False):
     """La celda de un nivel: lo que dice el libro y, debajo, su escala con los escalones hasta el suyo pintados; lo que
     añade cada variante va rayado, y lo que no se revela, en gris con «?». La leyenda numerada, con sus colores, se abre en un
     cuadro flotante con su ⓘ (o pulsando la escala). Con `pick`, los escalones se pulsan: `pick(escalón)` devuelve el que queda marcado. `text` None:
     solo la escala, para ponerla debajo de un campo que se edita. `variants`: (situación, escalón). Con `doubtable`,
-    una casilla (`cell.doubt`) para decir que el nivel es solo posible. `doubted`: las situaciones cuyo nivel lo es."""
+    una casilla (`cell.doubt`) para decir que el nivel es solo posible. `doubted`: las situaciones cuyo nivel lo es.
+    Con `renewable`, otra (`cell.renewal`) para decir que además se regenera."""
     cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True, css_classes=["meta-cell"])
     if text is not None:
         cell.append(Gtk.Label(label=text + (" ↻" if regenerates else ""), xalign=0, wrap=True, selectable=True,
-                              max_width_chars=30))
+                              max_width_chars=30,
+                              tooltip_text=_("↻: además del nivel, se regenera") if regenerates else None))
     names, steps = rung_names(scale), []
     rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6, margin_start=6,
                    margin_end=6)
@@ -104,6 +106,9 @@ def ladder(text: str | None, scale: str, step: int | None, regenerates: bool = F
     for at in range(len(names)):
         legend.append(Gtk.Label(xalign=0, css_classes=["meta-cell", "rank-key", f"rank-{at + 1}"]))
         rows.append(legend[at])
+    if regenerates or renewable:
+        rows.append(Gtk.Label(label=_("↻: además del nivel, se regenera"), xalign=0, margin_top=4,
+                              css_classes=["dim-label"]))
     cell.legend = legend
     popover = cell.popover = Gtk.Popover(child=Gtk.ScrolledWindow(
         child=rows, propagate_natural_height=True, propagate_natural_width=True, max_content_height=460,
@@ -185,6 +190,10 @@ def ladder(text: str | None, scale: str, step: int | None, regenerates: bool = F
             paint()
         cell.doubt.connect("toggled", doubted)
         cell.append(cell.doubt)
+    if renewable:
+        cell.renewal = Gtk.CheckButton(label=_("Se regenera ↻"), active=regenerates,
+                                       tooltip_text=_("↻: además del nivel, se regenera"))
+        cell.append(cell.renewal)
     cell.append(caption)
     return cell
 
@@ -519,13 +528,15 @@ class HandbookMixin:
         doubts = store.doubts(ident) if ident else {}
         checks: dict[str, tuple] = {}   # dato -> (su casilla «Solo posible», si el libro ya lo dudaba)
         in_english = store.variant_names(ident) if ident else {}
+        renewals = store.renewals(ident) if ident else {}
+        renewal_checks: dict[str, tuple] = {}   # dato -> (su casilla «Se regenera», si el libro ya lo decía)
         editors: dict[str, tuple] = {}   # dato -> (sus variantes en el editor, las del libro)
         ladders: list[tuple] = []        # (celda, sus situaciones)
         english = original or spanish is None   # lo que se corrige: el inglés del libro o la traducción
         name_entry = None
         if editing and not english:   # el nombre del personaje, en español
             name_entry = Gtk.Entry(text=store.name(ident), hexpand=True, placeholder_text=_("Nombre en español"))
-        changes = (picked, own, editors, doubts, checks)
+        changes = (picked, own, editors, doubts, checks, renewals, renewal_checks)
         buttons = (self._handbook_edit_buttons(load, holder, sections, raw, ident, automatic, entries, name_entry,
                                                english, changes) if editing else None)
         if buttons is not None:
@@ -562,6 +573,8 @@ class HandbookMixin:
                     variants = [(in_english.get(name, name), step) for name, step in variants]
                     maybe = {in_english.get(name, name) for name in maybe}
                 mine = levels.chosen_step(original_label, picked.get(key))
+                said = bool(read and read.regenerates)
+                renews = renewals.get(key, said)
                 if editing:
                     cell = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, hexpand=True, top_margin=4,
                                         bottom_margin=4, left_margin=8, right_margin=8, accepts_tab=False,
@@ -576,19 +589,23 @@ class HandbookMixin:
                         scaled = ladder(None, scale, mine[1] if mine else step,
                                         pick=self._level_pick(picked, key, step),
                                         unknown=bool(read and read.unknown and not mine),
-                                        guess=doubts.get(key, guessed and not mine), doubtable=True)
+                                        guess=doubts.get(key, guessed and not mine), doubtable=True,
+                                        regenerates=renews, renewable=scale == "durability")
                         checks[key] = (scaled.doubt, guessed)
+                        if scale == "durability":
+                            renewal_checks[key] = (scaled.renewal, said)
                         cell.append(scaled)
                         editors[key] = (VariantEditor(scale, variants, in_english, maybe), automatic_variants)
                         cell.append(editors[key][0])
-                elif mine is not None or read is not None or (variants and original_label in levels.LABELS):
+                elif mine is not None or read is not None or (
+                        (variants or renewals.get(key)) and original_label in levels.LABELS):
                     scale = levels.LABELS[original_label]
                     step = mine[1] if mine else read.step if read else None
                     if mine and read and not (read.variants or read.unknown or read.guess):
                         # el texto era solo el nivel: dice el que has elegido
                         value = (rung_names(scale)[step] if shown is spanish else
                                  levels.SCALES[scale][step].capitalize())
-                    cell = ladder(value, scale, step, bool(read and read.regenerates), variants=variants, doubted=maybe,
+                    cell = ladder(value, scale, step, renews, variants=variants, doubted=maybe,
                                   unknown=bool(read and read.unknown and not mine),
                                   guess=doubts.get(key, bool(read and read.guess and not mine)))
                     if variants:
@@ -628,7 +645,7 @@ class HandbookMixin:
             note += " " + _("Lo que sigue en inglés es lo que no se repite de una ficha a otra.")
         elif shown is spanish and glossary.pending(sections):
             note += " " + _("Traducción automática: puede no ser fiel.")
-        count = len(set(edits if shown is spanish else fixed) | set(picked) | set(own)
+        count = len(set(edits if shown is spanish else fixed) | set(picked) | set(own) | set(renewals)
                     | {key.split("\t")[0] for key in doubts})
         if count:
             note += " " + ngettext("Con {count} dato corregido por ti.", "Con {count} datos corregidos por ti.",
@@ -704,8 +721,14 @@ class HandbookMixin:
                 typed[name] = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False).strip()
             store = translate.Translations(HANDBOOK_TRANSLATIONS)
             if ident and changes is not None:
-                picked, own, editors, doubts, checks = changes
+                picked, own, editors, doubts, checks, renewals, renewal_checks = changes
                 store.set_levels(ident, picked)
+                for key, (check, said) in renewal_checks.items():
+                    if check.get_active() == said:
+                        renewals.pop(key, None)
+                    else:
+                        renewals[key] = check.get_active()
+                store.set_renewals(ident, renewals)
                 for key, (check, guessed) in checks.items():
                     if check.get_active() == (guessed and key not in picked):   # lo que saldría sin decir nada
                         doubts.pop(key, None)
@@ -740,6 +763,7 @@ class HandbookMixin:
             store = translate.Translations(HANDBOOK_TRANSLATIONS)
             store.set_levels(ident, {})
             store.set_doubts(ident, {})
+            store.set_renewals(ident, {})
             store.set_variants(ident, {})
             store.set_variant_names(ident, {})
             store.forget_original_edits(ident)
@@ -766,6 +790,9 @@ class HandbookMixin:
         if doubted := len(store.doubts(ident)):
             lost.append(ngettext("{count} marca «Solo posible»", "{count} marcas «Solo posible»",
                                    doubted).format(count=doubted))
+        if renewed := len(store.renewals(ident)):
+            lost.append(ngettext("{count} marca «Se regenera»", "{count} marcas «Se regenera»",
+                                 renewed).format(count=renewed))
         if others:
             lost.append(ngettext("las variantes de {count} dato", "las variantes de {count} datos", others).format(
                 count=others))

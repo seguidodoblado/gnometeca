@@ -335,6 +335,29 @@ def sections(member: Member) -> list[handbook.Section]:
     return found
 
 
+def subtitles(original: Sequence[handbook.Section]) -> list[str]:
+    """Los subtítulos de los apartados de texto (nombres de poderes y bloques), sin repetir."""
+    return list(dict.fromkeys(label for section in original if section.title != "Background"
+                              for label, _value in section.fields if label and label != section.title))
+
+
+def with_titles(original: Sequence[handbook.Section], shown: Sequence[handbook.Section],
+                titles: dict[str, str]) -> list[handbook.Section]:
+    """`shown` con los subtítulos traducidos."""
+    return [handbook.Section(section.title, [
+        (label if source.title == "Background" else titles.get(read, label), value)
+        for (read, _english), (label, value) in zip(source.fields, section.fields, strict=True)])
+        for source, section in zip(original, shown, strict=True)]
+
+
+def untitled(member: Member, original: Sequence[handbook.Section], titles: dict[str, str]) -> list[str]:
+    """Los subtítulos que siguen en inglés: ni traducidos ni escritos a mano."""
+    written = {subtitle for name, blocks in member.texts.items()
+               for (subtitle, _text), (title, _translated) in zip(blocks, member.es_texts.get(name, []), strict=False)
+               if title}
+    return [found for found in subtitles(original) if found not in titles and found not in written]
+
+
 def written_spanish(member: Member, shown: Sequence[handbook.Section]) -> list[handbook.Section]:
     """`shown` (los apartados de `sections`, en inglés o ya traducidos) con lo que haya en español escrito a mano."""
     names = {title: name for name, title in TEXT_TITLES}

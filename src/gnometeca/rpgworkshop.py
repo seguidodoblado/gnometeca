@@ -116,7 +116,8 @@ def form_label(name: str, number: int) -> str:
     return name or (_("Base") if not number else _("Forma {number}").format(number=number + 1))
 
 
-def prefill(member: r.Member, translated=None, edits: dict[str, str] | None = None) -> None:
+def prefill(member: r.Member, translated=None, edits: dict[str, str] | None = None,
+            titles: dict[str, str] | None = None) -> None:
     """Rellena el español vacío con lo que ya se sabe: lo que tradujo tu asistente en Gnometeca (`translated`),
     tus correcciones de entonces (`edits`) y los valores que se repiten de una ficha a otra."""
     original = r.sections(member)
@@ -137,6 +138,17 @@ def prefill(member: r.Member, translated=None, edits: dict[str, str] | None = No
                 spanish[at] = (spanish[at][0], known)
         if section_name:
             set_spanish(member, section_name, spanish)
+    prefill_titles(member, titles or {})
+
+
+def prefill_titles(member: r.Member, titles: dict[str, str]) -> None:
+    """Rellena los subtítulos en español vacíos con los que ya se tradujeron en la ficha."""
+    for name, blocks in member.texts.items():
+        spanish = aligned(member, name)
+        for at, (subtitle, _text) in enumerate(blocks):
+            if not spanish[at][0] and subtitle in titles:
+                spanish[at] = (titles[subtitle], spanish[at][1])
+        set_spanish(member, name, spanish)
 
 
 def stats_key(member: str, form: int) -> str:
@@ -185,8 +197,9 @@ def take_sheet_edits(record: r.Record, saved, ident: str) -> None:
                             member.es_background[label] = value
                 if name:
                     set_spanish(member, name, spanish)
+            prefill_titles(member, saved.titles(original))
         else:
-            prefill(member, saved.get(original), edits)
+            prefill(member, saved.get(original), edits, saved.titles(original))
         names = translate.fields(original)
         places = [(by_title.get(section.title), at) for section in original for at in range(len(section.fields))]
         for ident_, (name, at) in reversed(list(zip(names, places, strict=True))):

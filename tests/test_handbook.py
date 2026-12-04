@@ -11,6 +11,7 @@ from gnometeca.handbook import (
     Volume,
     clean_header,
     display_name,
+    entries_from,
     header_band,
     key,
     lines_from,
@@ -200,3 +201,10 @@ def test_a_character_can_be_marked_as_without_a_record(tmp_path):
     assert again.without(["Genis-Vell", "Captain Marvel"]) and again.find(["Genis-Vell", "Captain Marvel"]) == []
     again.forget(["Genis-Vell"])
     assert not again.without(["Genis-Vell"]) and again.find(["Genis-Vell", "Captain Marvel"])
+
+
+def test_a_second_plate_and_a_record_that_starts_again_is_another_version():
+    headers = ["", "WOLVERINE", "", "WOLVERINE", "", "X-MEN ROSTER", "", "X-MEN ROSTER"]
+    found = entries_from(headers, lambda page: page == 3)
+    assert [(e.name, e.pages, e.figure) for e in found] == [
+        ("WOLVERINE", [1], 0), ("WOLVERINE", [3], 2), ("X-MEN ROSTER", [5, 7], 4)]

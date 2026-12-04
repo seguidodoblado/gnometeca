@@ -51,9 +51,13 @@ def order(path: str) -> tuple:
 
 def labels(found: Sequence[tuple[str, str]], custom: Mapping[str, str]) -> list[str]:
     """Un rótulo por (archivo, nombre de la ficha). `custom`: nombre de archivo -> el que le has puesto. Si salen
-    fichas con nombres distintos (o dos del mismo libro), el nombre va detrás para distinguirlas."""
+    fichas con nombres distintos (o dos del mismo libro), el nombre va detrás para distinguirlas; si aun así coinciden,
+    un número."""
     shown = [custom.get(Path(path).name) or label(path) for path, _name in found]
     distinct = len({name for _path, name in found}) > 1
     repeated = {text for text in shown if shown.count(text) > 1}
-    return [f"{text} · {name}" if distinct or text in repeated else text
-            for text, (_path, name) in zip(shown, found, strict=True)]
+    named = [f"{text} · {name}" if distinct or text in repeated else text
+             for text, (_path, name) in zip(shown, found, strict=True)]
+    # dos que ni así se distinguen (dos trajes del mismo personaje en un libro): numeradas, en su orden
+    return [f"{text} ({named[:at + 1].count(text)})" if named.count(text) > 1 else text
+            for at, text in enumerate(named)]

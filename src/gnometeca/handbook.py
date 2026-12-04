@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass, field, fields
 from itertools import pairwise
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 
 from . import readcache
 from .covers import list_pages, read_page
@@ -145,14 +145,32 @@ def clean_header(text: str) -> str:
     return name.upper()
 
 
-def entries_from(headers: Sequence[str]) -> list[Entry]:
+def starts_record(data: bytes, reader: Callable[[Image.Image], str]) -> bool:
+    """Si una página de datos empieza una ficha: arriba a la izquierda, su primer apartado («Biographical data»). Las que
+    siguen a otra, y los repartos de grupos y secundarios, no lo llevan."""
+    try:
+        image = Image.open(io.BytesIO(data)).convert("L")
+    except (OSError, ValueError):
+        return False
+    width, height = image.size
+    corner = image.crop((0, int(height * 0.06), int(width * 0.27), int(height * 0.26)))
+    # el rótulo va en negro sobre un gris de puntos: a la mitad y desenfocado, el gris queda liso y se puede aclarar
+    corner = corner.resize((corner.width // 2, corner.height // 2), Image.Resampling.LANCZOS)
+    smooth = corner.filter(ImageFilter.GaussianBlur(0.8))
+    return any("BIOGRAPHICAL" in reader(smooth.point(lambda p, light=light: 255 if p > light else 0)).upper()
+               for light in (110, 90, 135))
+
+
+def entries_from(headers: Sequence[str], starts: Callable[[int], bool] = lambda _page: False) -> list[Entry]:
     """De la cabecera de cada página (vacía si no tiene) a las fichas: las páginas seguidas con el mismo nombre son una
-    sola, y la anterior sin cabecera es su lámina."""
+    sola, y la anterior sin cabecera es su lámina. Si tras otra lámina `starts(página)` dice que vuelve a empezar, es
+    otra versión del personaje (otro traje), con su lámina y su ficha."""
     found: list[Entry] = []
     for page, name in enumerate(headers):
         if not name:
             continue
-        if found and found[-1].name == name and page - found[-1].pages[-1] <= 2:
+        gap = page - found[-1].pages[-1] if found else 0
+        if found and found[-1].name == name and gap <= 2 and not (gap == 2 and starts(page)):
             found[-1].pages.append(page)
         else:
             found.append(Entry(name, [page], page - 1 if page and not headers[page - 1] else None))
@@ -160,11 +178,12 @@ def entries_from(headers: Sequence[str]) -> list[Entry]:
 
 
 def read_volume(path: Path, progress: Callable[[int, int], None] | None = None,
-                reader: Callable[[Image.Image], str] | None = None) -> Volume:
+                reader: Callable[[Image.Image], str] | None = None,
+                block_reader: Callable[[Image.Image], str] | None = None) -> Volume:
     names = list_pages(path)
     if not names:
         raise HandbookError(_("No se pudieron leer las páginas de «{name}».").format(name=path.name))
-    reader = reader or ocr
+    reader, block_reader = reader or ocr, block_reader or (lambda image: _tesseract(image, "--psm", "6"))
 
     def header(name: str) -> str:
         data = read_page(path, name)
@@ -177,7 +196,10 @@ def read_volume(path: Path, progress: Callable[[int, int], None] | None = None,
             headers.append(found)
             if progress is not None:
                 progress(done, len(names))
-    entries = entries_from(headers)
+    def starts(page: int) -> bool:
+        data = read_page(path, names[page])
+        return bool(data) and starts_record(data, block_reader)
+    entries = entries_from(headers, starts)
     if not entries:
         raise HandbookError(_("En «{name}» no se ha reconocido ninguna ficha: ¿es el Official Handbook?").format(
             name=path.name))
