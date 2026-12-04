@@ -141,6 +141,7 @@ entry.taller-wrong { outline: 2px solid #e01b24; }
 .taller-es, .taller-es text { background-color: alpha(#33d17a, 0.09); }
 .taller-row-bad { color: #e5a50a; font-size: 0.8em; }
 .taller-done { color: #33d17a; }
+row.taller-folded { padding: 0; min-height: 0; }
 .taller-rename, .taller-undo { padding: 0 4px; min-height: 22px; min-width: 22px; }
 .taller-rename { opacity: 0; }
 row:hover .taller-rename, row:selected .taller-rename, .taller-rename:focus-visible { opacity: 1; }

@@ -61,6 +61,7 @@ class Settings:
     translate_model: str = ""       # modelo para traducir las fichas del Handbook; vacío: el mismo del panel
     translator: str = "google"   # con qué se traducen las fichas: «google» o «assistant»
     assistant_greeting: str = ""    # indicación para el saludo del asistente
+    folder_pattern: str = ""         # el de las carpetas-serie; vacío: el de archivo sin el número
     record_folds: dict = field(default_factory=dict)   # apartado de la ficha de rol -> si lo dejas abierto
     cover_width: int = 0            # ancho que has dado a la columna de la portada, arrastrando; 0: el de serie
     panel_widths: dict = field(default_factory=dict)   # ídem del panel derecho, por tipo de panel (ficha, asistente…)
@@ -94,6 +95,7 @@ class Settings:
         if isinstance(labels, dict):
             loaded.version_labels = {str(name): str(text) for name, text in labels.items() if str(text).strip()}
         loaded.assistant_greeting = str(data.get("assistant_greeting", ""))
+        loaded.folder_pattern = str(data.get("folder_pattern", ""))
         folds = data.get("record_folds")
         loaded.record_folds = {str(k): v for k, v in folds.items() if isinstance(v, bool)} if isinstance(folds, dict) else {}
         loaded.cover_width = _positive(data.get("cover_width"), 0)
@@ -107,6 +109,7 @@ class Settings:
         descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             json.dump({"api_key": self.api_key, "folders": self.folders, "pattern": self.pattern,
+                       "folder_pattern": self.folder_pattern,
                        "prompt": "" if self.prompt.strip() == PROMPT else self.prompt,   # el de serie no se congela
                        "gcstar_path": self.gcstar_path, "backup_dir": self.backup_dir,
                        "backup_keep": self.backup_keep, "dark_mode": self.dark_mode,

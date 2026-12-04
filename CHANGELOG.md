@@ -5,6 +5,17 @@ en este archivo.
 
 ## [Unreleased]
 
+### Añadido (taller y normalización)
+
+- En el **taller de fichas**, cada libro de la lista se **pliega y despliega** pulsando su rótulo. Se recuerda
+  mientras Gnometeca esté abierta; al buscar se ve todo lo que coincida.
+
+### Corregido (taller y normalización)
+
+- Al abrir una ficha en el taller, la lista se desplaza hasta ella.
+- «Normalizar carpeta» tiene su **propio patrón de carpeta** (sin `{numero}`) y otro para los archivos; si el de
+  archivos lleva `{numero}`, el número va donde lo pongas.
+
 ### Añadido (aviso de cuota agotada)
 
 - Si tu asistente se queda **sin cuota** (los modelos gratuitos de OpenCode tienen un límite), el chat, las

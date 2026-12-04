@@ -35,6 +35,7 @@ from gnometeca.catalogview import marvel_view
 from gnometeca.comicinfo import read_info
 from gnometeca.identify import Candidate
 from gnometeca.library import Library
+from gnometeca.naming import Values
 from gnometeca.personajes import Character, CharacterRef
 from gnometeca.ui import confirm, cvpanel, rpgchart, rpgrecordview, taller
 from gnometeca.ui import settings as settings_ui
@@ -3638,7 +3639,7 @@ def test_the_workshop_names_each_book_like_the_version_row(open_window, tmp_path
     volume, _entry = shop.entries[0]
     first = shop.rows.get_row_at_index(0)
     pump(lambda: first.get_header() is not None, what="el encabezado del libro")
-    assert first.get_header().get_text() == shop.book_label(volume.path)
+    assert first.get_header().get_child().get_last_child().get_text() == shop.book_label(volume.path)
     assert shop.title_label.get_text().endswith(" · " + shop.book_label(volume.path))
     assert not shop.row_names[0].get_text().startswith("MU")
 
@@ -4269,3 +4270,49 @@ def test_powers_go_folded_below_the_short_sections_and_the_summary_opens_them(op
     view.block_boxes["inside"] = powers.get_child()
     view._go_to("inside")
     assert powers.get_expanded() and settings.Settings.load().record_folds["Powers"]
+
+
+def test_a_series_folder_has_its_own_pattern_and_the_files_carry_the_number(open_window, tmp_path):
+    folder = tmp_path / "serie"
+    folder.mkdir()
+    files = [folder / "alf 1.cbz", folder / "alf 2.cbz"]
+    for path in files:
+        path.write_bytes(b"x")
+    window = open_window(pattern="{nombre} #{numero} ({edicion})")
+    window._open_series_normalizer(folder, files, Values(nombre="Alf", edicion="1990"), False)
+    dialog = window.series_normalizer
+    assert dialog["folder_pattern"].get_text() == "{nombre} ({edicion})"
+    assert dialog["result"].get_text() == "Alf (1990)"
+    assert [row["name"] for row in dialog["rows"]] == ["Alf #01 (1990).cbz", "Alf #02 (1990).cbz"]
+    dialog["file_pattern"].set_text("{nombre}")   # sin número: la carpeta más « #NN», como siempre
+    assert [row["name"] for row in dialog["rows"]] == ["Alf (1990) #01.cbz", "Alf (1990) #02.cbz"]
+    dialog["window"].close()
+
+
+def test_workshop_books_fold_and_opening_a_record_brings_the_list_to_it(open_window, tmp_path, monkeypatch):
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, pages, **_more: rpgrecord.Record([rpgrecord.Member("A")]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (90, 130)))
+    window = open_window()
+    books = []
+    for name in ("MU7.pdf", "MU8.pdf"):
+        book = tmp_path / name
+        book.write_bytes(b"%PDF")
+        books.append(str(book))
+        window._rpg_read(handbook.Volume(str(book), 4, book.stat().st_mtime,
+                                         [handbook.Entry(f"HERO {n}", [n]) for n in range(1, 41)]))
+    shop = taller.Workshop(window)
+    shop.present()
+    mine = [n for n, (volume, _entry) in enumerate(shop.entries) if volume.path == books[1]]
+    shop.toggle_book(books[1])
+    assert shop._stubs == {mine[0]} and not shop.rows.get_row_at_index(mine[0]).get_child().get_visible()
+    assert not shop._listed(shop.rows.get_row_at_index(mine[5]))
+    shop.search.set_text("hero 6")
+    shop.refilter()
+    assert shop._listed(shop.rows.get_row_at_index(mine[5])) and not shop._stubs
+    shop.search.set_text("")
+    shop.refilter()
+    shop.show_entry(books[1], [30])
+    assert books[1] not in shop.folded and shop.rows.get_row_at_index(mine[29]).is_selected()
+    pump(lambda: shop.list_scroll.get_vadjustment().get_value() > 0, what="que la lista llegue a la ficha")
+    settle()
+    shop.destroy()

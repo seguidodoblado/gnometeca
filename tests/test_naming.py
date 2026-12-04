@@ -9,6 +9,7 @@ from gnometeca.naming import (
     Values,
     check_pattern,
     flag_for,
+    folder_default,
     missing_content_years,
     render,
     sanitize,
@@ -49,6 +50,11 @@ def test_sello_and_editorial_are_each_dropped_independently_without_stray_dashes
     # el propio patrón, no el resultado ya sustituido)
     assert render(DEFAULT_PATTERN, Values("Spider-Man - Blue", "", "🇪🇸", "2002", "2003", "Forum")) == \
         "Spider-Man - Blue 🇪🇸 [2002] (2003) - Forum"
+
+
+def test_the_folder_pattern_is_the_file_one_without_the_number():
+    assert folder_default("{nombre} #{numero} ({edicion}) - {sello}") == "{nombre} ({edicion}) - {sello}"
+    assert folder_default(DEFAULT_PATTERN) == DEFAULT_PATTERN
 
 
 def test_custom_pattern_with_the_issue_number():

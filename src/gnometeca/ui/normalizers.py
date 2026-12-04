@@ -1,4 +1,5 @@
 """Normalizar nombres de archivos y carpetas."""
+from dataclasses import replace
 from pathlib import Path
 from threading import Thread
 
@@ -15,6 +16,7 @@ from ..naming import (
     Values,
     check_pattern,
     detect_number,
+    folder_default,
     missing_content_years,
     natural_key,
     number_width,
@@ -121,7 +123,7 @@ class NormalizersMixin:
             note.add_css_class("dim-label")
             box.append(note)
 
-        box.append(Gtk.Label(label=_("Patrón (variables: ") + ", ".join("{" + v + "}" for v in VARIABLES) + "):",
+        box.append(Gtk.Label(label=_("Patrón del archivo (variables: ") + ", ".join("{" + v + "}" for v in VARIABLES) + "):",
                              xalign=0, wrap=True))
         pattern_row = Gtk.Box(spacing=8)
         pattern = Gtk.Entry(text=self.settings.pattern, hexpand=True)
@@ -387,11 +389,16 @@ class NormalizersMixin:
             box.append(note)
 
         box.append(Gtk.Label(label=_("Patrón de la carpeta:"), xalign=0))
-        folder_pattern = Gtk.Entry(text=self.settings.pattern, hexpand=True)
+        folder_pattern = Gtk.Entry(text=self.settings.folder_pattern or folder_default(self.settings.pattern),
+                                   hexpand=True)
         box.append(folder_pattern)
-        box.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Cada archivo se llamará como la carpeta resultante más « #01», « #02»… Se usa el número que ya trae "
-            "cada nombre, así que los huecos se respetan."))))
+        box.append(Gtk.Label(label=_("Patrón de los archivos:"), xalign=0))
+        file_pattern = Gtk.Entry(text=self.settings.pattern, hexpand=True)
+        box.append(file_pattern)
+        box.append(Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], label=(
+            _("La carpeta no lleva {numero}. Si el patrón de los archivos lo lleva, el número va donde lo pongas; si "
+              "no, cada archivo se llama como la carpeta más « #01», « #02»… Se usa el número que ya trae cada nombre, "
+              "así que los huecos se respetan."))))
 
         result = Gtk.Label(xalign=0, wrap=True)
         box.append(Gtk.Label(label=_("Carpeta resultante:"), xalign=0))
@@ -439,7 +446,8 @@ class NormalizersMixin:
         def refresh(*_args):
             blocking, state["folder_stem"] = [], None
             try:
-                folder_stem = render(folder_pattern.get_text(), current_values())
+                folder_stem = render(folder_default(folder_pattern.get_text()), current_values())
+                check_pattern(file_pattern.get_text())
             except ValueError as error:
                 result.set_text("")
                 problem.set_text(str(error))
@@ -470,7 +478,12 @@ class NormalizersMixin:
                     if not folder_stem:
                         message = _("Nombre vacío")
                     else:
-                        r["name"] = f"{folder_stem} #{pad_number(r['number'], width)}{r['path'].suffix}"
+                        number = pad_number(r["number"], width)
+                        if "{numero}" in file_pattern.get_text():
+                            stem = render(file_pattern.get_text(), replace(current_values(), numero=number))
+                        else:
+                            stem = f"{folder_stem} #{number}"
+                        r["name"] = stem + r["path"].suffix
                         if len(r["name"].encode()) > MAX_NAME_BYTES:
                             message = _("Nombre demasiado largo")
                             blocking.append(_("El nombre de los archivos es demasiado largo para el sistema de archivos."))
@@ -503,7 +516,8 @@ class NormalizersMixin:
             except (OSError, ValueError) as error:
                 problem.set_text(_("No se pudo renombrar (no se ha cambiado nada): {error}").format(error=error))
                 return
-            self.settings.pattern = folder_pattern.get_text()
+            self.settings.folder_pattern = folder_pattern.get_text()
+            self.settings.pattern = file_pattern.get_text()
             self.settings.save()
             if self.source_file is not None and folder in self.source_file.parents:
                 renamed = dict(moves).get(self.source_file, self.source_file)
@@ -512,7 +526,7 @@ class NormalizersMixin:
             self._update_normalize()
             window.close()
 
-        for entry in (*entries.values(), folder_pattern, *(r["entry"] for r in rows)):
+        for entry in (*entries.values(), folder_pattern, file_pattern, *(r["entry"] for r in rows)):
             entry.connect("changed", refresh)
         for r in rows:
             r["include"].connect("toggled", refresh)
@@ -521,7 +535,7 @@ class NormalizersMixin:
         apply.connect("clicked", do_apply)
         self.series_normalizer = {"window": window, "entries": entries, "flag": flag, "rows": rows, "result": result,
                                   "summary": summary, "problem": problem, "apply": apply,
-                                  "folder_pattern": folder_pattern}   # para las pruebas
+                                  "folder_pattern": folder_pattern, "file_pattern": file_pattern}   # para las pruebas
         refresh()
         window.present()
         for entry in entries.values():   # sin texto resaltado al abrir

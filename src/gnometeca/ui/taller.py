@@ -673,12 +673,15 @@ class Workshop(Gtk.Window):
 
         left = column(margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
         self.search = Gtk.SearchEntry(placeholder_text=_("Buscar ficha o libro"))
-        self.search.connect("search-changed", lambda _e: self.rows.invalidate_filter())
+        self.search.connect("search-changed", lambda _e: self.refilter())
         self.filter = Gtk.DropDown.new_from_strings(list(filters()))
-        self.filter.connect("notify::selected", lambda *_a: self.rows.invalidate_filter())
+        self.filter.connect("notify::selected", lambda *_a: self.refilter())
         self.progress = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
         self.rows = Gtk.ListBox()
-        self.rows.set_filter_func(self._visible)
+        # los libros que has plegado: se recuerdan mientras Gnometeca esté abierta
+        self.folded: set[str] = vars(parent).setdefault("workshop_folded", set()) if parent else set()
+        self._stubs: set[int] = set()   # la fila que, plegado un libro, solo enseña su rótulo
+        self.rows.set_filter_func(self._listed)
         self.rows.set_header_func(self._book_header)   # cada libro, una vez, encima de sus fichas
         self.row_labels, self.row_undo, self.row_edit = [], [], {}
         spanish = books.spanish_names()
@@ -701,7 +704,8 @@ class Workshop(Gtk.Window):
             self.rows.append(row)
             self.row_labels.append((state, note))
         self.rows.connect("row-activated", lambda _l, row: self.open_entry(row.get_index()))
-        for widget in (self.search, self.filter, self.progress, scrolled(self.rows)):
+        self.list_scroll = scrolled(self.rows)
+        for widget in (self.search, self.filter, self.progress, self.list_scroll):
             left.append(widget)
         self.scan_button = button(_("Revisar todas"), self.scan, _(
             "Lee en segundo plano las fichas que aún no se han leído, para saber cuáles tienen problemas. No usa "
@@ -781,19 +785,75 @@ class Workshop(Gtk.Window):
         for number in range(len(self.entries)):
             self._mark(number)
         self._count()
+        if self.folded:
+            self.refilter()
 
     def show_entry(self, path: str, pages: list[int]):
         """Va a esa ficha: la selecciona en la lista y la abre."""
         for number, (volume, entry) in enumerate(self.entries):
             if volume.path == path and list(entry.pages) == list(pages):
                 self.open_entry(number)
-                row = self.rows.get_row_at_index(number)
-                if row is not None:
-                    self.rows.select_row(row)
-                    GLib.idle_add(lambda r=row: r.grab_focus() and False)   # la lista se desplaza hasta ella
+                if self.current == number:
+                    self.reveal(number)
                 return
 
     # ---- La lista --------------------------------------------------------------------------
+    def refilter(self):
+        """Vuelve a decidir qué filas se ven. Buscando, los libros plegados enseñan lo que encuentres."""
+        searching = bool(self.search.get_text().strip())
+        stubs: dict[str, int] = {}
+        if not searching:
+            for number, (volume, _entry) in enumerate(self.entries):
+                if volume.path in self.folded and volume.path not in stubs and self._visible(
+                        self.rows.get_row_at_index(number)):
+                    stubs[volume.path] = number
+        before, self._stubs = self._stubs, set(stubs.values())
+        for number in before | self._stubs:
+            row = self.rows.get_row_at_index(number)
+            stub = number in self._stubs
+            row.get_child().set_visible(not stub)
+            row.set_selectable(not stub)
+            row.set_activatable(not stub)
+            (row.add_css_class if stub else row.remove_css_class)("taller-folded")
+        self.rows.invalidate_filter()
+        self.rows.invalidate_headers()
+        if self.current is not None and self.current not in self._stubs:
+            self.rows.select_row(self.rows.get_row_at_index(self.current))
+
+    def _listed(self, row) -> bool:
+        number = row.get_index()
+        if self.entries[number][0].path in self.folded and not self.search.get_text().strip():
+            return number in self._stubs
+        return self._visible(row)
+
+    def toggle_book(self, path: str):
+        self.folded.symmetric_difference_update({path})
+        self.refilter()
+
+    def reveal(self, number: int):
+        """Deja la lista en esa ficha: despliega su libro, quita lo que la oculte y se desplaza hasta ella."""
+        row = self.rows.get_row_at_index(number)
+        if not self._visible(row):
+            self.search.set_text("")
+            self.filter.set_selected(0)
+        self.folded.discard(self.entries[number][0].path)
+        self.refilter()
+        self.rows.select_row(row)
+        tries = [0]
+
+        def scroll():
+            # recién abierto el taller la lista aún no tiene tamaño: se insiste hasta que lo tenga
+            tries[0] += 1
+            ok, bounds = row.compute_bounds(self.rows)
+            adjustment = self.list_scroll.get_vadjustment()
+            height = adjustment.get_page_size()
+            if ok and bounds.get_height() > 0 and height > 0 and adjustment.get_upper() >= bounds.get_y() + bounds.get_height():
+                adjustment.set_value(bounds.get_y() - (height - bounds.get_height()) / 3)
+                row.grab_focus()
+                return False
+            return tries[0] < 100 and self.current == number
+        GLib.timeout_add(30, scroll)
+
     def _state(self, number: int) -> tuple[dict | None, str]:
         volume, entry = self.entries[number]
         fixed = self.fixes.get(volume.path, entry.pages)
@@ -806,7 +866,7 @@ class Workshop(Gtk.Window):
         for number in range(len(self.entries)):
             self._mark(number)
         self._count()
-        self.rows.invalidate_filter()
+        self.refilter()
 
     def _categorized(self, number: int, found: str):
         volume, entry = self.entries[number]
@@ -861,7 +921,7 @@ class Workshop(Gtk.Window):
         if found:
             self._categorized(number, found)
         self.scan_note.set_text(_("Revisando… {done} de {total}").format(done=done, total=total))
-        self.rows.invalidate_filter()
+        self.refilter()
 
     def _scan_ended(self):
         self._scanning = False
@@ -890,8 +950,15 @@ class Workshop(Gtk.Window):
         if before is not None and self.entries[before.get_index()][0].path == path:
             row.set_header(None)
             return
-        row.set_header(Gtk.Label(label=self.book_label(path), xalign=0, margin_top=8, margin_bottom=2, margin_start=6,
-                                 css_classes=["heading"], tooltip_text=Path(path).stem))
+        folded = path in self.folded and not self.search.get_text().strip()
+        line = Gtk.Box(spacing=6)
+        line.append(Gtk.Image(icon_name=pick_icon("pan-end-symbolic" if folded else "pan-down-symbolic")))
+        line.append(Gtk.Label(label=self.book_label(path), xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END,
+                              css_classes=["heading"]))
+        head = Gtk.Button(child=line, css_classes=["flat"], margin_top=4,
+                          tooltip_text=Path(path).stem + "\n" + (_("Desplegar") if folded else _("Plegar")))
+        head.connect("clicked", lambda _b: self.toggle_book(path))
+        row.set_header(head)
 
     # ---- El nombre de la ficha en el índice --------------------------------------------------
     def _rename_tools(self, number: int, entry, line) -> Gtk.Box:
@@ -968,7 +1035,7 @@ class Workshop(Gtk.Window):
         self.row_undo[number].set_tooltip_text(self._undo_tip(entry))
         if number == self.current:
             self.title_label.set_text(f"{handbook.display_name(entry.name)} · {self.book_label(volume.path)}")
-        self.rows.invalidate_filter()
+        self.refilter()
         if self.parent_window is not None:
             self.parent_window._rpg_index = None   # la ventana lo vuelve a leer del disco
         if self.on_saved is not None:
@@ -1028,6 +1095,9 @@ class Workshop(Gtk.Window):
             return
         self._close_block()
         self.current, self.baseline = number, None
+        if self.entries[number][0].path in self.folded:   # se llega a un libro plegado: se despliega
+            self.folded.discard(self.entries[number][0].path)
+            self.refilter()
         self._load += 1
         load = self._load
         volume, entry = self.entries[number]
@@ -1453,7 +1523,7 @@ class Workshop(Gtk.Window):
             if self._visible(self.rows.get_row_at_index(number)):
                 self.open_entry(number)
                 break
-        self.rows.invalidate_filter()
+        self.refilter()
 
     def ask_revert(self):
         if self.current is None:
@@ -1558,7 +1628,7 @@ class Workshop(Gtk.Window):
         for number in range(len(self.entries)):
             self._mark(number)
         self._count()
-        self.rows.invalidate_filter()
+        self.refilter()
         self.status.set_text(_("Importadas: {new} nuevas y {replaced} sustituidas.").format(new=new, replaced=replaced))
         if self.current is not None:
             number, self.current, self.baseline = self.current, None, None

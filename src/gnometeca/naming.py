@@ -39,6 +39,11 @@ def check_pattern(pattern: str) -> None:
         raise ValueError(_("Hay una llave {{ o }} sin cerrar en el patrón.").format())
 
 
+def folder_default(pattern: str) -> str:
+    """El patrón de carpeta que corresponde a uno de archivo: el mismo sin el número."""
+    return re.sub(r"\s{2,}", " ", re.sub(r"\s*#?\{numero\}", "", pattern)).strip()
+
+
 def _years(text: str) -> str:
     return re.sub(r"\s+", "", text.replace("–", "-").replace("—", "-"))
 
