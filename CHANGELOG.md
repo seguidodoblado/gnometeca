@@ -5,6 +5,8 @@ en este archivo.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-04
+
 ### Corregido (títulos de bloque en rol)
 
 - El botón de traducir de una ficha de rol traduce también los **títulos de bloque** (nombres de poderes, talentos y demás subtítulos), sin pasar por el taller; el taller los recoge.

@@ -1,3 +1,26 @@
+gnometeca (1.4.0-1) noble; urgency=medium
+
+  * Long texts are laid out in role-playing, Handbook and ComicVine
+    records, automatically when the text marks it or, on request, with
+    your assistant, without changing any word.
+  * The assistant reports at once when it has run out of free quota.
+  * Range and ammunition are chosen as a number and unit; items can
+    grant powers and boosts, and boosts can be on by default.
+  * Handbook: levels can be marked as only possible or regenerating;
+    characters with two plates and records are two versions (re-add the
+    volumes).
+  * Characters can be marked as having no record; Wikipedia records
+    offer searching for another article.
+  * ComicVine powers are grouped by families.
+  * Translating a role-playing record also translates its block titles.
+  * Workshop books fold and the list follows the open record; folder and
+    file naming patterns are separate.
+  * Image extractor: zoom and drag to select with precision.
+  * Fix the Moondragon/Moon Knight swap in the printed index of the
+    third Gamer's Handbook.
+
+ -- José Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>  Fri, 04 Dec 2026 13:41:48 +0100
+
 gnometeca (1.3.0-1) noble; urgency=medium
 
   * Role-playing records: compare forms with the column shifts gained or

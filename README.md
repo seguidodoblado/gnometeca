@@ -49,6 +49,8 @@ todo vive en tu equipo.
   buscada en Google Imágenes) y mejoras; resumen de poderes, defensas, equipamiento y vehículos; formas del personaje,
   comparadas con los niveles que ganan o pierden; los niveles destacados en las descripciones; sustitución de palabras
   en todos los textos, y la ficha entera en español o en inglés.
+- **Textos largos maquetados** en las fichas (listas, apartados y párrafos), solos cuando el texto lo marca y, si lo
+  pides, con tu asistente, sin cambiar ninguna palabra.
 - **Asistente de IA opcional** (con tu [OpenCode](https://opencode.ai)) para los cómics que ninguna fuente reconoce, con
   plantillas de personalidad y avatar, que saluda antes de ponerse a buscar.
 
@@ -122,6 +124,8 @@ everything lives on your own machine.
   the PDF or searched on Google Images) and boosts; a summary of powers, defenses, equipment and vehicles; the
   character's forms, compared with the column shifts they gain or lose; ranks highlighted in the descriptions; word
   replacement across all texts, and the whole record in Spanish or in English.
+- **Long texts laid out** in the records (lists, headings and paragraphs), by themselves when the text marks it and,
+  if you ask, with your assistant, without changing a single word.
 - **Optional AI assistant** (using your [OpenCode](https://opencode.ai)) for comics no source recognizes, with
   personality-and-avatar templates, which greets you before it starts searching.
 
