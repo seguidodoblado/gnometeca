@@ -53,6 +53,7 @@ RANK_PALETTE = (("#90a4ae", False), ("#64b5f6", False), ("#4dd0c4", False), ("#8
                 ("#f48fb1", False), ("#d81b60", True), ("#880e4f", True),
                 ("#b39ddb", False), ("#7e57c2", True), ("#4527a0", True))
 CSS = b"""
+label.dim-label { font-size: 0.85em; }
 .source-chip { color: white; font-weight: bold; font-size: 0.85em; border-radius: 9px; padding: 1px 9px; }
 .source-gcd { background-color: #7e57c2; }
 .source-marvel { background-color: #d32f2f; }

@@ -14,7 +14,7 @@ from ..handbook import HandbookError
 from ..i18n import _
 from ..retouch import Retouch
 from ..settings import RPG_INDEX
-from .retouchview import ZOOM_STEP, RetouchCanvas
+from .retouchview import WHEEL, ZOOM_STEP, RetouchCanvas
 from .widgets import Gdk, GLib, Gtk, later
 
 FINAL_DPI = 300          # el recorte definitivo se vuelve a dibujar del PDF a esta resolución
@@ -23,6 +23,7 @@ CLOSE_AT_VIEW = 2
 SQUARE = 12              # lado de los cuadros que dejan ver la transparencia
 BRUSH = 12               # radio de partida del pincel, en píxeles del recorte
 MAX_BRUSH = 120
+MAX_PAGE_ZOOM = 12.0     # ampliación máxima de la página al elegir la zona
 
 
 class _Surface:
@@ -39,12 +40,34 @@ class _Surface:
                                                           image.width * 4)
 
 
-class PageSelector(Gtk.DrawingArea):
-    """Una página con un rectángulo que se arrastra encima. La caja se guarda en fracciones de la página."""
+def _zoom_bar(label: Gtk.Label, view) -> Gtk.Box:
+    """Alejar, cuánto, acercar y «Ver entera»: para la página y para el lienzo."""
+    bar = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+    out = Gtk.Button(icon_name="zoom-out-symbolic", tooltip_text=_("Alejar"))
+    out.connect("clicked", lambda _b: view.zoom_by(1 / ZOOM_STEP))
+    closer = Gtk.Button(icon_name="zoom-in-symbolic", tooltip_text=_("Acercar"))
+    closer.connect("clicked", lambda _b: view.zoom_by(ZOOM_STEP))
+    whole = Gtk.Button(label=_("Ver entera"))
+    whole.connect("clicked", lambda _b: view.fit())
+    for widget in (out, label, closer, whole):
+        bar.append(widget)
+    return bar
 
-    def __init__(self, on_change: Callable[[tuple[float, float, float, float]], None]):
+
+class PageSelector(Gtk.DrawingArea):
+    """Una página con un rectángulo que se arrastra encima. La caja se guarda en fracciones de la página.
+
+    Para afinar se amplía: Mayús + rueda hace zoom hacia donde apunta el ratón, la rueda mueve y también se arrastra la
+    página con Mayús pulsada (o con el botón derecho o el central)."""
+
+    def __init__(self, on_change: Callable[[tuple[float, float, float, float]], None],
+                 on_zoomed: Callable[[], None] = lambda: None):
         super().__init__(hexpand=True, vexpand=True, content_width=380, content_height=520)
-        self.on_change = on_change
+        self.on_change, self.on_zoomed = on_change, on_zoomed
+        self.zoom = 1.0   # sobre la página entera
+        self.shift = (0.0, 0.0)   # cuánto se ha movido desde el centro, en pantalla
+        self._grabbed: tuple[float, float] | None = None
+        self._pointer: tuple[float, float] | None = None
         self.picture: _Surface | None = None
         self.box: tuple[float, float, float, float] | None = None
         self._anchor: tuple[float, float] | None = None
@@ -53,14 +76,75 @@ class PageSelector(Gtk.DrawingArea):
         drag.connect("drag-update", self._update)
         drag.connect("drag-end", self._end)
         self.add_controller(drag)
+        for button in (Gdk.BUTTON_MIDDLE, Gdk.BUTTON_SECONDARY):
+            move = Gtk.GestureDrag(button=button)
+            move.connect("drag-begin", lambda _g, _x, _y: setattr(self, "_grabbed", self.shift))
+            move.connect("drag-update", lambda _g, dx, dy: self._drag_page(dx, dy))
+            move.connect("drag-end", lambda _g, _x, _y: setattr(self, "_grabbed", None))
+            self.add_controller(move)
+        wheel = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.BOTH_AXES)
+        wheel.connect("scroll", self._wheel)
+        self.add_controller(wheel)
+        motion = Gtk.EventControllerMotion()
+        motion.connect("motion", lambda _c, x, y: setattr(self, "_pointer", (x, y)))
+        motion.connect("leave", lambda _c: setattr(self, "_pointer", None))
+        self.add_controller(motion)
         self.set_cursor_from_name("crosshair")
         self.set_draw_func(self._draw)
 
     def show_page(self, image: Image.Image | None):
         self.picture = _Surface(image) if image is not None else None
         self.box, self._anchor = None, None
+        self.fit()
+
+    # ---- Zoom y desplazamiento ---------------------------------------------------------------
+    def fit(self):
+        """La página entera."""
+        self.zoom, self.shift = 1.0, (0.0, 0.0)
+        self.queue_draw()
+        self.on_zoomed()
+
+    def zoom_by(self, factor: float, at: tuple[float, float] | None = None):
+        """Con `at` (en pantalla), lo que hay ahí no se mueve; si no, el centro."""
+        if self.picture is None:
+            return
+        wide, tall = self.get_width(), self.get_height()
+        at = at or (wide / 2, tall / 2)
+        left, top, scale = self._frame()
+        spot = ((at[0] - left) / scale, (at[1] - top) / scale)
+        self.zoom = min(max(self.zoom * factor, 1.0), MAX_PAGE_ZOOM)
+        scale = self._scale()
+        image_wide, image_tall = self.picture.size
+        self._move_to((at[0] - spot[0] * scale - (wide - image_wide * scale) / 2,
+                       at[1] - spot[1] * scale - (tall - image_tall * scale) / 2))
+        self.on_zoomed()
+
+    def pan(self, dx: float, dy: float):
+        self._move_to((self.shift[0] + dx, self.shift[1] + dy))
+
+    def _move_to(self, shift: tuple[float, float]):
+        """Mueve la página sin que se salga: lo que cabe se queda centrado."""
+        if self.picture is None:
+            return
+        scale = self._scale()
+        room = [max((size * scale - area) / 2, 0.0)
+                for size, area in zip(self.picture.size, (self.get_width(), self.get_height()), strict=True)]
+        self.shift = tuple(min(max(value, -limit), limit) for value, limit in zip(shift, room, strict=True))
         self.queue_draw()
 
+    def _drag_page(self, dx: float, dy: float):
+        if self._grabbed is not None:
+            self._move_to((self._grabbed[0] + dx, self._grabbed[1] + dy))
+
+    def _wheel(self, controller, dx, dy) -> bool:
+        if controller.get_current_event_state() & Gdk.ModifierType.SHIFT_MASK:
+            if step := dy or dx:   # con Mayús hay escritorios que mandan la rueda como horizontal
+                self.zoom_by(ZOOM_STEP ** -step, self._pointer)
+        else:
+            self.pan(-dx * WHEEL, -dy * WHEEL)
+        return True
+
+    # ---- El rectángulo -----------------------------------------------------------------------
     def select(self, box):
         """Elige una zona (fracciones de la página) sin arrastrar: lo mismo que hace el ratón al soltar."""
         self.box = imagecut.clamp_box(box)
@@ -71,8 +155,13 @@ class PageSelector(Gtk.DrawingArea):
         """Dónde cae la página en el área: (x, y, escala)."""
         wide, tall = self.get_width(), self.get_height()
         image_wide, image_tall = self.picture.size
-        scale = min(wide / image_wide, tall / image_tall)
-        return (wide - image_wide * scale) / 2, (tall - image_tall * scale) / 2, scale
+        scale = self._scale()
+        return ((wide - image_wide * scale) / 2 + self.shift[0], (tall - image_tall * scale) / 2 + self.shift[1],
+                scale)
+
+    def _scale(self) -> float:
+        image_wide, image_tall = self.picture.size
+        return min(self.get_width() / image_wide, self.get_height() / image_tall) * self.zoom
 
     def _fraction(self, x: float, y: float) -> tuple[float, float]:
         left, top, scale = self._frame()
@@ -80,12 +169,18 @@ class PageSelector(Gtk.DrawingArea):
         return (min(max((x - left) / (image_wide * scale), 0.0), 1.0),
                 min(max((y - top) / (image_tall * scale), 0.0), 1.0))
 
-    def _begin(self, _gesture, x, y):
-        if self.picture is not None:
-            self._anchor, self.box = self._fraction(x, y), None
-            self.queue_draw()
+    def _begin(self, gesture, x, y):
+        if self.picture is None:
+            return
+        if gesture.get_current_event_state() & Gdk.ModifierType.SHIFT_MASK:   # con Mayús se mueve, no se elige
+            self._grabbed, self._anchor = self.shift, None
+            return
+        self._anchor, self.box = self._fraction(x, y), None
+        self.queue_draw()
 
     def _update(self, gesture, dx, dy):
+        if self._anchor is None:
+            return self._drag_page(dx, dy)
         if self.picture is None or self._anchor is None:
             return
         _ok, start_x, start_y = gesture.get_start_point()
@@ -94,8 +189,8 @@ class PageSelector(Gtk.DrawingArea):
 
     def _end(self, gesture, dx, dy):
         self._update(gesture, dx, dy)
-        self._anchor = None
-        if self.box is not None:
+        chosen, self._anchor, self._grabbed = self._anchor is not None, None, None
+        if chosen and self.box is not None:
             self.on_change(self.box)
 
     def _draw(self, _area, cr, width, height):
@@ -137,7 +232,7 @@ class Preview(Gtk.DrawingArea):
     """Lo que saldrá, sobre cuadros claros y oscuros para que se vea qué es transparente."""
 
     def __init__(self):
-        super().__init__(hexpand=True, content_width=300, content_height=340)
+        super().__init__(hexpand=True, vexpand=True, content_width=300, content_height=260)   # bajo: la columna cabe
         self.picture: _Surface | None = None
         self.set_draw_func(self._draw)
 
@@ -200,7 +295,9 @@ class ImageExtractor(Gtk.Window):
         self.page, self.box, self._version, self._timer = 0, None, 0, 0
         self.retouch: Retouch | None = None   # mientras retocas a mano
 
-        self.selector = PageSelector(self._selected)
+        self.page_zoom = Gtk.Label(width_chars=6, label="100 %")
+        self.selector = PageSelector(self._selected,
+                                     lambda: self.page_zoom.set_text(f"{round(self.selector.zoom * 100)} %"))
         self.previous = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Página anterior"),
                                    sensitive=False)
         self.following = Gtk.Button(icon_name="go-next-symbolic", tooltip_text=_("Página siguiente"),
@@ -213,6 +310,9 @@ class ImageExtractor(Gtk.Window):
             nav.append(widget)
         picking = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         picking.append(self.selector)
+        picking.append(_zoom_bar(self.page_zoom, self.selector))
+        picking.append(Gtk.Label(label=_("Mayús + rueda: zoom · Rueda o Mayús + arrastrar: mover"), wrap=True,
+                                 justify=Gtk.Justification.CENTER, css_classes=["dim-label"]))
         picking.append(nav)
         sources = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
         other = Gtk.Button(label=_("Abrir una imagen…"), tooltip_text=_("Recortar una imagen tuya en vez de las páginas"))
@@ -399,18 +499,9 @@ class ImageExtractor(Gtk.Window):
         """El lienzo y, debajo, su zoom."""
         self.canvas = RetouchCanvas(self._painted, self._zoomed)
         self.zoom_label = Gtk.Label(width_chars=6)
-        bar = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
-        out = Gtk.Button(icon_name="zoom-out-symbolic", tooltip_text=_("Alejar"))
-        out.connect("clicked", lambda _b: self.canvas.zoom_by(1 / ZOOM_STEP))
-        closer = Gtk.Button(icon_name="zoom-in-symbolic", tooltip_text=_("Acercar"))
-        closer.connect("clicked", lambda _b: self.canvas.zoom_by(ZOOM_STEP))
-        whole = Gtk.Button(label=_("Ver entera"))
-        whole.connect("clicked", lambda _b: self.canvas.fit())
-        for widget in (out, self.zoom_label, closer, whole):
-            bar.append(widget)
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         side.append(self.canvas)
-        side.append(bar)
+        side.append(_zoom_bar(self.zoom_label, self.canvas))
         return side
 
     def _brush_controls(self):

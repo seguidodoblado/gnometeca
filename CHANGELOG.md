@@ -5,6 +5,20 @@ en este archivo.
 
 ## [Unreleased]
 
+### Cambiado (ajustes)
+
+- El recuadro «Traducción» pasa a ser **«Traducción y maquetación»**, explica qué hace cada icono de las fichas y
+  deja elegir el modelo también con Google, porque maquetar siempre usa tu asistente.
+
+### Añadido (extractor de imágenes)
+
+- Al elegir la zona se puede **ampliar la página**: Mayús + rueda hace zoom, y la rueda o Mayús + arrastrar la
+  mueven. También hay botones de alejar, acercar y «Ver entera».
+
+### Cambiado
+
+- Las aclaraciones atenuadas (traducción automática, maquetando, fichas corregidas…) van en **letra más pequeña**.
+
 ### Añadido (taller y normalización)
 
 - En el **taller de fichas**, cada libro de la lista se **pliega y despliega** pulsando su rótulo. Se recuerda

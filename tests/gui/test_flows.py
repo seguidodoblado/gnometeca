@@ -1254,9 +1254,7 @@ def test_the_translation_model_has_its_own_selector(open_window, tmp_path, monke
     window.translate_list.set_selected(0)
     assert settings.Settings.load().translate_model == ""
     window.translator_list.set_selected(0)
-    assert not window.translate_line.get_visible()   # con Google no hay modelo que elegir
     window.translator_list.set_selected(1)   # con tu asistente en vez de con Google
-    assert window.translate_line.get_visible()
     assert settings.Settings.load().translator == "assistant"
     window.translator_list.set_selected(0)
     assert settings.Settings.load().translator == "google"
@@ -4316,3 +4314,23 @@ def test_workshop_books_fold_and_opening_a_record_brings_the_list_to_it(open_win
     pump(lambda: shop.list_scroll.get_vadjustment().get_value() > 0, what="que la lista llegue a la ficha")
     settle()
     shop.destroy()
+
+
+def test_the_page_can_be_zoomed_and_moved_to_pick_the_area_precisely(open_window, tmp_path, monkeypatch):
+    from gnometeca.ui.extractor import ImageExtractor
+    _fake_pdf(monkeypatch)
+    window = open_window()
+    extractor = ImageExtractor(window, str(tmp_path / "libro.pdf"), [3], "Thor", lambda _n: None, tmp_path / "rpg.json")
+    extractor.present()
+    selector = extractor.selector
+    pump(lambda: all(extractor.images) and selector.get_width() > 0, what="la página")
+    spot = (selector.get_width() * 0.4, selector.get_height() * 0.4)
+    before = selector._fraction(*spot)
+    selector.zoom_by(4, spot)
+    assert selector.zoom == 4 and extractor.page_zoom.get_text() == "400 %"
+    assert selector._fraction(*spot) == pytest.approx(before)   # lo que hay bajo el ratón no se mueve
+    selector.pan(10000, 10000)   # no se sale: se para en la esquina
+    assert selector._fraction(0, 0) == pytest.approx((0.0, 0.0), abs=1e-6)
+    selector.zoom_by(0.01)
+    assert selector.zoom == 1 and selector.shift == (0.0, 0.0)
+    extractor.destroy()

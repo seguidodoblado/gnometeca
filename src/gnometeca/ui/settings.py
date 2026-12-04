@@ -39,6 +39,7 @@ from .constants import (
     REPO_URL,
     RESTORE_VARIABLE,
     RPG_ICONS,
+    TRANSLATE_ICONS,
 )
 from .uatu import Backdrop
 from .widgets import (
@@ -395,10 +396,10 @@ class SettingsMixin:
         self.opencode_info.set_visible(True)
 
     def _settings_translation(self, page):
-        """Con qué modelo se traducen las fichas del Manual."""
-        page = self._block(page, _("Traducción"), _("Con qué traduce «Traducir» en las fichas."),
-                           details=_(
-            "Google no necesita configurar nada; el modelo de abajo solo se usa con tu asistente. Para identificar portadas hace falta un modelo que vea imágenes; para traducir basta con texto, y puede "
+        """Con qué se traducen las fichas y con qué modelo se maquetan, y qué hace cada icono."""
+        page = self._block(page, _("Traducción y maquetación"),
+                           _("Con qué traduce «Traducir» en las fichas y qué modelo usa «Maquetar»."), details=_(
+            "Google no necesita configurar nada; el modelo de abajo se usa para traducir con tu asistente y siempre para maquetar. Para identificar portadas hace falta un modelo que vea imágenes; para traducir basta con texto, y puede "
             "convenir otro más rápido o más barato. «El mismo del panel» usa el que tengas elegido allí. La lista se "
             "pide a OpenCode sin enviar ningún mensaje al modelo."))
         engine = Gtk.Box(spacing=8)
@@ -412,6 +413,7 @@ class SettingsMixin:
         page.append(engine)
         engine.append(self.translator_list)
         line = Gtk.Box(spacing=8)
+        line.append(Gtk.Label(label=_("Modelo del asistente"), xalign=0, wrap=True, max_width_chars=18))
         self.translate_models: list[str] = []
         self._setting_translate = False
         self.translate_list = Gtk.DropDown(hexpand=True, enable_search=True,
@@ -426,20 +428,28 @@ class SettingsMixin:
         self.translate_info = Gtk.Label(xalign=0, wrap=True)
         page.append(line)
         page.append(self.translate_info)
-        self.translate_line = line
         self._show_translate_models()
-        self._show_translate_engine()
+        page.append(self._icon_legend((
+            (TRANSLATE_ICONS, _("Traducir: lo que falta de la ficha o, si ya está entera, volver a traducirla. Con "
+                                "lo que elijas en «Traducir con».")),
+            (("format-justify-left-symbolic",), _("Maquetar con el asistente: reparte los textos largos en párrafos "
+                                                  "y listas, sin cambiar las palabras. Aparece cuando hay texto "
+                                                  "seguido muy largo; luego decides si lo guardas.")),
+            (("edit-undo-symbolic",), _("Quitar la maquetación: vuelve al texto seguido.")),
+            (("document-edit-symbolic",), _("Editar: corrige a mano lo mal leído o la traducción.")))))
+
+    def _icon_legend(self, entries) -> Gtk.Grid:
+        """Qué hace cada icono redondo de las fichas."""
+        grid = Gtk.Grid(column_spacing=10, row_spacing=6, margin_top=4)
+        for row, (icons, text) in enumerate(entries):
+            grid.attach(Gtk.Image(icon_name=pick_icon(*icons), valign=Gtk.Align.START), 0, row, 1, 1)
+            grid.attach(Gtk.Label(label=text, xalign=0, hexpand=True, wrap=True, css_classes=["dim-label"]),
+                        1, row, 1, 1)
+        return grid
 
     def _translator_picked(self, picker, _property):
         self.settings.translator = "google" if picker.get_selected() == 0 else "assistant"
         self.settings.save()
-        self._show_translate_engine()
-
-    def _show_translate_engine(self):
-        """El modelo solo se elige para el asistente: Google no usa ninguno."""
-        assistant = self.settings.translator != "google"
-        self.translate_line.set_visible(assistant)
-        self.translate_info.set_visible(assistant)
 
     def _show_translate_models(self):
         """La primera entrada es «el mismo del panel»; el elegido está siempre, aunque la lista no se haya cargado."""
