@@ -393,7 +393,10 @@ class HandbookMixin:
         box = self._cat_character_box()
         if not found:
             self.cat_scroll.set_child(box)
-            self._handbook_picker(box, character, queries)
+            if not names and self._handbook().without(queries):
+                self._without_record(box, character, self._handbook(), queries, self._cat_show_handbook)
+            else:
+                self._handbook_picker(box, character, queries)
             return
         found, selected = self._versions("Handbook", found)   # una cada vez: las demás, en la fila «Versión»
         pages = []
@@ -897,6 +900,31 @@ class HandbookMixin:
             box, self._handbook(), _("Elige la ficha de «{name}» en tu Manual (está en inglés). Tu elección se "
                                      "recordará.").format(name=character), queries,
             lambda name: self._handbook_chosen(character, name))
+        self._none_button(box, self._handbook(), character, self._cat_show_handbook)
+
+    def _none_button(self, box, index, character: str, redraw):
+        """Al pie del buscador: dar al personaje por «sin ficha»."""
+        button = Gtk.Button(label=_("Marcar como «Sin ficha»"), halign=Gtk.Align.START, margin_top=6, tooltip_text=_(
+            "Para quien no sale en tus libros: no se vuelve a buscar ni a proponer otra. Se puede quitar"))
+
+        def mark(_button):
+            index.choose_none((handbook.query_names(character) or [character])[0])
+            redraw()
+        button.connect("clicked", mark)
+        self.no_record_button = button
+        box.append(button)
+
+    def _without_record(self, box, character: str, index, queries: list[str], redraw):
+        box.append(self._cat_text(_("Sin ficha: has marcado que «{name}» no sale en estos libros.").format(
+            name=character)))
+        button = Gtk.Button(label=_("Quitar la marca y buscar"), halign=Gtk.Align.START)
+
+        def unmark(_button):
+            index.forget(queries)
+            redraw()
+        button.connect("clicked", unmark)
+        self.unmark_button = button
+        box.append(button)
 
     def _name_picker(self, box, index, intro: str, queries: list[str], pick):
         """Un buscador de nombres de `index`; `pick(nombre)` al elegir uno. Devuelve el campo de búsqueda."""

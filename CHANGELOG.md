@@ -5,6 +5,17 @@ en este archivo.
 
 ## [Unreleased]
 
+### Cambiado (poderes de ComicVine)
+
+- Los **poderes** de una ficha de ComicVine van **agrupados por familias** (físicos, mente y sentidos, energía y
+  elementos, místicos y cósmicos, movimiento, combate, equipo) en etiquetas de color; al pasar el ratón se ve el
+  nombre en inglés.
+
+### Añadido (sin ficha)
+
+- Un personaje que no sale en tus libros se puede **marcar como «Sin ficha»**, por separado en el Handbook y en
+  Rol: no se vuelve a buscar ni a proponer otra. La marca se quita desde su propia pestaña.
+
 ### Cambiado (ajustes)
 
 - El recuadro «Traducción» pasa a ser **«Traducción y maquetación»**, explica qué hace cada icono de las fichas y

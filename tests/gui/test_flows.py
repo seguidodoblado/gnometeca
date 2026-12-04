@@ -1467,7 +1467,7 @@ def test_a_comicvine_character_is_chosen_remembered_and_translated_by_section(op
                         ["Origin", "She was born."]]
         assert "Traducción automática" in shown(window) and "ES A wrestler." in shown(window)
         chips = [w.get_text() for w in all_of(window.cat_scroll, window_module.Gtk.Label) if w.has_css_class("power-chip")]
-        assert chips == ["Super Strength"]   # cada poder, en su casilla
+        assert chips == ["Super Strength"]   # cada poder, en su ficha y dentro de su familia
         assert [e.get_label_widget().get_text() for e in expanders] == ["ES Powers and Abilities", "ES Origin"]
         assert not translators()
         assert buttons(window.cat_scroll, "Volver a traducir con Uatu")   # y se puede pedir de nuevo
@@ -4334,3 +4334,21 @@ def test_the_page_can_be_zoomed_and_moved_to_pick_the_area_precisely(open_window
     selector.zoom_by(0.01)
     assert selector.zoom == 1 and selector.shift == (0.0, 0.0)
     extractor.destroy()
+
+
+def test_a_character_without_a_record_is_marked_and_no_other_is_proposed(open_window, tmp_path):
+    settings.RPG_INDEX.unlink(missing_ok=True)
+    book = tmp_path / "MU9.pdf"
+    book.write_bytes(b"%PDF")
+    window = open_window()
+    window._rpg_read(handbook.Volume(str(book), 4, book.stat().st_mtime, [handbook.Entry("CAPTAIN MARVEL", [1])]))
+    window._cat_character, window._cat_titles = ("Genis-Vell", [], []), []
+    window._cat_show_rpg()
+    window.no_record_button.emit("clicked")
+    settle()
+    assert any(text.startswith("Sin ficha:") for text in chat_texts(window.cat_scroll))
+    assert rpg.Books(settings.RPG_INDEX).without(["Genis-Vell"])
+    window.unmark_button.emit("clicked")
+    settle()
+    assert not rpg.Books(settings.RPG_INDEX).without(["Genis-Vell"])
+    assert buttons(window.cat_scroll, "Marcar como «Sin ficha»")

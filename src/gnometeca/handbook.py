@@ -470,9 +470,11 @@ class Handbook:
 
     def find(self, queries: Sequence[str]) -> list[tuple[Volume, Entry]]:
         """Las fichas de un personaje: lo que elegiste para ese nombre; si no, las que se llaman así, con o sin número
-        romano detrás («Black Knight I», «II»…). Nunca por parecido."""
+        romano detrás («Black Knight I», «II»…). Nunca por parecido. Si lo marcaste sin ficha, ninguna."""
         for query in queries:
-            if (names := self.chosen.get(key(query))) and (found := self.named(names)):
+            if (names := self.chosen.get(key(query))) == []:
+                return []
+            if names and (found := self.named(names)):
                 return found
         spanish = self.spanish_names()
         for query in queries:
@@ -496,6 +498,24 @@ class Handbook:
         close = difflib.get_close_matches(wanted, [found for _name, found in keys], n=limit, cutoff=0.7)
         similar = [name for match in close for name, found in keys if found == match]
         return list(dict.fromkeys([*containing, *similar]))[:limit]
+
+    def without(self, queries: Sequence[str]) -> bool:
+        """Si dijiste que ese personaje no tiene ficha: el primer nombre con una elección tuya es el que manda."""
+        for query in queries:
+            if (names := self.chosen.get(key(query))) is not None and (not names or self.named(names)):
+                return not names
+        return False
+
+    def choose_none(self, query: str) -> None:
+        self.chosen[key(query)] = []
+        self.save()
+
+    def forget(self, queries: Sequence[str]) -> None:
+        """Quita las marcas de «sin ficha» de esos nombres."""
+        for query in queries:
+            if self.chosen.get(key(query)) == []:
+                del self.chosen[key(query)]
+        self.save()
 
     def choose(self, query: str, name: str) -> None:
         self.chosen[key(query)] = [name]

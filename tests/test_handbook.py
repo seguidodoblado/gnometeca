@@ -5,8 +5,10 @@ import pytest
 from PIL import Image, ImageDraw
 
 from gnometeca.handbook import (
+    Entry,
     Handbook,
     HandbookError,
+    Volume,
     clean_header,
     display_name,
     header_band,
@@ -188,3 +190,13 @@ def test_an_illustration_over_the_gutter_does_not_merge_two_columns():
 def test_names_are_shown_with_their_roman_numerals(name, shown):
     assert display_name(name) == shown
 
+
+
+def test_a_character_can_be_marked_as_without_a_record(tmp_path):
+    index = Handbook(tmp_path / "handbook.json")
+    index.add(Volume("libro.pdf", 1, 1.0, [Entry("CAPTAIN MARVEL", [1])]))
+    index.choose_none("Genis-Vell")
+    again = Handbook(tmp_path / "handbook.json")
+    assert again.without(["Genis-Vell", "Captain Marvel"]) and again.find(["Genis-Vell", "Captain Marvel"]) == []
+    again.forget(["Genis-Vell"])
+    assert not again.without(["Genis-Vell"]) and again.find(["Genis-Vell", "Captain Marvel"])

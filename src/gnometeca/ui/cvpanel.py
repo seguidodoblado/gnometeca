@@ -4,13 +4,14 @@ import time
 from pathlib import Path
 from threading import Thread
 
-from .. import cvcharacters, translate, wikipedia
+from .. import cvcharacters, cvpowers, translate, wikipedia
 from ..gcd import fold
 from ..handbook import Section as Record
 from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
 from ..settings import COMICVINE_CHOICES, COMICVINE_TRANSLATIONS
 from . import confirm, layoutbar
+from .powerchips import Chips
 from .uatu import PREFERRED_MODEL
 from .widgets import GLib, Gtk, Pango, later, release_focus
 
@@ -227,7 +228,7 @@ class ComicVineCharactersMixin:
             self._cat_blocks(unit.body, shown, lookup)
             return
         self._cat_blocks(unit.body, shown[:powers], lookup)
-        self._cv_powers(unit.body, shown[powers][1])
+        self._cv_powers(unit.body, shown[powers][1], unit.blocks[powers][1])
         self._cat_blocks(unit.body, shown[powers + 1:], lookup)
 
     def _cv_blocks(self, ficha, unit) -> list:
@@ -236,17 +237,26 @@ class ComicVineCharactersMixin:
             return self._cv_shown(unit, translate.Translations(COMICVINE_TRANSLATIONS))[0]
         return unit.blocks
 
-    def _cv_powers(self, box, text: str):
-        """«Poderes: a, b, c»: cada uno en su casilla, por orden alfabético, en vez de un párrafo de comas."""
-        title, _colon, rest = text.partition(":")
-        names = sorted({name.strip() for name in rest.split(",") if name.strip()}, key=fold)
-        box.append(Gtk.Label(label=f"{title.strip()} ({len(names)})", xalign=0, css_classes=["heading"]))
-        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=4, row_spacing=4,
-                           min_children_per_line=1, max_children_per_line=6, css_classes=["cv-powers"])
-        for name in names:
-            flow.append(Gtk.Label(label=name, wrap=True, max_width_chars=18, xalign=0, selectable=True,
-                                  css_classes=["power-chip"]))
-        box.append(flow)
+    def _cv_powers(self, box, text: str, english: str):
+        """«Poderes: a, b, c»: por familias, cada uno en su ficha de color y por orden alfabético, en vez de un párrafo
+        de comas."""
+        title = text.partition(":")[0].strip()
+        groups = cvpowers.grouped(cvpowers.split(english), cvpowers.split(text))
+        count = sum(len(found) for _family, found in groups)
+        box.append(Gtk.Label(label=f"{title} ({count})", xalign=0, css_classes=["heading"]))
+        names = {"body": _("Físicos"), "mind": _("Mente y sentidos"), "energy": _("Energía y elementos"),
+                 "mystic": _("Místicos y cósmicos"), "movement": _("Movimiento"), "combat": _("Combate y destreza"),
+                 "gear": _("Equipo y recursos"), cvpowers.OTHER: _("Otros")}
+        for family, found in groups:
+            part = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, css_classes=[f"family-{family}"])
+            part.append(Gtk.Label(label=f"{names[family]} · {len(found)}", xalign=0,
+                                  css_classes=["power-family"]))
+            chips = Chips()
+            for name, source in sorted(found, key=lambda pair: fold(pair[0])):
+                chips.append(Gtk.Label(label=name, selectable=True, wrap=True, max_width_chars=30,
+                                       tooltip_text=source if source != name else None, css_classes=["power-chip"]))
+            part.append(chips)
+            box.append(part)
 
     def _cv_render(self, ficha):
         """La barra (banderas y «Traducir» o «Detener») y, debajo, cada apartado."""

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnometeca 1.3.0\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-12-04 11:37+0100\n"
+"POT-Creation-Date: 2026-12-04 12:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -270,7 +270,7 @@ msgid "Tamaño"
 msgstr ""
 
 #: src/gnometeca/catalogview.py:271 src/gnometeca/ui/catalog.py:426
-#: src/gnometeca/ui/cvpanel.py:342 src/gnometeca/ui/handbook.py:778
+#: src/gnometeca/ui/cvpanel.py:352 src/gnometeca/ui/handbook.py:781
 #: src/gnometeca/ui/rpgrecordview.py:1604
 msgid "Original"
 msgid_plural "Originales"
@@ -357,7 +357,7 @@ msgstr ""
 
 #: src/gnometeca/chatapps.py:43 src/gnometeca/metaform.py:160
 #: src/gnometeca/sources.py:42 src/gnometeca/ui/catalog.py:540
-#: src/gnometeca/ui/cvpanel.py:161 src/gnometeca/ui/localpanel.py:34
+#: src/gnometeca/ui/cvpanel.py:162 src/gnometeca/ui/localpanel.py:34
 #: src/gnometeca/ui/metadata.py:70 src/gnometeca/ui/normalizers.py:101
 #: src/gnometeca/ui/normalizers.py:367
 msgid "Editorial"
@@ -1308,7 +1308,7 @@ msgstr ""
 #: src/gnometeca/ui/backup.py:124 src/gnometeca/ui/backup.py:170
 #: src/gnometeca/ui/backup.py:270 src/gnometeca/ui/confirm.py:20
 #: src/gnometeca/ui/extractor.py:344 src/gnometeca/ui/gcstar.py:164
-#: src/gnometeca/ui/handbook.py:749 src/gnometeca/ui/identify.py:569
+#: src/gnometeca/ui/handbook.py:752 src/gnometeca/ui/identify.py:569
 #: src/gnometeca/ui/library.py:167 src/gnometeca/ui/metadata.py:364
 #: src/gnometeca/ui/normalizers.py:147 src/gnometeca/ui/normalizers.py:246
 #: src/gnometeca/ui/normalizers.py:431 src/gnometeca/ui/rpgrecordview.py:1590
@@ -1539,8 +1539,8 @@ msgstr ""
 #: src/gnometeca/ui/catalog.py:655 src/gnometeca/ui/catalog.py:668
 #: src/gnometeca/ui/catalog.py:751 src/gnometeca/ui/catalog.py:860
 #: src/gnometeca/ui/catalog.py:911 src/gnometeca/ui/charpanel.py:195
-#: src/gnometeca/ui/cvpanel.py:25 src/gnometeca/ui/cvpanel.py:52
-#: src/gnometeca/ui/cvpanel.py:146 src/gnometeca/ui/handbook.py:390
+#: src/gnometeca/ui/cvpanel.py:26 src/gnometeca/ui/cvpanel.py:53
+#: src/gnometeca/ui/cvpanel.py:147 src/gnometeca/ui/handbook.py:390
 #: src/gnometeca/ui/rpgpanel.py:133
 msgid "Ficha de personaje"
 msgstr ""
@@ -1575,7 +1575,7 @@ msgstr ""
 msgid "Qué buscar en Wikipedia"
 msgstr ""
 
-#: src/gnometeca/ui/catalog.py:715 src/gnometeca/ui/cvpanel.py:59
+#: src/gnometeca/ui/catalog.py:715 src/gnometeca/ui/cvpanel.py:60
 #: src/gnometeca/ui/imagesearch.py:38 src/gnometeca/ui/replacebar.py:25
 msgid "Buscar"
 msgstr ""
@@ -1676,7 +1676,7 @@ msgstr ""
 msgid "Es lo que tienes escrito en «Identificar»; pulsa para buscarlo aquí"
 msgstr ""
 
-#: src/gnometeca/ui/charpanel.py:136 src/gnometeca/ui/cvpanel.py:30
+#: src/gnometeca/ui/charpanel.py:136 src/gnometeca/ui/cvpanel.py:31
 msgid ""
 "Para consultar ComicVine hace falta tu clave de su API, que es gratuita."
 msgstr ""
@@ -1689,7 +1689,7 @@ msgstr ""
 msgid "Nada con ese nombre."
 msgstr ""
 
-#: src/gnometeca/ui/charpanel.py:224 src/gnometeca/ui/cvpanel.py:28
+#: src/gnometeca/ui/charpanel.py:224 src/gnometeca/ui/cvpanel.py:29
 msgid "Añadir en Ajustes"
 msgstr ""
 
@@ -1775,82 +1775,114 @@ msgstr ""
 msgid "Sin total indicado"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:54
+#: src/gnometeca/ui/cvpanel.py:55
 #, python-brace-format
 msgid "Elige quién es «{name}» en ComicVine; tu elección se recordará."
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:56 src/gnometeca/ui/handbook.py:904
+#: src/gnometeca/ui/cvpanel.py:57 src/gnometeca/ui/handbook.py:932
 msgid "Nombre en inglés"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:67
+#: src/gnometeca/ui/cvpanel.py:68
 msgid ""
 "ComicVine no da ningún personaje con ese nombre. Sus nombres están en "
 "inglés: prueba a escribirlo así."
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:76
+#: src/gnometeca/ui/cvpanel.py:77
 msgid "Ver otras editoriales"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:89
+#: src/gnometeca/ui/cvpanel.py:90
 #, python-brace-format
 msgid "{count} aparición"
 msgid_plural "{count} apariciones"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/gnometeca/ui/cvpanel.py:159 src/gnometeca/ui/rpgrecordview.py:110
+#: src/gnometeca/ui/cvpanel.py:160 src/gnometeca/ui/rpgrecordview.py:110
 msgid "Nombre real"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:159
+#: src/gnometeca/ui/cvpanel.py:160
 msgid "Alias"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:160
+#: src/gnometeca/ui/cvpanel.py:161
 msgid "Primera aparición"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:161
+#: src/gnometeca/ui/cvpanel.py:162
 msgid "Apariciones"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:181
+#: src/gnometeca/ui/cvpanel.py:182
 msgid "Ver la ficha original en ComicVine"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:187 src/gnometeca/ui/rpgrecordview.py:106
+#: src/gnometeca/ui/cvpanel.py:188 src/gnometeca/ui/rpgrecordview.py:106
 msgid "Historia"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:280 src/gnometeca/ui/taller.py:758
+#: src/gnometeca/ui/cvpanel.py:247
+msgid "Físicos"
+msgstr ""
+
+#: src/gnometeca/ui/cvpanel.py:247
+msgid "Mente y sentidos"
+msgstr ""
+
+#: src/gnometeca/ui/cvpanel.py:247
+msgid "Energía y elementos"
+msgstr ""
+
+#: src/gnometeca/ui/cvpanel.py:248
+msgid "Místicos y cósmicos"
+msgstr ""
+
+#: src/gnometeca/ui/cvpanel.py:248
+msgid "Movimiento"
+msgstr ""
+
+#: src/gnometeca/ui/cvpanel.py:248
+msgid "Combate y destreza"
+msgstr ""
+
+#: src/gnometeca/ui/cvpanel.py:249
+msgid "Equipo y recursos"
+msgstr ""
+
+#: src/gnometeca/ui/cvpanel.py:249
+msgid "Otros"
+msgstr ""
+
+#: src/gnometeca/ui/cvpanel.py:290 src/gnometeca/ui/taller.py:758
 #: src/gnometeca/ui/uatu.py:209
 msgid "Detener"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:281
+#: src/gnometeca/ui/cvpanel.py:291
 msgid ""
 "No pide más partes; la que está en curso termina y lo traducido se conserva"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:296 src/gnometeca/ui/handbook.py:509
+#: src/gnometeca/ui/cvpanel.py:306 src/gnometeca/ui/handbook.py:512
 #: src/gnometeca/ui/rpgrecordview.py:819 src/gnometeca/ui/taller.py:1291
 #, python-brace-format
 msgid "No se ha podido traducir: {problem}"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:299 src/gnometeca/ui/handbook.py:627
+#: src/gnometeca/ui/cvpanel.py:309 src/gnometeca/ui/handbook.py:630
 #: src/gnometeca/ui/rpgrecordview.py:827
 msgid "Traducción automática: puede no ser fiel."
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:301
+#: src/gnometeca/ui/cvpanel.py:311
 msgid "Lo que sigue en inglés aún no se ha traducido."
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:310
+#: src/gnometeca/ui/cvpanel.py:320
 #, python-brace-format
 msgid ""
 "Se borrará la traducción guardada de {count} parte de esta ficha de "
@@ -1861,35 +1893,35 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/gnometeca/ui/cvpanel.py:329
+#: src/gnometeca/ui/cvpanel.py:339
 #, python-brace-format
 msgid "Deteniendo… {name} termina la parte en curso · {time}"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:331
+#: src/gnometeca/ui/cvpanel.py:341
 #, python-brace-format
 msgid "{name} está traduciendo… {done} de {total} · {time}"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:341 src/gnometeca/ui/handbook.py:777
+#: src/gnometeca/ui/cvpanel.py:351 src/gnometeca/ui/handbook.py:780
 #: src/gnometeca/ui/rpgrecordview.py:1602
 msgid "En español"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:356
+#: src/gnometeca/ui/cvpanel.py:366
 msgid ""
 "Envía a Google los textos de esta ficha de ComicVine. La traducción se "
 "guarda en tu equipo"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:357
+#: src/gnometeca/ui/cvpanel.py:367
 #, python-brace-format
 msgid ""
 "Envía al modelo «{model}» de tu asistente los textos de esta ficha de "
 "ComicVine. La traducción se guarda en tu equipo"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:363
+#: src/gnometeca/ui/cvpanel.py:373
 #, python-brace-format
 msgid "Quedan {count} partes, una petición cada una; puedes detenerlo."
 msgstr ""
@@ -2406,158 +2438,177 @@ msgstr ""
 msgid "Índice creado."
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:407
+#: src/gnometeca/ui/handbook.py:410
 msgid "Cargando las páginas…"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:414
+#: src/gnometeca/ui/handbook.py:417
 msgid "Leyendo la ficha…"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:475
+#: src/gnometeca/ui/handbook.py:478
 msgid "No se ha podido leer el texto de esta ficha: abajo tienes sus páginas."
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:524 src/gnometeca/ui/handbook.py:532
+#: src/gnometeca/ui/handbook.py:527 src/gnometeca/ui/handbook.py:535
 #: src/gnometeca/ui/rpgrecordview.py:2081
 #: src/gnometeca/ui/rpgrecordview.py:2082 src/gnometeca/ui/taller.py:225
 #: src/gnometeca/ui/taller.py:449
 msgid "Nombre en español"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:623
+#: src/gnometeca/ui/handbook.py:626
 msgid ""
 "Texto leído automáticamente de la página: puede tener errores. La original "
 "está debajo."
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:625
+#: src/gnometeca/ui/handbook.py:628
 msgid "Lo que sigue en inglés es lo que no se repite de una ficha a otra."
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:631 src/gnometeca/ui/rpgrecordview.py:831
+#: src/gnometeca/ui/handbook.py:634 src/gnometeca/ui/rpgrecordview.py:831
 #, python-brace-format
 msgid "Con {count} dato corregido por ti."
 msgid_plural "Con {count} datos corregidos por ti."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/gnometeca/ui/handbook.py:643
+#: src/gnometeca/ui/handbook.py:646
 #, python-brace-format
 msgid "Cambiado {count} veces. Se guarda con «Guardar cambios»."
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:645
+#: src/gnometeca/ui/handbook.py:648
 msgid ""
 "Cambia las palabras enteras, sin distinguir mayúsculas, en todos los datos y "
 "variantes de abajo"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:674
+#: src/gnometeca/ui/handbook.py:677
 msgid "Ver los niveles en esta situación"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:747 src/gnometeca/ui/rpgrecordview.py:2217
+#: src/gnometeca/ui/handbook.py:750 src/gnometeca/ui/rpgrecordview.py:2217
 msgid "Guardar cambios"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:758
+#: src/gnometeca/ui/handbook.py:761
 #, python-brace-format
 msgid "{count} texto corregido"
 msgid_plural "{count} textos corregidos"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/gnometeca/ui/handbook.py:760
+#: src/gnometeca/ui/handbook.py:763
 msgid "el nombre en español"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:762
+#: src/gnometeca/ui/handbook.py:765
 #, python-brace-format
 msgid "{count} nivel elegido"
 msgid_plural "{count} niveles elegidos"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/gnometeca/ui/handbook.py:764
+#: src/gnometeca/ui/handbook.py:767
 #, python-brace-format
 msgid "{count} marca «Solo posible»"
 msgid_plural "{count} marcas «Solo posible»"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/gnometeca/ui/handbook.py:767
+#: src/gnometeca/ui/handbook.py:770
 #, python-brace-format
 msgid "las variantes de {count} dato"
 msgid_plural "las variantes de {count} datos"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/gnometeca/ui/handbook.py:770 src/gnometeca/ui/rpgrecordview.py:2251
+#: src/gnometeca/ui/handbook.py:773 src/gnometeca/ui/rpgrecordview.py:2251
 #, python-brace-format
 msgid "Se borrará de esta ficha, en los dos idiomas: {what}."
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:799
+#: src/gnometeca/ui/handbook.py:802
 msgid ""
 "Envía a Google los datos de esta ficha que siguen en inglés (no las "
 "páginas). La traducción se guarda en tu equipo"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:801
+#: src/gnometeca/ui/handbook.py:804
 #, python-brace-format
 msgid ""
 "Envía al modelo «{model}» de tu asistente los datos de esta ficha que siguen "
 "en inglés (no las páginas). La traducción se guarda en tu equipo"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:830
+#: src/gnometeca/ui/handbook.py:833
 msgid ""
 "Corrige a mano lo que se haya leído mal en el libro o la traducción, y pon "
 "el nombre en español"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:832
+#: src/gnometeca/ui/handbook.py:835
 msgid "Editar"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:836
+#: src/gnometeca/ui/handbook.py:839
 #, python-brace-format
 msgid "Volver a traducir con {name}"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:836
+#: src/gnometeca/ui/handbook.py:839
 #, python-brace-format
 msgid "Traducir con {name}"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:848
+#: src/gnometeca/ui/handbook.py:851
 msgid ""
 "Puede tardar varios minutos, según el modelo. Puedes seguir usando la "
 "aplicación: la traducción se guardará aunque salgas de la ficha."
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:855
+#: src/gnometeca/ui/handbook.py:858
 #, python-brace-format
 msgid "{name} está traduciendo… {time}"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:882
+#: src/gnometeca/ui/handbook.py:885
 msgid "No se pudieron leer sus páginas: ¿se ha movido el archivo?"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:886
+#: src/gnometeca/ui/handbook.py:889
 msgid "Ver la página en grande"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:897
+#: src/gnometeca/ui/handbook.py:900
 #, python-brace-format
 msgid ""
 "Elige la ficha de «{name}» en tu Manual (está en inglés). Tu elección se "
 "recordará."
 msgstr ""
 
+#: src/gnometeca/ui/handbook.py:907
+msgid "Marcar como «Sin ficha»"
+msgstr ""
+
+#: src/gnometeca/ui/handbook.py:908
+msgid ""
+"Para quien no sale en tus libros: no se vuelve a buscar ni a proponer otra. "
+"Se puede quitar"
+msgstr ""
+
+#: src/gnometeca/ui/handbook.py:918
+#, python-brace-format
+msgid "Sin ficha: has marcado que «{name}» no sale en estos libros."
+msgstr ""
+
 #: src/gnometeca/ui/handbook.py:920
+msgid "Quitar la marca y buscar"
+msgstr ""
+
+#: src/gnometeca/ui/handbook.py:948
 msgid "No hay ninguna ficha con ese nombre."
 msgstr ""
 
@@ -4277,15 +4328,15 @@ msgstr ""
 msgid "Libro {number} de {books}: paso {done} de {total}"
 msgstr ""
 
-#: src/gnometeca/ui/rpgpanel.py:159
+#: src/gnometeca/ui/rpgpanel.py:162
 msgid "Abriendo la ficha…"
 msgstr ""
 
-#: src/gnometeca/ui/rpgpanel.py:206
+#: src/gnometeca/ui/rpgpanel.py:209
 msgid "Leyendo el PDF por primera vez: puede tardar unos segundos…"
 msgstr ""
 
-#: src/gnometeca/ui/rpgpanel.py:233
+#: src/gnometeca/ui/rpgpanel.py:236
 #, python-brace-format
 msgid ""
 "Elige la ficha de «{name}» en tus libros del juego de rol (están en inglés). "

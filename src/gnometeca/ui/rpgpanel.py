@@ -136,7 +136,10 @@ class RpgMixin:
         box = self._cat_character_box()
         if not found:
             self.cat_scroll.set_child(box)
-            self._rpg_picker(box, character, queries)
+            if not names and self._rpg().without(queries):
+                self._without_record(box, character, self._rpg(), queries, self._cat_show_rpg)
+            else:
+                self._rpg_picker(box, character, queries)
             return
         # una versión cada vez: las demás, en la fila «Versión»
         found, selected = self._versions(SOURCE, found)
@@ -233,6 +236,7 @@ class RpgMixin:
                           _("Elige la ficha de «{name}» en tus libros del juego de rol (están en inglés). Tu elección "
                             "se recordará.").format(name=character), queries,
                           lambda name: self._rpg_chosen(character, name))
+        self._none_button(box, self._rpg(), character, self._cat_show_rpg)
 
     def _rpg_chosen(self, character: str, name: str):
         self._rpg().choose((handbook.query_names(character) or [character])[0], name)

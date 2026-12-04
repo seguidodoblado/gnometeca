@@ -132,7 +132,24 @@ button.portrait-open { padding: 0; }
 .cv-powers > flowboxchild { padding: 0; }
 .quick-boosts label { font-size: 0.82em; }
 .quick-boosts switch { transform: scale(0.72); margin: -3px -7px; }
-.power-chip { background-color: alpha(currentColor, 0.1); border-radius: 6px; padding: 3px 8px; }
+.power-chip { border-radius: 999px; padding: 3px 11px; font-size: 0.92em; }
+.power-family { font-size: 0.78em; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; opacity: 0.75; }
+.family-body .power-chip { background-color: alpha(#e66100, 0.2); border: 1px solid alpha(#e66100, 0.65); }
+.family-body .power-family { border-left: 3px solid #e66100; padding-left: 7px; }
+.family-mind .power-chip { background-color: alpha(#9141ac, 0.2); border: 1px solid alpha(#9141ac, 0.65); }
+.family-mind .power-family { border-left: 3px solid #9141ac; padding-left: 7px; }
+.family-energy .power-chip { background-color: alpha(#e5a50a, 0.2); border: 1px solid alpha(#e5a50a, 0.65); }
+.family-energy .power-family { border-left: 3px solid #e5a50a; padding-left: 7px; }
+.family-mystic .power-chip { background-color: alpha(#3584e4, 0.2); border: 1px solid alpha(#3584e4, 0.65); }
+.family-mystic .power-family { border-left: 3px solid #3584e4; padding-left: 7px; }
+.family-movement .power-chip { background-color: alpha(#2ec27e, 0.2); border: 1px solid alpha(#2ec27e, 0.65); }
+.family-movement .power-family { border-left: 3px solid #2ec27e; padding-left: 7px; }
+.family-combat .power-chip { background-color: alpha(#e01b24, 0.2); border: 1px solid alpha(#e01b24, 0.65); }
+.family-combat .power-family { border-left: 3px solid #e01b24; padding-left: 7px; }
+.family-gear .power-chip { background-color: alpha(#986a44, 0.2); border: 1px solid alpha(#986a44, 0.65); }
+.family-gear .power-family { border-left: 3px solid #986a44; padding-left: 7px; }
+.family-other .power-chip { background-color: alpha(#9a9996, 0.2); border: 1px solid alpha(#9a9996, 0.65); }
+.family-other .power-family { border-left: 3px solid #9a9996; padding-left: 7px; }
 .versions > flowboxchild { padding: 0; }
 button.version-chip { padding: 1px 8px; min-height: 24px; font-size: 0.85em; }
 button.version-chip:checked { background: @theme_selected_bg_color; color: @theme_selected_fg_color; }
