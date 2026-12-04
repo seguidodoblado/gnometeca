@@ -33,9 +33,6 @@
 Aplicación de escritorio (GTK 4 + PyGObject, interfaz en español e inglés), de uso personal: sin servidor ni cuenta,
 todo vive en tu equipo.
 
-> Antes se llamaba **Comic Identify**. Al instalar esta versión, tus ajustes, tus índices y tus fichas corregidas pasan
-> solos a la carpeta nueva, y las copias de seguridad hechas con el nombre antiguo siguen valiendo.
-
 - **Identifica** un cómic a partir de su portada o de su título, con Grand Comics Database (GCD), el catálogo de
   ediciones españolas de Marvel de [Universo Marvel](https://fichas.universomarvel.com/), el de toda la historieta
   editada en España de [Tebeosfera](https://www.tebeosfera.com/), ComicVine y tu propia colección.
@@ -50,7 +47,8 @@ todo vive en tu equipo.
   personaje, sacada de tus páginas y retocada), y los de ComicVine (las fichas en inglés se traducen con Google, sin clave, o con tu asistente), con un buscador propio.
 - **Fichas de rol que se completan**: a cada poder u objeto, sus datos, defensas, imagen (de un archivo, del PDF o
   buscada en Google Imágenes) y mejoras; resumen de poderes, defensas, equipamiento y vehículos; formas del personaje,
-  y la ficha entera en español o en inglés.
+  comparadas con los niveles que ganan o pierden; los niveles destacados en las descripciones; sustitución de palabras
+  en todos los textos, y la ficha entera en español o en inglés.
 - **Asistente de IA opcional** (con tu [OpenCode](https://opencode.ai)) para los cómics que ninguna fuente reconoce, con
   plantillas de personalidad y avatar, que saluda antes de ponerse a buscar.
 
@@ -108,9 +106,6 @@ Este proyecto se distribuye bajo la GNU General Public License, versión 3 o pos
 Desktop application (GTK 4 + PyGObject, interface in Spanish and English), for personal use: no server, no account,
 everything lives on your own machine.
 
-> It used to be called **Comic Identify**. When you install this version, your settings, indexes and corrected
-> records move on their own to the new folder, and backups made under the old name remain valid.
-
 - **Identifies** a comic from its cover or its title, with Grand Comics Database (GCD), the catalog of
   Spanish-language Marvel editions from [Universo Marvel](https://fichas.universomarvel.com/), the catalog of every
   comic published in Spain from [Tebeosfera](https://www.tebeosfera.com/), ComicVine and your own collection.
@@ -125,7 +120,8 @@ everything lives on your own machine.
   those from ComicVine (records in English are translated with Google, with no key, or with your assistant), with its own search.
 - **Role-playing records you can complete**: each power or item gets its figures, defenses, picture (from a file, from
   the PDF or searched on Google Images) and boosts; a summary of powers, defenses, equipment and vehicles; the
-  character's forms, and the whole record in Spanish or in English.
+  character's forms, compared with the column shifts they gain or lose; ranks highlighted in the descriptions; word
+  replacement across all texts, and the whole record in Spanish or in English.
 - **Optional AI assistant** (using your [OpenCode](https://opencode.ai)) for comics no source recognizes, with
   personality-and-avatar templates, which greets you before it starts searching.
 

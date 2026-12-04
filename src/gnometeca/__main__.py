@@ -5,7 +5,7 @@ def main() -> None:
     import os
 
     from . import i18n, legacy
-    for note in legacy.migrate():   # antes de leer los ajustes: si vienes de Comic Identify, tus datos pasan a la carpeta nueva
+    for note in legacy.migrate():   # antes de leer los ajustes: si vienes del nombre anterior, tus datos pasan a la carpeta nueva
         print(f"gnometeca: {note}", file=sys.stderr)
     from .settings import Settings
     # El idioma de Ajustes manda; con «Sistema» se recupera el $LANGUAGE original (los reinicios lo heredan)

@@ -28,8 +28,8 @@ Todo queda en tu equipo, en los directorios XDG de usuario:
 - `~/.cache/gnometeca/`: logotipos e iconos descargados, caché del panel web, miniaturas de las páginas de tus fichas
   y carpeta de trabajo del asistente.
 - Las copias de seguridad, en la carpeta que tú eliges.
-- Si venías de Comic Identify (el nombre anterior), la primera vez que arranca se mueven a estas carpetas las que se
-  llamaban `comic-identify`: no se copia ni se envía nada.
+- Si venías del nombre anterior de la aplicación, la primera vez que arranca sus carpetas se mueven a estas: no se
+  copia ni se envía nada.
 
 ## Con quién se comparte
 
@@ -134,8 +134,8 @@ Everything stays on your computer, in the user's XDG directories:
 - `~/.cache/gnometeca/`: downloaded logos and icons, web panel cache, thumbnails of your records' pages and the
   assistant's working folder.
 - Backups, in the folder you choose.
-- If you came from Comic Identify (the previous name), the first time it starts the folders that were called
-  `comic-identify` are moved to these ones: nothing is copied or sent.
+- If you came from the application's previous name, the first time it starts its folders are moved to these ones:
+  nothing is copied or sent.
 
 ## Who it is shared with
 

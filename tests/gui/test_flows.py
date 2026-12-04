@@ -1811,7 +1811,8 @@ def test_a_character_with_several_forms_has_a_chart_each_and_two_can_be_compared
         pump(lambda: view.chart.versus == [10] * 7, what="la comparación")
         fits()
         shown = chat_texts(view)
-        assert "Típico · TY 6\n┄ Sobrenatural · UN 100" in shown and "999\n┄ 400" in shown and "Bueno · GD 10" in shown
+        assert "Típico · TY 6" in shown and "+7 CS  Sobrenatural · UN 100 " in shown and "Bueno · GD 10" in shown
+        assert "999" in shown and "-599 400" in shown
         assert any("«Hela-Cursed»; en línea discontinua (┄), «Alternate Future»" in t for t in shown)
         view.edit_button.emit("clicked")   # las correcciones, de la forma que se ve y solo de ella
         settle()
@@ -2131,8 +2132,8 @@ def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, acce
     assert saved and saved in rpgfixes.Fixes(settings.RPG_INDEX).used_images()
     shown = []
     monkeypatch.setattr(rpgrecordview, "PageViewer", lambda _w, title, _room, load: shown.append((title, len(load()))))
-    small = view.pictures[0].get_child()   # nunca estirada, y preparada con más detalle del que ocupa
-    assert small.size == (270, 180) and small.texture.get_width() == 300
+    small = view.pictures[0].get_child()   # en un hueco igual para todas, sin deformar
+    assert small.room == (240, 240) and small.size == (240, 160) and small.texture.get_width() == 300
     cell = view.pictures[0].get_parent()   # la imagen y, debajo, lo que dice el libro, en cursiva
     below = view.pictures[0].get_next_sibling()
     assert below.get_text() == "Under the moon, Fighting and Strength rise +1CS. Range 3." and below.has_css_class("element-text") and cell
@@ -2977,6 +2978,15 @@ def test_a_handbook_level_can_be_chosen_on_its_ladder(open_window, tmp_path, mon
     editor = window.handbook_variants["Powers/Strength"][0]
     editor.add.emit("clicked")
     editor.rows[0]["entry"].set_text("Luna llena")
+    editor.rows[0]["english"].set_text("Full moon")
+    window.handbook_replace.old.set_text("llena")
+    window.handbook_replace.new.set_text("nueva")
+    window.handbook_replace.button.emit("clicked")
+    assert editor.rows[0]["entry"].get_text() == "Luna nueva"
+    window.handbook_replace.old.set_text("nueva")
+    window.handbook_replace.new.set_text("llena")
+    window.handbook_replace.button.emit("clicked")
+    editor.rows[0]["english"].set_text("Full moon")
     next(b for b in all_of(editor, window_module.Gtk.Button)
          if (b.get_tooltip_text() or "").startswith("5 de 12")).emit("clicked")
     buttons(window.cat_scroll, "Guardar cambios")[0].emit("clicked")
@@ -2991,6 +3001,10 @@ def test_a_handbook_level_can_be_chosen_on_its_ladder(open_window, tmp_path, mon
     fifth = next(w for w in all_of(window.cat_scroll, window_module.Gtk.Box)
                  if (w.get_tooltip_text() or "").startswith("5 de 12"))
     assert fifth.has_css_class("rung-here") and fifth.has_css_class("rank-5")
+    next(b for b in all_of(window.cat_scroll.get_parent() or window.preview, window_module.Gtk.ToggleButton)
+         if b.get_tooltip_text() == "Original").emit("clicked")
+    settle()
+    assert any(b.get_label() == "Full moon" for b in all_of(window.cat_scroll, window_module.Gtk.ToggleButton))
     window._close_preview(None)
 
 
@@ -3790,7 +3804,7 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path):
     assert [row.name for row in view.summary["powers"]] == ["Invulnerability"]
     assert [row.name for row in view.summary["gear"]] == ["Mjolnir"]
     assert [(row.name, row.speed) for row in view.summary["vehicles"]] == [("Santuario II", "CL3000")]
-    assert "Equipamiento · Vehículos" in chat_texts(view)
+    assert "Vehículos" in chat_texts(view)
     assert view.summary["defense"][0].resistance == "EX"
     texts = chat_texts(view)
     assert {"Nivel", "Daño", "Alcance"} <= set(texts)
@@ -3813,7 +3827,7 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path):
     settle()
     english = set(chat_texts(view))   # y los rótulos, también los que se guardaron como datos
     assert {"Cold", "Body", "Speed"} <= english
-    assert not {"Frío", "Resumen de poderes", "Cuerpo", "Equipamiento · Vehículos", "Poderes"} & english
+    assert not {"Frío", "Resumen de poderes", "Cuerpo", "Vehículos", "Poderes"} & english
     assert [row.name for row in view.summary["vehicles"]] == ["Santuario II"]
     next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Editar este elemento").emit("clicked")
     settle()
@@ -3822,6 +3836,94 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path):
     view._language(False)
     settle()
     assert "Resumen de poderes" in chat_texts(view)
+
+
+def test_forms_compare_powers_levels_are_marked_and_words_replaced(open_window, tmp_path):
+    from gnometeca import boosts
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    Gtk = window_module.Gtk
+
+    stats = rpgrecord.Statistics([rpgrecord.Stat("EX", 20) for _letter in rpgrecord.ABILITIES], 80, 60, "GD", 0)
+    member = rpgrecord.Member("THANOS", stats, form="Base", others=[rpgrecord.Form("Wraith", rpgrecord.Statistics([rpgrecord.Stat("RM", 30)] * 7, 120, 90))],
+                              texts={"powers": [("Blast", "Thanos has Amazing blasts."),
+                                                ("Flight", "Thanos flies.")]})
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+    window = open_window()
+    (book := tmp_path / "x.pdf").write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THANOS", [1])]))
+    settle()
+    store = ElementStore(settings.RPG_INDEX, str(book), [1], "THANOS")
+    store.save(0, [boosts.Element("Blast", block="Powers/Blast", level="AM", forms=[0]),
+                   boosts.Element("Blast", block="Powers/Blast", level="UN", forms=[1]),
+                   boosts.Element("Cubo", text="Thanos con fuerza monstruosa.", stats=[("Nivel", "EX")], forms=[1])])
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    view = RecordView(window, rpgrecord.Record([member]), "thanos", elements=store)
+    holder.append(view)
+    settle()
+    for fold in view.section_folds:   # plegado, su contenido no cuelga de él
+        fold.set_expanded(True)
+    settle()
+    assert any(label.get_text() == "Thanos has Amazing blasts." for label in all_of(view, Gtk.Label))
+    view.versus_picker.set_selected(1)
+    settle()
+    assert ("powers", "Blast", "level", "UN") in view.summary_versus
+    assert "solo en «Wraith»" in chat_texts(view)
+    assert "+2 CS  UN 100 " in chat_texts(view)
+    view.edit_button.emit("clicked")
+    settle()
+    view.replace_old.set_text("thanos")
+    view.replace_new.set_text("Tanos")
+    view.replace_button.emit("clicked")
+    view.save_button.emit("clicked")
+    settle()
+    for fold in view.section_folds:
+        fold.set_expanded(True)
+    settle()
+    assert store.load(0)[2].text == "Tanos con fuerza monstruosa."
+    assert any(label.get_text().startswith("Tanos has") for label in all_of(view, Gtk.Label))
+
+
+def test_your_situations_and_data_names_have_an_english_version(open_window, tmp_path):
+    from gnometeca import boosts
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+    window = open_window()
+    (book := tmp_path / "x.pdf").write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("WATCHER", [1])]))
+    settle()
+    store = ElementStore(settings.RPG_INDEX, str(book), [1], "WATCHER")
+    store.save(0, [boosts.Element("Telepathy", block="Powers/Telepathy", situation="Con luna",
+                                  mods={"F": 1}, stats=[("Nivel (Mortales)", "AM")])])
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    member = rpgrecord.Member("WATCHER", texts={"powers": [("Telepathy", "Reads minds.")]})
+    view = RecordView(window, rpgrecord.Record([member]), "watcher", elements=store)
+    holder.append(view)
+    settle()
+    view._open_element(("Powers/Telepathy", 0))
+    settle()
+    view.element_fields["situation_en"].set_text("Under the moon")
+    (said,) = view.stat_english.values()
+    said.set_text("Level (Mortals)")
+    view.keep_element.emit("clicked")
+    settle()
+    assert [row.name for row in view.summary["powers"]] == ["Telepathy (Mortales)"]
+    view._language(True)
+    settle()
+    assert [row.name for row in view.summary["powers"]] == ["Telepathy (Mortals)"]
+    for fold in view.section_folds:
+        fold.set_expanded(True)
+    settle()
+    assert {"Under the moon", "Level (Mortals)"} <= set(chat_texts(view))
+    assert store.load(0)[0].situation == "Con luna"
 
 
 def test_characters_offers_what_is_typed_in_identify_without_searching_it(open_window):

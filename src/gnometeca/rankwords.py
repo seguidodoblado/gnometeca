@@ -1,0 +1,67 @@
+"""Dónde se nombra un nivel de poder en la descripción de un poder, en inglés o en español (sin interfaz).
+
+Muchas son palabras corrientes («bueno», «normal»): en un texto traducido solo cuentan si el original nombra ese nivel
+o si van junto a «rango», «intensidad» y similares."""
+import colorsys
+import re
+
+from .rpgfill import _RANKS
+
+# lo que significa casi siempre un nivel y lo que también se dice de cualquier cosa
+_SPANISH = {"FE": r"endebles?", "MN": r"monstruos[oa]s?", "UN": r"sobrenatural(?:es)?|ultraterren[oa]s?",
+            "AM": r"asombros[oa]s?", "IN": r"incre[ií]bles?", "RM": r"notables?", "EX": r"excelentes?"}
+_COMMON = {"FE": r"d[ée]bil(?:es)?|floj[oa]s?", "PR": r"pobres?|deficientes?", "TY": r"t[íi]pic[oa]s?|normal(?:es)?",
+           "GD": r"buen[oa]s?|buen", "RM": r"extraordinari[oa]s?|destacables?", "AM": r"sorprendentes?|impresionantes?"}
+_SHIFT = r"(?:shift|cambio|turno|desplazamiento|divino)[ -]?"
+_CLASS = r"(?:class|clase|c[óo]smico|CL)[ -]?"
+_CONTEXT = r"(?:rango|nivel|intensidad)(?:\s+(?:de|es|era))?\s+$"
+_AFTER = r"^\s+(?:rango|nivel|intensidad)\b"
+_BOOK = "|".join(name.title() for name in _RANKS if " " not in name)
+
+
+def _numbered() -> list[tuple[str, str]]:
+    found = [(f"SH{letter}", rf"{_SHIFT}{letter}") for letter in "XYZ"]
+    found += [(f"CL{number}", rf"{_CLASS}{number[0]}\.?{number[1:]}") for number in ("1000", "3000", "5000")]
+    return found
+
+
+def written(word: str, code: str, in_spanish: bool) -> str:
+    """Cómo se escribe al destacarlo: con mayúscula inicial y, en español, los Shift como «Divino» y los Class como
+    «Cósmico». En inglés, como venga."""
+    if not in_spanish:
+        return word
+    if code.startswith("SH"):
+        return f"Divino {code[-1]}"
+    if code.startswith("CL"):
+        return f"Cósmico {code[2:]}"
+    return word[:1].upper() + word[1:].lower()
+
+
+def readable(color: str, dark: bool) -> str:
+    """El color de un nivel para usarlo de letra: aclarado sobre fondo oscuro y oscurecido sobre claro."""
+    hue, light, saturation = colorsys.rgb_to_hls(*(int(color[at:at + 2], 16) / 255 for at in (1, 3, 5)))
+    light = max(light, 0.68) if dark else min(light, 0.36)
+    return "#" + "".join(f"{round(part * 255):02x}" for part in colorsys.hls_to_rgb(hue, light, saturation))
+
+
+def english(text: str) -> list[tuple[int, int, str]]:
+    """En un texto en inglés, donde van con mayúscula como en los libros. (desde, hasta, nivel)."""
+    found = [(m.start(), m.end(), _RANKS[m[0].lower()]) for m in re.finditer(rf"\b(?:{_BOOK})\b", text)]
+    for code, pattern in _numbered():
+        found += [(m.start(), m.end(), code) for m in re.finditer(rf"\b(?i:{pattern})\b", text)]
+    return sorted(found)
+
+
+def spanish(text: str, original: str = "") -> list[tuple[int, int, str]]:
+    """En un texto en español; `original`, el inglés del que sale, si lo hay."""
+    said = {code for _start, _end, code in english(original)}
+    found = []
+    for code, pattern in _numbered():
+        found += [(m.start(), m.end(), code) for m in re.finditer(rf"(?i)\b(?:{pattern})\b", text)]
+    for words, common in ((_SPANISH, False), (_COMMON, True)):
+        for code, pattern in words.items():
+            for m in re.finditer(rf"(?i)\b(?:{pattern})\b", text):
+                near = re.search(rf"(?i){_CONTEXT}", text[:m.start()]) or re.search(rf"(?i){_AFTER}", text[m.end():])
+                if near or (code in said if original else not common):
+                    found.append((m.start(), m.end(), code))
+    return sorted(found)

@@ -1,5 +1,6 @@
 """Tu Official Handbook: elegirlo en Ajustes y su pestaña en las fichas de personaje, con las páginas tal cual."""
 import io
+import re
 import time
 from pathlib import Path
 from threading import Thread
@@ -14,6 +15,7 @@ from . import confirm
 from .constants import GCD_SITE, HANDBOOK_ICONS, TRANSLATE_ICONS
 from .pageviewer import PageViewer, zoom_button
 from .recordlayout import RecordLayout
+from .replacebar import ReplaceRow, replace_in
 from .uatu import PREFERRED_MODEL
 from .widgets import Gdk, Gio, GLib, Gtk, Pango, icon_button, later, pick_icon, release_focus
 
@@ -175,9 +177,9 @@ SECOND_COLUMN = ("Powers and abilities", "Paraphernalia", "Bibliography")
 class VariantEditor(Gtk.Box):
     """Las variantes de un nivel mientras editas: la situación y su escalón en cada una."""
 
-    def __init__(self, scale: str, rows):
+    def __init__(self, scale: str, rows, english: dict | None = None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        self.scale, self.rows = scale, []
+        self.scale, self.rows, self.known = scale, [], english or {}
         self.add = Gtk.Button(label=_("+ Variante"), halign=Gtk.Align.START,
                               tooltip_text=_("Otro nivel para una situación concreta, como las noches de luna llena"))
         self.add.connect("clicked", lambda _b: self._row("", None))
@@ -191,7 +193,9 @@ class VariantEditor(Gtk.Box):
         entry = Gtk.Entry(text=name, hexpand=True, width_chars=12, placeholder_text=_("Situación"))
         remove = Gtk.Button(icon_name=pick_icon("user-trash-symbolic", "edit-delete-symbolic"), css_classes=["flat"],
                             tooltip_text=_("Quitar esta variante"))
-        row = {"entry": entry, "step": step, "box": box, "rungs": []}
+        other = Gtk.Entry(text=self.known.get(name, ""), width_chars=12, placeholder_text=_("En inglés (opcional)"),
+                          tooltip_text=_("Cómo se llama esta variante con la bandera 🇺🇸"))
+        row = {"entry": entry, "english": other, "step": step, "box": box, "rungs": []}
         remove.connect("clicked", lambda _b: (self.rows.remove(row), self.remove(box)))
         top.append(entry)
         top.append(remove)
@@ -202,9 +206,15 @@ class VariantEditor(Gtk.Box):
         rungs = _rung_row(self.scale, row["rungs"], pick)
         _paint(row["rungs"], step, step)
         box.append(top)
+        box.append(other)
         box.append(rungs)
         self.rows.append(row)
         self.insert_child_after(box, self.add.get_prev_sibling())
+
+    def english(self) -> dict[str, str]:
+        """Situación -> cómo la has llamado en inglés."""
+        return {row["entry"].get_text().strip(): row["english"].get_text().strip() for row in self.rows
+                if row["entry"].get_text().strip() and row["english"].get_text().strip()}
 
     def value(self) -> list[tuple[str, int]]:
         """Las que tienen situación y escalón."""
@@ -214,22 +224,26 @@ class VariantEditor(Gtk.Box):
 
 class Sheet(Gtk.Widget):
     """Una página en pequeño, siempre del mismo tamaño por ancho que sea el panel, dibujada con todo el detalle que
-    tiene. En grande se ve en su ventana, al pulsarla."""
+    tiene. En grande se ve en su ventana, al pulsarla. Con `fill`, ocupa siempre todo `room`: la imagen se amplía o se
+    reduce hasta llenarlo por su lado largo, sin deformarse, y va centrada."""
 
-    def __init__(self, texture, room: tuple[int, int] | None = None):
+    def __init__(self, texture, room: tuple[int, int] | None = None, fill: bool = False):
         super().__init__(halign=Gtk.Align.CENTER)
         self.texture = texture
         wide, tall = texture.get_width(), texture.get_height()
         across, down = room or (PANEL_SIDE, PANEL_SIDE)
-        factor = min(across / wide, down / tall, 1.0)
+        factor = min(across / wide, down / tall, *(() if fill else (1.0,)))
         self.size = (round(wide * factor), round(tall * factor))
+        self.room = (across, down) if fill else self.size
 
     def do_measure(self, orientation, _for_size):
-        side = self.size[0 if orientation == Gtk.Orientation.HORIZONTAL else 1]
+        side = self.room[0 if orientation == Gtk.Orientation.HORIZONTAL else 1]
         return side, side, -1, -1
 
     def do_snapshot(self, snapshot):
-        area = Graphene.Rect().init(0, 0, self.get_width(), self.get_height())
+        across, down = self.get_width() / self.room[0], self.get_height() / self.room[1]
+        wide, tall = self.size[0] * across, self.size[1] * down
+        area = Graphene.Rect().init((self.get_width() - wide) / 2, (self.get_height() - tall) / 2, wide, tall)
         snapshot.append_scaled_texture(self.texture, Gsk.ScalingFilter.TRILINEAR, area)
 
 
@@ -464,6 +478,7 @@ class HandbookMixin:
         idents = iter(translate.fields(sections))
         picked = store.levels(ident) if ident else {}
         own = store.variants(ident) if ident else {}
+        in_english = store.variant_names(ident) if ident else {}
         editors: dict[str, tuple] = {}   # dato -> (sus variantes en el editor, las del libro)
         ladders: list[tuple] = []        # (celda, sus situaciones)
         english = original or spanish is None   # lo que se corrige: el inglés del libro o la traducción
@@ -480,6 +495,11 @@ class HandbookMixin:
             row.append(Gtk.Label(label=_("Nombre en español"), xalign=0))
             row.append(name_entry)
             holder.append(row)
+        replacing = None
+        if editing:   # se pone aquí y se rellena al final, cuando ya están las casillas
+            replacing = self.handbook_replace = self._handbook_replace_row(
+                ident, "" if english or not ident else store.name(ident), entries, editors)
+            holder.append(replacing)
         # cada apartado, siempre en su columna (solo se ven a la par en ancho): así «Poderes y habilidades» encabeza
         # la segunda, midan lo que midan los demás. Estrecho y al editar, todo seguido
         split = second is not None and not editing
@@ -497,6 +517,8 @@ class HandbookMixin:
                     variants = [(name, step) for name, (_english, step) in zip(names, variants, strict=True)]
                 automatic_variants = [(name[:1].upper() + name[1:], step) for name, step in variants]
                 variants = own.get(key, automatic_variants)
+                if not editing and shown is sections and key in own:   # con la bandera del original, sus nombres en inglés
+                    variants = [(in_english.get(name, name), step) for name, step in variants]
                 mine = levels.chosen_step(original_label, picked.get(key))
                 if editing:
                     cell = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, hexpand=True, top_margin=4,
@@ -512,7 +534,7 @@ class HandbookMixin:
                                            pick=self._level_pick(picked, key, step),
                                            unknown=bool(read and read.unknown and not mine),
                                            guess=bool(read and read.guess and not mine)))
-                        editors[key] = (VariantEditor(scale, variants), automatic_variants)
+                        editors[key] = (VariantEditor(scale, variants, in_english), automatic_variants)
                         cell.append(editors[key][0])
                 elif mine is not None or read is not None or (variants and original_label in levels.LABELS):
                     scale = levels.LABELS[original_label]
@@ -551,6 +573,18 @@ class HandbookMixin:
             note += " " + ngettext("Con {count} dato corregido por ti.", "Con {count} datos corregidos por ti.",
                                    count).format(count=count)
         (second if split else holder).append(self._cat_text(note, "dim-label"))
+
+    @staticmethod
+    def _handbook_replace_row(ident: str, spanish: str, entries: dict, editors: dict):
+        """«Sustituir en todo» en los datos y las variantes; viene con el nombre en inglés y el tuyo en español."""
+        book = re.sub(r"\s+[IVXL]+$", "", ident.rsplit(":", 1)[0]).title() if spanish else ""
+
+        def apply(old: str, new: str) -> str:
+            variants = [row["entry"] for editor, _read in editors.values() for row in editor.rows]
+            total = replace_in([*entries.values(), *variants], old, new)
+            return _("Cambiado {count} veces. Se guarda con «Guardar cambios».").format(count=total)
+        return ReplaceRow(book, spanish, apply, _(
+            "Cambia las palabras enteras, sin distinguir mayúsculas, en todos los datos y variantes de abajo"))
 
     def _handbook_fold(self, title: str, child):
         """La bibliografía, plegada: es lo largo que menos se consulta. Se recuerda si la dejas abierta."""
@@ -618,6 +652,11 @@ class HandbookMixin:
                     else:
                         own[key] = typed_variants
                 store.set_variants(ident, own)
+                shown_names = {name for editor, _read in editors.values() for name, _step in editor.value()}
+                kept = {name: said for name, said in store.variant_names(ident).items() if name not in shown_names}
+                for editor, _read in editors.values():
+                    kept.update(editor.english())
+                store.set_variant_names(ident, kept)
             if english:
                 store.edit_original(ident, raw, typed)
             else:
@@ -630,6 +669,7 @@ class HandbookMixin:
             store = translate.Translations(HANDBOOK_TRANSLATIONS)
             store.set_levels(ident, {})
             store.set_variants(ident, {})
+            store.set_variant_names(ident, {})
             store.forget_original_edits(ident)
             store.forget_edits(ident)
             store.set_name(ident, "")

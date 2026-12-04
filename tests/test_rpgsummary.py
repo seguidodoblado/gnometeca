@@ -69,3 +69,12 @@ def test_the_english_view_reads_names_and_damage_types_in_english():
     assert boosts.damage_key("Disparo", ("Contundente", "Cortante", "Disparo")) == "Shooting"
     assert boosts.decode({"name": "a", "damage_type": "Energía (Energy)"}).damage_type == "Energy"   # lo de antes
     assert boosts.decode(boosts.encode(ship)).damage_type == "Shooting" and len(boosts.GUARD_ENGLISH) == len(boosts.GUARD_TYPES)
+
+
+def test_rows_of_two_forms_are_paired_by_name_and_then_by_block():
+    def identity(row):
+        return row
+    here = [("Powers/A", "Armor"), ("Powers/B", "Beam"), ("own:1", "Cube")]
+    there = [("Powers/B", "Psionic beam"), ("Powers/A", "Armor"), ("own:1", "Other"), ("Powers/C", "New")]
+    assert rpgsummary.paired(here, there, identity) == [
+        (here[0], there[1]), (here[1], there[0]), (here[2], None), (None, there[2]), (None, there[3])]

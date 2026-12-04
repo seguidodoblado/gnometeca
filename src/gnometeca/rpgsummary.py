@@ -107,6 +107,26 @@ def vehicles(items: Sequence[tuple[str, str, Sequence]], labels: Sequence[Sequen
     return found, rest
 
 
+def paired(here: Sequence, there: Sequence, identity) -> list[tuple]:
+    """Las filas de dos formas, emparejadas para compararlas: primero por `identity(fila)` y lo que sobre del mismo
+    bloque (la primera parte de la identidad), en orden: puede llamarse distinto en cada una. Lo que solo tiene una va
+    con None al otro lado, y lo que solo tiene la otra, al final."""
+    left = list(there)
+    found = []
+    for row in here:
+        twin = next((other for other in left if identity(other) == identity(row)), None)
+        if twin is not None:
+            left.remove(twin)
+        found.append([row, twin])
+    for pair in found:
+        block = identity(pair[0])[0]
+        if (pair[1] is None and "/" in block
+                and (twin := next((other for other in left if identity(other)[0] == block), None)) is not None):
+            left.remove(twin)
+            pair[1] = twin
+    return [*(tuple(pair) for pair in found), *((None, other) for other in left)]
+
+
 @dataclass
 class Defense:
     kind: str                      # clave de `boosts.GUARD_TYPES`; «» sin concretar o el que escribiste

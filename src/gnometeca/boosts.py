@@ -50,6 +50,8 @@ class Element:
     material: str = ""                     # la resistencia de su material
     title: str = ""                        # en lo añadido a un bloque del libro, su nombre propio («Santuario II»)
     title_en: str = ""                     # y en inglés («Sanctuary II»); sin uno de los dos, vale el otro
+    situation_en: str = ""                 # «cuándo se aplica», en inglés
+    labels_en: dict[str, str] = field(default_factory=dict)   # datos tuyos en inglés: «Nivel (Mortales)» -> «Level (Mortals)»
 
     @property
     def label(self) -> str:
@@ -84,9 +86,12 @@ def damage_key(text: str, names: Sequence[str] = ()) -> str:
 
 
 def in_view(element: Element, original: bool) -> Element:
-    """El elemento como se lee con una bandera u otra: su nombre propio y, en inglés, su tipo de daño."""
+    """El elemento como se lee con una bandera u otra: su nombre propio y, en inglés, su tipo de daño y lo que hayas
+    escrito en inglés."""
     if original:
-        return replace(element, title=element.title_en or element.title, damage_type=damage_key(element.damage_type))
+        return replace(element, title=element.title_en or element.title, damage_type=damage_key(element.damage_type),
+                       situation=element.situation_en or element.situation,
+                       stats=[(element.labels_en.get(label, label), value) for label, value in element.stats])
     return replace(element, title=element.title or element.title_en)
 
 
@@ -157,12 +162,13 @@ def decode(data) -> Element | None:
             setattr(found, name, None if value is None else int(value))
         for name in ("name", "kind", "situation", "damage", "damage_type", "reach", "ammo", "block", "text", "level",
                      "material", "title",
-                     "title_en"):
+                     "title_en", "situation_en"):
             setattr(found, name, str(getattr(found, name)))
         found.damage_type = damage_key(found.damage_type)
         if not rpgimages.valid(found.image):   # lo que diga un índice ajeno nunca se usa como ruta
             found.image = ""
         found.stats = [(str(label), str(value)) for label, value in found.stats]
+        found.labels_en = {str(label): str(said) for label, said in found.labels_en.items() if said}
         found.forms = [int(at) for at in found.forms]
         found.gear = found.gear is True
         found.guards = [guard for row in found.guards if (guard := _guard(row)) is not None]

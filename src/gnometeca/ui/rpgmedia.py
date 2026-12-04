@@ -10,7 +10,8 @@ from ..settings import RPG_INDEX, RPG_THUMBS
 from .constants import WORKSHOP_ICONS
 from .widgets import Gdk, Gio, GLib, Gtk, later, pick_icon, release_focus
 
-IMAGE_ROOM = (236, 320)     # lo más que ocupa tu imagen en el panel
+IMAGE_ROOM = (220, 400)     # lo que ocupa tu imagen en el panel: el mismo hueco para todas
+DETAIL = 3                  # con cuántos puntos por cada uno se prepara, para que se vea nítida
 THUMB_ROOM = (104, 146)     # y la miniatura de la primera página
 
 
@@ -146,15 +147,17 @@ class MediaRow(Gtk.Box):
         images = self._images()
         name = rpgimages.choose(images, member, form)
         found = rpgimages.path(self.index, name) if name else None
-        texture = texture_from(found, IMAGE_ROOM) if found is not None else None
+        texture = (texture_from(found, (IMAGE_ROOM[0] * DETAIL, IMAGE_ROOM[1] * DETAIL))
+                   if found is not None else None)
         self.shown = found if texture is not None else None
         self.own = rpgimages.slot(member, form) in images   # si no, la que se ve es la principal del personaje
         if texture is not None:
-            self.image_button.set_child(Gtk.Picture(paintable=texture, can_shrink=False))
+            from .handbook import Sheet
+            self.image_button.set_child(Sheet(texture, IMAGE_ROOM, fill=True))
             self.image_button.set_tooltip_text(_("Ver la imagen en grande"))
         else:
             content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.CENTER,
-                              width_request=180, height_request=THUMB_ROOM[1])
+                              width_request=IMAGE_ROOM[0], height_request=THUMB_ROOM[1])
             content.append(Gtk.Label(label=_("+ Añadir imagen"), css_classes=["heading"], vexpand=True,
                                      wrap=True, max_width_chars=14, justify=Gtk.Justification.CENTER,
                                      valign=Gtk.Align.END))

@@ -5,6 +5,34 @@ en este archivo.
 
 ## [Unreleased]
 
+### Añadido (ficha de rol)
+
+- Al usar **«Comparar con»**, el resumen de poderes también compara: debajo sale la cifra de la otra forma solo donde
+  cambia (poderes, defensas, equipamiento y vehículos), y se dice lo que solo tiene una de las dos.
+- En la comparación, también en las características, antes de la cifra de la otra forma van los **niveles (CS) que
+  gana (en verde) o pierde (en rojo)**; en salud, karma y otras cifras sueltas, los puntos.
+- En las descripciones en cursiva, cada **nivel de poder** va en negrita, en su color y con mayúscula inicial; en
+  español, los Shift se leen «Divino» y los Class, «Cósmico». En español, las palabras
+  corrientes («bueno», «normal») solo se marcan si el inglés del libro nombra ese nivel o van junto a «rango»,
+  «intensidad» o «nivel».
+- Al editar la ficha, **«Sustituir en todo»** cambia una palabra por otra en todos los textos y, al guardar, en lo que
+  has añadido; viene preparado con el nombre inglés del personaje y el español.
+
+### Añadido (ficha del Manual)
+
+- **«Sustituir en todo»** al editar, en los datos y en las variantes.
+- Las **variantes** que pones pueden llevar su nombre en inglés, que es el que sale con la bandera 🇺🇸.
+
+- En lo que añades, **«Cuándo se aplica»** y los **nombres de tus datos** («Nivel (Mortales)») pueden llevar su
+  versión en inglés, que sale con la bandera 🇺🇸.
+
+### Cambiado (ficha de rol)
+
+- Las **imágenes de objetos y poderes** ocupan todas el mismo hueco cuadrado, verticales o apaisadas, sin deformarse.
+- La **imagen del personaje** ocupa siempre el mismo hueco, en todas las fichas, versiones y formas: se amplía o se
+  reduce sin deformarse. En grande se sigue viendo al pulsarla.
+- La tabla de vehículos del resumen se llama **«Vehículos»**.
+
 ## [1.2.0] - 2026-12-03
 
 ### Añadido (ficha de rol)

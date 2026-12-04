@@ -306,6 +306,19 @@ class Translations:
             every.pop(record, None)
         self._save()
 
+    def variant_names(self, record: str) -> dict[str, str]:
+        """Cómo se llaman en inglés las variantes a las que se lo has puesto: situación -> en inglés."""
+        found = self.known.get("variant_names", {}).get(record, {})
+        return {str(key): str(value) for key, value in found.items() if value} if isinstance(found, dict) else {}
+
+    def set_variant_names(self, record: str, chosen: dict[str, str]) -> None:
+        every = self.known.setdefault("variant_names", {})
+        if chosen:
+            every[record] = dict(chosen)
+        else:
+            every.pop(record, None)
+        self._save()
+
     def name(self, record: str) -> str:
         """El nombre del personaje en español, si lo has puesto."""
         found = self.known.get("names", {}).get(record, "")
