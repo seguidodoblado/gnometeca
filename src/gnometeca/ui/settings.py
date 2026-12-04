@@ -41,7 +41,7 @@ from .constants import (
     RPG_ICONS,
     TRANSLATE_ICONS,
 )
-from .uatu import Backdrop
+from .uatu import PREFERRED_MODEL, Backdrop
 from .widgets import (
     Gio,
     GLib,
@@ -330,6 +330,19 @@ class SettingsMixin:
                        "El coste y los límites de uso dependen de ese proveedor."),
                      _("3. Para identificar portadas, elegir en el panel un modelo que admita imágenes.")):
             needs.append(Gtk.Label(label=text, xalign=0, wrap=True))
+        picking = Gtk.Box(spacing=8)
+        picking.append(Gtk.Label(label=_("Modelo para identificar"), xalign=0, wrap=True, max_width_chars=18))
+        self.identify_list = Gtk.DropDown(hexpand=True, enable_search=True,
+                                          expression=Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
+        if hasattr(self.identify_list, "set_search_match_mode"):
+            self.identify_list.set_search_match_mode(Gtk.StringFilterMatchMode.SUBSTRING)
+        self.identify_list.set_tooltip_text(_("El mismo que se elige en el panel del asistente: cambia en los dos sitios"))
+        self.identify_list.connect("notify::selected", self._identify_model_picked)
+        self.identify_load = icon_button(("view-refresh-symbolic",), _("Cargar los modelos"))
+        self.identify_load.connect("clicked", self._load_translate_models)
+        picking.append(self.identify_list)
+        picking.append(self.identify_load)
+        needs.append(picking)
         line = Gtk.Box(spacing=8)
         self.opencode_probe = icon_button(("emblem-system-symbolic",), _("Probar"), tooltip_text=_(
             "Comprueba que OpenCode responde y cuántos modelos ofrece, sin enviar ningún mensaje al modelo"))
@@ -462,6 +475,30 @@ class SettingsMixin:
         self.translate_list.set_model(Gtk.StringList.new([_("El mismo del panel"), *values]))
         self.translate_list.set_selected(self._translate_values.index(chosen))
         self._setting_translate = False
+        self._show_identify_models()
+
+    def _show_identify_models(self):
+        """El modelo del panel, también desde Ajustes. Vale la lista pedida aquí o la de la conversación abierta."""
+        chosen = self.settings.assistant_model
+        chat = self.assistant_box
+        values = list(self.translate_models) or [value for value, _name in getattr(chat, "models", [])]
+        if chosen and chosen not in values:
+            values.insert(0, chosen)
+        self._setting_identify = True
+        self._identify_values = ["", *values]
+        self.identify_list.set_model(Gtk.StringList.new(
+            [_("El de serie ({model})").format(model=PREFERRED_MODEL), *values]))
+        self.identify_list.set_selected(self._identify_values.index(chosen))
+        self._setting_identify = False
+
+    def _identify_model_picked(self, *_args):
+        index = self.identify_list.get_selected()
+        if self._setting_identify or not 0 <= index < len(self._identify_values):
+            return
+        self.settings.assistant_model = self._identify_values[index]
+        self.settings.save()
+        if self.assistant_box is not None:
+            self.assistant_box.use(self.settings.assistant_model or PREFERRED_MODEL)
 
     def _translate_model_picked(self, *_args):
         index = self.translate_list.get_selected()
@@ -471,6 +508,7 @@ class SettingsMixin:
 
     def _load_translate_models(self, _button):
         self.translate_load.set_sensitive(False)
+        self.identify_load.set_sensitive(False)
         self.translate_info.set_text(_("Pidiendo la lista a OpenCode…"))
         work = Path(GLib.get_user_cache_dir()) / "gnometeca" / "translate"
 
@@ -485,6 +523,7 @@ class SettingsMixin:
 
     def _translate_models_loaded(self, found: list[str], problem: str):
         self.translate_load.set_sensitive(True)
+        self.identify_load.set_sensitive(True)
         self.translate_models = found or self.translate_models
         self._show_translate_models()
         self.translate_info.set_text(

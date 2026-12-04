@@ -5,6 +5,10 @@ en este archivo.
 
 ## [Unreleased]
 
+### Añadido (modelo para identificar)
+
+- El modelo del asistente para identificar se elige también en **Ajustes → Asistente**; cambiarlo allí o en el panel vale en los dos sitios.
+
 ## [1.4.0] - 2026-12-04
 
 ### Corregido (títulos de bloque en rol)

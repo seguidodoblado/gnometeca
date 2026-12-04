@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnometeca 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-12-04 13:28+0100\n"
+"POT-Creation-Date: 2026-12-04 14:03+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -1265,16 +1265,16 @@ msgstr "Ask {name}"
 msgid "Volver a {name}"
 msgstr "Back to {name}"
 
-#: src/gnometeca/ui/assistant.py:41 src/gnometeca/ui/uatu.py:338
+#: src/gnometeca/ui/assistant.py:41 src/gnometeca/ui/uatu.py:345
 #, python-brace-format
 msgid "No se pudo preparar el asistente: {error}"
 msgstr "Could not prepare the assistant: {error}"
 
-#: src/gnometeca/ui/assistant.py:74
+#: src/gnometeca/ui/assistant.py:75
 msgid "Mensaje guardado."
 msgstr "Message saved."
 
-#: src/gnometeca/ui/assistant.py:75
+#: src/gnometeca/ui/assistant.py:76
 msgid "El mensaje estaba vacío y se usa el de la aplicación."
 msgstr "The message was empty and the application's one is used."
 
@@ -2141,8 +2141,8 @@ msgstr ""
 "{wide} × {tall} px in the preview; when you use it, it is drawn again in "
 "more detail."
 
-#: src/gnometeca/ui/extractor.py:510 src/gnometeca/ui/settings.py:571
-#: src/gnometeca/ui/settings.py:655
+#: src/gnometeca/ui/extractor.py:510 src/gnometeca/ui/settings.py:610
+#: src/gnometeca/ui/settings.py:694
 msgid "Borrar"
 msgstr "Erase"
 
@@ -3184,7 +3184,7 @@ msgstr "Back to the results"
 msgid "Recortar…"
 msgstr "Crop…"
 
-#: src/gnometeca/ui/imagesearch.py:58 src/gnometeca/ui/settings.py:570
+#: src/gnometeca/ui/imagesearch.py:58 src/gnometeca/ui/settings.py:609
 msgid "Usar"
 msgstr "Use"
 
@@ -3349,7 +3349,7 @@ msgstr ""
 "normalize the folder names."
 
 #: src/gnometeca/ui/library.py:127 src/gnometeca/ui/rpgrecordview.py:1336
-#: src/gnometeca/ui/settings.py:504 src/gnometeca/ui/settings.py:548
+#: src/gnometeca/ui/settings.py:543 src/gnometeca/ui/settings.py:587
 #: src/gnometeca/ui/taller.py:149
 msgid "Quitar"
 msgstr "Remove"
@@ -3945,7 +3945,7 @@ msgid "opcional"
 msgstr "optional"
 
 #: src/gnometeca/ui/normalizers.py:103 src/gnometeca/ui/normalizers.py:361
-#: src/gnometeca/ui/settings.py:596
+#: src/gnometeca/ui/settings.py:635
 msgid "(ninguna)"
 msgstr "(none)"
 
@@ -5371,7 +5371,7 @@ msgstr "Name of its own in English (optional)"
 msgid "Forma"
 msgstr "Form"
 
-#: src/gnometeca/ui/rpgrecordview.py:1497 src/gnometeca/ui/settings.py:700
+#: src/gnometeca/ui/rpgrecordview.py:1497 src/gnometeca/ui/settings.py:739
 msgid "Imagen"
 msgstr "Image"
 
@@ -5432,7 +5432,7 @@ msgid "Karma, si no es el calculado"
 msgstr "Karma, if not the computed one"
 
 #: src/gnometeca/ui/rpgrecordview.py:1555 src/gnometeca/ui/settings.py:215
-#: src/gnometeca/ui/settings.py:810 src/gnometeca/ui/settings.py:839
+#: src/gnometeca/ui/settings.py:849 src/gnometeca/ui/settings.py:878
 #: src/gnometeca/ui/taller.py:742 src/gnometeca/ui/taller.py:746
 #: src/gnometeca/ui/versionrow.py:71
 msgid "Guardar"
@@ -5591,11 +5591,11 @@ msgstr "Third-party data"
 msgid "Fuentes de datos"
 msgstr "Data sources"
 
-#: src/gnometeca/ui/settings.py:101 src/gnometeca/ui/settings.py:407
+#: src/gnometeca/ui/settings.py:101 src/gnometeca/ui/settings.py:420
 msgid "Asistente"
 msgstr "Assistant"
 
-#: src/gnometeca/ui/settings.py:105 src/gnometeca/ui/settings.py:821
+#: src/gnometeca/ui/settings.py:105 src/gnometeca/ui/settings.py:860
 msgid "Copias de seguridad"
 msgstr "Backups"
 
@@ -5777,7 +5777,7 @@ msgid "Oscuro"
 msgstr "Dark"
 
 #: src/gnometeca/ui/settings.py:247 src/gnometeca/ui/settings.py:264
-#: src/gnometeca/ui/settings.py:917
+#: src/gnometeca/ui/settings.py:956
 msgid "Sistema"
 msgstr "System"
 
@@ -5911,10 +5911,23 @@ msgid ""
 msgstr "3. To identify covers, pick in the panel a model that accepts images."
 
 #: src/gnometeca/ui/settings.py:334
+msgid "Modelo para identificar"
+msgstr "Model for identifying"
+
+#: src/gnometeca/ui/settings.py:339
+msgid ""
+"El mismo que se elige en el panel del asistente: cambia en los dos sitios"
+msgstr "The same one chosen in the assistant panel: it changes in both places"
+
+#: src/gnometeca/ui/settings.py:341 src/gnometeca/ui/settings.py:437
+msgid "Cargar los modelos"
+msgstr "Load the models"
+
+#: src/gnometeca/ui/settings.py:347
 msgid "Probar"
 msgstr "Test"
 
-#: src/gnometeca/ui/settings.py:335
+#: src/gnometeca/ui/settings.py:348
 msgid ""
 "Comprueba que OpenCode responde y cuántos modelos ofrece, sin enviar ningún "
 "mensaje al modelo"
@@ -5922,15 +5935,15 @@ msgstr ""
 "Checks that OpenCode answers and how many models it offers, without sending "
 "any message to the model"
 
-#: src/gnometeca/ui/settings.py:342
+#: src/gnometeca/ui/settings.py:355
 msgid "Mensaje"
 msgstr "Message"
 
-#: src/gnometeca/ui/settings.py:342
+#: src/gnometeca/ui/settings.py:355
 msgid "Qué se le pide al preguntar."
 msgstr "What it is asked to do."
 
-#: src/gnometeca/ui/settings.py:343
+#: src/gnometeca/ui/settings.py:356
 msgid ""
 "Lo primero que se envía al asistente ({{image}} es la portada que se le "
 "pasa). Se puede cambiar para pedirle otras cosas o usar otras webs."
@@ -5938,47 +5951,47 @@ msgstr ""
 "The first thing sent to the assistant ({{image}} is the cover passed to it). "
 "You can change it to ask for other things or use other websites."
 
-#: src/gnometeca/ui/settings.py:351
+#: src/gnometeca/ui/settings.py:364
 msgid "Guardar el mensaje"
 msgstr "Save the message"
 
-#: src/gnometeca/ui/settings.py:353
+#: src/gnometeca/ui/settings.py:366
 msgid "Restablecer el mensaje"
 msgstr "Reset the message"
 
-#: src/gnometeca/ui/settings.py:354
+#: src/gnometeca/ui/settings.py:367
 msgid "Vuelve al mensaje que trae la aplicación"
 msgstr "Goes back to the message the application ships with"
 
-#: src/gnometeca/ui/settings.py:366
+#: src/gnometeca/ui/settings.py:379
 msgid "Probando OpenCode…"
 msgstr "Testing OpenCode…"
 
-#: src/gnometeca/ui/settings.py:381
+#: src/gnometeca/ui/settings.py:394
 #, python-brace-format
 msgid "La prueba ha fallado: {problem}"
 msgstr "The test failed: {problem}"
 
-#: src/gnometeca/ui/settings.py:383
+#: src/gnometeca/ui/settings.py:396
 msgid "OpenCode responde, pero no ha dado ninguna lista de modelos."
 msgstr "OpenCode answers, but it gave no list of models."
 
-#: src/gnometeca/ui/settings.py:386
+#: src/gnometeca/ui/settings.py:399
 #, python-brace-format
 msgid "OpenCode responde y ofrece {count} modelo."
 msgid_plural "OpenCode responde y ofrece {count} modelos."
 msgstr[0] "OpenCode answers and offers {count} model."
 msgstr[1] "OpenCode answers and offers {count} models."
 
-#: src/gnometeca/ui/settings.py:400
+#: src/gnometeca/ui/settings.py:413
 msgid "Traducción y maquetación"
 msgstr "Translation and layout"
 
-#: src/gnometeca/ui/settings.py:401
+#: src/gnometeca/ui/settings.py:414
 msgid "Con qué traduce «Traducir» en las fichas y qué modelo usa «Maquetar»."
 msgstr "What «Translate» uses on records and which model «Lay out» uses."
 
-#: src/gnometeca/ui/settings.py:402
+#: src/gnometeca/ui/settings.py:415
 msgid ""
 "Google no necesita configurar nada; el modelo de abajo se usa para traducir "
 "con tu asistente y siempre para maquetar. Para identificar portadas hace "
@@ -5993,11 +6006,11 @@ msgstr ""
 "suit you. «Same as the panel» uses the one chosen there. The list is "
 "requested from OpenCode without sending any message to the model."
 
-#: src/gnometeca/ui/settings.py:406
+#: src/gnometeca/ui/settings.py:419
 msgid "Traducir con"
 msgstr "Translate with"
 
-#: src/gnometeca/ui/settings.py:410
+#: src/gnometeca/ui/settings.py:423
 msgid ""
 "Google no necesita clave ni asistente: al pulsar «Traducir» recibe el texto "
 "de la ficha. No es un servicio garantizado"
@@ -6005,15 +6018,11 @@ msgstr ""
 "Google needs no key or assistant: when you press «Translate» it receives the "
 "page's text. The service is not guaranteed"
 
-#: src/gnometeca/ui/settings.py:416
+#: src/gnometeca/ui/settings.py:429
 msgid "Modelo del asistente"
 msgstr "Assistant model"
 
-#: src/gnometeca/ui/settings.py:424
-msgid "Cargar los modelos"
-msgstr "Load the models"
-
-#: src/gnometeca/ui/settings.py:433
+#: src/gnometeca/ui/settings.py:446
 msgid ""
 "Traducir: lo que falta de la ficha o, si ya está entera, volver a "
 "traducirla. Con lo que elijas en «Traducir con»."
@@ -6021,7 +6030,7 @@ msgstr ""
 "Translate: what is missing in the record or, if it is complete, translate it "
 "again. With what you choose in «Translate with»."
 
-#: src/gnometeca/ui/settings.py:435
+#: src/gnometeca/ui/settings.py:448
 msgid ""
 "Maquetar con el asistente: reparte los textos largos en párrafos y listas, "
 "sin cambiar las palabras. Aparece cuando hay texto seguido muy largo; luego "
@@ -6031,41 +6040,46 @@ msgstr ""
 "without changing the words. It appears when there is a very long run of "
 "text; then you decide whether to keep it."
 
-#: src/gnometeca/ui/settings.py:438
+#: src/gnometeca/ui/settings.py:451
 msgid "Quitar la maquetación: vuelve al texto seguido."
 msgstr "Remove the layout: back to the continuous text."
 
-#: src/gnometeca/ui/settings.py:439
+#: src/gnometeca/ui/settings.py:452
 msgid "Editar: corrige a mano lo mal leído o la traducción."
 msgstr "Edit: correct by hand what was misread, or the translation."
 
-#: src/gnometeca/ui/settings.py:462
+#: src/gnometeca/ui/settings.py:475
 msgid "El mismo del panel"
 msgstr "Same as the panel"
 
-#: src/gnometeca/ui/settings.py:474
+#: src/gnometeca/ui/settings.py:490
+#, python-brace-format
+msgid "El de serie ({model})"
+msgstr "Default ({model})"
+
+#: src/gnometeca/ui/settings.py:512
 msgid "Pidiendo la lista a OpenCode…"
 msgstr "Requesting the list from OpenCode…"
 
-#: src/gnometeca/ui/settings.py:491
+#: src/gnometeca/ui/settings.py:530
 #, python-brace-format
 msgid "No se pudo pedir la lista: {problem}"
 msgstr "Could not get the list: {problem}"
 
-#: src/gnometeca/ui/settings.py:492
+#: src/gnometeca/ui/settings.py:531
 #, python-brace-format
 msgid "{count} modelos: escribe en el desplegable para buscar."
 msgstr "{count} models: type in the dropdown to search."
 
-#: src/gnometeca/ui/settings.py:496
+#: src/gnometeca/ui/settings.py:535
 msgid "Fondo del panel"
 msgstr "Panel background"
 
-#: src/gnometeca/ui/settings.py:496
+#: src/gnometeca/ui/settings.py:535
 msgid "Un arte ASCII o una imagen detrás de la conversación."
 msgstr "ASCII art or an image behind the conversation."
 
-#: src/gnometeca/ui/settings.py:498
+#: src/gnometeca/ui/settings.py:537
 msgid ""
 "Fondo del panel: un arte ASCII (.txt) o una imagen de tu equipo. Solo se "
 "guarda la ruta; el archivo no se copia ni entra en las copias de seguridad. "
@@ -6075,23 +6089,23 @@ msgstr ""
 "path is saved; the file is not copied and is not included in backups. It "
 "applies the next time you ask."
 
-#: src/gnometeca/ui/settings.py:502
+#: src/gnometeca/ui/settings.py:541
 msgid "Elegir…"
 msgstr "Choose…"
 
-#: src/gnometeca/ui/settings.py:510
+#: src/gnometeca/ui/settings.py:549
 msgid "Opacidad del fondo (%):"
 msgstr "Background opacity (%):"
 
-#: src/gnometeca/ui/settings.py:523
+#: src/gnometeca/ui/settings.py:562
 msgid "Aspecto y personalidad"
 msgstr "Appearance and personality"
 
-#: src/gnometeca/ui/settings.py:523
+#: src/gnometeca/ui/settings.py:562
 msgid "Cómo se llama, qué aspecto tiene y cómo responde."
 msgstr "What it is called, what it looks like and how it answers."
 
-#: src/gnometeca/ui/settings.py:525
+#: src/gnometeca/ui/settings.py:564
 msgid ""
 "Nombre y personalidad de tu asistente. El nombre sale en los botones y en el "
 "panel; con la personalidad responde haciendo guiños a ese personaje (se "
@@ -6103,23 +6117,23 @@ msgstr ""
 "(sent with the first message). Empty: Uatu, no personality. Applied the next "
 "time you ask."
 
-#: src/gnometeca/ui/settings.py:529
+#: src/gnometeca/ui/settings.py:568
 msgid "Nombre (por ejemplo, Punisher)"
 msgstr "Name (for example, Punisher)"
 
-#: src/gnometeca/ui/settings.py:532
+#: src/gnometeca/ui/settings.py:571
 msgid "Por ejemplo: un antihéroe atormentado, seco y de pocas palabras"
 msgstr "For example: a tormented antihero, curt and sparing with words"
 
-#: src/gnometeca/ui/settings.py:537
+#: src/gnometeca/ui/settings.py:576
 msgid "Guardar nombre y personalidad"
 msgstr "Save name and personality"
 
-#: src/gnometeca/ui/settings.py:544
+#: src/gnometeca/ui/settings.py:583
 msgid "Elegir icono…"
 msgstr "Choose icon…"
 
-#: src/gnometeca/ui/settings.py:545
+#: src/gnometeca/ui/settings.py:584
 msgid ""
 "Una imagen pequeña y cuadrada (SVG o PNG). Un archivo «…-symbolic.svg» toma "
 "el color del tema. Solo se guarda la ruta: el archivo no se copia ni entra "
@@ -6129,11 +6143,11 @@ msgstr ""
 "colour. Only the path is stored: the file is not copied and is not part of "
 "backups"
 
-#: src/gnometeca/ui/settings.py:554
+#: src/gnometeca/ui/settings.py:593
 msgid "Indicación para el saludo (opcional)"
 msgstr "Hint for the welcome (optional)"
 
-#: src/gnometeca/ui/settings.py:555
+#: src/gnometeca/ui/settings.py:594
 msgid ""
 "El asistente siempre saluda antes de empezar a buscar. Aquí puedes orientar "
 "ese saludo: «menciona tu juramento»"
@@ -6141,19 +6155,19 @@ msgstr ""
 "The assistant always greets you before it starts searching. You can steer "
 "that welcome here: “mention your oath”"
 
-#: src/gnometeca/ui/settings.py:557
+#: src/gnometeca/ui/settings.py:596
 msgid "Personalidad:"
 msgstr "Personality:"
 
-#: src/gnometeca/ui/settings.py:564
+#: src/gnometeca/ui/settings.py:603
 msgid "Plantillas de asistente"
 msgstr "Assistant templates"
 
-#: src/gnometeca/ui/settings.py:564
+#: src/gnometeca/ui/settings.py:603
 msgid "Cambia de asistente de una vez."
 msgstr "Switch assistants in one go."
 
-#: src/gnometeca/ui/settings.py:565
+#: src/gnometeca/ui/settings.py:604
 msgid ""
 "Una plantilla reúne nombre, personalidad, saludo, fondo, opacidad e icono. "
 "«Guardar» crea una con lo que hay puesto abajo, o sustituye la del mismo "
@@ -6169,26 +6183,26 @@ msgstr ""
 "looked for next to it. The background and the icon are copied with your data "
 "and included in backups."
 
-#: src/gnometeca/ui/settings.py:572
+#: src/gnometeca/ui/settings.py:611
 msgid "Guardar como plantilla"
 msgstr "Save as template"
 
 #
-#: src/gnometeca/ui/settings.py:573 src/gnometeca/ui/taller.py:719
+#: src/gnometeca/ui/settings.py:612 src/gnometeca/ui/taller.py:719
 msgid "Importar…"
 msgstr "Import…"
 
-#: src/gnometeca/ui/settings.py:621
+#: src/gnometeca/ui/settings.py:660
 #, python-brace-format
 msgid "Asistente: {name}. Se aplica la próxima vez que preguntes."
 msgstr "Assistant: {name}. It applies the next time you ask."
 
-#: src/gnometeca/ui/settings.py:635
+#: src/gnometeca/ui/settings.py:674
 #, python-brace-format
 msgid "Plantilla «{name}» guardada."
 msgstr "Template “{name}” saved."
 
-#: src/gnometeca/ui/settings.py:654
+#: src/gnometeca/ui/settings.py:693
 msgid ""
 "Se borra la plantilla y su copia del fondo y del icono; tus archivos no se "
 "tocan."
@@ -6196,23 +6210,23 @@ msgstr ""
 "The template and its copies of the background and icon are deleted; your "
 "files are not touched."
 
-#: src/gnometeca/ui/settings.py:655
+#: src/gnometeca/ui/settings.py:694
 #, python-brace-format
 msgid "¿Borrar la plantilla «{name}»?"
 msgstr "Delete the “{name}” template?"
 
-#: src/gnometeca/ui/settings.py:662
+#: src/gnometeca/ui/settings.py:701
 #, python-brace-format
 msgid ""
 "Ya tienes una plantilla «{name}»: bórrala o cambia el nombre del archivo."
 msgstr "You already have a “{name}” template: delete it or rename the file."
 
-#: src/gnometeca/ui/settings.py:668
+#: src/gnometeca/ui/settings.py:707
 #, python-brace-format
 msgid "Plantilla «{name}» importada con personalidad y avatar."
 msgstr "Template “{name}” imported with personality and avatar."
 
-#: src/gnometeca/ui/settings.py:670
+#: src/gnometeca/ui/settings.py:709
 #, python-brace-format
 msgid ""
 "Plantilla «{name}» importada sin avatar: no hay ningún «…_avatar» a su lado."
@@ -6220,7 +6234,7 @@ msgstr ""
 "Template “{name}” imported without an avatar: there is no “…_avatar” next to "
 "it."
 
-#: src/gnometeca/ui/settings.py:672
+#: src/gnometeca/ui/settings.py:711
 #, python-brace-format
 msgid ""
 "Plantilla «{name}» importada solo con el avatar: no hay ningún «…"
@@ -6229,52 +6243,52 @@ msgstr ""
 "Template “{name}” imported with the avatar only: there is no “…_personalidad."
 "txt” next to it."
 
-#: src/gnometeca/ui/settings.py:679
+#: src/gnometeca/ui/settings.py:718
 msgid "Pulsa «Usar» para cambiar a ella."
 msgstr "Click “Use” to switch to it."
 
-#: src/gnometeca/ui/settings.py:683
+#: src/gnometeca/ui/settings.py:722
 msgid "Personalidad o avatar"
 msgstr "Personality or avatar"
 
-#: src/gnometeca/ui/settings.py:697
+#: src/gnometeca/ui/settings.py:736
 msgid "Personalidad, avatar o los dos"
 msgstr "Personality, avatar or both"
 
-#: src/gnometeca/ui/settings.py:712
+#: src/gnometeca/ui/settings.py:751
 msgid "Icono del asistente"
 msgstr "Assistant icon"
 
-#: src/gnometeca/ui/settings.py:729
+#: src/gnometeca/ui/settings.py:768
 msgid "Nombre y personalidad guardados."
 msgstr "Name and personality saved."
 
-#: src/gnometeca/ui/settings.py:740
+#: src/gnometeca/ui/settings.py:779
 #, python-brace-format
 msgid "No se pudo leer el fondo: {error}"
 msgstr "Could not read the background: {error}"
 
-#: src/gnometeca/ui/settings.py:749
+#: src/gnometeca/ui/settings.py:788
 msgid "Sin fondo"
 msgstr "No background"
 
-#: src/gnometeca/ui/settings.py:760
+#: src/gnometeca/ui/settings.py:799
 msgid "Arte ASCII o imagen"
 msgstr "ASCII art or image"
 
-#: src/gnometeca/ui/settings.py:773
+#: src/gnometeca/ui/settings.py:812
 msgid "Fondo del panel de Uatu"
 msgstr "Uatu panel background"
 
-#: src/gnometeca/ui/settings.py:777
+#: src/gnometeca/ui/settings.py:816
 msgid "Deshacer renombrados"
 msgstr "Undo renames"
 
-#: src/gnometeca/ui/settings.py:777
+#: src/gnometeca/ui/settings.py:816
 msgid "De uno en uno, del último al primero."
 msgstr "One at a time, from the last to the first."
 
-#: src/gnometeca/ui/settings.py:778
+#: src/gnometeca/ui/settings.py:817
 msgid ""
 "Normalización de nombres: cada renombrado queda registrado y se puede "
 "deshacer, de uno en uno, del último al primero."
@@ -6282,19 +6296,19 @@ msgstr ""
 "Name normalization: every rename is recorded and can be undone, one at a "
 "time, from the last to the first."
 
-#: src/gnometeca/ui/settings.py:780
+#: src/gnometeca/ui/settings.py:819
 msgid "Deshacer el último renombrado"
 msgstr "Undo the last rename"
 
-#: src/gnometeca/ui/settings.py:786
+#: src/gnometeca/ui/settings.py:825
 msgid "Deshacer metadatos"
 msgstr "Undo metadata"
 
-#: src/gnometeca/ui/settings.py:786
+#: src/gnometeca/ui/settings.py:825
 msgid "El último lote entero."
 msgstr "The whole last batch."
 
-#: src/gnometeca/ui/settings.py:787
+#: src/gnometeca/ui/settings.py:826
 msgid ""
 "Metadatos: cada escritura queda registrada con el ComicInfo.xml anterior. "
 "Deshacer revierte el último lote entero, sin pisar archivos que se hayan "
@@ -6304,19 +6318,19 @@ msgstr ""
 "reverts the whole last batch, without overwriting files that have been "
 "modified or moved since."
 
-#: src/gnometeca/ui/settings.py:790
+#: src/gnometeca/ui/settings.py:829
 msgid "Deshacer el último lote de metadatos"
 msgstr "Undo the last metadata batch"
 
-#: src/gnometeca/ui/settings.py:798
+#: src/gnometeca/ui/settings.py:837
 msgid "GCstar"
 msgstr "GCstar"
 
-#: src/gnometeca/ui/settings.py:798
+#: src/gnometeca/ui/settings.py:837
 msgid "Tu colección, para «Transferir a GCstar…»."
 msgstr "Your collection, for “Transfer to GCstar…”."
 
-#: src/gnometeca/ui/settings.py:799
+#: src/gnometeca/ui/settings.py:838
 msgid ""
 "Transferir a GCstar (botón «Transferir a GCstar…»): añade el cómic a una "
 "colección de GCstar sin tocar el resto de su archivo .gcs, con su portada y "
@@ -6330,23 +6344,23 @@ msgstr ""
 "needs the comic's folder to be under \"My collection\", above, to know where "
 "to put them."
 
-#: src/gnometeca/ui/settings.py:804
+#: src/gnometeca/ui/settings.py:843
 msgid "Archivo .gcs de tu colección"
 msgstr ".gcs file of your collection"
 
-#: src/gnometeca/ui/settings.py:805
+#: src/gnometeca/ui/settings.py:844
 msgid "Elegir archivo .gcs…"
 msgstr "Choose .gcs file…"
 
-#: src/gnometeca/ui/settings.py:813
+#: src/gnometeca/ui/settings.py:852
 msgid "Deshacer la última transferencia a GCstar"
 msgstr "Undo the last transfer to GCstar"
 
-#: src/gnometeca/ui/settings.py:821
+#: src/gnometeca/ui/settings.py:860
 msgid "Tus índices, ajustes y registros de deshacer, en un .zip."
 msgstr "Your indexes, settings and undo logs, in a .zip."
 
-#: src/gnometeca/ui/settings.py:822
+#: src/gnometeca/ui/settings.py:861
 msgid ""
 "Copias de seguridad: guardan tus índices (colección y GCD), los ajustes, los "
 "registros de deshacer y lo de tu Manual (su índice, las traducciones y tus "
@@ -6362,36 +6376,36 @@ msgstr ""
 "changed) and as many manual ones as you like. The oldest automatic ones are "
 "deleted; manual ones never. Note: the zip includes your ComicVine key."
 
-#: src/gnometeca/ui/settings.py:828
+#: src/gnometeca/ui/settings.py:867
 msgid "Carpeta donde guardar las copias"
 msgstr "Folder where to save the backups"
 
-#: src/gnometeca/ui/settings.py:829
+#: src/gnometeca/ui/settings.py:868
 msgid "Elegir carpeta…"
 msgstr "Choose folder…"
 
-#: src/gnometeca/ui/settings.py:837
+#: src/gnometeca/ui/settings.py:876
 msgid "Copias automáticas que se conservan:"
 msgstr "Automatic backups to keep:"
 
-#: src/gnometeca/ui/settings.py:842
+#: src/gnometeca/ui/settings.py:881
 msgid "Copiar ahora"
 msgstr "Back up now"
 
-#: src/gnometeca/ui/settings.py:845
+#: src/gnometeca/ui/settings.py:884
 msgid "Restaurar una copia…"
 msgstr "Restore a backup…"
 
 #
-#: src/gnometeca/ui/settings.py:859
+#: src/gnometeca/ui/settings.py:898
 msgid "Imágenes sin usar"
 msgstr "Unused pictures"
 
-#: src/gnometeca/ui/settings.py:859
+#: src/gnometeca/ui/settings.py:898
 msgid "Las que dejaste atrás al cambiar o quitar la imagen de una ficha."
 msgstr "The ones left behind when you changed or removed a record's picture."
 
-#: src/gnometeca/ui/settings.py:860
+#: src/gnometeca/ui/settings.py:899
 msgid ""
 "Cada imagen que eliges, extraes o retocas se guarda en tu carpeta de datos. "
 "Cuando la cambias o la quitas, la anterior se queda ahí. Las copias de "
@@ -6401,24 +6415,24 @@ msgstr ""
 "When you change or remove it, the old one stays there. Backups no longer "
 "include it; here you can move it to the trash."
 
-#: src/gnometeca/ui/settings.py:864
+#: src/gnometeca/ui/settings.py:903
 msgid "Limpiar imágenes sin usar…"
 msgstr "Clean up unused pictures…"
 
-#: src/gnometeca/ui/settings.py:867
+#: src/gnometeca/ui/settings.py:906
 msgid "Pasar a WebP las anteriores…"
 msgstr "Convert the older ones to WebP…"
 
-#: src/gnometeca/ui/settings.py:869
+#: src/gnometeca/ui/settings.py:908
 msgid "Las imágenes guardadas en PNG o JPEG pasan a WebP, que pesa mucho menos"
 msgstr "Pictures saved as PNG or JPEG become WebP, which is much smaller"
 
-#: src/gnometeca/ui/settings.py:899
+#: src/gnometeca/ui/settings.py:938
 #, python-brace-format
 msgid "Índice de GCD: {series} series y {issues} números."
 msgstr "GCD index: {series} series and {issues} issues."
 
-#: src/gnometeca/ui/settings.py:900
+#: src/gnometeca/ui/settings.py:939
 msgid ""
 " Es de una versión anterior y no trae los créditos, el género ni los "
 "personajes de cada número: vuelve a importar el volcado para tenerlos (tarda "
@@ -6428,7 +6442,7 @@ msgstr ""
 "characters of each issue: import the dump again to have them (it takes a few "
 "seconds)."
 
-#: src/gnometeca/ui/settings.py:903
+#: src/gnometeca/ui/settings.py:942
 msgid ""
 "El índice de GCD es de una versión anterior: vuelve a importar el volcado "
 "para actualizarlo (tarda unos segundos)."
@@ -6436,102 +6450,102 @@ msgstr ""
 "The GCD index is from an earlier version: import the dump again to update it "
 "(it takes a few seconds)."
 
-#: src/gnometeca/ui/settings.py:906
+#: src/gnometeca/ui/settings.py:945
 msgid "Todavía no has importado el volcado de GCD."
 msgstr "You have not imported the GCD dump yet."
 
-#: src/gnometeca/ui/settings.py:909
+#: src/gnometeca/ui/settings.py:948
 msgid "oscuro"
 msgstr "dark"
 
-#: src/gnometeca/ui/settings.py:909
+#: src/gnometeca/ui/settings.py:948
 msgid "claro"
 msgstr "light"
 
-#: src/gnometeca/ui/settings.py:910
+#: src/gnometeca/ui/settings.py:949
 msgid "elegido"
 msgstr "chosen"
 
-#: src/gnometeca/ui/settings.py:910
+#: src/gnometeca/ui/settings.py:949
 msgid "el del sistema"
 msgstr "the system's"
 
-#: src/gnometeca/ui/settings.py:911
+#: src/gnometeca/ui/settings.py:950
 #, python-brace-format
 msgid "Tema actual: {mode} ({origin})."
 msgstr "Current theme: {mode} ({origin})."
 
-#: src/gnometeca/ui/settings.py:918
+#: src/gnometeca/ui/settings.py:957
 #, python-brace-format
 msgid "Idioma actual: {language}."
 msgstr "Current language: {language}."
 
-#: src/gnometeca/ui/settings.py:925
+#: src/gnometeca/ui/settings.py:964
 msgid ""
 "Hay una indexación en marcha: espera a que termine para cambiar el idioma."
 msgstr ""
 "An indexing is in progress: wait for it to finish before changing the "
 "language."
 
-#: src/gnometeca/ui/settings.py:935
+#: src/gnometeca/ui/settings.py:974
 msgid ""
 "Hay una indexación en marcha: espera a que termine para cambiar el tema."
 msgstr ""
 "An indexing is in progress: wait for it to finish before changing the theme."
 
-#: src/gnometeca/ui/settings.py:965
+#: src/gnometeca/ui/settings.py:1004
 #, python-brace-format
 msgid "Índice de Universo Marvel: {sum} series ("
 msgstr "Universo Marvel index: {sum} series ("
 
-#: src/gnometeca/ui/settings.py:968
+#: src/gnometeca/ui/settings.py:1007
 msgid "Todavía no has descargado el índice de Universo Marvel."
 msgstr "You have not downloaded the Universo Marvel index yet."
 
-#: src/gnometeca/ui/settings.py:982 src/gnometeca/ui/settings.py:1016
+#: src/gnometeca/ui/settings.py:1021 src/gnometeca/ui/settings.py:1055
 #, python-brace-format
 msgid "No se pudo descargar: {error}"
 msgstr "Could not download: {error}"
 
-#: src/gnometeca/ui/settings.py:999
+#: src/gnometeca/ui/settings.py:1038
 #, python-brace-format
 msgid "Índice de Tebeosfera: {counts} colecciones y {counts_2} números."
 msgstr "Tebeosfera index: {counts} collections and {counts_2} issues."
 
-#: src/gnometeca/ui/settings.py:1001
+#: src/gnometeca/ui/settings.py:1040
 msgid "Todavía no has descargado el índice de Tebeosfera."
 msgstr "You have not downloaded the Tebeosfera index yet."
 
-#: src/gnometeca/ui/settings.py:1030
+#: src/gnometeca/ui/settings.py:1069
 msgid "Volcado SQLite de GCD"
 msgstr "GCD SQLite dump"
 
-#: src/gnometeca/ui/settings.py:1033
+#: src/gnometeca/ui/settings.py:1072
 msgid "Volcado de GCD"
 msgstr "GCD dump"
 
-#: src/gnometeca/ui/settings.py:1047
+#: src/gnometeca/ui/settings.py:1086
 #, python-brace-format
 msgid "No se pudo importar: {error}"
 msgstr "Could not import: {error}"
 
-#: src/gnometeca/ui/settings.py:1055
+#: src/gnometeca/ui/settings.py:1094
 msgid "Clave guardada."
 msgstr "Key saved."
 
-#: src/gnometeca/ui/settings.py:1058
+#: src/gnometeca/ui/settings.py:1097
 msgid "Colección de GCstar"
 msgstr "GCstar collection"
 
-#: src/gnometeca/ui/settings.py:1060
+#: src/gnometeca/ui/settings.py:1099
 msgid "Archivo .gcs de GCstar"
 msgstr "GCstar .gcs file"
 
-#: src/gnometeca/ui/settings.py:1073
+#: src/gnometeca/ui/settings.py:1112
 msgid "Ruta guardada."
 msgstr "Path saved."
 
-#: src/gnometeca/ui/settings.py:1074
+#: src/gnometeca/ui/settings.py:1113
 msgid ""
 "Ruta guardada (vacía): el botón «Transferir a GCstar…» queda desactivado."
 msgstr "Path saved (empty): the \"Transfer to GCstar…\" button stays disabled."
@@ -7066,78 +7080,78 @@ msgstr "The assistant could not be started: {error}"
 msgid "El modelo «{model}» no está disponible."
 msgstr "The model “{model}” is not available."
 
-#: src/gnometeca/ui/uatu.py:269
+#: src/gnometeca/ui/uatu.py:276
 msgid "Elige un modelo arriba y pulsa el botón."
 msgstr "Choose a model above and press the button."
 
-#: src/gnometeca/ui/uatu.py:270
+#: src/gnometeca/ui/uatu.py:277
 msgid "Identificar con este modelo"
 msgstr "Identify with this model"
 
-#: src/gnometeca/ui/uatu.py:325
+#: src/gnometeca/ui/uatu.py:332
 msgid "No se ha enviado la portada."
 msgstr "The cover has not been sent."
 
-#: src/gnometeca/ui/uatu.py:328
+#: src/gnometeca/ui/uatu.py:335
 msgid "Saludo detenido."
 msgstr "Welcome stopped."
 
-#: src/gnometeca/ui/uatu.py:331
+#: src/gnometeca/ui/uatu.py:338
 msgid "El asistente no ha saludado: se empieza igualmente."
 msgstr "The assistant did not greet you: starting anyway."
 
-#: src/gnometeca/ui/uatu.py:341
+#: src/gnometeca/ui/uatu.py:348
 msgid ""
 "El agente dice que no admite imágenes: solo recibe la ruta de la portada."
 msgstr ""
 "The agent says it does not accept images: it only receives the cover's path."
 
-#: src/gnometeca/ui/uatu.py:343
+#: src/gnometeca/ui/uatu.py:350
 #, python-brace-format
 msgid "Portada enviada. Modelo: {model}"
 msgstr "Cover sent. Model: {model}"
 
-#: src/gnometeca/ui/uatu.py:360
+#: src/gnometeca/ui/uatu.py:367
 #, python-brace-format
 msgid "{name} está observando…"
 msgstr "{name} is watching…"
 
-#: src/gnometeca/ui/uatu.py:375
+#: src/gnometeca/ui/uatu.py:382
 #, python-brace-format
 msgid "El asistente ha fallado: {error}"
 msgstr "The assistant failed: {error}"
 
-#: src/gnometeca/ui/uatu.py:377
+#: src/gnometeca/ui/uatu.py:384
 msgid "La respuesta se ha detenido. Escribe para continuar."
 msgstr "The answer was stopped. Type to continue."
 
-#: src/gnometeca/ui/uatu.py:379
+#: src/gnometeca/ui/uatu.py:386
 #, python-brace-format
 msgid "La respuesta ha terminado antes de tiempo ({reason})."
 msgstr "The answer ended early ({reason})."
 
-#: src/gnometeca/ui/uatu.py:394
+#: src/gnometeca/ui/uatu.py:401
 msgid "Pensando…"
 msgstr "Thinking…"
 
-#: src/gnometeca/ui/uatu.py:412
+#: src/gnometeca/ui/uatu.py:419
 msgid "Usando herramientas…"
 msgstr "Using tools…"
 
-#: src/gnometeca/ui/uatu.py:426
+#: src/gnometeca/ui/uatu.py:433
 #, python-brace-format
 msgid "Tu asistente pide permiso ({kind}):"
 msgstr "Your assistant asks for permission ({kind}):"
 
-#: src/gnometeca/ui/uatu.py:452
+#: src/gnometeca/ui/uatu.py:459
 msgid "Esperando tu respuesta…"
 msgstr "Waiting for your answer…"
 
-#: src/gnometeca/ui/uatu.py:458
+#: src/gnometeca/ui/uatu.py:465
 msgid "Sin contestar: el turno ha terminado."
 msgstr "Not answered: the turn has ended."
 
-#: src/gnometeca/ui/uatu.py:468
+#: src/gnometeca/ui/uatu.py:475
 #, python-brace-format
 msgid "El asistente se ha cerrado. Pulsa × y vuelve a preguntar. {error}"
 msgstr "The assistant has closed. Press × and ask again. {error}"

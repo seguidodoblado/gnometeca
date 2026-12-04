@@ -255,6 +255,13 @@ class UatuChat(Gtk.Box):
         else:
             self._wait_for_model(_("El modelo «{model}» no está disponible.").format(model=self.wanted))
 
+    def use(self, model: str):
+        """El modelo elegido en Ajustes, también en esta conversación. Ocupado o sin conectar, vale para lo siguiente."""
+        self.wanted = model
+        if (self.client is not None and not self.busy and model in dict(self.models)
+                and model != self.client.current("model")):
+            self._change_model(model, remember=False)
+
     def _show_models(self):
         self._setting_model = True
         values = [value for value, _name in self.models]

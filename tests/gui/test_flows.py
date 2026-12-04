@@ -4432,3 +4432,18 @@ def test_translating_a_character_record_translates_the_block_titles_too(open_win
     rpgworkshop.take_sheet_edits(taken, translate.Translations(settings.RPG_TRANSLATIONS), "x:1")
     assert taken.members[0].es_texts["powers"] == [("ES Storm Call", "ES Words of power.")]
     window._close_preview(None)
+
+
+def test_the_identifying_model_is_chosen_in_settings_and_in_the_panel_alike(open_window):
+    window = open_window(assistant_model="a/one")
+    window.translate_models = ["a/one", "b/two"]
+    window._show_translate_models()
+    assert window._identify_values == ["", "a/one", "b/two"] and window.identify_list.get_selected() == 1
+    window.identify_list.set_selected(2)
+    assert window.settings.assistant_model == "b/two"
+    assert settings.Settings.load().assistant_model == "b/two"
+    window.settings.assistant_model = "a/one"   # como lo deja el panel
+    window._show_identify_models()
+    assert window.identify_list.get_selected() == 1
+    window.identify_list.set_selected(0)
+    assert window.settings.assistant_model == ""

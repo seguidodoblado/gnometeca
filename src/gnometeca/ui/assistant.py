@@ -49,6 +49,7 @@ class AssistantMixin:
         def remember(model: str):
             self.settings.assistant_model = model
             self.settings.save()
+            self._show_identify_models()
         chat = UatuChat(command, work, prompt, image, self.settings.assistant_model,
                         self.settings.assistant_background, self.settings.assistant_opacity, remember,
                         name=self.settings.shown_name,
