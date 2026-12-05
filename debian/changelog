@@ -1,3 +1,16 @@
+gnometeca (1.5.0-1) noble; urgency=medium
+
+  * Workshop: text blocks can be moved up and down, and the details
+    added to a block reordered; the block button is now 'Details'.
+  * File names: content years from a Universo Marvel series, picking the
+    first and last issue in its list.
+  * The identification model can also be chosen in Settings.
+  * Tidier data form; image search looks for the power or item itself;
+    clearer image and equipment buttons; the workshop list stays on the
+    open record.
+
+ -- José Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>  Sat, 05 Dec 2026 03:02:10 +0100
+
 gnometeca (1.4.0-1) noble; urgency=medium
 
   * Long texts are laid out in role-playing, Handbook and ComicVine

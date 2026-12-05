@@ -5,6 +5,8 @@ en este archivo.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-05
+
 ### Cambiado (icono de equipamiento)
 
 - Marcado, el icono de **equipamiento** se enciende como el de forma, que se ve también en el tema oscuro.

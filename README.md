@@ -36,14 +36,15 @@ todo vive en tu equipo.
 - **Identifica** un cómic a partir de su portada o de su título, con Grand Comics Database (GCD), el catálogo de
   ediciones españolas de Marvel de [Universo Marvel](https://fichas.universomarvel.com/), el de toda la historieta
   editada en España de [Tebeosfera](https://www.tebeosfera.com/), ComicVine y tu propia colección.
-- **Normaliza** los nombres de archivos y carpetas según un patrón configurable, con deshacer.
+- **Normaliza** los nombres de archivos y carpetas según un patrón configurable, con deshacer, y ayuda para averiguar
+  los años del material original (Universo Marvel o ComicVine).
 - **Escribe metadatos** `ComicInfo.xml` (el formato que entienden Kavita, Komga y ComicTagger), con deshacer y con
   datos de las fichas de Universo Marvel y de Tebeosfera.
 - **Transfiere** el cómic catalogado a tu colección de [GCstar](https://www.gcstar.org/), con su portada.
 - **Copias de seguridad** verificadas de sus índices y ajustes, con restauración.
 - **Busca dónde comprar** el ejemplar y abre otras webs de cómic.
 - **Consulta personajes**: sus fichas de Universo Marvel y Wikipedia y, si los añades, las de tus *Official Handbook*
-  y tus libros del juego de rol de Marvel de TSR (con un taller para corregir sus fichas a mano, poner su nombre también en español y una imagen a cada
+  y tus libros del juego de rol de Marvel de TSR (con un taller para corregir sus fichas a mano y ordenar sus poderes, poner su nombre también en español y una imagen a cada
   personaje, sacada de tus páginas y retocada), y los de ComicVine (las fichas en inglés se traducen con Google, sin clave, o con tu asistente), con un buscador propio.
 - **Fichas de rol que se completan**: a cada poder u objeto, sus datos, defensas, imagen (de un archivo, del PDF o
   buscada en Google Imágenes) y mejoras; resumen de poderes, defensas, equipamiento y vehículos; formas del personaje,
@@ -111,14 +112,15 @@ everything lives on your own machine.
 - **Identifies** a comic from its cover or its title, with Grand Comics Database (GCD), the catalog of
   Spanish-language Marvel editions from [Universo Marvel](https://fichas.universomarvel.com/), the catalog of every
   comic published in Spain from [Tebeosfera](https://www.tebeosfera.com/), ComicVine and your own collection.
-- **Normalizes** file and folder names following a configurable pattern, with undo.
+- **Normalizes** file and folder names following a configurable pattern, with undo, and helps find the years of the
+  original material (Universo Marvel or ComicVine).
 - **Writes** `ComicInfo.xml` metadata (the format read by Kavita, Komga and ComicTagger), with undo and data from
   Universo Marvel and Tebeosfera records.
 - **Transfers** the cataloged comic to your [GCstar](https://www.gcstar.org/) collection, with its cover.
 - **Verified backups** of its indexes and settings, with restore.
 - **Finds where to buy** the issue and opens other comic websites.
 - **Looks up characters**: their Universo Marvel and Wikipedia pages and, if you add them, those in your *Official
-  Handbook* volumes and your TSR Marvel role-playing books (with a workshop to correct their entries by hand and their name in Spanish too, plus a picture for each character, cut from your pages and retouched), and
+  Handbook* volumes and your TSR Marvel role-playing books (with a workshop to correct their entries by hand, reorder their powers and set their name in Spanish too, plus a picture for each character, cut from your pages and retouched), and
   those from ComicVine (records in English are translated with Google, with no key, or with your assistant), with its own search.
 - **Role-playing records you can complete**: each power or item gets its figures, defenses, picture (from a file, from
   the PDF or searched on Google Images) and boosts; a summary of powers, defenses, equipment and vehicles; the

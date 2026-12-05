@@ -1,6 +1,6 @@
 import os as _os
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
 # IBus 1.5.29 con GTK4 no confirma la tecla muerta (tilde flotando). El método integrado
 # de GTK compone bien las teclas muertas. Debe fijarse antes de que GTK arranque.
