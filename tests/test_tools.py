@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
-from conftest import jpeg, make_cover
+from covers import jpeg, make_cover
 
 from gnometeca.comicinfo import build_xml, write_xml
 from gnometeca.covers import password_protected, read_cover

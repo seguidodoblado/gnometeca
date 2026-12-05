@@ -3,7 +3,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from conftest import jpeg, make_cover
+from covers import jpeg, make_cover
 
 import gnometeca.gcstar as gcstar_module
 from gnometeca.gcstar import (

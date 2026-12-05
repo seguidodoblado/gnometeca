@@ -3,7 +3,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from conftest import jpeg, make_cover
+from covers import jpeg, make_cover
 
 from gnometeca.library import Library, orphans
 

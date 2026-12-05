@@ -1,19 +1,31 @@
-"""Flujos principales sobre la ventana real. No se ejecutan sueltos: los lanza tests/test_gui.py, que les da un
-servidor X, un bus D-Bus y un HOME temporales (así `pytest` nunca abre ventanas en el escritorio del usuario)."""
+"""Flujos principales sobre la ventana real. No se ejecutan sueltos: los lanza tests/test_gui.py."""
 import io
 import json
 import math
 import os
-import socket
 import sqlite3
-import sys
 import threading
 import time
 import zipfile
 from pathlib import Path
 
 import pytest
-from conftest import jpeg, make_cover
+from conftest import (
+    all_of,
+    buttons,
+    chat_texts,
+    icon_buttons,
+    images,
+    labels,
+    load,
+    pictures,
+    pump,
+    reset_record,
+    settle,
+    sheets,
+)
+from covers import jpeg, make_cover
+from fakes import GCS, fake_opencode
 from PIL import Image
 
 from gnometeca import (
@@ -21,8 +33,6 @@ from gnometeca import (
     charsearch,
     chatapps,
     comicvine,
-    gcstar,
-    gtranslate,
     handbook,
     pagelayout,
     quota,
@@ -37,7 +47,7 @@ from gnometeca.identify import Candidate
 from gnometeca.library import Library
 from gnometeca.naming import Values
 from gnometeca.personajes import Character, CharacterRef
-from gnometeca.ui import confirm, cvpanel, rpgchart, rpgrecordview, taller
+from gnometeca.ui import cvpanel, rpgchart, rpgrecordview, taller
 from gnometeca.ui import settings as settings_ui
 from gnometeca.ui import window as window_module
 from gnometeca.ui.constants import ASSISTANT_WIDTH
@@ -45,133 +55,6 @@ from gnometeca.ui.pageviewer import FixedImage
 from gnometeca.umficha import Ficha, Story, UsaRef
 from gnometeca.wikiarticle import WikiPage
 from gnometeca.wikipedia import Article, Found
-
-GCS = """<?xml version="1.0" encoding="UTF-8"?>
-<collection type="GCcomics" items="0" version="1.8.0">
- <information>
-  <maxId>0</maxId>
-  <name>Comics</name>
- </information>
-
-</collection>
-"""
-
-
-def pump(condition=lambda: False, timeout: float = 15, what: str = ""):
-    """Hace girar el bucle de GTK hasta que se cumpla `condition`."""
-    context = window_module.GLib.MainContext.default()
-    deadline = time.monotonic() + timeout
-    while not condition():
-        if time.monotonic() > deadline:
-            pytest.fail(f"Se agotó el tiempo esperando: {what}")
-        if not context.iteration(False):
-            time.sleep(0.01)
-
-
-def reset_record(widget):
-    """Pulsa «Restablecer» (la confirmación se da por aceptada: ver `accept_resets`)."""
-    found = all_of(widget, window_module.Gtk.Button)
-    next(b for b in found if b.get_tooltip_text() == "Restablecer").emit("clicked")
-
-
-@pytest.fixture(autouse=True)
-def accept_resets(monkeypatch):
-    asked = []
-    monkeypatch.setattr(confirm, "ask", lambda _widget, detail, action, *_more: (asked.append(detail), action()))
-    return asked
-
-
-def settle():
-    """Espera a los hilos de trabajo y despacha lo que hayan dejado para la interfaz."""
-    pump(lambda: threading.active_count() == 1, what="que terminen los hilos")
-    context = window_module.GLib.MainContext.default()
-    for _ in range(200):
-        if not context.iteration(False):
-            break
-
-
-@pytest.fixture(scope="session")
-def app():
-    # Salvaguarda: sin el entorno aislado se escribiría sobre los ajustes reales
-    assert os.environ.get("GNOMETECA_GUI") == "1"
-    assert settings.CONFIG_FILE.is_relative_to(os.environ["XDG_CONFIG_HOME"])
-    application = window_module.App()
-    assert application.register(None)
-    return application
-
-
-@pytest.fixture(autouse=True)
-def isolation(monkeypatch):
-    """Sin red, sin mirar los procesos de la máquina, y cualquier excepción en un callback o un hilo hace fallar la
-    prueba (GTK solo las imprime: la ventana se queda a medias sin avisar)."""
-    def refuse(sock, address):
-        if sock.family in (socket.AF_INET, socket.AF_INET6):
-            raise OSError(f"las pruebas de interfaz no usan la red: {address}")
-        return real_connect(sock, address)
-
-    real_connect = socket.socket.connect
-    monkeypatch.setattr(socket.socket, "connect", refuse)
-    monkeypatch.setattr(window_module, "ensure_icons", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(gcstar, "is_running", lambda *_args, **_kwargs: False)
-    errors = []
-    monkeypatch.setattr(sys, "excepthook", lambda _type, error, _trace: errors.append(repr(error)))
-    monkeypatch.setattr(threading, "excepthook", lambda args: errors.append(repr(args.exc_value)))
-    yield
-    assert not errors
-
-
-@pytest.fixture(autouse=True)
-def no_google(monkeypatch):
-    def refuse(*_args, **_more):
-        raise AssertionError("una prueba ha intentado llamar a Google")
-    monkeypatch.setattr(gtranslate, "request", refuse)
-
-
-@pytest.fixture
-def open_window(app, isolation):
-    for path in (settings.CONFIG_FILE, settings.LIBRARY_DB, settings.METADATA_LOG, settings.GCSTAR_LOG, settings.RPG_INDEX):
-        path.unlink(missing_ok=True)
-    opened = []
-
-    def build(**values):
-        # los Poderes, que de serie vienen plegados, abiertos: plegado, su contenido no se puede mirar
-        settings.Settings(**{"record_folds": {"Powers": True}, **values}).save()
-        window = window_module.Window(app)
-        window.settings.translator = "assistant"   # el de las pruebas, de pega; Google nunca se llama de verdad
-        window.present()
-        opened.append(window)
-        settle()
-        return window
-
-    yield build
-    settle()
-    for window in opened:
-        window.destroy()
-    settle()
-
-
-@pytest.fixture
-def comic(tmp_path) -> Path:
-    path = tmp_path / "comics" / "USA" / "Serie" / "Serie 001.cbz"
-    path.parent.mkdir(parents=True)
-    with zipfile.ZipFile(path, "w") as archive:
-        for number in (1, 2):
-            archive.writestr(f"{number:02d}.jpg", jpeg(make_cover(number)))
-    return path
-
-
-@pytest.fixture
-def collection(tmp_path) -> Path:
-    path = tmp_path / "gcstar" / "comics.gcs"
-    path.parent.mkdir()
-    path.write_text(GCS, encoding="utf-8")
-    return path
-
-
-def load(window, comic: Path):
-    window._load(comic)
-    pump(lambda: len(window.pages) == 2 and window.meta_box.get_visible() and not window.busy,
-         what="que se abra el cómic")
 
 
 def test_window_starts_empty(open_window):
@@ -389,100 +272,6 @@ def test_the_folder_dialog_writes_each_file_with_its_own_number(open_window, com
     assert [(read_info(path)["Publisher"], read_info(path)["Number"]) for path in (comic, second)] == [
         ("Forum", "1"), ("Forum", "2")]
     assert read_info(second)["Summary"] == "Del segundo" and "Summary" not in read_info(comic)
-
-
-def fake_opencode(tmp_path, monkeypatch) -> None:
-    """Un «opencode» de mentira: el agente de las pruebas, en lugar del de la aplicación."""
-    fake = Path(__file__).resolve().parent.parent / "fake_acp.py"
-    script = tmp_path / "bin" / "opencode"
-    script.parent.mkdir(exist_ok=True)
-    script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{fake}" --log "{tmp_path / "acp.log"}"\n')
-    script.chmod(0o755)
-    monkeypatch.setattr(assistant, "AGENT_COMMAND", (str(script), "acp"))
-
-
-def chat_texts(widget, found=None) -> list[str]:
-    found = [] if found is None else found
-    if isinstance(widget, window_module.Gtk.Label):
-        found.append(widget.get_text())
-    child = widget.get_first_child()
-    while child is not None:
-        chat_texts(child, found)
-        child = child.get_next_sibling()
-    return found
-
-
-def labels(widget) -> list:
-    found = [widget] if isinstance(widget, window_module.Gtk.Label) else []
-    child = widget.get_first_child()
-    while child is not None:
-        found += labels(child)
-        child = child.get_next_sibling()
-    return found
-
-
-def images(widget) -> list:
-    found = [widget] if isinstance(widget, window_module.Gtk.Image) else []
-    child = widget.get_first_child()
-    while child is not None:
-        found += images(child)
-        child = child.get_next_sibling()
-    return found
-
-
-def sheets(widget) -> list:
-    """Las páginas del Handbook que se ven."""
-    from gnometeca.ui.handbook import Sheet
-    found = [widget] if isinstance(widget, Sheet) else []
-    child = widget.get_first_child()
-    while child is not None:
-        found += sheets(child)
-        child = child.get_next_sibling()
-    return found
-
-
-def pictures(widget) -> list:
-    found = [widget] if isinstance(widget, window_module.Gtk.Picture) else []
-    child = widget.get_first_child()
-    while child is not None:
-        found += pictures(child)
-        child = child.get_next_sibling()
-    return found
-
-
-def menu_buttons(widget) -> list:
-    found = [widget] if isinstance(widget, window_module.Gtk.MenuButton) else []
-    child = widget.get_first_child()
-    while child is not None:
-        found += menu_buttons(child)
-        child = child.get_next_sibling()
-    return found
-
-
-def icon_buttons(widget, tooltip: str) -> list:
-    """Los botones de solo icono, que se buscan por la explicación que dan al pasar el ratón."""
-    found = [widget] if isinstance(widget, window_module.Gtk.Button) and (
-        widget.get_tooltip_text() or "").startswith(tooltip) else []
-    child = widget.get_first_child()
-    while child is not None:
-        found += icon_buttons(child, tooltip)
-        child = child.get_next_sibling()
-    return found
-
-
-def buttons(widget, label: str) -> list:
-    found = []
-    inner = getattr(widget, "label_widget", None)   # los de icono y texto
-    if isinstance(widget, window_module.Gtk.Button) and (
-            label in (widget.get_label(), inner and inner.get_text())
-            or widget.get_label() is None and inner is None
-            and (widget.get_tooltip_text() or "").startswith(label + ":")):   # y los redondos, solo con icono
-        found.append(widget)
-    child = widget.get_first_child()
-    while child is not None:
-        found += buttons(child, label)
-        child = child.get_next_sibling()
-    return found
 
 
 def test_the_uatu_panel_sends_the_cover_with_the_chosen_model_and_asks_every_permission(open_window, comic, tmp_path, monkeypatch):
@@ -1521,17 +1310,6 @@ def test_a_comicvine_character_is_chosen_remembered_and_translated_by_section(op
         window._close_preview(None)
     finally:
         gtk.set_property("gtk-xft-dpi", before)
-
-
-def all_of(widget, kind, found=None) -> list:
-    found = [] if found is None else found
-    if isinstance(widget, kind):
-        found.append(widget)
-    child = widget.get_first_child()
-    while child is not None:
-        all_of(child, kind, found)
-        child = child.get_next_sibling()
-    return found
 
 
 def test_a_book_record_is_not_read_again_after_reopening_the_application(open_window, tmp_path, monkeypatch):

@@ -3,7 +3,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from conftest import make_cover
+from covers import make_cover
 from PIL import Image
 
 from gnometeca import backup, handbook, rpg, rpgfixes, rpgimages, rpgworkshop, settings, translate
