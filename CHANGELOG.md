@@ -5,10 +5,14 @@ en este archivo.
 
 ## [Unreleased]
 
+### Cambiado (icono de equipamiento)
+
+- Marcado, el icono de **equipamiento** se enciende como el de forma, que se ve también en el tema oscuro.
+
 ### Cambiado (detalles de un bloque)
 
 - El botón **«Datos e imagen»** del taller se llama **«Detalles»**.
-- En la ficha, editar y quitar una imagen suelta van en la esquina de la propia imagen.
+- En la ficha, editar y quitar una imagen suelta van en dos botones redondos a la derecha de la propia imagen.
 
 ### Orden de poderes y datos
 

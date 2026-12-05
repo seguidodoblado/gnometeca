@@ -1007,7 +1007,7 @@ class RecordView(Gtk.Box):
     @reading_in_english(False)   # controles: en el idioma de la aplicación
     def _gear_button(self, key: str, on: bool, save) -> Gtk.Widget:
         button = Gtk.ToggleButton(icon_name=pick_icon("package-x-generic-symbolic", "applications-utilities-symbolic"),
-                                  active=on, css_classes=["circular"], valign=Gtk.Align.CENTER,
+                                  active=on, css_classes=["circular", "gear-toggle"], valign=Gtk.Align.CENTER,
                                   tooltip_text=_("Marcar como equipamiento"))
         button.connect("toggled", lambda widget: self._keep_mark(lambda: save(widget.get_active())))
         self.gear_buttons[key] = button
@@ -1122,15 +1122,16 @@ class RecordView(Gtk.Box):
         return card if card.get_first_child() is not None else None
 
     def _with_buttons(self, picture: Gtk.Widget, buttons: list) -> Gtk.Widget:
-        """La imagen con cómo editarla y quitarla en su esquina: se ve de qué son los botones."""
-        bar = Gtk.Box(spacing=2, halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=4, margin_end=4,
-                      css_classes=["osd", "toolbar"])
+        """La imagen con cómo editarla y quitarla a su derecha, sin taparla: se ve de qué son los botones."""
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.START)
         for button in buttons:
-            bar.append(button)
-        framed = Gtk.Overlay(child=picture, halign=Gtk.Align.CENTER)
-        framed.add_overlay(bar)
-        framed.set_measure_overlay(bar, True)   # una imagen estrecha no recorta los botones
-        return framed
+            button.remove_css_class("flat")
+            button.add_css_class("circular")
+            side.append(button)
+        line = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+        line.append(picture)
+        line.append(side)
+        return line
 
     def _element_picture(self, element) -> Gtk.Widget | None:
         """Su imagen en pequeño; al pulsarla, en grande."""

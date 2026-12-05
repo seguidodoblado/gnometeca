@@ -2191,9 +2191,9 @@ def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, acce
     monkeypatch.setattr(rpgrecordview, "PageViewer", lambda _w, title, _room, load: shown.append((title, len(load()))))
     small = view.pictures[0].get_child()   # en un hueco igual para todas, sin deformar
     assert small.room == (240, 240) and small.size == (240, 160) and small.texture.get_width() == 300
-    framed = view.pictures[0].get_parent()   # sus botones van sobre ella
-    assert isinstance(framed, Gtk.Overlay) and any(b.get_tooltip_text() == "Editar este elemento"
-                                                   for b in all_of(framed, Gtk.Button))
+    framed = view.pictures[0].get_parent()   # sus botones, redondos, a su derecha
+    edit = next(b for b in all_of(framed, Gtk.Button) if b.get_tooltip_text() == "Editar este elemento")
+    assert edit.has_css_class("circular") and view.pictures[0].get_next_sibling() is edit.get_parent()
     cell = framed.get_parent()   # la imagen y, debajo, lo que dice el libro, en cursiva
     below = framed.get_next_sibling()
     assert below.get_text() == "Under the moon, Fighting and Strength rise +1CS. Range 3." and below.has_css_class("element-text") and cell

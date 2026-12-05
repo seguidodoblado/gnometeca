@@ -95,7 +95,7 @@ entry.search > text { margin-left: 8px; }
 .power-summary .meta-table { font-size: 0.78em; background-color: @theme_base_color; }
 .power-summary .meta-cell { padding: 1px 6px; }
 .power-summary .meta-cell.meta-value > .summary-link { padding: 0; }
-.form-marked > button { background-color: alpha(@theme_selected_bg_color, 0.55); }
+.form-marked > button, button.gear-toggle:checked { background-color: alpha(@theme_selected_bg_color, 0.55); }
 .gear-badge { font-size: 0.8em; padding: 1px 10px; border-radius: 999px; background-color: alpha(currentColor, 0.14); }
 .other-character { font-size: 0.9em; padding: 4px 14px; border-radius: 999px;
                    border: 1px solid alpha(currentColor, 0.22); }
