@@ -573,6 +573,7 @@ def _text_table(pairs: list, extra=None, after=None, skip=()):
 
 class RecordView(Gtk.Box):
     switchable = True   # las mejoras se pueden aplicar: hay características a la vista
+    reorderable = False
 
     """La ficha entera de una entrada. `window` es la ventana (ajustes y trabajos en marcha); `ident` reconoce la ficha
     para tus correcciones, aunque la página se lea otro día de otra forma. Con varios personajes o formas, un
@@ -852,6 +853,23 @@ class RecordView(Gtk.Box):
                 return section.fields[keys.index(key)][1]
         return ""
 
+    def _book_name(self, key: str) -> str:
+        """El nombre en inglés de ese poder, talento u objeto del libro; vacío si es un párrafo sin título."""
+        for section in self.english:
+            keys = self.blocks.get(section.title, [])
+            if key in keys:
+                label = section.fields[keys.index(key)][0]
+                return "" if label == section.title else label
+        return ""
+
+    def _image_query(self) -> str:
+        """Qué buscar para la imagen de lo que se edita: el propio objeto o poder, no el personaje. En inglés si se
+        sabe, que es como más sale."""
+        fields = getattr(self, "element_fields", {})
+        typed = {name: fields[name].get_text().strip() for name in ("title_en", "title", "name") if name in fields}
+        return (typed.get("title_en") or typed.get("title") or typed.get("name")
+                or self._book_name(self.element_key) or self.element_heading or self.elements.name)
+
     def _fill_button(self, text: str) -> Gtk.Widget:
         """«Rellenar desde el texto» y lo que dice al terminar. Solo escribe en el formulario, y en lo que esté vacío."""
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -1090,12 +1108,29 @@ class RecordView(Gtk.Box):
             for label, value in _changes(element):
                 table.row(label, _value(value))
             card.append(table.grid)
-        if buttons:   # solo tiene imagen: no hay tabla en cuyo título ponerlos
+        if buttons and self.reorderable:   # en el taller, con título: que se sepa qué se mueve
+            if seen.title and not own:
+                card.remove(card.get_first_child())
+            table = MetaTable()
+            heading(table, seen.title or _("Imagen"))
+            card.prepend(table.grid)
+        elif buttons:   # solo tiene imagen: no hay tabla en cuyo título ponerlos
             line = Gtk.Box(spacing=2, halign=Gtk.Align.END)
             for button in buttons:
                 line.append(button)
             card.append(line)
         return card if card.get_first_child() is not None else None
+
+    def _with_buttons(self, picture: Gtk.Widget, buttons: list) -> Gtk.Widget:
+        """La imagen con cómo editarla y quitarla en su esquina: se ve de qué son los botones."""
+        bar = Gtk.Box(spacing=2, halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=4, margin_end=4,
+                      css_classes=["osd", "toolbar"])
+        for button in buttons:
+            bar.append(button)
+        framed = Gtk.Overlay(child=picture, halign=Gtk.Align.CENTER)
+        framed.add_overlay(bar)
+        framed.set_measure_overlay(bar, True)   # una imagen estrecha no recorta los botones
+        return framed
 
     def _element_picture(self, element) -> Gtk.Widget | None:
         """Su imagen en pequeño; al pulsarla, en grande."""
@@ -1166,10 +1201,8 @@ class RecordView(Gtk.Box):
             self.window.extractor.present()
         def google(_button):
             from .imagesearch import open_search
-            found = getattr(self, "element_fields", {})
-            entry = found.get("name") or found.get("title")
-            store, named = self.elements, entry.get_text().strip() if entry is not None else ""
-            self.window.image_search = open_search(self.get_root(), f"{store.name} {named}".strip(), use,
+            store = self.elements
+            self.window.image_search = open_search(self.get_root(), self._image_query(), use,
                                                    (store.path, store.pages, store.name, store.index))
         buttons = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=4, max_children_per_line=4)
         search = Gtk.Button(label="Google…", tooltip_text=_("Buscar en Google Imágenes"))
@@ -1207,8 +1240,12 @@ class RecordView(Gtk.Box):
         away = [at for at in attached if here and not boosts.of_form(mine[at].forms, self.shown_form)
                 and self.element_form != (key, at)]
         shown = [at for at in attached if at not in away]
-        for at in shown:   # primero las imágenes y, debajo, lo que dice el libro
+        pinned = set()   # imágenes sueltas: sus botones van sobre ellas
+        for at in [] if self.reorderable else shown:   # primero las imágenes y, debajo, lo que dice el libro
             if self.element_form != (key, at) and (picture := self._element_picture(mine[at])) is not None:
+                if self._element_card(mine, at) is None:
+                    picture = self._with_buttons(picture, self._element_buttons(mine, at, key))
+                    pinned.add(at)
                 box.append(picture)
         if text:
             box.append(_description(text, None if self.original else english))
@@ -1218,7 +1255,9 @@ class RecordView(Gtk.Box):
                 continue
             if self.form_choices and mine[at].forms and (self.shown_form is None or not self._here(mine[at])):
                 box.append(self._form_note(mine[at].forms))
-            if (card := self._element_card(mine, at, key)) is not None:
+            if at not in pinned and (card := self._element_card(mine, at, key)) is not None:
+                if self.reorderable and (picture := self._element_picture(mine[at])) is not None:
+                    card.append(picture)   # en el taller, cada imagen con lo suyo
                 box.append(card)
         if away:
             others = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -1256,7 +1295,30 @@ class RecordView(Gtk.Box):
         drop = Gtk.Button(icon_name=pick_icon("user-trash-symbolic", "edit-delete-symbolic"), css_classes=["flat"],
                           valign=Gtk.Align.START, tooltip_text=_("Quitar este elemento"))
         drop.connect("clicked", lambda _b: self._drop_element(mine, at))
-        return [edit, drop]
+        return [*self._element_arrows(mine, at), edit, drop]
+
+    def _element_arrows(self, mine: list, at: int) -> list:
+        """Subir y bajar, si hay otro elemento en el mismo sitio con quien cambiarse."""
+        element = mine[at]
+        peers = [other for other in range(len(mine))
+                 if mine[other].block == element.block and self._here(mine[other]) == self._here(element)]
+        if not self.reorderable or len(peers) < 2:
+            return []
+        found, where = [], peers.index(at)
+        for step, icon, tip in ((-1, "go-up-symbolic", _("Subir este elemento")),
+                                (1, "go-down-symbolic", _("Bajar este elemento"))):
+            arrow = Gtk.Button(icon_name=pick_icon(icon), css_classes=["flat"], valign=Gtk.Align.START,
+                               tooltip_text=tip, sensitive=0 <= where + step < len(peers))
+            if 0 <= where + step < len(peers):
+                arrow.connect("clicked", lambda _b, other=peers[where + step]: self._swap_elements(mine, at, other))
+            found.append(arrow)
+        return found
+
+    def _swap_elements(self, mine: list, one: int, other: int):
+        elements = list(mine)
+        elements[one], elements[other] = elements[other], elements[one]
+        self.element_form = None
+        self._keep_elements(elements)
 
     def _own(self, section: str) -> list[int]:
         """Los puestos de lo que has añadido a ese apartado (y lo de un poder que ya no se llama igual: no se pierde)."""
@@ -1433,7 +1495,8 @@ class RecordView(Gtk.Box):
         for label, value in stats:
             add(label, value)
         self.add_stat_row = add
-        more = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=4, max_children_per_line=3)
+        more = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=4, row_spacing=4,
+                           max_children_per_line=3, homogeneous=True)
         vehicle = (_("Cuerpo"), _("Control"), _("Velocidad"), _("Protección"))
         self.add_stats: dict = {}
         for which, title, labels in (("one", _("+ Dato"), ("",)),
@@ -1447,6 +1510,8 @@ class RecordView(Gtk.Box):
             button.connect("clicked", lambda _b, wanted=kind: self.add_guard(wanted))
             more.append(button)
         box.append(rows)
+        box.append(Gtk.Separator(margin_top=4))
+        box.append(Gtk.Label(label=_("Añadir"), xalign=0, css_classes=["dim-label"]))
         box.append(more)
         return box
 
@@ -1458,6 +1523,7 @@ class RecordView(Gtk.Box):
             title, {"Talents": "talent", "Contacts": "contact"}.get(section, "power"), block=key)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         fields = self.element_fields = {}
+        self.element_key, self.element_heading = key, title
 
         def entry(name: str, value, hint: str, where: Gtk.Box = box):
             fields[name] = Gtk.Entry(text="" if value is None else str(value), placeholder_text=hint, hexpand=True,
@@ -1506,19 +1572,30 @@ class RecordView(Gtk.Box):
                 values[name] = value
             else:
                 stats.append((label, value))
-        for name, caption in (("level", _("Nivel")), ("material", _("Resistencia del material"))):
-            data.append(Gtk.Label(label=caption, xalign=0, css_classes=["dim-label"]))
-            fields[name], line = _level_input(values[name], _("Cifra"))
-            data.append(line)
-        damage, level = _level_input(element.damage, _("Daño (opcional)"))
-        fields["damage"] = damage
-        data.append(level)
-        data.append(self._type_input(element.damage_type))
-        for name, kinds, caption, value in (("reach", units.REACH, _("Alcance (opcional)"), element.reach),
-                                            ("ammo", units.AMMO, _("Munición (opcional)"), element.ammo)):
-            data.append(Gtk.Label(label=caption, xalign=0, css_classes=["dim-label"]))
+        # cada dato en su línea, con el rótulo delante y las casillas alineadas
+        form = Gtk.Grid(column_spacing=10, row_spacing=6)
+        ranks = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+
+        def row(caption: str, widget: Gtk.Widget):
+            at = len(captions)
+            captions.append(Gtk.Label(label=caption, xalign=0, wrap=True, max_width_chars=11, css_classes=["dim-label"]))
+            widget.set_hexpand(True)
+            form.attach(captions[-1], 0, at, 1, 1)
+            form.attach(widget, 1, at, 1, 1)
+        captions: list = []
+        for name, caption, value in (("level", _("Nivel"), values["level"]),
+                                     ("material", _("Resistencia del material"), values["material"]),
+                                     ("damage", _("Daño"), element.damage)):
+            fields[name], line = _level_input(value, _("Cifra"))
+            ranks.add_widget(fields[name].level)
+            row(caption, line)
+        damage = fields["damage"]
+        row(_("Tipo de daño"), self._type_input(element.damage_type))
+        for name, kinds, caption, value in (("reach", units.REACH, _("Alcance"), element.reach),
+                                            ("ammo", units.AMMO, _("Munición"), element.ammo)):
             fields[name] = unitinput.UnitInput(kinds, value, _("Cantidad"), _rank_label)
-            data.append(fields[name])
+            row(caption, fields[name])
+        data.append(form)
         guards, self.add_guard = self._guards_editor(element.guards)
         data.append(guards)
         data.append(self._stats_editor(stats, element.labels_en))
@@ -2313,6 +2390,7 @@ class RecordView(Gtk.Box):
 class BlockElements(RecordView):
     """Lo añadido a un solo poder o talento, con el mismo formulario que en la ficha: para el taller."""
     switchable = False   # aquí no se ve el gráfico
+    reorderable = True   # el orden se cambia solo desde el taller
     original = False     # y siempre en el idioma de la aplicación
 
     def __init__(self, window, store: ElementStore, member: int, key: str, title: str, section: str, english: str = "",
@@ -2343,3 +2421,6 @@ class BlockElements(RecordView):
 
     def _book_text(self, key: str) -> str:
         return self.text
+
+    def _book_name(self, key: str) -> str:
+        return "" if self.title == self.section else self.title

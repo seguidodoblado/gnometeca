@@ -325,6 +325,18 @@ def move_block(record: r.Record, source: int, section: str, index: int, target: 
     set_spanish(origin, section, spanish)
 
 
+def shift_block(record: r.Record, number: int, section: str, index: int, step: int) -> None:
+    """Sube (-1) o baja (1) un bloque de texto dentro de su apartado."""
+    member = record.members[number]
+    spanish = aligned(member, section)
+    blocks, target = member.texts[section], index + step
+    if not 0 <= target < len(blocks):
+        return
+    for pairs in (blocks, spanish):   # el español va con su texto
+        pairs[index], pairs[target] = pairs[target], pairs[index]
+    set_spanish(member, section, spanish)
+
+
 def drop_block(record: r.Record, number: int, section: str, index: int) -> None:
     member = record.members[number]
     spanish = aligned(member, section)

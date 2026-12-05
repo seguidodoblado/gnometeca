@@ -1995,6 +1995,7 @@ def test_the_workshop_corrects_a_record_that_the_application_then_shows(open_win
 
 
 def test_a_plain_save_in_the_workshop_keeps_the_deduced_mark(open_window, tmp_path, monkeypatch):
+    Gtk = window_module.Gtk
     for path in (settings.RECORDS_DB, settings.RPG_INDEX):
         path.unlink(missing_ok=True)
     book = tmp_path / "MU4.pdf"
@@ -2026,9 +2027,42 @@ def test_a_plain_save_in_the_workshop_keeps_the_deduced_mark(open_window, tmp_pa
     form.element_fields["damage"].set_text("5")
     form.keep_element.emit("clicked")
     settle()
+    form.block_buttons["Powers/Flight"].emit("clicked")
+    settle()
+    form.element_fields["damage"].set_text("7")
+    form.keep_element.emit("clicked")
+    settle()
+    ups = [b for b in all_of(form, Gtk.Button) if b.get_tooltip_text() == "Subir este elemento"]
+    assert [b.get_sensitive() for b in ups] == [False, True]
+    ups[1].emit("clicked")
+    settle()
+    assert [element.damage for element in form.elements.load(0)] == ["7", "5"]
+    from PIL import Image
+
+    from gnometeca import boosts, rpgimages
+    Image.new("RGB", (30, 20), "red").save(tmp_path / "v.png")
+    only = boosts.Element("Flight", image=rpgimages.add(form.elements.index, tmp_path / "v.png"), block="Powers/Flight")
+    kept = form.elements.load(0)
+    form.elements.save(0, [only, *kept])
+    form.redraw()
+    settle()
+    assert "Imagen" in chat_texts(form)   # una imagen suelta también dice qué es lo que se mueve
+    form.elements.save(0, kept)
+    form.redraw()
+    settle()
     shop.block_window.close()
     settle()
-    assert shop.editors[0].block_buttons["powers", 0].get_label() == "Datos e imagen ✓"
+    assert shop.editors[0].block_buttons["powers", 0].get_label() == "Detalles ✓"
+    shop.add_block(0, "powers")   # un bloque nuevo se puede subir a su sitio, y lo añadido sigue a su poder
+    settle()
+    shop.editors[0].texts["powers"][1][0].set_text("Revolver")
+    assert not shop.editors[0].block_arrows["powers", 1, 1].get_sensitive()
+    shop.editors[0].block_arrows["powers", 1, -1].emit("clicked")
+    settle()
+    assert [title for title, _text in shop.collect().members[0].texts["powers"]] == ["Revolver", "Flight"]
+    assert shop.editors[0].block_buttons["powers", 1].get_label() == "Detalles ✓"
+    shop.remove_block(0, "powers", 0)
+    settle()
     shop.editors[0].texts["powers"][0][0].set_text("Vuelo")   # cambiar el título no le quita lo añadido
     assert shop.save(reviewed=False)
     from gnometeca import rpgfixes
@@ -2075,6 +2109,15 @@ def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, acce
     view.keep_element.emit("clicked")
     settle()
     assert store.load(0)[0].section == "Talents" and "Sigue cualquier rastro." in chat_texts(view)
+    view.add_buttons["Talents"].emit("clicked")
+    settle()
+    view.element_fields["name"].set_text("Sigilo")
+    view.element_fields["text"].set_text("No se le oye.")
+    view.keep_element.emit("clicked")
+    settle()
+    assert not any(b.get_tooltip_text() == "Subir este elemento" for b in all_of(view, Gtk.Button))   # solo en el taller
+    next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Quitar este elemento").emit("clicked")
+    settle()
     next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Quitar este elemento").emit("clicked")
     settle()
     view.add_buttons["Powers"].emit("clicked")
@@ -2087,6 +2130,10 @@ def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, acce
     view.block_buttons["Powers/Lunar Strength"].emit("clicked")   # la mejora va en el propio poder
     settle()
     assert not any(check.get_active() for check in view.part_checks.values())   # plegado hasta que lo pidas
+    assert view._image_query() == "Lunar Strength"   # se busca la imagen del poder, no la del personaje
+    view.element_fields["title_en"].set_text("Moon axe")
+    assert view._image_query() == "Moon axe"
+    view.element_fields["title_en"].set_text("")
     view.keep_element.emit("clicked")   # sin nada que añadir no se guarda, y abre «Datos»
     assert store.load(0) == [] and "name" not in view.element_fields and view.part_checks["data"].get_active()
     view.part_checks["data"].set_active(False)
@@ -2144,8 +2191,11 @@ def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, acce
     monkeypatch.setattr(rpgrecordview, "PageViewer", lambda _w, title, _room, load: shown.append((title, len(load()))))
     small = view.pictures[0].get_child()   # en un hueco igual para todas, sin deformar
     assert small.room == (240, 240) and small.size == (240, 160) and small.texture.get_width() == 300
-    cell = view.pictures[0].get_parent()   # la imagen y, debajo, lo que dice el libro, en cursiva
-    below = view.pictures[0].get_next_sibling()
+    framed = view.pictures[0].get_parent()   # sus botones van sobre ella
+    assert isinstance(framed, Gtk.Overlay) and any(b.get_tooltip_text() == "Editar este elemento"
+                                                   for b in all_of(framed, Gtk.Button))
+    cell = framed.get_parent()   # la imagen y, debajo, lo que dice el libro, en cursiva
+    below = framed.get_next_sibling()
     assert below.get_text() == "Under the moon, Fighting and Strength rise +1CS. Range 3." and below.has_css_class("element-text") and cell
     view.pictures[0].emit("clicked")
     assert shown == [("Lunar Strength", 1)]
@@ -4447,3 +4497,65 @@ def test_the_identifying_model_is_chosen_in_settings_and_in_the_panel_alike(open
     assert window.identify_list.get_selected() == 1
     window.identify_list.set_selected(0)
     assert window.settings.assistant_model == ""
+
+
+def test_a_long_workshop_list_stays_on_the_opened_record(open_window, tmp_path, monkeypatch):
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, pages, **_more: rpgrecord.Record([rpgrecord.Member("A")]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (90, 130)))
+    window = open_window()
+    books = []
+    for name in ("MU1.pdf", "MU2.pdf", "MU3.pdf"):
+        book = tmp_path / name
+        book.write_bytes(b"%PDF")
+        books.append(str(book))
+        window._rpg_read(handbook.Volume(str(book), 4, book.stat().st_mtime,
+                                         [handbook.Entry(f"HERO {n}", [n]) for n in range(1, 201)]))
+
+    def in_view():
+        shop = window.workshop
+        ok, bounds = shop.rows.get_row_at_index(shop.current).compute_bounds(shop.rows)
+        view = shop.list_scroll.get_vadjustment()
+        return ok and view.get_value() <= bounds.get_y() <= view.get_value() + view.get_page_size() - bounds.get_height()
+    for book, page in ((books[2], 150), (books[1], 20)):   # el taller recién abierto y ya abierto
+        window._open_workshop(book, [page])
+        pump(in_view, what="la ficha a la vista")
+        for _turn in range(6):
+            settle()
+            time.sleep(0.15)
+        assert in_view()
+    window.workshop.destroy()
+
+
+def test_the_content_years_can_come_from_a_universo_marvel_series(open_window, tmp_path, monkeypatch):
+    from gnometeca import universomarvel
+    from gnometeca.ui import normalizers
+    entry = universomarvel.Entry("Forum", "Series", "Thor vol.1", "thor.html")
+    from gnometeca.umficha import Ficha
+    issues = [universomarvel.SeriesIssue("THOR", label, f"esp/{label}") for label in ("1", "2", "Anual")]
+    monkeypatch.setattr(normalizers, "series_numbers", lambda _client, _entry: issues)
+    monkeypatch.setattr(universomarvel.UniversoMarvelIndex, "get_ficha",
+                        lambda _self, page: Ficha(year=1983, month=5) if page == "esp/1" else None)
+    asked = []
+    monkeypatch.setattr(normalizers, "marvel_years",
+                        lambda _client, _title, ends: asked.extend(ends) or ("1976-1986", "1983-1987"))
+    folder = tmp_path / "Thor"
+    folder.mkdir()
+    (folder / "Thor 01.cbz").write_bytes(b"x")
+    window = open_window()
+    monkeypatch.setattr(universomarvel.UniversoMarvelIndex, "is_ready", lambda _self: True)
+    monkeypatch.setattr(universomarvel.UniversoMarvelIndex, "search", lambda _self, _text, **_more: [entry])
+    window._open_series_normalizer(folder, [folder / "Thor 01.cbz"], Values(nombre="Thor"), False)
+    window.series_marvel.emit("clicked")
+    dialog = window.marvel_lookup
+    dialog["listing"].select_row(dialog["listing"].get_row_at_index(0))
+    dialog["see"].emit("clicked")
+    pump(lambda: dialog["use"].get_sensitive(), what="los números")
+    shown = chat_texts(dialog["window"])
+    assert "05/1983" in shown and "Anual" in shown
+    assert dialog["picked"]["first"][0].get_active() and dialog["picked"]["last"][1].get_active()
+    dialog["picked"]["last"][2].set_active(True)   # la serie acaba en el anual
+    dialog["use"].emit("clicked")
+    pump(lambda: "1976-1986" in window.series_normalizer["result"].get_text(), what="los años")
+    assert "1983-1987" in window.series_normalizer["result"].get_text()
+    assert [issue.label for issue in asked] == ["1", "Anual"]
+    window.series_normalizer["window"].close()

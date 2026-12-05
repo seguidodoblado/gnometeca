@@ -9,7 +9,7 @@ class UnitInput(Gtk.Box):
     """Se usa como una casilla de texto: `get_text` da lo que se guarda y `set_text` lo reconoce (ver `units`)."""
 
     def __init__(self, kinds: tuple, value: str, hint: str, rank_label):
-        super().__init__(spacing=4)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.kinds, self.keys = kinds, ["", *kinds, "other"]
         self.entry = Gtk.Entry(hexpand=True, width_chars=8, placeholder_text=hint)
         labels = units.names()
@@ -18,8 +18,12 @@ class UnitInput(Gtk.Box):
         self.ranks = list(RANKS)
         self.rank = Gtk.DropDown.new_from_strings([rank_label(code) for code in self.ranks])
         self.clip = Gtk.CheckButton(label=_("por cargador"))
-        for widget in (self.entry, self.rank, self.unit, self.clip):
-            self.append(widget)
+        line = Gtk.Box(spacing=4)
+        for widget in (self.entry, self.rank, self.unit):
+            line.append(widget)
+        self.rank.set_hexpand(True)
+        self.append(line)
+        self.append(self.clip)   # debajo: al lado no cabe sin ensanchar el panel
         self.unit.connect("notify::selected", lambda *_a: self._arrange())
         self.set_text(value)
 

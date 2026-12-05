@@ -136,7 +136,16 @@ def moved_keys(title: str, before: Sequence[tuple[str, str]], after: Sequence[tu
     título; si lo has cambiado, por su texto; y si cambiaste las dos cosas sin añadir ni quitar, por su puesto."""
     old = block_keys(title, [subtitle for subtitle, _text in before])
     new = block_keys(title, [subtitle for subtitle, _text in after])
-    found = {key: key for (subtitle, _text), key in zip(before, old, strict=True) if subtitle and key in new}
+    named = [subtitle if subtitle != title else "" for subtitle, _text in before]
+    found: dict[str, str] = {}
+    for at, key in enumerate(old):   # con el título repetido solo el texto dice cuál es cuál
+        if named[at] and named.count(named[at]) > 1:
+            same = [new[to] for to, block in enumerate(after) if block == before[at] and new[to] not in found.values()]
+            if same:
+                found[key] = same[0]
+    for at, key in enumerate(old):
+        if named[at] and key not in found and key in new and key not in found.values():
+            found[key] = key
     for at, key in enumerate(old):
         if key in found:
             continue

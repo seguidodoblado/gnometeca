@@ -25,12 +25,14 @@ from ..naming import (
     series_values,
     suggest_values,
 )
-from ..originals import content_years, find_volumes
+from ..originals import content_years, find_volumes, marvel_years, series_ends, series_numbers
 from ..renamer import rename_file, rename_series, undo_last
 from ..settings import (
     LIBRARY_DB,
     RENAME_LOG,
+    UNIVERSOMARVEL_DB,
 )
+from ..universomarvel import UniversoMarvelClient, UniversoMarvelError, UniversoMarvelIndex
 from .constants import (
     COMICVINE_HOST,
     DEFAULT_PATTERN,
@@ -110,10 +112,10 @@ class NormalizersMixin:
                 entries[key] = widget
             grid.attach(widget, 1, row, 1, 1)
             if key == "contenido":   # el dato que no se sabe solo: ayuda para averiguarlo en ComicVine
-                find = Gtk.Button(child=self._button_content(_("Buscar en ComicVine…")), tooltip_text=(
-                    _("Busca los años originales en ComicVine a partir del título original y los números")))
+                find = self._site_button(COMICVINE_HOST, (
+                    _("Buscar en ComicVine: los años originales, a partir del título original y los números")))
                 find.connect("clicked", lambda _b: self._open_original_lookup(window, entries))
-                grid.attach(find, 2, row, 1, 1)
+                grid.attach(self._with_marvel_years(window, entries, find), 2, row, 1, 1)
         box.append(grid)
         if from_gcd:
             note = Gtk.Label(xalign=0, wrap=True, label=(
@@ -219,6 +221,170 @@ class NormalizersMixin:
         content.append(self._icon(COMICVINE_HOST, 16))
         content.append(Gtk.Label(label=text))
         return content
+
+    def _site_button(self, host: str, tip: str) -> Gtk.Button:
+        """Un botón con solo el icono de la web a la que consulta."""
+        return Gtk.Button(child=self._icon(host, 18), tooltip_text=tip, valign=Gtk.Align.CENTER)
+
+    def _with_marvel_years(self, window, entries, find: Gtk.Widget) -> Gtk.Widget:
+        """Las dos formas de averiguar los años del contenido, juntas."""
+        catalog = self.series_marvel = self._site_button("fichas.universomarvel.com", _(
+            "Desde Universo Marvel: los originales del primer y del último número de la serie"))
+        catalog.connect("clicked", lambda _b: self._open_marvel_years(window, entries))
+        sources = Gtk.Box(spacing=6)
+        sources.append(catalog)
+        sources.append(find)
+        return sources
+
+    def _open_marvel_years(self, parent, entries):
+        """Los años del contenido, de una serie de Universo Marvel: los originales de su primer y su último número."""
+        window = Gtk.Window(title=_("Años del material original"), transient_for=parent, modal=True,
+                            default_width=620, default_height=460)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=12, margin_bottom=12,
+                      margin_start=14, margin_end=14)
+        window.set_child(box)
+        box.append(Gtk.Label(xalign=0, wrap=True, label=_(
+            "Elige tu serie en Universo Marvel y mira sus números. Solo se consultan a fondo el que marques como "
+            "primero y el que marques como último, con los originales que recogen.")))
+        title = Gtk.Entry(text=entries["nombre"].get_text() if "nombre" in entries else "",
+                          placeholder_text=_("Nombre (serie)"))
+        listing = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        scroll = Gtk.ScrolledWindow(vexpand=True, child=listing)
+        info = Gtk.Label(xalign=0, wrap=True)
+        buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        cancel = icon_button(("process-stop-symbolic", "window-close-symbolic"), _("Cancelar"))
+        see = icon_button(("view-list-symbolic",), _("Ver sus números"), sensitive=False)
+        use = icon_button(("emblem-ok-symbolic", "object-select-symbolic"), _("Usar estos años"), sensitive=False)
+        use.add_css_class("suggested-action")
+        buttons.append(cancel)
+        buttons.append(see)
+        buttons.append(use)
+        for widget in (title, scroll, info, buttons):
+            box.append(widget)
+        picked: dict = {"issues": [], "first": [], "last": [], "entry": None, "asked": None}
+        index = UniversoMarvelIndex(UNIVERSOMARVEL_DB)
+        ready = index.is_ready()
+        chosen = self.selected
+        page = (chosen.extra.get("page", "") if chosen is not None and chosen.source == "Universo Marvel"
+                and chosen.extra.get("level") == "series" else "")
+        found: list = []
+
+        def search(*_args):
+            found[:] = index.search(title.get_text(), limit=60) if ready else []
+            scroll.set_child(listing)
+            picked.update(entry=None, asked=None)
+            use.set_sensitive(False)
+            see.set_sensitive(False)
+            while (row := listing.get_first_child()) is not None:
+                listing.remove(row)
+            for entry in found:
+                where = " · ".join(part for part in (entry.title, entry.publisher, entry.section) if part)
+                listing.append(Gtk.Label(label=where, xalign=0, wrap=True, margin_top=4, margin_bottom=4,
+                                         margin_start=6))
+            for at, entry in enumerate(found):
+                if entry.page == page:   # la serie que tienes elegida
+                    listing.select_row(listing.get_row_at_index(at))
+            if not ready:
+                info.set_text(_("Descarga antes el índice de Universo Marvel (pestaña Ajustes)."))
+            else:
+                info.set_text("" if found else _("No hay ninguna serie con ese nombre."))
+
+        def background(ready_to, task, button):
+            """`task()` en otro hilo; su resultado, a `ready_to`. Si se cambia de serie mientras, se descarta."""
+            asked = picked["asked"] = object()
+            button.set_sensitive(False)
+
+            def done(result):
+                if picked["asked"] is asked:
+                    ready_to(result)
+
+            def failed(error):
+                if picked["asked"] is asked:
+                    info.set_text(str(error))
+                    button.set_sensitive(True)
+
+            def work():
+                try:
+                    result = task()
+                except (UniversoMarvelError, LookupError) as error:
+                    later(failed, error)
+                else:
+                    later(done, result)
+            Thread(target=work, daemon=True).start()
+
+        def do_see(_widget):
+            row = listing.get_selected_row()
+            if row is None:
+                return
+            entry = found[row.get_index()]
+            info.set_text(_("Consultando la lista de números…"))
+
+            def task():
+                issues = series_numbers(UniversoMarvelClient(index), entry)
+                return issues, [index.get_ficha(issue.page) for issue in issues]
+            background(lambda result: numbers(entry, *result), task, see)
+
+        def numbers(entry, issues, known):
+            """La lista de lo que compone la serie, con la fecha de las fichas que ya tengas guardadas."""
+            grid = Gtk.Grid(column_spacing=14, row_spacing=2, margin_top=4, margin_bottom=4, margin_start=6,
+                            margin_end=6)
+            picked.update(issues=issues, first=[], last=[], entry=entry)
+            first, last = series_ends(issues)
+            line, group = 0, None
+            for at, (issue, ficha) in enumerate(zip(issues, known, strict=True)):
+                if issue.group != group:
+                    group = issue.group
+                    if group:
+                        grid.attach(Gtk.Label(label=group, xalign=0, wrap=True, css_classes=["heading"]), 0, line, 4, 1)
+                        line += 1
+                date = ""
+                if ficha is not None and ficha.year:
+                    date = f"{ficha.month:02d}/{ficha.year}" if ficha.month else str(ficha.year)
+                grid.attach(Gtk.Label(label=issue.label or entry.title, xalign=0, hexpand=True, wrap=True), 0, line, 1, 1)
+                grid.attach(Gtk.Label(label=date, xalign=0, css_classes=["dim-label"]), 1, line, 1, 1)
+                for column, key, text, chosen_at in ((2, "first", _("Primero"), first), (3, "last", _("Último"), last)):
+                    check = Gtk.CheckButton(label=text)
+                    if picked[key]:
+                        check.set_group(picked[key][0])
+                    picked[key].append(check)
+                    grid.attach(check, column, line, 1, 1)
+                line += 1
+            picked["first"][first].set_active(True)
+            picked["last"][last].set_active(True)
+            scroll.set_child(grid)
+            info.set_text(_("{count} números. Revisa cuál es el primero y cuál el último (un anual puede cerrar la "
+                            "serie).").format(count=len(issues)))
+            use.set_sensitive(True)
+
+        def do_use(_widget):
+            entry, issues = picked["entry"], picked["issues"]
+            if entry is None:
+                return
+            ends = [issues[next(at for at, check in enumerate(picked[key]) if check.get_active())]
+                    for key in ("first", "last")]
+            info.set_text(_("Consultando el primer y el último número…"))
+            background(lambda years: finish(entry, *years),
+                       lambda: marvel_years(UniversoMarvelClient(index), entry.title, ends), use)
+
+        def finish(entry, content, edition):
+            entries["contenido"].set_text(content)
+            if edition and "edicion" in entries and not entries["edicion"].get_text().strip():
+                entries["edicion"].set_text(edition)
+            self.status.set_text(_("Años del contenido: {years} (originales de «{title}» en Universo Marvel).").format(
+                years=content, title=entry.title))
+            window.close()
+
+        listing.connect("row-selected", lambda _l, row: see.set_sensitive(row is not None))
+        listing.connect("row-activated", lambda _l, _row: do_see(None))
+        title.connect("changed", search)
+        cancel.connect("clicked", lambda _b: window.close())
+        see.connect("clicked", do_see)
+        use.connect("clicked", do_use)
+        self.marvel_lookup = {"window": window, "title": title, "listing": listing, "see": see, "use": use,
+                              "info": info, "picked": picked}
+        search()
+        window.present()
+        title.grab_focus()
 
     def _open_original_lookup(self, parent, entries, first_default: str = "", last_default: str = ""):
         """Averigua los años del material original con ComicVine: título original → serie → años."""
@@ -374,12 +540,12 @@ class NormalizersMixin:
                 entries[key] = widget
             grid.attach(widget, 1, row, 1, 1)
             if key == "contenido":
-                find = icon_button(("system-search-symbolic",), _("Buscar en ComicVine…"), tooltip_text=(
-                    _("Averigua los años del material original a partir del título original y los números")))
+                find = self._site_button(COMICVINE_HOST, (
+                    _("Buscar en ComicVine: los años originales, a partir del título original y los números")))
                 find.connect("clicked", lambda _b: self._open_original_lookup(
                     window, entries, str(min(numbers)) if numbers else "",
                     str(max(numbers)) if len(numbers) > 1 else ""))
-                grid.attach(find, 2, row, 1, 1)
+                grid.attach(self._with_marvel_years(window, entries, find), 2, row, 1, 1)
         box.append(grid)
         if from_gcd:
             note = Gtk.Label(xalign=0, wrap=True, label=(

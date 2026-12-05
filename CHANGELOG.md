@@ -5,6 +5,29 @@ en este archivo.
 
 ## [Unreleased]
 
+### Cambiado (detalles de un bloque)
+
+- El botón **«Datos e imagen»** del taller se llama **«Detalles»**.
+- En la ficha, editar y quitar una imagen suelta van en la esquina de la propia imagen.
+
+### Orden de poderes y datos
+
+- En el taller de fichas, cada bloque de texto se puede subir o bajar dentro de su apartado; lo añadido a un poder le sigue.
+- En la ventana de datos de un bloque, también en el taller, lo añadido (datos, mejoras, imágenes) se puede reordenar. Cada imagen va con lo suyo, y una imagen suelta lleva su propio título, para saber qué se mueve.
+
+### Añadido (años del contenido)
+
+- Al normalizar, el botón con el icono de **Universo Marvel**, junto al de ComicVine, enseña lo que compone la serie (anuales y especiales incluidos, con la fecha de las fichas ya guardadas), marcas **Primero** y **Último** y pone los años del contenido a partir de sus originales (y los de la edición, si faltan). Solo se consultan esas dos fichas.
+
+### Cambiado (datos de un poder u objeto)
+
+- El formulario de **Datos** va ordenado, con cada rótulo delante de sus casillas, y los botones de añadir aparte.
+- **«Google…»** busca la imagen del propio poder u objeto (en inglés si se sabe), no la del personaje.
+
+### Corregido (lista del taller)
+
+- Al abrir una ficha en el taller, la lista se queda en ella (la vista se iba al final o al principio).
+
 ### Añadido (modelo para identificar)
 
 - El modelo del asistente para identificar se elige también en **Ajustes → Asistente**; cambiarlo allí o en el panel vale en los dos sitios.

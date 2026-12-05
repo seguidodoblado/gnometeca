@@ -43,6 +43,16 @@ def test_only_a_well_formed_image_name_is_kept():
     assert boosts.decode({"name": "x", "image": "../../secreto.png"}).image == ""
 
 
+def test_what_you_added_follows_its_block_when_you_move_it():
+    before = [("Rifle", "r"), ("Colt", "c"), ("Revolver", "v")]
+    assert boosts.moved_keys("Powers", before, [before[0], before[2], before[1]]) == {}   # con título, la clave no cambia
+    loose = [("", "uno"), ("", "dos")]
+    assert boosts.moved_keys("Powers", loose, loose[::-1]) == {"Powers/0": "Powers/1", "Powers/1": "Powers/0"}
+    twins = [("Gun", "a"), ("Gun", "b")]
+    assert boosts.moved_keys("Powers", twins, twins[::-1]) == {"Powers/Gun": "Powers/Gun#1",
+                                                             "Powers/Gun#1": "Powers/Gun"}
+
+
 def test_what_you_added_follows_its_block_when_you_correct_it():
     before = [("", "intro"), ("Rifle", "range 5. Revolver: range 3"), ("Colt", "range 3")]
     renamed = [("", "intro"), ("Rifle Browning", "range 5. Revolver: range 3"), ("Colt", "range 3")]

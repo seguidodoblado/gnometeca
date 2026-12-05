@@ -413,7 +413,7 @@ def name_form_tab(label, editor, number: int):
 def _block_label(section: str, has: bool) -> str:
     if section == "contacts":
         return _("Forma ✓") if has else _("Forma")
-    return _("Datos e imagen ✓") if has else _("Datos e imagen")
+    return _("Detalles ✓") if has else _("Detalles")
 
 
 def _moved_blocks(before: r.Record, after: r.Record) -> dict[int, dict[str, str]]:
@@ -509,6 +509,7 @@ class MemberEditor(Gtk.Box):
 
         self.texts: dict[str, list] = {}
         self.block_buttons: dict = {}
+        self.block_arrows: dict = {}
         for section, title in model.SECTIONS:
             head = Gtk.Box(spacing=8)
             head.append(Gtk.Label(label=title, xalign=0, hexpand=True, css_classes=["meta-title"]))
@@ -523,6 +524,15 @@ class MemberEditor(Gtk.Box):
                 es_heading = Gtk.Entry(text=es_title, hexpand=True, placeholder_text=_("Subtítulo en español"))
                 top.append(both(heading, es_heading))
                 tools = column(valign=Gtk.Align.START)
+                order = Gtk.Box(halign=Gtk.Align.CENTER, css_classes=["linked"])
+                for step, icon, tip in ((-1, "go-up-symbolic", _("Subir este bloque")),
+                                        (1, "go-down-symbolic", _("Bajar este bloque"))):
+                    arrow = Gtk.Button(icon_name=pick_icon(icon), tooltip_text=tip,
+                                       sensitive=0 <= index + step < len(member.texts[section]))
+                    arrow.connect("clicked", lambda _b, s=section, i=index, d=step: workshop.shift_block(number, s, i, d))
+                    self.block_arrows[section, index, step] = arrow
+                    order.append(arrow)
+                tools.append(order)
                 again = Gtk.Button(icon_name=pick_icon(*TRANSLATE_ICONS), halign=Gtk.Align.CENTER,
                                    css_classes=["circular", "handbook-edit"],
                                    tooltip_text=_("Volver a traducir este bloque"))
@@ -838,8 +848,15 @@ class Workshop(Gtk.Window):
             self.filter.set_selected(0)
         self.folded.discard(self.entries[number][0].path)
         self.refilter()
+        # mientras se coloca la lista, la vista no sigue al foco: al enfocar la fila la mandaba al final o al principio
+        view = self.list_scroll.get_child()
+        view.set_scroll_to_focus(False)
         self.rows.select_row(row)
         tries = [0]
+
+        def follow():
+            view.set_scroll_to_focus(True)   # con las flechas, la lista vuelve a acompañar
+            return False
 
         def scroll():
             # recién abierto el taller la lista aún no tiene tamaño: se insiste hasta que lo tenga
@@ -850,8 +867,11 @@ class Workshop(Gtk.Window):
             if ok and bounds.get_height() > 0 and height > 0 and adjustment.get_upper() >= bounds.get_y() + bounds.get_height():
                 adjustment.set_value(bounds.get_y() - (height - bounds.get_height()) / 3)
                 row.grab_focus()
+                GLib.timeout_add(500, follow)
                 return False
-            return tries[0] < 100 and self.current == number
+            if tries[0] < 100 and self.current == number:
+                return True
+            return follow()
         GLib.timeout_add(30, scroll)
 
     def _state(self, number: int) -> tuple[dict | None, str]:
@@ -1454,6 +1474,9 @@ class Workshop(Gtk.Window):
 
     def remove_block(self, number: int, section: str, index: int):
         self._change(lambda rec: model.drop_block(rec, number, section, index))
+
+    def shift_block(self, number: int, section: str, index: int, step: int):
+        self._change(lambda rec: model.shift_block(rec, number, section, index, step))
 
     def move_block(self, number: int, section: str, index: int, target: int):
         self._change(lambda rec: model.move_block(rec, number, section, index, target))
