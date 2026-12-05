@@ -58,7 +58,7 @@ falta tocar el script.
 
 ## Créditos de traducción
 
-Cuando el «Acerca de» use `translator_credits=_("translator-credits")`, cada `po/<código>.po` pondrá en el
+El «Acerca de» usa `translator_credits=_("translator-credits")`: cada `po/<código>.po` pone en el
 `msgstr` de esa entrada a sus traductores, uno por línea (`\n`) y con `<correo>` opcional. No cambies el
 `msgid ""` de la cabecera del fichero: es el de la cabecera, no el de los créditos.
 
