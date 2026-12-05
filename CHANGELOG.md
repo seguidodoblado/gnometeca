@@ -5,6 +5,12 @@ en este archivo.
 
 ## [Unreleased]
 
+### Cambiado
+
+- Alineación con el estándar de proyectos Debian: el job de pruebas del CI usa el Python y los paquetes del sistema y deja
+  las pruebas de la interfaz a su propio job; se añaden `debian/control` y `debian/rules`, y `pyproject.toml` declara la
+  licencia GPL-3.0 o posterior y la autoría.
+
 ## [1.5.0] - 2026-12-05
 
 ### Cambiado (icono de equipamiento)
