@@ -2,7 +2,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from conftest import jpeg, make_cover
+from covers import jpeg, make_cover
 
 from gnometeca.gcd import SeriesInfo
 from gnometeca.library import Library

@@ -457,7 +457,7 @@ def test_append_block_refreshes_a_previous_block_but_never_touches_hand_written_
 
 
 def test_attach_cover_gives_a_thumbnail_and_the_same_kind_of_similarity_as_comicvine(tmp_path):
-    from conftest import jpeg, make_cover
+    from covers import jpeg, make_cover
 
     from gnometeca.identify import Candidate, attach_cover
     mine = tmp_path / "mia.jpg"
@@ -470,7 +470,7 @@ def test_attach_cover_gives_a_thumbnail_and_the_same_kind_of_similarity_as_comic
 
 
 def test_attach_cover_without_an_open_comic_or_with_bad_data_never_raises(tmp_path):
-    from conftest import jpeg, make_cover
+    from covers import jpeg, make_cover
 
     from gnometeca.identify import Candidate, attach_cover
     lonely = Candidate("a", "Universo Marvel")
@@ -487,7 +487,7 @@ def test_attach_cover_without_an_open_comic_or_with_bad_data_never_raises(tmp_pa
 
 
 def test_client_downloads_a_cover_once_and_refuses_what_is_not_an_image(tmp_path):
-    from conftest import jpeg, make_cover
+    from covers import jpeg, make_cover
     data = jpeg(make_cover(3))
     calls = []
 

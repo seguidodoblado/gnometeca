@@ -19,33 +19,35 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
-
-      - name: Herramientas de sistema que usan los tests
+      # Con los paquetes de Debian/Ubuntu (PyGObject incluido), como en el equipo del usuario; el entorno virtual
+      # los ve con --system-site-packages y solo añade pytest y ruff.
+      - name: Dependencias del sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y p7zip-full zbar-tools gettext poppler-utils
+          sudo apt-get install -y python3-venv python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-4.0 \
+            python3-pil python3-numpy p7zip-full zbar-tools gettext poppler-utils xvfb xauth
 
       # unrar y rar viven en multiverse: si no están, los tests que las necesitan se saltan
       - name: Herramientas RAR (opcionales)
         continue-on-error: true
         run: sudo apt-get install -y unrar rar
 
-      - name: Instalar el proyecto
-        run: pip install -e ".[dev]"
+      - name: Herramientas de desarrollo
+        run: |
+          python3 -m venv --system-site-packages .venv
+          .venv/bin/pip install pytest ruff
 
       - name: ruff
-        run: ruff check .
+        run: .venv/bin/ruff check .
 
       # Las pruebas de traducción necesitan los .mo compilados
       - name: Compilar las traducciones
         run: sh i18n-compile.sh
 
+      # Las pruebas de la interfaz sobre la ventana real solo corren en su job; algunas de las demás
+      # crean widgets de GTK, que necesitan una pantalla
       - name: pytest
-        run: pytest -q -rs
+        run: xvfb-run -a .venv/bin/pytest -q -rs --ignore=tests/test_gui.py
 
   gui:
     name: Pruebas de la interfaz
@@ -53,12 +55,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Con el Python del sistema: el de setup-python no ve el PyGObject de apt (en «tests» estas pruebas se omiten)
+      # En un job aparte, para ver en la PR qué falla, y con el Python del sistema
       - name: GTK 4, servidor X virtual y bus D-Bus
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-4.0 python3-pytest python3-pil python3-numpy \
-            xvfb xauth dbus-daemon adwaita-icon-theme gettext
+            xvfb xauth dbus-daemon adwaita-icon-theme gettext p7zip-full
+
+      # Las pruebas se aíslan de la red con un espacio de nombres sin privilegios, que Ubuntu 24.04
+      # restringe por AppArmor
+      - name: Permitir espacios de nombres sin privilegios
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       # La vista en inglés de las fichas necesita el .mo compilado
       - name: Compilar las traducciones
@@ -67,7 +74,7 @@ jobs:
       - name: pytest (interfaz)
         env:
           GNOMETECA_REQUIRE_GUI: "1"   # aquí, que falte algo es un fallo, no una omisión
-        run: /usr/bin/python3 -m pytest -q -rs tests/test_gui.py tests/test_ui_modules.py
+        run: /usr/bin/python3 -m pytest -q -rs tests/test_gui.py
 
   deb:
     name: Paquete .deb y lintian

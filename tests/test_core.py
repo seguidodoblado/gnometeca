@@ -5,7 +5,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from conftest import jpeg, make_cover
+from covers import jpeg, make_cover
 from PIL import Image
 from test_comicinfo import PAGES, needs_rar, rar_fixture
 

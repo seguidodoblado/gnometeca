@@ -1,7 +1,7 @@
 import sqlite3
 
 import pytest
-from conftest import jpeg, make_cover
+from covers import jpeg, make_cover
 
 from gnometeca import identify as pipeline
 from gnometeca.barcode import Barcode
