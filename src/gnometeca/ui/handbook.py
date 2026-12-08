@@ -401,7 +401,7 @@ class HandbookMixin:
         self._cat_set_source("Handbook")
         box = self._cat_character_box()
         if not found:
-            self.cat_scroll.set_child(box)
+            self._cat_set_content(box)
             if not names and self._handbook().without(queries):
                 self._without_record(box, character, self._handbook(), queries, self._cat_show_handbook)
             else:
@@ -426,7 +426,7 @@ class HandbookMixin:
             record.append(Gtk.Label(label=_("Leyendo la ficha…"), xalign=0, css_classes=["dim-label"]))
             pages.append((holder, record, originals, volume, entry))
         box.append(self._other_character(lambda: self._handbook_other(character, queries)))
-        self.cat_scroll.set_child(box)
+        self._cat_set_content(box)
         # con el alto mínimo, el de serie, los párrafos largos salen cortados (como pasó con el resumen del ComicInfo)
         self.cat_scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
         load = self._cat_load
@@ -918,7 +918,7 @@ class HandbookMixin:
 
     def _handbook_other(self, character: str, queries: list[str]):
         box = self._cat_character_box()
-        self.cat_scroll.set_child(box)
+        self._cat_set_content(box)
         self._handbook_picker(box, character, queries)
 
     def _handbook_picker(self, box, character: str, queries: list[str]):

@@ -3084,6 +3084,21 @@ def test_the_cut_can_be_retouched_by_hand_with_zoom_and_brush(open_window, tmp_p
     assert saved.getpixel((saved.width // 2, saved.height // 4))[3] == 255
 
 
+def test_fitting_while_drawing_leaves_the_zoom_label_for_later():
+    import cairo
+
+    from gnometeca.retouch import Retouch
+    from gnometeca.ui.retouchview import RetouchCanvas
+    told = []
+    canvas = RetouchCanvas(lambda: None, lambda: told.append(True))
+    canvas.show(Retouch(Image.new("RGBA", (20, 20)), Image.new("RGBA", (20, 20))))   # aún sin tamaño: el ajuste queda para el pintado
+    canvas.get_width = canvas.get_height = lambda: 200
+    canvas._draw(canvas, cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 200, 200)), 200, 200)
+    assert not canvas._fit_pending and canvas.zoom == pytest.approx(9.6) and not told
+    pump(lambda: bool(told), what="el aviso del zoom")
+    assert told == [True]
+
+
 def test_only_white_in_the_retouch_spares_the_outline(open_window, tmp_path, monkeypatch):
     from gnometeca.ui.extractor import ImageExtractor
     _fake_pdf(monkeypatch)

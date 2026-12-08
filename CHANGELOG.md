@@ -5,6 +5,13 @@ en este archivo.
 
 ## [Unreleased]
 
+### Corregido
+
+- Aviso de GTK «Trying to snapshot GtkBox … without a current allocation» al abrir el retoque a mano: el rótulo del zoom
+  se cambiaba en pleno pintado del lienzo.
+- Al cambiar el contenido del panel de fichas se suelta antes el foco, para evitar el aviso de GTK
+  «gtk_widget_is_ancestor» visto al buscar un personaje en ComicVine.
+
 ### Cambiado
 
 - Alineación con el estándar de proyectos Debian: el job de pruebas del CI usa el Python y los paquetes del sistema y deja

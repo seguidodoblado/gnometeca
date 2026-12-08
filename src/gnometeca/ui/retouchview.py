@@ -8,7 +8,7 @@ import cairo
 import numpy as np
 
 from ..retouch import Retouch
-from .widgets import Gdk, Gtk
+from .widgets import Gdk, GLib, Gtk
 
 SQUARE = 12                 # lado de los cuadros de transparencia, en pantalla
 MIN_ZOOM, MAX_ZOOM = 0.05, 32.0
@@ -101,8 +101,8 @@ class RetouchCanvas(Gtk.DrawingArea):
     def to_image(self, x: float, y: float) -> tuple[float, float]:
         return (x - self.offset[0]) / self.zoom, (y - self.offset[1]) / self.zoom
 
-    def fit(self):
-        """La imagen entera, centrada. Si el lienzo aún no mide nada, se hará al dibujarlo."""
+    def fit(self, drawing: bool = False):
+        """La imagen entera, centrada. Si el lienzo aún no mide nada, se hará al dibujarlo (`drawing`)."""
         width, height = self.get_width(), self.get_height()
         if self.retouch is None or width <= 0 or height <= 0:
             self._fit_pending = True
@@ -112,6 +112,9 @@ class RetouchCanvas(Gtk.DrawingArea):
         wide, tall = self.retouch.size
         self.zoom = min(max(min(width / wide, height / tall) * 0.96, MIN_ZOOM), MAX_ZOOM)
         self.offset = ((width - wide * self.zoom) / 2, (height - tall * self.zoom) / 2)
+        if drawing:   # en pleno pintado no se puede cambiar el rótulo del zoom: GTK pintaría su caja sin tamaño
+            GLib.idle_add(lambda: self.on_zoomed())
+            return
         self.queue_draw()
         self.on_zoomed()
 
@@ -171,7 +174,7 @@ class RetouchCanvas(Gtk.DrawingArea):
     # ---- Dibujo ------------------------------------------------------------------------------
     def _draw(self, _area, cr, width, height):
         if self._fit_pending and self.retouch is not None:
-            self.fit()
+            self.fit(drawing=True)
         cr.set_source_rgb(0.12, 0.12, 0.13)
         cr.paint()
         if self.retouch is None or self._surface is None:
