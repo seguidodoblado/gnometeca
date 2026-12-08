@@ -1,6 +1,7 @@
 """Lo que añades a una ficha de rol (un poder o un talento, o datos a los que trae el libro) y las mejoras que dan
 cuando se aplican (sin interfaz). Las cifras del libro no se tocan: lo mejorado se calcula para enseñarlo."""
 import re
+import uuid
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 
@@ -54,6 +55,7 @@ class Element:
     labels_en: dict[str, str] = field(default_factory=dict)   # datos tuyos en inglés: «Nivel (Mortales)» -> «Level (Mortals)»
     default_on: bool = False               # la mejora viene activada: lo que el personaje siempre lleva encima
     grant: str = ""                        # en un objeto, si es un poder que da («yes» o «no»; sin decirlo, ver `grants`)
+    id: str = ""                           # para nombrarlo desde fuera sin que le afecte renombrarlo, traducirlo o moverlo
 
     @property
     def label(self) -> str:
@@ -173,7 +175,7 @@ def decode(data) -> Element | None:
             setattr(found, name, None if value is None else int(value))
         for name in ("name", "kind", "situation", "damage", "damage_type", "reach", "ammo", "block", "text", "level",
                      "material", "title",
-                     "title_en", "situation_en", "grant"):
+                     "title_en", "situation_en", "grant", "id"):
             setattr(found, name, str(getattr(found, name)))
         found.damage_type = damage_key(found.damage_type)
         if not rpgimages.valid(found.image):   # lo que diga un índice ajeno nunca se usa como ruta
@@ -189,6 +191,24 @@ def decode(data) -> Element | None:
     except (TypeError, ValueError, AttributeError):
         return None
     return found
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex[:12]
+
+
+def needs_id(element: Element) -> bool:
+    """Si es de lo que necesita identificador interno: lo tuyo (sin bloque), lo añadido con nombre propio, o lo que
+    marcas explícitamente como un poder que otorga un objeto. Un dato suelto sin nombre ni otorgamiento no lo necesita."""
+    return not element.block or bool(element.title or element.title_en) or element.grant == "yes"
+
+
+def assign_ids(elements: Sequence[Element]) -> tuple[list[Element], int]:
+    """Los mismos elementos, con identificador interno los que lo necesiten y no lo tengan ya. (lista, cuántos ha
+    dado de nuevo)."""
+    given = [replace(element, id=new_id()) if needs_id(element) and not element.id else element
+             for element in elements]
+    return given, sum(1 for before, after in zip(elements, given, strict=True) if before.id != after.id)
 
 
 def _guard(data) -> Guard | None:

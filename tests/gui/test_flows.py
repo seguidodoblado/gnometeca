@@ -1136,6 +1136,22 @@ def test_workshop_tabs_never_shrink_to_an_ellipsis(open_window):
     assert label.get_width_chars() == 18 and label.get_tooltip_text().startswith("Un nombre")
 
 
+def test_the_notebook_hides_its_tabs_while_empty_between_records(open_window):
+    """Con el cuaderno sin páginas (entre cerrar una ficha y que llegue la siguiente), GTK pide a su cabecera de
+    pestañas un ancho negativo y avisa; se evita ocultándolas mientras no hay nada que mostrar."""
+    window = open_window()
+    shop = taller.Workshop(window)
+    shop.present()
+    shop._show(rpgrecord.Record([rpgrecord.Member("A"), rpgrecord.Member("B")]))
+    assert shop.book.get_n_pages() == 2 and shop.book.get_show_tabs()
+    shop._clear_book()
+    assert shop.book.get_n_pages() == 0 and not shop.book.get_show_tabs()
+    shop._show(rpgrecord.Record([]))   # una ficha sin personajes se queda sin pestañas, no a medio mostrar
+    assert shop.book.get_n_pages() == 0 and not shop.book.get_show_tabs()
+    shop._show(rpgrecord.Record([rpgrecord.Member("C")]))
+    assert shop.book.get_n_pages() == 1 and shop.book.get_show_tabs()
+
+
 def test_the_title_field_stays_readable_next_to_the_assistant(open_window):
     window = open_window()
 

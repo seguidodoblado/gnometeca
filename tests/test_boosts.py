@@ -61,3 +61,27 @@ def test_what_you_added_follows_its_block_when_you_correct_it():
     assert boosts.moved_keys("Powers", before, split) == {}
     both = [("", "intro"), ("M1", "other"), ("Colt", "range 3")]
     assert boosts.moved_keys("Powers", before, both) == {"Powers/Rifle": "Powers/M1"}
+
+
+def test_the_internal_id_is_a_short_hex_string():
+    assert len(boosts.new_id()) == 12 and boosts.new_id() != boosts.new_id()
+
+
+def test_what_needs_an_internal_id():
+    yours = boosts.Element("Bola")   # sin block: siempre lo necesita
+    named = boosts.Element("Rifle", block="Powers/0", title="Rifle de asalto")   # con Nombre propio
+    granted = boosts.Element("Rifle", block="Powers/0", grant="yes")   # marcado como poder que otorga
+    loose = boosts.Element("Rifle", block="Powers/0")   # dato suelto, sin nombre ni otorgamiento
+    assert boosts.needs_id(yours) and boosts.needs_id(named) and boosts.needs_id(granted)
+    assert not boosts.needs_id(loose)
+
+
+def test_assign_ids_only_touches_what_needs_it_and_keeps_existing_ones():
+    yours = boosts.Element("Bola")
+    loose = boosts.Element("Rifle", block="Powers/0")
+    already = boosts.Element("Colt", block="Powers/1", title="Colt plateado", id="abc123abc123")
+    given, count = boosts.assign_ids([yours, loose, already])
+    assert count == 1
+    assert given[0].id and given[1].id == "" and given[2].id == "abc123abc123"
+    again, count_again = boosts.assign_ids(given)
+    assert count_again == 0 and again == given

@@ -24,8 +24,9 @@ from .i18n import _
 MANIFEST = "manifest.json"
 PREFIX = "gnometeca-"
 LEGACY_PREFIX = "comic-identify-"   # las copias hechas cuando se llamaba Comic Identify siguen valiendo
-AUTO, MANUAL, RESTORE = "auto", "manual", "restaurar"
-KIND_LABELS = {AUTO: _("automática"), MANUAL: _("manual"), RESTORE: _("antes de restaurar")}
+AUTO, MANUAL, RESTORE, CONVERT = "auto", "manual", "restaurar", "convertir"
+KIND_LABELS = {AUTO: _("automática"), MANUAL: _("manual"), RESTORE: _("antes de restaurar"),
+               CONVERT: _("antes de convertir")}
 DEFAULT_KEEP = 5
 _PACKED = (".webp", ".png", ".jpg", ".jpeg")
 _STAMP = "%Y-%m-%d_%H-%M-%S"
@@ -66,6 +67,12 @@ def default_sources() -> dict[str, Path]:
             "comicvine.json": settings.COMICVINE_CHOICES, "comicvine-es.json": settings.COMICVINE_TRANSLATIONS,
             "assistants.json": settings.ASSISTANTS_INDEX,
             **_pictures(), **_assistant_files()}
+
+
+def rpg_sources() -> dict[str, Path]:
+    """Solo el índice de tus libros del juego de rol y sus traducciones: para una copia rápida antes de un cambio
+    que únicamente los toca a ellos, sin cargar con el resto de tus datos (las bases de cómics pueden pesar mucho)."""
+    return {"rpg.json": settings.RPG_INDEX, "rpg-es.json": settings.RPG_TRANSLATIONS}
 
 
 def _pictures() -> dict[str, Path]:
