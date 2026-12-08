@@ -135,7 +135,7 @@ class RpgMixin:
         self._cat_set_source(SOURCE)
         box = self._cat_character_box()
         if not found:
-            self.cat_scroll.set_child(box)
+            self._cat_set_content(box)
             if not names and self._rpg().without(queries):
                 self._without_record(box, character, self._rpg(), queries, self._cat_show_rpg)
             else:
@@ -162,7 +162,7 @@ class RpgMixin:
             record.append(Gtk.Label(label=_("Abriendo la ficha…"), xalign=0, css_classes=["dim-label"]))
             records.append((record, volume, entry, media))
         box.append(self._other_character(lambda: self._rpg_other(character, queries)))
-        self.cat_scroll.set_child(box)
+        self._cat_set_content(box)
         self.rpg_media = [media for *_rest, media in records]
         # con el alto mínimo, el de serie, los párrafos largos salen cortados
         self.cat_scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
@@ -226,7 +226,7 @@ class RpgMixin:
 
     def _rpg_other(self, character: str, queries: list[str]):
         box = self._cat_character_box()
-        self.cat_scroll.set_child(box)
+        self._cat_set_content(box)
         self._rpg_picker(box, character, queries)
 
     def _rpg_picker(self, box, character: str, queries: list[str]):

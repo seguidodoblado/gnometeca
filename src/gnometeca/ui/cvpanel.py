@@ -77,7 +77,7 @@ class ComicVineCharactersMixin:
             more = Gtk.Button(label=_("Ver otras editoriales"), halign=Gtk.Align.START)
             more.connect("clicked", lambda _b: self._cv_picker(name, text, found, everyone=True))
             box.append(more)
-        self.cat_scroll.set_child(box)
+        self._cat_set_content(box)
         self._cv_thumbnails(self._cat_load, pictures)
 
     def _cv_row(self, hit):
@@ -180,7 +180,7 @@ class ComicVineCharactersMixin:
         self._cv_render(ficha)
         box.append(self._other_character(lambda: self._cv_search(name, name)))
         box.append(Gtk.LinkButton(uri=url, label=_("Ver la ficha original en ComicVine"), halign=Gtk.Align.START))
-        self.cat_scroll.set_child(box)
+        self._cat_set_content(box)
         self.cat_scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
 
     def _cv_fold(self, ficha, section):

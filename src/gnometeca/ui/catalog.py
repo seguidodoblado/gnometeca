@@ -71,6 +71,7 @@ from .widgets import (
     later,
     meta_cell,
     pick_icon,
+    release_focus,
     source_chip,
     webkit_available,
 )
@@ -235,13 +236,19 @@ class CatalogPanelMixin:
                 later(lambda: load == self._cat_load and done(result))
         Thread(target=run, daemon=True).start()
 
+    def _cat_set_content(self, widget):
+        """Cambia lo que enseña el panel. Si el foco estaba dentro (el botón o la búsqueda recién usados), se suelta
+        antes: GTK no debe arrastrarlo a un control que ya no está."""
+        release_focus(self.cat_scroll)
+        self.cat_scroll.set_child(widget)
+
     def _cat_message(self, text: str, *buttons):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=24, margin_start=8, margin_end=8)
         box.append(Gtk.Label(label=text, wrap=True, max_width_chars=40, css_classes=["dim-label"]))
         for button in buttons:
             button.set_halign(Gtk.Align.CENTER)
             box.append(button)
-        self.cat_scroll.set_child(box)
+        self._cat_set_content(box)
 
     def _cat_web_button(self, url: str, label: str = ""):
         button = Gtk.Button(label=label or _("Ver la web"), halign=Gtk.Align.CENTER)
@@ -363,7 +370,7 @@ class CatalogPanelMixin:
                     box.append(self._cat_web_button(collection.entry.url))
         if collection.site == "GCD" and webkit_available():
             box.append(self._cat_web_button(collection.entry.url, _("Ver las portadas en comics.org")))
-        self.cat_scroll.set_child(box)
+        self._cat_set_content(box)
 
     @staticmethod
     def _cat_flow():
@@ -563,7 +570,7 @@ class CatalogPanelMixin:
                 value.connect("activate-link", lambda _l, uri, i=view.character_index: self._cat_character_link(uri, i))
                 table.row(role, value)
             box.append(table.grid)
-        self.cat_scroll.set_child(box)
+        self._cat_set_content(box)
 
     @staticmethod
     def _cat_table(heading: str):
@@ -730,7 +737,7 @@ class CatalogPanelMixin:
             row.connect("clicked", lambda _b, a=article: self._cat_choose_article(name, a))
             box.append(row)
             self.wiki_results.append(row)
-        self.cat_scroll.set_child(box)
+        self._cat_set_content(box)
 
     def _cat_load_article(self, article):
         """Pide el artículo entero (la búsqueda solo trae su introducción) y la imagen de su ficha lateral."""
@@ -777,7 +784,7 @@ class CatalogPanelMixin:
         if (character := getattr(self, "_cat_character", None)) is not None:
             name = character[0]
             box.append(self._other_character(lambda: self._cat_wiki_picker(name, wikipedia.clean_name(name))))
-        self.cat_scroll.set_child(box)
+        self._cat_set_content(box)
 
     def _cat_fold(self, section):
         """Una sección plegada: los artículos son largos. Su texto se monta la primera vez que se abre."""
@@ -937,7 +944,7 @@ class CatalogPanelMixin:
             more.connect("clicked", lambda b: self._cat_more_images(b, gallery, character.images[1:]))
             box.append(more)
             box.append(gallery)
-        self.cat_scroll.set_child(box)
+        self._cat_set_content(box)
 
     def _cat_fill_gallery(self, gallery, images: list[tuple[bytes, str]]):
         for data, caption in images:
