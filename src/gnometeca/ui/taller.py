@@ -11,6 +11,7 @@ from pathlib import Path
 from threading import Lock, Thread
 
 from .. import (
+    __version__,
     assistant,
     boosts,
     gtranslate,
@@ -22,6 +23,7 @@ from .. import (
     translate,
     versions,
 )
+from .. import backup as backup_module
 from .. import rpgrecord as r
 from .. import rpgworkshop as model
 from ..gcd import fold
@@ -797,6 +799,7 @@ class Workshop(Gtk.Window):
         self._count()
         if self.folded:
             self.refilter()
+        self._convert_ids()
 
     def show_entry(self, path: str, pages: list[int]):
         """Va a esa ficha: la selecciona en la lista y la abre."""
@@ -1126,8 +1129,7 @@ class Workshop(Gtk.Window):
         self.title_label.set_tooltip_text(Path(volume.path).stem)   # el nombre entero del archivo
         self.status.set_text(_("Leyendo la ficha… La primera vez puede tardar un rato."))
         self.editors = []
-        while self.book.get_n_pages():
-            self.book.remove_page(0)
+        self._clear_book()
         self.pages.show_pages([])
         self._enable(False)
 
@@ -1346,11 +1348,17 @@ class Workshop(Gtk.Window):
                       "páginas ni las imágenes), para que lo repases").format(model=self.model_name)))
 
     # ---- El editor -------------------------------------------------------------------------
+    def _clear_book(self):
+        """Vacía el cuaderno de personajes y oculta sus pestañas: sin páginas, GTK mide la cabecera con ancho
+        negativo y avisa («GtkBox (header) reported min width -2»)."""
+        while self.book.get_n_pages():
+            self.book.remove_page(0)
+        self.book.set_show_tabs(False)
+
     def _show(self, record: r.Record, member: int = 0, form: int = 0):
         self._record = record
         self.editors = []
-        while self.book.get_n_pages():
-            self.book.remove_page(0)
+        self._clear_book()
         for number, found in enumerate(record.members):
             editor = MemberEditor(self, number, found, form if number == member else 0)
             label = tab_label(found.name or _("Personaje {number}").format(number=number + 1), 18)
@@ -1358,6 +1366,7 @@ class Workshop(Gtk.Window):
             self.book.append_page(editor, label)
             self.editors.append(editor)
         if record.members:
+            self.book.set_show_tabs(True)
             self.book.set_current_page(max(0, min(member, len(record.members) - 1)))
 
     def collect(self) -> r.Record:
@@ -1656,6 +1665,56 @@ class Workshop(Gtk.Window):
         if self.current is not None:
             number, self.current, self.baseline = self.current, None, None
             self.open_entry(number)
+        self._convert_ids()
+
+    def _convert_ids(self):
+        """Si hay poderes, objetos o añadidos con nombre propio de antes de este cambio, los convierte: primero una
+        copia de seguridad que no se borra sola, luego, si aceptas, el identificador interno de cada uno."""
+        changed = self.fixes.preview_ids()
+        if not changed:
+            return
+        try:
+            get_dir = getattr(self.parent_window, "_backup_dir", None)
+            folder = get_dir() if get_dir is not None else None
+            if folder is not None:
+                backup_module.create(folder, backup_module.CONVERT, backup_module.rpg_sources(), version=__version__)
+            else:
+                self._copy_before_ids()
+        except backup_module.BackupError:
+            try:
+                self._copy_before_ids()
+            except OSError:
+                self.status.set_text(_("No se ha podido hacer una copia de seguridad: no se convierte nada."))
+                return
+        except OSError:
+            self.status.set_text(_("No se ha podido hacer una copia de seguridad: no se convierte nada."))
+            return
+        dialog = Gtk.AlertDialog(
+            message=_("¿Dar identificador interno a lo que lo necesita?"),
+            detail=_("Se va a dar identificador interno, estable aunque lo renombres o lo traduzcas, a {count} "
+                     "poderes, objetos y añadidos con nombre propio de tus fichas. Ya tienes una copia de seguridad "
+                     "antes de este cambio.").format(count=changed),
+            buttons=[_("Más tarde"), _("Convertir")], cancel_button=0, default_button=1)
+
+        def answered(source, result):
+            try:
+                chosen = source.choose_finish(result)
+            except GLib.Error:
+                return
+            if chosen == 1:
+                self.fixes.apply_ids()
+                self.status.set_text(_("Identificadores internos añadidos."))
+                if self.current is not None:
+                    number, self.current, self.baseline = self.current, None, None
+                    self.open_entry(number)
+        dialog.choose(self, None, answered)
+
+    def _copy_before_ids(self) -> None:
+        """Lo que queda si no hay (o falla) una copia de seguridad de verdad: el índice junto a sí mismo, para no
+        convertir nada sin haberlo guardado antes."""
+        backup = self.fixes.path.with_name(f"{self.fixes.path.name}.antes-de-ids")
+        if not backup.exists():
+            shutil.copy2(self.fixes.path, backup)
 
 
 def main() -> int:

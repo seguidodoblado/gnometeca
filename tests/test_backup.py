@@ -8,6 +8,8 @@ import pytest
 from gnometeca import backup, rpgimages, settings
 from gnometeca.backup import (
     AUTO,
+    CONVERT,
+    KIND_LABELS,
     MANUAL,
     BackupError,
     create,
@@ -53,6 +55,17 @@ def test_create_makes_a_verified_zip_with_a_manifest_and_skips_missing_files(dat
     assert manifest["app_version"] == "1.2.3" and manifest["kind"] == MANUAL
     assert not list(dest.glob("*.part")) and not list(dest.glob(".copia-*"))       # sin restos temporales
     assert archive.stat().st_mode & 0o777 == 0o600                                   # lleva la clave de ComicVine
+
+
+def test_convert_is_a_backup_kind_with_its_own_label(data):
+    sources, dest = data
+    assert KIND_LABELS.get(CONVERT)
+    archive = create(dest, CONVERT, sources, "1.2.3")
+    assert archive.name.endswith(f"-{CONVERT}.zip") and backup.read_manifest(archive)["kind"] == CONVERT
+
+
+def test_rpg_sources_is_only_the_rpg_index_and_its_translations():
+    assert set(backup.rpg_sources()) == {"rpg.json", "rpg-es.json"}
 
 
 def test_create_with_nothing_to_copy_fails_cleanly(tmp_path):

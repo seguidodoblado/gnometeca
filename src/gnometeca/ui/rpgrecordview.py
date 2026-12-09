@@ -1658,7 +1658,8 @@ class RecordView(Gtk.Box):
                 situation_en=text("situation_en"), default_on=lasting.get_active(), grant=element.grant,
                 labels_en={label.get_text().strip(): said for label, _value_, _line in self.stat_rows
                            if label.get_text().strip() and self.stat_english[label].get_visible()
-                           and (said := self.stat_english[label].get_text().strip())})
+                           and (said := self.stat_english[label].get_text().strip())},
+                id=element.id or boosts.new_id())
             if key and not (made.boosts or made.stats or made.guards or made.level or made.material
                             or made.image or made.title or made.title_en or _details(made)):   # nada que añadir a ese bloque
                 checks["data"].set_active(made.section != "Contacts")

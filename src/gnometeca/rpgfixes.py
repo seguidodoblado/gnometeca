@@ -6,6 +6,7 @@ cambio se hace sobre lo que hay en el disco en ese momento, y al guardar el índ
 tenga el archivo (ver `keep`). Las de un libro que quitas se apartan en «kept» y vuelven con él.
 
 Cada una se reconoce por el nombre del archivo del libro, su tamaño y las páginas, no por su ruta."""
+import copy
 import json
 import shutil
 import tempfile
@@ -413,6 +414,38 @@ class Fixes:
                         fixes[where][each] = {**ours.get(each, {}), **theirs.get(each, {})}
         self._change(join)
         return new, replaced
+
+    def preview_ids(self) -> int:
+        """Cuántos elementos se tocarían al dar identificador interno, sin tocar nada: la conversión probada sobre
+        una copia de los datos."""
+        return convert_ids(copy.deepcopy(self.entries))
+
+    def apply_ids(self) -> int:
+        """Da identificador interno a lo que lo necesite en todas las fichas. Devuelve cuántos ha tocado."""
+        touched = 0
+
+        def give(_data, fixes):
+            nonlocal touched
+            touched = convert_ids(fixes)
+        self._change(give)
+        return touched
+
+
+def convert_ids(fixes: dict) -> int:
+    """Da identificador interno, en todas las fichas de `fixes`, a lo que lo necesite y no lo tenga ya (ver
+    `boosts.needs_id`). Devuelve cuántos elementos ha tocado."""
+    changed = 0
+    for entry in fixes.values():
+        rows_by_member = entry.get("elements")
+        if not isinstance(rows_by_member, dict):
+            continue
+        for member, rows in rows_by_member.items():
+            elements = [element for row in rows if (element := boosts.decode(row)) is not None]
+            given, count = boosts.assign_ids(elements)
+            if count:
+                rows_by_member[member] = [boosts.encode(element) for element in given]
+                changed += count
+    return changed
 
 
 def _unpack(archive: Path) -> tuple[dict, dict[str, bytes]]:

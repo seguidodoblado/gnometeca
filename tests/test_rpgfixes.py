@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from gnometeca import handbook, rpg, rpgfixes
+from gnometeca import boosts, handbook, rpg, rpgfixes
 from gnometeca import rpgrecord as R
 from gnometeca import rpgworkshop as model
 
@@ -173,3 +173,20 @@ def test_marks_of_blocks_and_forms_never_empty_the_index(tmp_path):
     data["volumes"][0]["entries"][1]["algo_nuevo"] = 1   # un campo de una versión posterior
     where.write_text(json.dumps(data))
     assert len(rpg.Books(where).entries()) == 2
+
+
+def test_old_elements_get_an_internal_id_once_you_apply_the_previewed_conversion(tmp_path):
+    mine = book(tmp_path / "mio")
+    where = tmp_path / "rpg.json"
+    index(where, volume(mine, 3))
+    fixes = rpgfixes.Fixes(where)
+    named = boosts.Element("Rifle", block="Powers/0", title="Rifle de asalto")
+    loose = boosts.Element("Rifle", block="Powers/0")
+    yours = boosts.Element("Bola")
+    fixes.set_elements(mine, [3], "F3", 0, [named, loose, yours])
+    assert fixes.preview_ids() == 2   # probar sobre una copia no toca los datos
+    assert fixes.elements(mine, [3], 0) == [named, loose, yours]
+    assert fixes.apply_ids() == 2
+    after = fixes.elements(mine, [3], 0)
+    assert after[0].id and after[2].id and not after[1].id
+    assert fixes.preview_ids() == 0 and fixes.apply_ids() == 0   # ya convertido: no vuelve a tocar nada

@@ -5,12 +5,23 @@ en este archivo.
 
 ## [Unreleased]
 
+### Añadido
+
+- Identificador interno, oculto y estable, para cada poder, talento, contacto u objeto propio y para los añadidos con
+  nombre propio (o que un objeto otorga) a un bloque del libro: primer paso para las futuras manifestaciones y efectos,
+  y para que Gnocromicón pueda reutilizar estos datos. Los datos guardados antes de este cambio se convierten solos, con
+  copia de seguridad previa (en la carpeta de copias configurada, o junto al índice si no hay ninguna) y un resumen de
+  qué va a cambiar antes de aplicarlo.
+
 ### Corregido
 
 - Aviso de GTK «Trying to snapshot GtkBox … without a current allocation» al abrir el retoque a mano: el rótulo del zoom
   se cambiaba en pleno pintado del lienzo.
 - Al cambiar el contenido del panel de fichas se suelta antes el foco, para evitar el aviso de GTK
   «gtk_widget_is_ancestor» visto al buscar un personaje en ComicVine.
+- Aviso de GTK «GtkBox (header) reported min width -2» al abrir una ficha del Taller: entre cerrar una y que llegue la
+  siguiente, el cuaderno de personajes se queda sin páginas y GTK mide su cabecera de pestañas con ancho negativo; ahora
+  se ocultan mientras no hay nada que mostrar.
 
 ### Cambiado
 
