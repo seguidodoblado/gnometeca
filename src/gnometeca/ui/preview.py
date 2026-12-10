@@ -49,6 +49,7 @@ from .constants import (
     PREVIEW_WIDTH,
     WINDOW_WIDTH,
 )
+from .recordlayout import WIDE
 from .widgets import (
     Gdk,
     GLib,
@@ -62,6 +63,11 @@ from .widgets import (
     pick_icon,
     webkit_available,
 )
+
+# antes de que la ficha salte a sus tres columnas (RecordLayout.WIDE): eso se reserva a «Ocupar también el centro»,
+# así que a mano el panel no se deja arrastrar tan ancho. El margen de 20 cubre el hueco entre el ancho del panel y
+# el de la ficha que muestra (unos 30 px de márgenes y barra de desplazamiento), con algo de holgura
+DRAG_PREVIEW_LIMIT = WIDE + 20
 
 
 class PreviewMixin:
@@ -88,7 +94,7 @@ class PreviewMixin:
         self._ficha_shown: tuple[str, str] | None = None   # la ficha de un ejemplar que se ve en el panel
         close = Gtk.Button(icon_name=pick_icon("window-close-symbolic"), tooltip_text=_("Cerrar el panel"))
         close.connect("clicked", self._close_preview)
-        # todo el sitio menos la columna de la portada: para trabajar con un personaje o con el asistente
+        # todo el centro, sin la portada ni la búsqueda: para trabajar con un personaje o con el asistente
         self._expanded: int | None = None   # dónde estaba el divisor antes de ocupar el centro
         self.expand_button = Gtk.ToggleButton(icon_name=pick_icon("view-fullscreen-symbolic", "go-first-symbolic"),
                                               tooltip_text=_("Ocupar también el centro"))
@@ -358,26 +364,24 @@ class PreviewMixin:
         return max(MIN_PANEL_WIDTH, min(wanted, screen - left_minimum - PANEL_FRAME))
 
     def _expand_panel(self, expand: bool):
-        """El panel ocupa el sitio de la búsqueda y los resultados; la portada se queda como está."""
+        """El panel ocupa todo el centro: al pulsarlo ya no te preocupa el cómic que buscabas, así que la portada se
+        oculta igual que la búsqueda y los resultados."""
         if expand == (self._expanded is not None):
             return
         paned, body = self.panel_paned, self.body
-        center = body.get_end_child()
         self._placing = True
         if expand:
             if self._layout_timer:   # un ancho recién movido, antes de dejar de medirlo
                 GLib.source_remove(self._layout_timer)
                 self._remember_layout()
-            cover = body.get_start_child().get_width()
-            margins = paned.get_start_child().get_margin_end()
             self._expanded = paned.get_position()
-            center.set_visible(False)
+            body.set_visible(False)
             paned.set_resize_start_child(False)
             paned.set_resize_end_child(True)
-            paned.set_position(cover + margins)
+            paned.set_position(0)
         else:
             position, self._expanded = self._expanded, None
-            center.set_visible(True)
+            body.set_visible(True)
             paned.set_resize_start_child(True)
             paned.set_resize_end_child(False)
             paned.set_position(position)
@@ -387,12 +391,32 @@ class PreviewMixin:
         self.expand_button.set_tooltip_text(_("Volver a ver el centro") if expand else _("Ocupar también el centro"))
 
     def _layout_changed(self):
-        """Has movido un divisor: pasado un momento (sin guardar a cada píxel), se recuerda el ancho que dejaste."""
+        """Has movido un divisor (el de la portada o el del panel): lo tope aquí mismo, para que arrastrando no se
+        llegue a las tres columnas, y, pasado un momento (sin guardar a cada píxel), se recuerda el ancho que
+        dejaste."""
         if self._placing or self._expanded is not None:   # a todo el ancho no es una medida que recordar
             return
+        self._cap_drag_width()
         if self._layout_timer:
             GLib.source_remove(self._layout_timer)
         self._layout_timer = GLib.timeout_add(400, self._remember_layout)
+
+    def _cap_drag_width(self):
+        """Arrastrando a mano, el panel no debe ensancharse hasta el punto de que la ficha salte a sus tres
+        columnas: esa versión se reserva al botón de «Ocupar también el centro». Solo la página «catalog» enseña
+        una ficha con esa disposición: en las demás, de sobra se puede arrastrar tan ancho como se quiera."""
+        if self._panel_page != "catalog":
+            return
+        paned = self.panel_paned
+        width = paned.get_width()
+        if width <= 0:   # antes de dibujarse no mide nada
+            return
+        margins = paned.get_start_child().get_margin_end()
+        minimum = width - DRAG_PREVIEW_LIMIT - margins
+        if paned.get_position() < minimum:
+            self._placing = True
+            paned.set_position(minimum)
+            self._placing = False
 
     def _remember_layout(self) -> bool:
         self._layout_timer = 0

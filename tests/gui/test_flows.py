@@ -816,13 +816,9 @@ def test_the_role_playing_tab_shows_your_pages_and_remembers_a_choice(open_windo
     pump(lambda: window._rpg_view.get_root() is window and window.rpg_media[0].get_width() > 0, what="la cabecera")
     from gnometeca.ui.recordlayout import RecordLayout
     top = window.rpg_media[0].get_ancestor(RecordLayout)
-    def left_of_versions():
-        media = window.rpg_media[0].compute_bounds(top)[1]
-        chip = window.version_buttons[0].compute_bounds(top)[1]
-        return chip.get_x() >= media.get_x() + media.get_width()
-    assert not left_of_versions()                          # panel estrecho: una cosa debajo de otra
+    assert top.mode == "narrow"                             # panel estrecho: una cosa debajo de otra
     window.expand_button.set_active(True)
-    pump(left_of_versions, what="las dos columnas a todo el ancho")
+    pump(lambda: top.mode == "wide", what="las dos columnas a todo el ancho")
     window.expand_button.set_active(False)
     assert window._rpg_view.top.get_ancestor(RecordLayout) is top   # los selectores, junto a la imagen
     window.version_entry.set_text("El libro azul")
@@ -3332,17 +3328,52 @@ def test_the_panel_can_take_the_centre_and_give_it_back(open_window):
     for _turn in range(10):
         settle()
         time.sleep(0.05)
-    center, cover = window.body.get_end_child(), window.body.get_start_child()
-    narrow, covered = window.preview.get_width(), cover.get_width()
+    narrow = window.preview.get_width()
     window.expand_button.set_active(True)
     pump(lambda: window.preview.get_width() > narrow + 200, what="que ocupe el centro")
-    assert not center.get_visible() and abs(cover.get_width() - covered) <= 16
+    assert not window.body.get_visible()
     window.expand_button.set_active(False)
     pump(lambda: abs(window.preview.get_width() - narrow) <= 16, what="que vuelva")
-    assert center.get_visible()
+    assert window.body.get_visible()
     window.expand_button.set_active(True)
     window._close_preview(None)
-    assert center.get_visible() and not window.expand_button.get_active()
+    assert window.body.get_visible() and not window.expand_button.get_active()
+
+
+def test_dragging_the_panel_by_hand_cannot_reach_the_three_columns(open_window, tmp_path, monkeypatch):
+    """Las tres columnas (RecordLayout en modo «wide») se reservan a «Ocupar también el centro»: arrastrando el
+    panel a mano, desde cualquiera de los dos divisores, no se debe llegar a ese ancho."""
+    from gnometeca.ui.recordlayout import RecordLayout
+    lines = ["STATISTICS", *(f"{letter} EX(20)" for letter in "FASERIP"), "Health: 80", "Karma: 60"]
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, _pages, **_more: rpgrecord.parse(lines))
+    monkeypatch.setattr(rpg, "page_image", lambda path, page, _upright=False: make_cover(page + 1, (600, 800)))
+    book = tmp_path / "MU4 Gamer's Handbook.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window = open_window()
+    window.set_size_request(1900, 900)
+    window._cat_character, window._cat_titles = ("Maravilla", [], []), []
+    window._cat_set_source("Wikipedia")
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
+                                     [handbook.Entry("WONDER MAN", [215, 216])]))
+    window._cat_set_source("Wikipedia")
+    window._cat_source_buttons["Juego de rol"].emit("clicked")
+    window.name_search.set_text("wonder")
+    pump(lambda: bool(buttons(window.cat_scroll, "Wonder Man")), what="las sugerencias")
+    buttons(window.cat_scroll, "Wonder Man")[0].emit("clicked")
+    pump(lambda: window._rpg_view is not None and window._rpg_view.get_parent() is not None, what="las tablas")
+    for _turn in range(20):
+        settle()
+        time.sleep(0.03)
+    top = window.rpg_media[0].get_ancestor(RecordLayout)
+    for divider in (window.panel_paned, window.body):
+        divider.set_position(1)   # al mínimo, desde cualquiera de los dos divisores
+        for _turn in range(20):
+            settle()
+            time.sleep(0.03)
+        assert top.mode != "wide"
+    window.expand_button.set_active(True)   # con el botón sí se llega: eso no lo toca el tope
+    pump(lambda: top.mode == "wide", what="las tres columnas, a pantalla completa")
 
 
 def test_a_handbook_page_keeps_its_detail_without_widening_the_panel(open_window):
@@ -3577,10 +3608,10 @@ def test_a_powers_title_and_chip_stay_together_even_in_a_wide_panel(open_window,
     _ok1, title_bounds = title.compute_bounds(view)
     _ok2, chip_bounds = chip.compute_bounds(view)
     _ok3, button_bounds = button.compute_bounds(view)
-    # el chip, pegado al título (no con todo el ancho libre por en medio)...
-    assert chip_bounds.get_x() - (title_bounds.get_x() + title_bounds.get_width()) < 20
-    # ... y el hueco elástico se lo queda el tramo antes de los iconos, al final de la línea
-    assert button_bounds.get_x() - (chip_bounds.get_x() + chip_bounds.get_width()) > 1000
+    # el chip, pegado a los iconos (no con todo el ancho libre por en medio)...
+    assert button_bounds.get_x() - (chip_bounds.get_x() + chip_bounds.get_width()) < 20
+    # ... y el hueco elástico se lo queda el tramo entre el título y ese grupo
+    assert chip_bounds.get_x() - (title_bounds.get_x() + title_bounds.get_width()) > 1000
 
 
 def test_a_powers_title_chip_only_shows_the_level_of_the_form_you_are_viewing(open_window, tmp_path):
