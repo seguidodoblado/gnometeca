@@ -123,9 +123,10 @@ class MetaTable:
     def full(self, cell):
         self._attach(cell)
 
-    def row(self, label: str, value, wrap_label: bool = False):
-        """`wrap_label`: para etiquetas que no son nuestras (las de una web), que pueden ser largas."""
-        key = meta_cell(label, "meta-key")
+    def row(self, label: str, value, wrap_label: bool = False, classes: tuple = ()):
+        """`wrap_label`: para etiquetas que no son nuestras (las de una web), que pueden ser largas. `classes`: para
+        teñir también la celda del rótulo (p. ej. del mismo color que su valor)."""
+        key = meta_cell(label, "meta-key", *classes)
         key.set_wrap(wrap_label)
         self._attach(key, value)
 

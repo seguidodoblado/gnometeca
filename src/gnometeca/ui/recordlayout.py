@@ -25,6 +25,7 @@ class RecordLayout(Arranged):
         self.first, self.second, self.pages = first, second, pages
         self._parts = (header, media, side, first, second, pages)
         self.mode, self.offset = "narrow", 0
+        self.on_mode = None   # para que lo de fuera reaccione a un cambio de modo (ver `RecordView._set_wide_mode`)
         self._adjustment, self._scrolled = None, 0
         self.connect("map", self._follow)
         self.connect("unmap", self._unfollow)
@@ -134,6 +135,8 @@ class RecordLayout(Arranged):
 
     def arrange_allocate(self, width, height):
         self.mode, places, _total = self._plan(width)
+        if self.on_mode is not None:
+            self.on_mode(self.mode)
         offset = self.offset if self.mode == "wide" else 0
         for part, x, y, wide, tall in places:
             area = Gdk.Rectangle()

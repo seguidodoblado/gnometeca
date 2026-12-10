@@ -1,6 +1,11 @@
 from gnometeca import boosts, rpgsummary
 
 
+def guard(kind: str, value: str, types=(), other: str = "") -> boosts.Element:
+    return boosts.Element("", tipo="defense", guard_kind=kind, level=value, guard_types=list(types),
+                          guard_other=other)
+
+
 def test_each_filled_element_is_a_row_and_empty_powers_keep_their_name():
     hammer = boosts.Element("a", level="EX", damage="UN")
     found = rpgsummary.rows([("k", "Mjolnir", [hammer, boosts.Element("b")]), ("j", "Telepathy", [])])
@@ -9,10 +14,9 @@ def test_each_filled_element_is_a_row_and_empty_powers_keep_their_name():
 
 
 def test_defenses_are_grouped_by_what_they_stop_and_keep_the_highest():
-    skin = boosts.Element("s", guards=[boosts.Guard("resistance", "TY", ["energy"]),
-                                       boosts.Guard("resistance", "EX", ["physical"])])
-    hammer = boosts.Element("h", guards=[boosts.Guard("protection", "AM", ["energy"]),
-                                         boosts.Guard("resistance", "RM", ["energy"], "vacío")])
+    skin = boosts.Element("s", children=[guard("resistance", "TY", ["energy"]), guard("resistance", "EX", ["physical"])])
+    hammer = boosts.Element("h", children=[guard("protection", "AM", ["energy"]),
+                                           guard("resistance", "RM", ["energy"], "vacío")])
     found = rpgsummary.defenses([("a", "Skin", [skin]), ("b", "Hammer", [hammer])])
     assert [(row.kind, row.other, row.protection, row.resistance) for row in found] == [
         ("physical", "", "", "EX"), ("energy", "", "AM", "RM"), ("", "vacío", "", "RM")]
@@ -29,42 +33,60 @@ def test_levels_written_as_loose_stats_count_too():
 
 
 def test_without_a_level_of_its_own_a_power_shows_its_highest_guard():
-    guards = [boosts.Guard("protection", "EX", ["mental"]), boosts.Guard("resistance", "UN", ["aging"])]
-    bare = boosts.Element("b", guards=guards)
-    own = boosts.Element("o", level="FE", guards=guards)
-    noted = boosts.Element("n", stats=[("Nivel (Mortales)", "AM")], guards=guards)
+    guards = [guard("protection", "EX", ["mental"]), guard("resistance", "UN", ["aging"])]
+    bare = boosts.Element("b", children=guards)
+    own = boosts.Element("o", level="FE", children=guards)
+    noted = boosts.Element("n", stats=[("Nivel (Mortales)", "AM")], children=guards)
     found = rpgsummary.rows([("b", "Sonda", [bare]), ("o", "Propio", [own]), ("n", "Notas", [noted])])
     assert [(row.name, row.level) for row in found] == [("Sonda", "UN"), ("Propio", "FE"), ("Notas (Mortales)", "AM")]
     assert found[0].from_guards == [("protection", "EX"), ("resistance", "UN")] and not found[1].from_guards
 
 
 def test_what_has_a_name_of_its_own_is_listed_by_it():
-    ship = boosts.Element("Starship", block="k", title="Santuario II", level="MN",
-                          guards=[boosts.Guard("protection", "MN", ["physical"])])
-    drawn = boosts.Element("Starship", block="j", title="Santuario I", image="a.webp")
+    manifestation = boosts.Element("Santuario II", level="MN", children=[guard("protection", "MN", ["physical"])])
+    ship = boosts.Element("Starship", block="k", children=[manifestation])
+    drawn = boosts.Element("Starship", block="j", children=[boosts.Element("Santuario I", image="a.webp")])
     found = rpgsummary.rows([("k", "Starship", [ship]), ("j", "Starship", [drawn])])
-    assert [(row.key, row.name) for row in found] == [("k", "Santuario II"), ("j", "Santuario I")]
+    assert [(row.key, row.name) for row in found] == [("k", "Starship"), ("j", "Starship")]
+    assert [child.name for row in found for child in row.children] == ["Santuario II", "Santuario I"]
     assert rpgsummary.defenses([("k", "Starship", [ship])])[0].origins == [("k", "Santuario II")]
-    assert boosts.decode(boosts.encode(ship)) == ship and ship.label == "Santuario II"
+    assert boosts.decode(boosts.encode(ship)) == ship and ship.children[0].label == "Santuario II"
 
 
 def test_vehicles_have_their_own_table_with_their_figures():
     labels = (("Cuerpo", "Body"), ("Control",), ("Velocidad",), ("Protección",))
-    ship = boosts.Element("Starship", title="Santuario II", stats=[("Cuerpo", "MN"), ("Control", "MN"),
-                                                                  ("Velocidad", "CL3000"), ("Protección", "MN")])
+    ship = boosts.Element("Starship", stats=[("Cuerpo", "MN"), ("Control", "MN"),
+                                             ("Velocidad", "CL3000"), ("Protección", "MN")])
     tank = boosts.Element("Tank", damage="IN", stats=[("Body", "RM"), ("Velocidad (barro)", "PR"), ("Control", "TY")])
     mind = boosts.Element("Mind", stats=[("Control", "EX")])
-    found, rest = rpgsummary.vehicles([("s", "Starship", [ship]), ("t", "Tank", [tank]), ("m", "Mind", [mind])], labels)
+    found, rest = rpgsummary.vehicles([("s", "Santuario II", [ship]), ("t", "Tank", [tank]), ("m", "Mind", [mind])], labels)
     assert [(one.name, one.body, one.control, one.speed, one.protection) for one in found] == [
         ("Santuario II", "MN", "MN", "CL3000", "MN"), ("Tank", "RM", "TY", "PR (barro)", "")]
     assert [key for key, _name, _elements in rest] == ["t", "m"]   # el tanque, además, por su daño
 
 
-def test_the_english_view_reads_names_and_damage_types_in_english():
-    ship = boosts.Element("Starship", title="Santuario II", title_en="Sanctuary II", damage_type="Disparo (Shooting)")
-    assert (boosts.in_view(ship, True).title, boosts.in_view(ship, True).damage_type) == ("Sanctuary II", "Shooting")
-    assert boosts.in_view(ship, False).title == "Santuario II"
-    assert boosts.in_view(boosts.Element("a", title_en="Only"), False).title == "Only"
+def test_a_migrated_vehicle_is_told_apart_by_its_children_once_it_has_a_type():
+    # tras la migración de tipos (`boosts.migrate_tipos`), Cuerpo/Control/Velocidad ya no van en `stats`: son hijos
+    labels = (("Cuerpo", "Body"), ("Control",), ("Velocidad",), ("Protección",))
+    board = boosts.Element("Surfboard", tipo="gear", children=[
+        boosts.Element("Cuerpo", tipo="alteration", level="MN"), boosts.Element("Control", tipo="alteration", level="MN"),
+        boosts.Element("Velocidad", tipo="alteration", level="CL3000")])
+    gadget = boosts.Element("Gadget", tipo="gear", children=[boosts.Element("Munición", tipo="alteration", level="5")])
+    # un hijo que se llame igual por casualidad, pero sin ser Equipamiento, no cuenta como columna de vehículo
+    not_gear = boosts.Element("Poder", tipo="alteration", children=[
+        boosts.Element("Cuerpo", tipo="alteration", level="MN"), boosts.Element("Control", tipo="alteration", level="MN")])
+    found, rest = rpgsummary.vehicles(
+        [("b", "Tabla de surf", [board]), ("g", "Gadget", [gadget]), ("p", "Poder", [not_gear])], labels)
+    assert [(one.name, one.body, one.control, one.speed) for one in found] == [("Tabla de surf", "MN", "MN", "CL3000")]
+    assert [key for key, _name, _elements in rest] == ["g", "p"]   # el gadget por su munición; el poder no es vehículo
+
+
+def test_the_english_view_reads_damage_types_in_english_and_recurses_into_manifestations():
+    manifestation = boosts.Element("Santuario II", situation_en="Sanctuary II applies", situation="Santuario II")
+    ship = boosts.Element("Starship", damage_type="Disparo (Shooting)", children=[manifestation])
+    seen = boosts.in_view(ship, True)
+    assert seen.damage_type == "Shooting" and seen.children[0].situation == "Sanctuary II applies"
+    assert boosts.in_view(ship, False).children[0].situation == "Santuario II"
     assert boosts.damage_key("rayos raros") == "rayos raros" and boosts.damage_key("shooting") == "Shooting"
     assert boosts.damage_key("Disparo", ("Contundente", "Cortante", "Disparo")) == "Shooting"
     assert boosts.decode({"name": "a", "damage_type": "Energía (Energy)"}).damage_type == "Energy"   # lo de antes
