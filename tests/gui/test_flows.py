@@ -3544,6 +3544,45 @@ def test_each_form_shows_what_is_its_own(open_window, tmp_path):
     assert "Powers" not in view.others and "Contacts" in view.others
 
 
+def test_a_powers_title_and_chip_stay_together_even_in_a_wide_panel(open_window, tmp_path):
+    from gnometeca import boosts
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+    member = rpgrecord.Member("THOR", texts={"powers": [("Mjolnir", "His hammer.")]})
+    window = open_window()
+    book = tmp_path / "MU2.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    settle()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    holder.set_size_request(1800, -1)   # un panel ancho de verdad: ahí es donde se nota el hueco elástico mal puesto
+    window.cat_scroll.set_child(holder)
+    store = ElementStore(settings.RPG_INDEX, str(book), [3], "THOR")
+    store.save(0, [boosts.Element("Mjolnir", block="Powers/Mjolnir", level="UN 100")])
+    view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
+    holder.append(view)
+    settle()
+    pump(lambda: view.get_width() > 1000, what="que el panel se ensanche")
+    settle()
+    fold = next(e for e in view.block_folds
+               if any(label.get_label() == "Mjolnir" for label in all_of(e.get_label_widget(), Gtk.Label)))
+    label_widget = fold.get_label_widget()
+    title = next(lbl for lbl in all_of(label_widget, Gtk.Label) if not lbl.has_css_class("title-chip"))
+    chip = next(lbl for lbl in all_of(label_widget, Gtk.Label) if lbl.has_css_class("title-chip"))
+    button = next(iter(all_of(label_widget, Gtk.Button)))
+    _ok1, title_bounds = title.compute_bounds(view)
+    _ok2, chip_bounds = chip.compute_bounds(view)
+    _ok3, button_bounds = button.compute_bounds(view)
+    # el chip, pegado al título (no con todo el ancho libre por en medio)...
+    assert chip_bounds.get_x() - (title_bounds.get_x() + title_bounds.get_width()) < 20
+    # ... y el hueco elástico se lo queda el tramo antes de los iconos, al final de la línea
+    assert button_bounds.get_x() - (chip_bounds.get_x() + chip_bounds.get_width()) > 1000
+
+
 def test_a_powers_title_chip_only_shows_the_level_of_the_form_you_are_viewing(open_window, tmp_path):
     from gnometeca import boosts
     from gnometeca.ui.rpgrecordview import ElementStore, RecordView

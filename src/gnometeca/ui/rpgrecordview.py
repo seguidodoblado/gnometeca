@@ -1387,15 +1387,18 @@ class RecordView(Gtk.Box):
     def _block_title(self, title: str, stat, extra: list[Gtk.Widget] | None = None) -> Gtk.Widget:
         """El título de un poder u objeto: ya es la cabecera de su pliegue, coloreado del todo si tiene nivel (con su
         chip, visible aunque esté plegado: no hace falta abrirlo para verlo). `extra` (los iconos de tipo, pequeños)
-        va al final de la misma línea, para no gastar una fila aparte."""
+        va al final de la misma línea, para no gastar una fila aparte. El título y el chip van juntos, sin hueco
+        elástico entre ellos: el espacio que sobre se lo queda el final de la línea, antes de los iconos."""
         step = rank_step(stat) if stat else None
         classes = ["meta-cell", "meta-key"] + (["block-title", f"rank-{min(step, RANK_COLORS)}"] if step else [])
         box = Gtk.Box(spacing=8, hexpand=True, css_classes=classes)
-        box.append(Gtk.Label(label=title, xalign=0, hexpand=True, wrap=True, max_width_chars=28))
+        box.append(Gtk.Label(label=title, xalign=0, wrap=True, max_width_chars=28))
         if stat:
             box.append(Gtk.Label(label=_shown_stat(stat), css_classes=["title-chip"], valign=Gtk.Align.CENTER))
-        for widget in extra or []:
-            box.append(widget)
+        if extra:
+            box.append(Gtk.Box(hexpand=True))   # el hueco que sobre, aquí y no entre el título y el chip
+            for widget in extra:
+                box.append(widget)
         return box
 
     def _block_extra(self, key: str, title: str, section: str, titled: bool = True,
