@@ -50,6 +50,8 @@ class Element:
     situation_en: str = ""                 # «cuándo se aplica», en inglés
     labels_en: dict[str, str] = field(default_factory=dict)   # datos tuyos en inglés: «Nivel (Mortales)» -> «Level (Mortals)»
     default_on: bool = False               # la mejora viene activada: lo que el personaje siempre lleva encima
+    affects_other: str = ""                # si el efecto no es sobre ti sino sobre otro, a quién y qué le pasa;
+                                            # vacío: es sobre ti (los campos de mejora de arriba)
     grant: str = ""                        # en un objeto, si es un poder que da («yes» o «no»; sin decirlo, no lo da)
     id: str = ""                           # para nombrarlo desde fuera sin que le afecte renombrarlo, traducirlo o moverlo
     children: list["Element"] = field(default_factory=list)   # lo que cuelga de este poder u objeto: una variante
@@ -76,7 +78,8 @@ class Element:
 
     @property
     def boosts(self) -> bool:
-        return bool(any(self.mods.values()) or self.health is not None or self.karma is not None)
+        return bool(any(self.mods.values()) or self.health is not None or self.karma is not None
+                    or self.affects_other)
 
 
 def damage_key(text: str, names: Sequence[str] = ()) -> str:
@@ -179,7 +182,7 @@ def decode(data) -> Element | None:
             value = getattr(found, name)
             setattr(found, name, None if value is None else int(value))
         for name in ("name", "kind", "tipo", "situation", "damage", "damage_type", "reach", "ammo", "block", "text",
-                     "level", "material", "guard_kind", "guard_other", "situation_en", "grant", "id"):
+                     "level", "material", "guard_kind", "guard_other", "situation_en", "affects_other", "grant", "id"):
             setattr(found, name, str(getattr(found, name)))
         if found.tipo not in TIPOS:
             found.tipo = ""
@@ -204,7 +207,7 @@ def decode(data) -> Element | None:
             found = replace(found, situation="", mods={}, health=None, karma=None, damage="", reach="", ammo="",
                            damage_type="", image="", stats=[], tipo="", level="", material="", guard_kind="",
                            guard_types=[], guard_other="", situation_en="", labels_en={}, default_on=False,
-                           children=[migrated])
+                           affects_other="", children=[migrated])
     except (TypeError, ValueError, AttributeError):
         return None
     return found
@@ -239,7 +242,11 @@ def assign_ids(elements: Sequence[Element]) -> tuple[list[Element], int]:
 def _merge(elements: Sequence[Element]) -> tuple[Element, bool]:
     """Varios de tus elementos con el mismo bloque del libro, fundidos en uno: lo que tenga cualquiera de ellos
     (imagen, nivel, material, daño...), sus hijos y sus datos sueltos juntos. True si hay un conflicto real (dos
-    valores distintos de imagen, nivel, material o daño): entonces no se funden, para no adivinar cuál es el bueno."""
+    valores distintos de imagen, nivel, material o daño): entonces no se funden, para no adivinar cuál es el bueno.
+
+    Si no son todos de las mismas formas (p. ej. el mismo poder, repartido en una entrada por forma, cada una con su
+    propio nivel suelto), sus datos sueltos no se mezclan en uno: cada uno se convierte ya en un hijo con la forma de
+    donde viene, para no acabar enseñando el nivel de una forma como si fuera también el de otra."""
     if any(len({value for one in elements if (value := getattr(one, name))}) > 1
            for name in ("image", "level", "material", "damage")):
         return elements[0], True
@@ -250,7 +257,12 @@ def _merge(elements: Sequence[Element]) -> tuple[Element, bool]:
             if not getattr(base, name) and getattr(other, name):
                 base = replace(base, **{name: getattr(other, name)})
     children = [child for one in elements for child in one.children]
-    stats = [pair for one in elements for pair in one.stats]
+    if len({tuple(sorted(one.forms)) for one in elements}) > 1:
+        children += [Element(name=label, kind="power", tipo="alteration", level=value, forms=one.forms)
+                     for one in elements for label, value in one.stats]
+        stats = []
+    else:
+        stats = [pair for one in elements for pair in one.stats]
     return replace(base, children=children, stats=stats), False
 
 
@@ -267,14 +279,34 @@ def infer_tipo(element: Element) -> str:
     return "alteration"
 
 
+_VEHICLE_BODY = ("Cuerpo", "Body")
+_VEHICLE_CONTROL = ("Control",)
+_VEHICLE_SPEED = ("Velocidad", "Speed")
+_VEHICLE_PROTECTION = ("Protección", "Protection")
+
+
+def _vehicle_indexes(stats: Sequence[tuple[str, str]]) -> set[int]:
+    """Las posiciones de `stats` que son el desglose de un vehículo (Cuerpo, Control, Velocidad y, si la hay,
+    Protección): solo si hay al menos dos de los tres primeros, igual que exige `rpgsummary._vehicle` para
+    reconocer uno. Se quedan en `stats` (de ahí los lee el botón «+ Vehículo» y `rpgsummary._vehicle`), no se
+    convierten en hijos."""
+    names = (_VEHICLE_BODY, _VEHICLE_CONTROL, _VEHICLE_SPEED, _VEHICLE_PROTECTION)
+    if sum(any(label in group for label, _ in stats) for group in names[:3]) < 2:
+        return set()
+    return {at for at, (label, _value) in enumerate(stats) if any(label in group for group in names)}
+
+
 def _assign_tipo(element: Element) -> Element:
     """El mismo poder, con tipo si le faltaba y sus datos sueltos de `stats` convertidos en hijos (también en sus
-    propios hijos)."""
+    propios hijos) — salvo el desglose de un vehículo, que se queda en `stats` (ver `_vehicle_indexes`)."""
     children = [_assign_tipo(child) if child.kind == "power" else child for child in element.children]
-    extra = [Element(name=label, kind="power", tipo="alteration", level=value) for label, value in element.stats]
+    vehicle = _vehicle_indexes(element.stats)
+    kept = [pair for at, pair in enumerate(element.stats) if at in vehicle]
+    loose = [pair for at, pair in enumerate(element.stats) if at not in vehicle]
+    extra = [Element(name=label, kind="power", tipo="alteration", level=value) for label, value in loose]
     children = [*children, *extra]
     tipo = element.tipo or infer_tipo(replace(element, children=children))
-    return replace(element, tipo=tipo, stats=[], children=children)
+    return replace(element, tipo=tipo, stats=kept, children=children)
 
 
 def migrate_tipos(elements: Sequence[Element]) -> tuple[list[Element], int]:

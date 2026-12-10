@@ -202,7 +202,15 @@ BOOSTING = ("Powers", "Talents")
 KEYED = (*BOOSTING, "Contacts")   # los apartados a cuyos bloques se les puede marcar la forma, y añadir los tuyos   # los apartados cuyos bloques admiten mejoras
 
 
+def _boosts_self(element) -> bool:
+    """Si es de lo que se puede aplicar a las propias características: un efecto sobre otro no se aplica a ti."""
+    return element.boosts and not element.affects_other
+
+
 def _changes(element) -> list[tuple[str, str]]:
+    """Lo que hace el efecto: sobre ti (los CS, salud y karma) o, si es sobre otro, su propio texto libre."""
+    if element.affects_other:
+        return [(_("Afecta a"), element.affects_other)]
     names = ability_names()
     found = [(names[letter], f"{steps:+d}CS") for letter, steps in element.mods.items()]
     return found + [(label, str(value)) for label, value in ((_("Salud"), element.health), (_("Karma"), element.karma))
@@ -869,11 +877,11 @@ class RecordView(Gtk.Box):
         self.mine, self.blocks = mine, self._block_keys()
         self.english = original
         for element in mine:   # lo que viene activado, la primera vez que se ve; si lo apagas, apagado se queda
-            if element.boosts and element.default_on and element.switch not in self.seeded:
+            if _boosts_self(element) and element.default_on and element.switch not in self.seeded:
                 self.seeded.add(element.switch)
                 self.applied.add(element.switch)
-        self.applied &= {element.switch for element in mine if element.boosts}
-        active = [element for element in mine if element.boosts and element.switch in self.applied and self._here(element)]
+        self.applied &= {element.switch for element in mine if _boosts_self(element)}
+        active = [element for element in mine if _boosts_self(element) and element.switch in self.applied and self._here(element)]
         self.switches: list = []
         self.block_buttons: dict = {}
         self.add_buttons: dict = {}
@@ -1182,7 +1190,7 @@ class RecordView(Gtk.Box):
         """Todas las mejoras de la forma que se ve, juntas sobre las características: el mismo interruptor que en cada
         poder y en cada una de sus manifestaciones."""
         everyone = [part for element in self.mine for part in (element, *element.children)]
-        found = {element.switch: element for element in everyone if element.boosts and self._here(element)}
+        found = {element.switch: element for element in everyone if _boosts_self(element) and self._here(element)}
         if not found:
             return None
         box = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=12, row_spacing=4,
@@ -1240,8 +1248,9 @@ class RecordView(Gtk.Box):
             card.append(table.grid)
         if element.boosts:
             table = MetaTable()
-            heading(table, seen.situation or _("Mejora al personaje"),
-                    *([self._switch(element)] if self.switchable and self._here(element) else []))
+            heading(table, seen.situation or _("Efecto"),
+                    *([self._switch(element)] if self.switchable and _boosts_self(element) and self._here(element)
+                      else []))
             for label, value in _changes(element):
                 table.row(label, _value(value))
             card.append(table.grid)
@@ -1366,11 +1375,12 @@ class RecordView(Gtk.Box):
         return box
 
     def _block_stats(self, key: str) -> list:
-        """Los datos con rango de todos los tuyos en ese bloque (puede haber más de uno, por ejemplo una imagen
-        suelta y, aparte, sus datos): uno o varios chips para el título de su pliegue."""
+        """Los datos con rango de los tuyos en ese bloque que son de la forma que se ve (puede haber más de uno, por
+        ejemplo una imagen suelta y, aparte, sus datos): uno o varios chips para el título de su pliegue. Lo de otra
+        forma no cuenta: ya va aparte, plegado bajo «de otra forma»."""
         found = []
         for element in self.mine:
-            if element.block == key:
+            if element.block == key and self._here(element):
                 found += self._element_stats(element)
         return found
 
@@ -1708,17 +1718,14 @@ class RecordView(Gtk.Box):
     @reading_in_english(False)   # controles: en el idioma de la aplicación
     def _manifestations(self, key: str, at: int, element) -> Gtk.Widget | None:
         """Las manifestaciones de ese poder u objeto, con el botón para añadir una (sus guardas, aparte, se editan en
-        «Datos»: no salen aquí)."""
+        «Datos»: no salen aquí). Lo que es de otra forma va aparte, igual que con los tuyos de un bloque."""
         manifestations = [child for child in element.children if child.tipo != "defense"]
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_start=12)
 
         def commit(changed, key=key, at=at):
             return self._keep_manifestations(key, at, changed)
-        for number, manifestation in enumerate(manifestations):
-            if self.manifestation_form == (key, at, number):
-                box.append(self._element_editor(manifestations, number, key="", section=element.section,
-                                                commit=commit, object_key=key))
-                continue
+
+        def fold(number: int, manifestation) -> Gtk.Widget:
             inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=8)   # aire bajo su título
             card = self._element_card(manifestations, number,
                                       buttons=self._manifestation_buttons(key, at, manifestations, number),
@@ -1732,7 +1739,24 @@ class RecordView(Gtk.Box):
             if accent := _element_accent(manifestation):   # el marco de color envuelve toda la manifestación
                 inner.add_css_class("element-card")
                 inner.add_css_class(f"rank-{min(accent, RANK_COLORS)}")
-            box.append(self._manifestation_fold(f"manifestation:{key}:{at}:{number}", manifestation, inner))
+            return self._manifestation_fold(f"manifestation:{key}:{at}:{number}", manifestation, inner)
+        away = [number for number, manifestation in enumerate(manifestations)
+                if not boosts.of_form(manifestation.forms, self.shown_form)
+                and self.manifestation_form != (key, at, number)]
+        for number, manifestation in enumerate(manifestations):
+            if number in away:
+                continue
+            if self.manifestation_form == (key, at, number):
+                box.append(self._element_editor(manifestations, number, key="", section=element.section,
+                                                commit=commit, object_key=key))
+                continue
+            box.append(fold(number, manifestation))
+        if away:
+            others = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            for number in away:
+                others.append(self._form_note(manifestations[number].forms))
+                others.append(fold(number, manifestations[number]))
+            box.append(self._other_forms(f"manifestation:{key}:{at}", len(away), others))
         if self.manifestation_form == (key, at, -1):
             box.append(self._element_editor(manifestations, -1, key="", section=element.section,
                                             commit=commit, object_key=key))
@@ -1973,30 +1997,46 @@ class RecordView(Gtk.Box):
         guard_section.append(add_guards)
         data.append(guard_section)
         data.append(self._stats_editor(stats, element.labels_en))
-        boost = part("boost", _("Mejora al personaje"), element.boosts or element.situation
+        boost = part("boost", _("Efecto"), element.boosts or element.situation
                      or element.health is not None or element.karma is not None)
         entry("situation", element.situation, _("Cuándo se aplica (opcional)"), boost)
         entry("situation_en", element.situation_en, _("Cuándo se aplica, en inglés (opcional)"), boost)
-        boost.append(Gtk.Label(label=_("Niveles que sube o baja (CS)"), xalign=0, css_classes=["dim-label"]))
+        # a quién afecta: a ti (los campos de siempre) o a otro (solo un texto libre, sin aplicarse a tus propias
+        # características: no hay otro personaje que trackear en la ficha)
+        on_self = Gtk.ToggleButton(label=_("Personaje"), active=not element.affects_other)
+        on_other = Gtk.ToggleButton(label=_("Afecta a otro"), active=bool(element.affects_other), group=on_self)
+        self.affects_buttons = {"self": on_self, "other": on_other}
+        target_line = Gtk.Box(css_classes=["linked"])
+        target_line.append(on_self)
+        target_line.append(on_other)
+        boost.append(target_line)
+        self_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, visible=not element.affects_other)
+        other_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, visible=bool(element.affects_other))
+        on_self.bind_property("active", self_box, "visible")
+        on_other.bind_property("active", other_box, "visible")
+        boost.append(self_box)
+        boost.append(other_box)
+        self_box.append(Gtk.Label(label=_("Niveles que sube o baja (CS)"), xalign=0, css_classes=["dim-label"]))
         grid = Gtk.Grid(column_spacing=8, row_spacing=4)
         for at, letter in enumerate(ABILITIES):
             spin = fields[letter] = Gtk.SpinButton.new_with_range(-9, 9, 1)
             spin.set_value(element.mods.get(letter, 0))
             grid.attach(Gtk.Label(label=ability_names()[letter], xalign=0), 0, at, 1, 1)
             grid.attach(spin, 1, at, 1, 1)
-        boost.append(grid)
+        self_box.append(grid)
         lasting = self.default_check = Gtk.CheckButton(
             label=_("Activada de serie"), active=element.default_on,
             tooltip_text=_("Para lo que el personaje siempre lleva encima: al abrir la ficha ya está aplicada"))
-        boost.append(lasting)
+        self_box.append(lasting)
+        entry("health", element.health, _("Salud, si no es la calculada"), self_box)
+        entry("karma", element.karma, _("Karma, si no es el calculado"), self_box)
+        entry("affects_other", element.affects_other, _("A quién y qué le pasa"), other_box)
         self.grant_check = None
         if object_key and "gear" in self._found_tipos([el for el in self.mine if el.block == object_key]):
             self.grant_check = Gtk.CheckButton(
                 label=_("Es un poder que da el objeto"), active=rpgsummary.grants(element),
                 tooltip_text=_("Sale también entre los poderes, con el nombre del objeto"))
             data.append(self.grant_check)
-        entry("health", element.health, _("Salud, si no es la calculada"), boost)
-        entry("karma", element.karma, _("Karma, si no es el calculado"), boost)
         if (section or element.section) == "Contacts":   # un contacto no lleva datos ni mejora a nadie
             for name in ("data", "boost"):
                 checks[name].set_active(False)
@@ -2033,14 +2073,16 @@ class RecordView(Gtk.Box):
                 fields["name"].grab_focus()
                 return
             other_children = [child for child in element.children if child.tipo != "defense"]
+            on_self = self.affects_buttons["self"].get_active()   # «Personaje»: los campos de siempre; si no, el texto
             made = boosts.Element(
                 name=element.name if key else text("name"),
                 kind={"Talents": "talent", "Contacts": "contact"}.get(section or element.section, "power"),
                 tipo=next((kind for kind, button in self.tipo_buttons.items() if button.get_active()), ""),
                 situation=text("situation"),
                 mods={letter: fields[letter].get_value_as_int() for letter in ABILITIES
-                     if fields[letter].get_value_as_int()},
-                health=number_in("health"), karma=number_in("karma"), damage=_level_value(damage),
+                     if fields[letter].get_value_as_int()} if on_self else {},
+                health=number_in("health") if on_self else None,
+                karma=number_in("karma") if on_self else None, damage=_level_value(damage),
                 reach=text("reach"), ammo=text("ammo"), block=key,
                 text="" if key else fields["text"].get_text(*fields["text"].get_bounds(), False).strip(),
                 stats=[(label.get_text().strip(), _level_value(value)) for label, value, _line in self.stat_rows
@@ -2050,7 +2092,8 @@ class RecordView(Gtk.Box):
                 material=_level_value(fields["material"]),
                 forms=boosts.marked([at for at, check in enumerate(self.element_forms) if check.get_active()],
                                     len(self.element_forms)) if self.element_forms else element.forms,
-                situation_en=text("situation_en"), default_on=lasting.get_active(), grant=element.grant,
+                situation_en=text("situation_en"), default_on=lasting.get_active() if on_self else False,
+                affects_other=text("affects_other") if not on_self else "", grant=element.grant,
                 labels_en={label.get_text().strip(): said for label, _value_, _line in self.stat_rows
                            if label.get_text().strip() and self.stat_english[label].get_visible()
                            and (said := self.stat_english[label].get_text().strip())},

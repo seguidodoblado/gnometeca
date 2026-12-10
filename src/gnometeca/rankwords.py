@@ -1,7 +1,7 @@
 """Dónde se nombra un nivel de poder en la descripción de un poder, en inglés o en español (sin interfaz).
 
 Muchas son palabras corrientes («bueno», «normal»): en un texto traducido solo cuentan si el original nombra ese nivel
-o si van junto a «rango», «intensidad» y similares."""
+o si van junto a «rango», «intensidad», «material» y similares."""
 import colorsys
 import re
 
@@ -14,8 +14,8 @@ _COMMON = {"FE": r"d[ée]bil(?:es)?|floj[oa]s?", "PR": r"pobres?|deficientes?", 
            "GD": r"buen[oa]s?|buen", "RM": r"extraordinari[oa]s?|destacables?", "AM": r"sorprendentes?|impresionantes?"}
 _SHIFT = r"(?:shift|cambio|turno|desplazamiento|divino)[ -]?"
 _CLASS = r"(?:class|clase|c[óo]smico|CL)[ -]?"
-_CONTEXT = r"(?:rango|nivel|intensidad)(?:\s+(?:de|es|era))?\s+$"
-_AFTER = r"^\s+(?:rango|nivel|intensidad)\b"
+_CONTEXT = r"(?:rango|nivel|intensidad|material)(?:\s+(?:de|es|era))?\s+$"
+_AFTER = r"^\s+(?:rango|nivel|intensidad|material)\b"
 _BOOK = "|".join(name.title() for name in _RANKS if " " not in name)
 
 

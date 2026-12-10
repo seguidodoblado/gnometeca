@@ -29,6 +29,14 @@ def test_an_element_survives_being_saved_and_nonsense_is_ignored():
     assert boosts.decode({"nombre": 1}) is None and boosts.decode({"name": "x", "mods": {"Z": 1}}).mods == {}
 
 
+def test_an_effect_on_someone_else_counts_as_a_boost_without_mods():
+    # la silla de Khan: controla la mente de otro, no sube ni baja tus propias características
+    throne = boosts.Element("Trono de Khan", affects_other="Control mental: Viuda Negra")
+    assert throne.boosts and not boosts.Element("Nada").boosts
+    assert boosts.decode(boosts.encode(throne)) == throne
+    assert boosts.decode({"name": "x", "affects_other": 7}).affects_other == "7"
+
+
 def test_an_element_may_have_its_own_stats():
     element = boosts.Element("Furgoneta", stats=[("Cuerpo", "GD 10"), ("Plazas", "2")])
     assert boosts.decode(boosts.encode(element)) == element and not element.boosts
@@ -150,3 +158,34 @@ def test_migrate_tipos_leaves_what_already_has_a_tipo_alone():
     done = boosts.Element("Garras", tipo="attack", damage="RM 30")
     given, count = boosts.migrate_tipos([done])
     assert count == 0 and given == [done]
+
+
+def test_migrating_a_vehicles_own_stats_keeps_them_as_stats_not_as_manifestations():
+    ship = boosts.Element("Sanctuary II", gear=True,
+                           stats=[("Cuerpo", "MN 75"), ("Control", "CL3000"), ("Velocidad", "CL3000")])
+    given, count = boosts.migrate_tipos([ship])
+    assert count == 1   # solo darle tipo: sus datos de vehículo no se cuentan como convertidos en hijos
+    migrated = given[0]
+    assert migrated.tipo == "gear" and not migrated.children
+    assert migrated.stats == [("Cuerpo", "MN 75"), ("Control", "CL3000"), ("Velocidad", "CL3000")]
+
+
+def test_migrating_a_power_split_one_entry_per_form_keeps_each_level_tagged_to_its_own_form():
+    here = boosts.Element("Teleport", block="Powers/Teleport", stats=[("Nivel", "UN 100")], forms=[0])
+    there = boosts.Element("Teleport", block="Powers/Teleport", stats=[("Nivel", "SHX 150")], forms=[1])
+    given, count = boosts.migrate_tipos([here, there])
+    assert count == 2   # la fusión, y darle tipo
+    assert len(given) == 1
+    fused = given[0]
+    assert not fused.stats
+    assert [(child.name, child.level, child.forms) for child in fused.children] == [
+        ("Nivel", "UN 100", [0]), ("Nivel", "SHX 150", [1])]
+
+
+def test_migrating_a_loose_stat_alongside_a_single_vehicle_label_still_becomes_a_manifestation():
+    gadget = boosts.Element("Cinturón", gear=True, stats=[("Control", "CL1000"), ("Alcance", "10 m")])
+    given, count = boosts.migrate_tipos([gadget])
+    assert count == 1
+    migrated = given[0]
+    assert not migrated.stats   # un solo dato de vehículo (Control) no basta: no hay vehículo que reconocer
+    assert [child.name for child in migrated.children] == ["Control", "Alcance"]

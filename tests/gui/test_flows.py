@@ -3544,6 +3544,89 @@ def test_each_form_shows_what_is_its_own(open_window, tmp_path):
     assert "Powers" not in view.others and "Contacts" in view.others
 
 
+def test_a_powers_title_chip_only_shows_the_level_of_the_form_you_are_viewing(open_window, tmp_path):
+    from gnometeca import boosts
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+
+    def figures(rank, number):
+        return rpgrecord.Statistics([rpgrecord.Stat(rank, number)] * 7, number * 4, number * 3)
+    member = rpgrecord.Member("SURFER", figures("RM", 30), texts={"powers": [("Teleport", "He teleports.")]},
+                              form="Original", others=[rpgrecord.Form("Divino X", figures("IN", 40))])
+    window = open_window()
+    book = tmp_path / "MU6.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("SURFER", [3])]))
+    settle()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    store = ElementStore(settings.RPG_INDEX, str(book), [3], "SURFER")
+    # el mismo bloque, repartido en dos de las tuyas, cada una de una forma distinta (como «Teletransportación»)
+    store.save(0, [boosts.Element("Teleport", block="Powers/Teleport", level="UN 100", forms=[0]),
+                   boosts.Element("Teleport", block="Powers/Teleport", level="SHX 150", forms=[1])])
+    view = RecordView(window, rpgrecord.Record([member]), "surfer", elements=store)
+    holder.append(view)
+    settle()
+
+    def chip_values():
+        fold = next(e for e in view.block_folds
+                   if any(label.get_label() == "Teleport" for label in all_of(e.get_label_widget(), Gtk.Label)))
+        return {label.get_label() for label in all_of(fold.get_label_widget(), Gtk.Label)
+               if label.has_css_class("title-chip")}
+    assert chip_values() == {"Sobrenatural · UN 100"}   # el picker empieza en la forma 0 («Original»)
+    view.form_picker.set_selected(1)
+    settle()
+    assert chip_values() == {"Divino X · SHX 150"}   # y no los dos a la vez
+
+
+def test_a_manifestations_level_only_shows_up_under_the_form_you_are_viewing(open_window, tmp_path):
+    from gnometeca import boosts
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+
+    def figures(rank, number):
+        return rpgrecord.Statistics([rpgrecord.Stat(rank, number)] * 7, number * 4, number * 3)
+    member = rpgrecord.Member("SURFER", figures("RM", 30), texts={"powers": [("Teleport", "He teleports.")]},
+                              form="Original", others=[rpgrecord.Form("Divino X", figures("IN", 40))])
+    window = open_window()
+    book = tmp_path / "MU6.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("SURFER", [3])]))
+    settle()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    store = ElementStore(settings.RPG_INDEX, str(book), [3], "SURFER")
+    # ya fundido (como hace «Unificar» en el Taller): un «Nivel» por forma, cada uno con la suya
+    store.save(0, [boosts.Element("Teleport", block="Powers/Teleport", children=[
+        boosts.Element("Nivel", kind="power", tipo="alteration", level="UN 100", forms=[0]),
+        boosts.Element("Nivel", kind="power", tipo="alteration", level="SHX 150", forms=[1])])])
+    view = RecordView(window, rpgrecord.Record([member]), "surfer", elements=store)
+    holder.append(view)
+    settle()
+
+    others_key = "manifestation:Powers/Teleport:0"
+    # mientras está plegado, lo que cuelga dentro ni siquiera se ve al recorrer el árbol: no hace falta más para
+    # saber que no se enseñan las dos a la vez
+    assert others_key in view.others and not view.others[others_key].get_expanded()
+    assert "Sobrenatural · UN 100" in chat_texts(view) and "Divino X · SHX 150" not in chat_texts(view)
+    assert any("1 de otra forma" in text for text in chat_texts(view))
+    view.form_picker.set_selected(1)
+    settle()
+    assert "Divino X · SHX 150" in chat_texts(view) and "Sobrenatural · UN 100" not in chat_texts(view)
+    assert others_key in view.others and not view.others[others_key].get_expanded()
+    view.others[others_key].set_expanded(True)   # y, si lo despliegas, ahí está la de la otra forma
+    settle()
+    assert "Sobrenatural · UN 100" in chat_texts(view) and "Forma: Original" in chat_texts(view)
+
+
 def test_one_resistance_covers_several_types(open_window, tmp_path):
     from gnometeca.ui.rpgrecordview import ElementStore, RecordView
     Gtk = window_module.Gtk
@@ -4275,6 +4358,56 @@ def test_an_object_gives_powers_and_boosts_and_a_boost_can_start_on(open_window,
     settle()
     assert store.load(0)[2].children[0].grant == "no" and not view.summary.get("powers")
     assert store.load(0)[0].default_on
+
+
+def test_a_power_can_affect_someone_else_instead_of_your_own_character(open_window, tmp_path):
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+    member = rpgrecord.Member("KHAN", texts={"powers": [("Throne", "His chair.")]})
+    window = open_window()
+    book = tmp_path / "MU5.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("KHAN", [4])]))
+    settle()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    store = ElementStore(settings.RPG_INDEX, str(book), [4], "KHAN")
+    view = RecordView(window, rpgrecord.Record([member]), "khan", elements=store)
+    holder.append(view)
+    settle()
+    view.block_buttons["Powers/Throne"].emit("clicked")
+    settle()
+    assert view.affects_buttons["self"].get_active() and not view.affects_buttons["other"].get_active()
+    view.part_checks["boost"].set_active(True)
+    view.affects_buttons["other"].set_active(True)
+    view.element_fields["affects_other"].set_text("Control mental: Viuda Negra pierde el control de sus acciones")
+    view.keep_element.emit("clicked")
+    settle()
+    saved = store.load(0)[0]
+    assert saved.affects_other == "Control mental: Viuda Negra pierde el control de sus acciones"
+    assert not saved.mods and saved.health is None and saved.karma is None and not saved.default_on
+    # sin interruptor de aplicarlo a uno mismo: no hay otro personaje que trackear en la ficha
+    assert not any(switch.get_tooltip_text() == "Aplicar esta mejora a las características"
+                  for switch in all_of(view, Gtk.Switch))
+    texts = chat_texts(view)
+    assert "Efecto" in texts and "Afecta a" in texts
+    assert "Control mental: Viuda Negra pierde el control de sus acciones" in texts
+    # vuelves a «Personaje»: el texto libre se vacía al guardar y puedes rellenar lo de siempre
+    next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Editar este elemento").emit("clicked")
+    settle()
+    assert not view.affects_buttons["self"].get_active() and view.affects_buttons["other"].get_active()
+    view.affects_buttons["self"].set_active(True)
+    view.element_fields["F"].set_value(2)
+    view.keep_element.emit("clicked")
+    settle()
+    saved = store.load(0)[0]
+    assert saved.mods == {"F": 2} and not saved.affects_other
+    assert any(switch.get_tooltip_text() == "Aplicar esta mejora a las características"
+              for switch in all_of(view, Gtk.Switch))
 
 
 def test_a_wrong_wikipedia_article_can_be_replaced_and_the_choice_is_remembered(open_window, monkeypatch):

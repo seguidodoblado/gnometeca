@@ -17,6 +17,14 @@ def test_spanish_common_words_need_the_original_or_a_context():
         ("asombrosa", "AM"), ("buen", "GD"), ("bueno", "GD"), ("Cambio Y", "SHY"), ("clase 1.000", "CL1000")]
 
 
+def test_a_material_next_to_a_rank_word_counts_as_context_even_without_the_original_capitalized():
+    # el original del libro a veces no pone el rango en mayúscula ahí (no es él quien lo confirma): basta con que
+    # vaya pegado a «material», igual que con «rango», «nivel» o «intensidad»
+    original = "Armed with weapons of monstrous intensity. The helmet is a monstrous material."
+    text = "Armado con armas de intensidad Monstruosa. El casco es un material monstruoso."
+    assert said(text, rankwords.spanish(text, original)) == [("Monstruosa", "MN"), ("monstruoso", "MN")]
+
+
 def test_spanish_text_of_your_own():
     text = "Una fuerza monstruosa y un buen ojo; intensidad pobre."
     assert said(text, rankwords.spanish(text)) == [("monstruosa", "MN"), ("pobre", "PR")]
