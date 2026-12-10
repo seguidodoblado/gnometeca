@@ -95,8 +95,11 @@ entry.search > text { margin-left: 8px; }
 .power-summary .meta-table { font-size: 0.78em; background-color: @theme_base_color; }
 .power-summary .meta-cell { padding: 1px 6px; }
 .power-summary .meta-cell.meta-value > .summary-link { padding: 0; }
-.form-marked > button, button.gear-toggle:checked { background-color: alpha(@theme_selected_bg_color, 0.55); }
-.gear-badge { font-size: 0.8em; padding: 1px 10px; border-radius: 999px; background-color: alpha(currentColor, 0.14); }
+.form-marked > button, button.tipo-marked {
+   background-color: alpha(@theme_selected_bg_color, 0.55); }
+button.tipo-marked { border: 1.5px solid rgba(0, 0, 0, 0.6); }
+button.tipo-unmarked { opacity: 0.35; }
+button.tipo-mini { min-width: 20px; min-height: 20px; padding: 2px; }
 .other-character { font-size: 0.9em; padding: 4px 14px; border-radius: 999px;
                    border: 1px solid alpha(currentColor, 0.22); }
 .rank-caption { font-size: 0.78em; opacity: 0.6; }
@@ -178,6 +181,28 @@ button.suggested-action.ficha-gcstar-send:disabled { background: alpha(#3584e4, 
 # con las dos clases, para que no los tape el fondo de .meta-key
 CSS += "".join(f".meta-cell.rank-{level} {{ background-color: {color}; color: {'white' if light else 'black'}; }}\n"
                for level, (color, light) in enumerate(RANK_PALETTE, 1)).encode()
+# el marco de la tarjeta de un poder u objeto (y el de su manifestación), del color de su nivel: se ve de un vistazo
+# sin tener que leer la cifra
+CSS += b".element-card { padding-left: 10px; }\n"
+CSS += "".join(f".element-card.rank-{level} {{ border-left: 4px solid {color}; }}\n"
+               for level, (color, _light) in enumerate(RANK_PALETTE, 1)).encode()
+# la misma franja de color, pero junto al rótulo de un pliegue: se ve el nivel aunque esté plegado
+CSS += b".rank-stripe { min-width: 4px; min-height: 14px; border-radius: 2px; }\n"
+CSS += "".join(f".rank-stripe.rank-{level} {{ background-color: {color}; }}\n"
+               for level, (color, _light) in enumerate(RANK_PALETTE, 1)).encode()
+# el título de un poder u objeto, todo él del color de su nivel (reaprovecha .meta-cell.rank-N: mismo fondo y texto)
+CSS += b".block-title { padding: 4px 8px; border-radius: 6px; }\n"
+# el pliegue de un poder, sin su triángulo de GTK: con o sin manifestaciones, el título empieza en el mismo sitio
+CSS += (b"expander.power-fold > title > arrow { min-width: 0; min-height: 0; margin: 0; padding: 0; opacity: 0; "
+        b"-gtk-icon-size: 0; }\n"
+        b"expander.power-fold > title { padding-left: 0; margin-left: 0; }\n")
+# en el resumen, el propio chip con el número de manifestaciones pliega y despliega: sin triángulo, discreto
+CSS += b"button.count-badge { background-color: alpha(currentColor, 0.12); border-radius: 999px; min-height: 0; " \
+       b"min-width: 0; padding: 0 7px; font-size: 0.8em; font-weight: bold; }\n"
+CSS += b"button.count-badge:checked { background-color: alpha(currentColor, 0.26); }\n"
+# su chip de nivel, visible aunque esté plegado: un poco más oscuro que el título para distinguirse de él
+CSS += b".title-chip { background-color: alpha(black, 0.18); border-radius: 999px; padding: 1px 9px; " \
+       b"font-weight: bold; font-size: 0.85em; }\n"
 # los escalones de un nivel del Manual: apagados, y pintados hasta el suyo con los mismos colores
 CSS += b".rung { background-color: alpha(currentColor, 0.14); border-radius: 2px; }\n"
 CSS += b".ladder-info > button { min-height: 20px; min-width: 20px; padding: 0 2px; }\n"

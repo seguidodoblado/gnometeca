@@ -38,6 +38,33 @@ def test_an_element_may_have_its_own_stats():
     assert boosts.ranked("10") is None and boosts.ranked("dos") is None
 
 
+def test_an_element_may_have_children_at_any_depth():
+    nested = {"name": "x", "block": "k", "children": [{"name": "nope", "block": "k", "children": [
+        {"name": "deep"}]}]}
+    found = boosts.decode(nested)
+    assert len(found.children) == 1
+    only = found.children[0]
+    assert only.name == "nope" and only.block == "" and [child.name for child in only.children] == ["deep"]
+    element = boosts.Element("Rifle", block="k", children=[boosts.Element("Rifle de asalto", level="RM")])
+    assert boosts.decode(boosts.encode(element)) == element
+    old_key = boosts.decode({"name": "x", "block": "k", "manifestations": [{"name": "nope"}]})
+    assert [child.name for child in old_key.children] == ["nope"]   # el campo se llamaba así antes del cambio
+
+
+def test_an_old_proper_name_becomes_its_first_manifestation():
+    old = {"name": "Starship", "block": "k", "title": "Santuario II", "level": "MN",
+           "image": "0123456789abcdef.webp", "mods": {"F": 1}}
+    found = boosts.decode(old)
+    assert found.name == "Starship" and found.block == "k" and found.level == "" and found.image == "" and not found.mods
+    manifestation = found.children[0]
+    assert (manifestation.name, manifestation.level, manifestation.image, manifestation.mods) == (
+        "Santuario II", "MN", "0123456789abcdef.webp", {"F": 1})
+    assert manifestation.id and boosts.needs_id(manifestation)
+    again = {**old, "title_en": "Sanctuary II"}
+    assert boosts.decode(again).children[0].name == "Santuario II"   # con los dos, el español manda
+    assert boosts.decode({"name": "a", "title_en": "Only"}).children[0].name == "Only"
+
+
 def test_only_a_well_formed_image_name_is_kept():
     assert boosts.decode({"name": "x", "image": "0123456789abcdef.webp"}).image == "0123456789abcdef.webp"
     assert boosts.decode({"name": "x", "image": "../../secreto.png"}).image == ""
@@ -69,19 +96,57 @@ def test_the_internal_id_is_a_short_hex_string():
 
 def test_what_needs_an_internal_id():
     yours = boosts.Element("Bola")   # sin block: siempre lo necesita
-    named = boosts.Element("Rifle", block="Powers/0", title="Rifle de asalto")   # con Nombre propio
+    manifestation = boosts.Element("Rifle de asalto")   # sin block: un hijo siempre lo necesita
+    named = boosts.Element("Rifle", block="Powers/0", children=[manifestation])
     granted = boosts.Element("Rifle", block="Powers/0", grant="yes")   # marcado como poder que otorga
     loose = boosts.Element("Rifle", block="Powers/0")   # dato suelto, sin nombre ni otorgamiento
-    assert boosts.needs_id(yours) and boosts.needs_id(named) and boosts.needs_id(granted)
-    assert not boosts.needs_id(loose)
+    assert boosts.needs_id(yours) and boosts.needs_id(manifestation) and boosts.needs_id(granted)
+    assert not boosts.needs_id(loose) and not boosts.needs_id(named)
 
 
 def test_assign_ids_only_touches_what_needs_it_and_keeps_existing_ones():
     yours = boosts.Element("Bola")
     loose = boosts.Element("Rifle", block="Powers/0")
-    already = boosts.Element("Colt", block="Powers/1", title="Colt plateado", id="abc123abc123")
+    already = boosts.Element("Colt", block="Powers/1", children=[boosts.Element("Colt plateado")],
+                             id="abc123abc123")
     given, count = boosts.assign_ids([yours, loose, already])
-    assert count == 1
-    assert given[0].id and given[1].id == "" and given[2].id == "abc123abc123"
+    assert count == 2   # su propio id y el de su hijo
+    assert given[0].id and given[1].id == "" and given[2].id == "abc123abc123" and given[2].children[0].id
     again, count_again = boosts.assign_ids(given)
     assert count_again == 0 and again == given
+
+
+def test_powers_split_across_several_entries_of_the_same_block_get_fused_into_one():
+    level = boosts.Element("", block="Powers/0", level="EX 20")
+    picture = boosts.Element("", block="Powers/0", image="vuelo.png")
+    loose = boosts.Element("", block="Powers/0", stats=[("En atmosfera planetaria", "AM 50")])
+    given, count = boosts.migrate_tipos([level, picture, loose])
+    assert count == 2   # la fusión, y darle tipo (su hijo del dato suelto no se cuenta aparte)
+    assert len(given) == 1
+    fused = given[0]
+    assert fused.level == "EX 20" and fused.image == "vuelo.png" and fused.tipo == "alteration" and not fused.stats
+    assert fused.children == [boosts.Element("En atmosfera planetaria", kind="power", tipo="alteration", level="AM 50")]
+
+
+def test_a_real_conflict_between_two_split_entries_is_not_guessed_and_they_stay_apart():
+    first = boosts.Element("", block="Powers/0", level="EX 20")
+    second = boosts.Element("", block="Powers/0", level="RM 30")   # dos niveles distintos: no se sabe cuál es
+    given, count = boosts.migrate_tipos([first, second])
+    assert count == 2   # no se funden, pero cada uno recibe tipo igualmente
+    assert len(given) == 2 and {element.tipo for element in given} == {"alteration"}
+
+
+def test_tipo_is_inferred_from_what_the_power_already_has():
+    attack = boosts.Element("Garras", damage="RM 30")
+    defense = boosts.Element("Piel", children=[boosts.Element("", tipo="defense", guard_kind="protection", level="GD 10")])
+    gear = boosts.Element("Casco", gear=True)
+    alteration = boosts.Element("Conciencia Cósmica", mods={"R": 2})
+    given, count = boosts.migrate_tipos([attack, defense, gear, alteration])
+    assert count == 4
+    assert [element.tipo for element in given] == ["attack", "defense", "gear", "alteration"]
+
+
+def test_migrate_tipos_leaves_what_already_has_a_tipo_alone():
+    done = boosts.Element("Garras", tipo="attack", damage="RM 30")
+    given, count = boosts.migrate_tipos([done])
+    assert count == 0 and given == [done]

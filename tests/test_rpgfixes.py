@@ -180,13 +180,32 @@ def test_old_elements_get_an_internal_id_once_you_apply_the_previewed_conversion
     where = tmp_path / "rpg.json"
     index(where, volume(mine, 3))
     fixes = rpgfixes.Fixes(where)
-    named = boosts.Element("Rifle", block="Powers/0", title="Rifle de asalto")
+    named = boosts.Element("Rifle", block="Powers/0", children=[boosts.Element("Rifle de asalto")])
     loose = boosts.Element("Rifle", block="Powers/0")
     yours = boosts.Element("Bola")
     fixes.set_elements(mine, [3], "F3", 0, [named, loose, yours])
-    assert fixes.preview_ids() == 2   # probar sobre una copia no toca los datos
+    assert fixes.preview_ids() == 2   # probar sobre una copia no toca los datos: su manifestación y lo tuyo
     assert fixes.elements(mine, [3], 0) == [named, loose, yours]
     assert fixes.apply_ids() == 2
     after = fixes.elements(mine, [3], 0)
-    assert after[0].id and after[2].id and not after[1].id
+    assert after[0].children[0].id and after[2].id and not after[0].id and not after[1].id
     assert fixes.preview_ids() == 0 and fixes.apply_ids() == 0   # ya convertido: no vuelve a tocar nada
+
+
+def test_old_block_splits_get_fused_and_typed_once_you_apply_the_previewed_conversion(tmp_path):
+    mine = book(tmp_path / "mio")
+    where = tmp_path / "rpg.json"
+    index(where, volume(mine, 3))
+    fixes = rpgfixes.Fixes(where)
+    level = boosts.Element("Vuelo", block="Powers/0", level="EX 20")
+    picture = boosts.Element("Vuelo", block="Powers/0", image="0123456789abcdef.png")
+    attack = boosts.Element("Garras", damage="RM 30")
+    fixes.set_elements(mine, [3], "F3", 0, [level, picture, attack])
+    assert fixes.preview_tipos() == 3   # probar sobre una copia no toca los datos: funde el bloque y da tipo a todo
+    assert fixes.elements(mine, [3], 0) == [level, picture, attack]
+    assert fixes.apply_tipos() == 3
+    after = fixes.elements(mine, [3], 0)
+    assert len(after) == 2   # «level» y «picture» ya son uno solo
+    assert after[0].level == "EX 20" and after[0].image == "0123456789abcdef.png" and after[0].tipo == "alteration"
+    assert after[1].tipo == "attack"
+    assert fixes.preview_tipos() == 0 and fixes.apply_tipos() == 0   # ya convertido: no vuelve a tocar nada

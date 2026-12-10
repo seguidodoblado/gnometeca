@@ -26,11 +26,13 @@ def test_contacts_of_your_own_go_to_their_section():
     assert boosts.decode({"name": "x", "forms": ["1"]}).forms == [1]
 
 
-def test_guards_keep_their_type_keys_and_ignore_unknown_ones():
-    made = boosts.Element("Skin", guards=[boosts.Guard("resistance", "EX", ["heat", "cold"], "vacío")])
-    assert boosts.decode(boosts.encode(made)).guards == made.guards
+def test_guards_become_defense_children_and_keep_their_type_keys_ignoring_unknown_ones():
+    made = boosts.Element("Skin", children=[boosts.Element("", tipo="defense", guard_kind="resistance", level="EX",
+                                                            guard_types=["heat", "cold"], guard_other="vacío")])
+    assert boosts.decode(boosts.encode(made)).children == made.children
     odd = {"name": "x", "guards": [{"kind": "resistance", "value": "EX", "types": ["heat", "nope"]}, {"kind": "?"}]}
-    assert boosts.decode(odd).guards == [boosts.Guard("resistance", "EX", ["heat"])]
+    assert boosts.decode(odd).children == [boosts.Element("", tipo="defense", guard_kind="resistance", level="EX",
+                                                           guard_types=["heat"])]
 
 
 def test_a_form_table_only_keeps_what_you_change():

@@ -430,6 +430,22 @@ class Fixes:
         self._change(give)
         return touched
 
+    def preview_tipos(self) -> int:
+        """Cuántos elementos se tocarían al fundir por bloque y dar tipo a los poderes de antes de ese cambio, sin
+        tocar nada: la conversión probada sobre una copia de los datos."""
+        return convert_tipos(copy.deepcopy(self.entries))
+
+    def apply_tipos(self) -> int:
+        """Funde por bloque y da tipo a los poderes de antes de ese cambio en todas las fichas. Devuelve cuántos ha
+        tocado."""
+        touched = 0
+
+        def give(_data, fixes):
+            nonlocal touched
+            touched = convert_tipos(fixes)
+        self._change(give)
+        return touched
+
 
 def convert_ids(fixes: dict) -> int:
     """Da identificador interno, en todas las fichas de `fixes`, a lo que lo necesite y no lo tenga ya (ver
@@ -444,6 +460,23 @@ def convert_ids(fixes: dict) -> int:
             given, count = boosts.assign_ids(elements)
             if count:
                 rows_by_member[member] = [boosts.encode(element) for element in given]
+                changed += count
+    return changed
+
+
+def convert_tipos(fixes: dict) -> int:
+    """Funde por bloque y da tipo, en todas las fichas de `fixes`, a los poderes de antes de ese cambio (ver
+    `boosts.migrate_tipos`). Devuelve cuántos elementos ha tocado."""
+    changed = 0
+    for entry in fixes.values():
+        rows_by_member = entry.get("elements")
+        if not isinstance(rows_by_member, dict):
+            continue
+        for member, rows in rows_by_member.items():
+            elements = [element for row in rows if (element := boosts.decode(row)) is not None]
+            migrated, count = boosts.migrate_tipos(elements)
+            if count:
+                rows_by_member[member] = [boosts.encode(element) for element in migrated]
                 changed += count
     return changed
 

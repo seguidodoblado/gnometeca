@@ -800,6 +800,7 @@ class Workshop(Gtk.Window):
         if self.folded:
             self.refilter()
         self._convert_ids()
+        self._convert_tipos()
 
     def show_entry(self, path: str, pages: list[int]):
         """Va a esa ficha: la selecciona en la lista y la abre."""
@@ -1666,6 +1667,7 @@ class Workshop(Gtk.Window):
             number, self.current, self.baseline = self.current, None, None
             self.open_entry(number)
         self._convert_ids()
+        self._convert_tipos()
 
     def _convert_ids(self):
         """Si hay poderes, objetos o añadidos con nombre propio de antes de este cambio, los convierte: primero una
@@ -1713,6 +1715,57 @@ class Workshop(Gtk.Window):
         """Lo que queda si no hay (o falla) una copia de seguridad de verdad: el índice junto a sí mismo, para no
         convertir nada sin haberlo guardado antes."""
         backup = self.fixes.path.with_name(f"{self.fixes.path.name}.antes-de-ids")
+        if not backup.exists():
+            shutil.copy2(self.fixes.path, backup)
+
+    def _convert_tipos(self):
+        """Si hay poderes repartidos en varias entradas de un mismo bloque, con guardas o con datos sueltos de antes
+        de este cambio, los convierte: primero una copia de seguridad que no se borra sola, luego, si aceptas, el
+        tipo de cada uno (ver issues #36 y #37)."""
+        changed = self.fixes.preview_tipos()
+        if not changed:
+            return
+        try:
+            get_dir = getattr(self.parent_window, "_backup_dir", None)
+            folder = get_dir() if get_dir is not None else None
+            if folder is not None:
+                backup_module.create(folder, backup_module.CONVERT, backup_module.rpg_sources(), version=__version__)
+            else:
+                self._copy_before_tipos()
+        except backup_module.BackupError:
+            try:
+                self._copy_before_tipos()
+            except OSError:
+                self.status.set_text(_("No se ha podido hacer una copia de seguridad: no se convierte nada."))
+                return
+        except OSError:
+            self.status.set_text(_("No se ha podido hacer una copia de seguridad: no se convierte nada."))
+            return
+        dialog = Gtk.AlertDialog(
+            message=_("¿Unificar en un único Poder, con su tipo?"),
+            detail=_("Se van a fundir los poderes repartidos en varias entradas de un mismo bloque del libro y a dar "
+                     "un tipo (Ataque, Defensa, Alteración o Equipamiento) a {count} poderes y objetos de tus "
+                     "fichas, a partir de sus datos. Ya tienes una copia de seguridad antes de este cambio; revisa "
+                     "el tipo propuesto de cada uno después.").format(count=changed),
+            buttons=[_("Más tarde"), _("Unificar")], cancel_button=0, default_button=1)
+
+        def answered(source, result):
+            try:
+                chosen = source.choose_finish(result)
+            except GLib.Error:
+                return
+            if chosen == 1:
+                self.fixes.apply_tipos()
+                self.status.set_text(_("Poderes unificados y con tipo."))
+                if self.current is not None:
+                    number, self.current, self.baseline = self.current, None, None
+                    self.open_entry(number)
+        dialog.choose(self, None, answered)
+
+    def _copy_before_tipos(self) -> None:
+        """Lo que queda si no hay (o falla) una copia de seguridad de verdad: el índice junto a sí mismo, para no
+        convertir nada sin haberlo guardado antes."""
+        backup = self.fixes.path.with_name(f"{self.fixes.path.name}.antes-de-tipos")
         if not backup.exists():
             shutil.copy2(self.fixes.path, backup)
 

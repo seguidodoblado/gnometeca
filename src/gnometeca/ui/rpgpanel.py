@@ -223,6 +223,8 @@ class RpgMixin:
                                     second, None if media is None else
                                     ElementStore(media.index, media.path, media.pages, media.entry_name))
         holder.append(self._rpg_view)
+        if (layout := holder.get_ancestor(RecordLayout)) is not None:
+            layout.on_mode = self._rpg_view._set_wide_mode
 
     def _rpg_other(self, character: str, queries: list[str]):
         box = self._cat_character_box()

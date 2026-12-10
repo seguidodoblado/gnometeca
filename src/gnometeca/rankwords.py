@@ -37,10 +37,43 @@ def written(word: str, code: str, in_spanish: bool) -> str:
     return word[:1].upper() + word[1:].lower()
 
 
+_DARK_BACKGROUND = 0x24 / 255   # gris del fondo de la ventana en modo oscuro (sRGB, los tres canales iguales)
+_MIN_CONTRAST = 4.5             # WCAG AA para texto normal
+
+
+def _channel(part: float) -> float:
+    return part / 12.92 if part <= 0.03928 else ((part + 0.055) / 1.055) ** 2.4
+
+
+def _luminance(r: float, g: float, b: float) -> float:
+    return 0.2126 * _channel(r) + 0.7152 * _channel(g) + 0.0722 * _channel(b)
+
+
+def _contrast(one: float, other: float) -> float:
+    one, other = max(one, other), min(one, other)
+    return (one + 0.05) / (other + 0.05)
+
+
+_DARK_BACKGROUND_LUMINANCE = _luminance(_DARK_BACKGROUND, _DARK_BACKGROUND, _DARK_BACKGROUND)
+
+
 def readable(color: str, dark: bool) -> str:
-    """El color de un nivel para usarlo de letra: aclarado sobre fondo oscuro y oscurecido sobre claro."""
+    """El color de un nivel para usarlo de letra: con el contraste justo para leerse (aclarado sobre fondo oscuro,
+    oscurecido sobre claro), sin aclarar de más uno que ya se lee bien (un rojo oscuro no debe acabar rosa)."""
     hue, light, saturation = colorsys.rgb_to_hls(*(int(color[at:at + 2], 16) / 255 for at in (1, 3, 5)))
-    light = max(light, 0.68) if dark else min(light, 0.36)
+    if not dark:
+        light = min(light, 0.36)
+    elif _contrast(_luminance(*colorsys.hls_to_rgb(hue, light, saturation)), _DARK_BACKGROUND_LUMINANCE
+                   ) < _MIN_CONTRAST:
+        lo, hi = light, 1.0   # el mínimo que alcanza el contraste, no un aclarado fijo para todos
+        for _ in range(20):
+            mid = (lo + hi) / 2
+            luminance = _luminance(*colorsys.hls_to_rgb(hue, mid, saturation))
+            if _contrast(luminance, _DARK_BACKGROUND_LUMINANCE) >= _MIN_CONTRAST:
+                hi = mid
+            else:
+                lo = mid
+        light = hi
     return "#" + "".join(f"{round(part * 255):02x}" for part in colorsys.hls_to_rgb(hue, light, saturation))
 
 

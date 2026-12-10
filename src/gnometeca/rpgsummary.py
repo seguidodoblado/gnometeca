@@ -20,17 +20,18 @@ class Row:
     from_guards: list[tuple[str, str]] = field(default_factory=list)   # sin nivel propio: (clase, valor) de donde sale
 
     note: str = ""    # bajo su nombre: lo que otorga un objeto, o por cuál se tiene un poder
+    children: list["Row"] = field(default_factory=list)   # sus manifestaciones, sangradas debajo
 
     @property
     def empty(self) -> bool:
         return not (self.level or self.damage or self.damage_type or self.reach or self.ammo or self.material)
 
 
-def _loose(element, labels: Sequence[str]) -> list[tuple[str, str]]:
-    """Los datos sueltos que se llaman como una de `labels`, con o sin aclaración: «Nivel», «Nivel (Mortales)».
+def _loose_pairs(pairs: Sequence[tuple[str, str]], labels: Sequence[str]) -> list[tuple[str, str]]:
+    """Los datos de `pairs` que se llaman como una de `labels`, con o sin aclaración: «Nivel», «Nivel (Mortales)».
     (aclaración, valor)."""
     found = []
-    for label, value in element.stats:
+    for label, value in pairs:
         for wanted in labels:
             if label == wanted:
                 found.append(("", value))
@@ -41,6 +42,11 @@ def _loose(element, labels: Sequence[str]) -> list[tuple[str, str]]:
     return found
 
 
+def _loose(element, labels: Sequence[str]) -> list[tuple[str, str]]:
+    """Los datos sueltos de `element.stats` que se llaman como una de `labels` (ver `_loose_pairs`)."""
+    return _loose_pairs(element.stats, labels)
+
+
 def _element_rows(key: str, name: str, element, levels: Sequence[str], materials: Sequence[str],
                   damages: Sequence[str]) -> list[Row]:
     loose = _loose(element, levels)
@@ -49,8 +55,9 @@ def _element_rows(key: str, name: str, element, levels: Sequence[str], materials
     harm = _loose(element, damages)
     damage = element.damage or next((value for note, value in harm if not note), "")
     main = Row(key, name, level, damage, element.damage_type, element.reach, element.ammo, material)
-    if not level and not loose and element.guards:   # sin nivel propio: el mayor de lo que protege o resiste
-        main.from_guards = list(dict.fromkeys((guard.kind, guard.value) for guard in element.guards if guard.value))
+    guards = [child for child in element.children if child.tipo == "defense"]
+    if not level and not loose and guards:   # sin nivel propio: el mayor de lo que protege o resiste
+        main.from_guards = list(dict.fromkeys((guard.guard_kind, guard.level) for guard in guards if guard.level))
         main.level = reduce(better, (value for _kind, value in main.from_guards), "")
     noted = [Row(key, f"{name} ({note})", value) for note, value in loose if note]
     noted += [Row(key, f"{name} ({note})", damage=value) for note, value in harm if note]
@@ -59,24 +66,34 @@ def _element_rows(key: str, name: str, element, levels: Sequence[str], materials
     return [*([] if main.empty else [main]), *noted]
 
 
-def grants(element, levels: Sequence[str] = ("Nivel",)) -> bool:
-    """Si, dentro de un objeto, es un poder que este da: lo que tiene nombre propio y nivel de poder, salvo que digas
-    otra cosa."""
-    if element.grant:
-        return element.grant == "yes"
-    return bool((element.title or element.title_en) and (element.level or any(
-        not note for note, _value in _loose(element, levels))))
+def grants(element) -> bool:
+    """Si una manifestación es un poder que da el objeto que la lleva: solo si lo has marcado tú (sin heurística —
+    un nivel propio no basta, lo mismo vale para un dato estructural del objeto, como una columna de vehículo)."""
+    return element.grant == "yes"
+
+
+def _manifestation_row(key: str, manifestation, levels: Sequence[str], materials: Sequence[str],
+                       damages: Sequence[str]) -> Row:
+    """Su fila en el resumen: sale aunque no tenga cifras, a diferencia de un elemento suelto."""
+    found = _element_rows(key, manifestation.name, manifestation, levels, materials, damages)
+    return found[0] if found else Row(key, manifestation.name)
 
 
 def rows(items: Sequence[tuple[str, str, Sequence]], levels: Sequence[str] = ("Nivel",),
          materials: Sequence[str] = ("Resistencia del material",), damages: Sequence[str] = ("Daño",)) -> list[Row]:
     """`items`: (clave, nombre, sus elementos). Una fila por cada elemento con datos (las variantes, aparte) y, si
-    ninguno tiene, una con solo el nombre. `levels`, `materials` y `damages`: cómo se llaman los datos sueltos que también valen."""
+    ninguno tiene, una con solo el nombre; sus manifestaciones cuelgan de la primera. `levels`, `materials` y
+    `damages`: cómo se llaman los datos sueltos que también valen."""
     found = []
     for key, name, elements in items:
         filled = [row for element in elements
-                  for row in _element_rows(key, element.title or name, element, levels, materials, damages)]
-        found += filled or [Row(key, next((element.title for element in elements if element.title), name))]
+                  for row in _element_rows(key, name, element, levels, materials, damages)]
+        parent = filled or [Row(key, name)]
+        children = [_manifestation_row(key, manifestation, levels, materials, damages)
+                    for element in elements for manifestation in element.children if manifestation.tipo != "defense"]
+        if children:
+            parent[0].children.extend(children)
+        found += parent
     return found
 
 
@@ -91,13 +108,17 @@ class Vehicle:
 
 
 def _vehicle(key: str, name: str, element, labels: Sequence[Sequence[str]]) -> Vehicle | None:
-    """None si no lo es: hacen falta al menos dos de cuerpo, control y velocidad (un «Control» suelto no basta)."""
+    """None si no lo es: hacen falta al menos dos de cuerpo, control y velocidad (un «Control» suelto no basta).
+    Antes de tener tipo, esto iba en `element.stats`; ya migrado, cada uno es un hijo de Equipamiento con su rótulo
+    por nombre (de ahí el `tipo == "gear"`: un hijo de otro tipo no cuenta, aunque se llame igual por casualidad)."""
+    pairs = element.stats or ([(child.name, child.level) for child in element.children if child.tipo != "defense"]
+                              if element.tipo == "gear" else [])
     values = []
     for wanted in labels:
-        found = _loose(element, wanted)
+        found = _loose_pairs(pairs, wanted)
         values.append(found[0][1] if len(found) == 1 and not found[0][0] else
                       "\n".join(f"{value} ({note})" if note else value for note, value in found))
-    return Vehicle(key, element.title or name, *values) if sum(map(bool, values[:3])) >= 2 else None
+    return Vehicle(key, name, *values) if sum(map(bool, values[:3])) >= 2 else None
 
 
 def vehicles(items: Sequence[tuple[str, str, Sequence]], labels: Sequence[Sequence[str]],
@@ -158,15 +179,19 @@ def better(first: str, second: str) -> str:
 
 
 def defenses(items: Sequence[tuple[str, str, Sequence]]) -> list[Defense]:
-    """Protecciones y resistencias agrupadas por contra qué; de cada una, la mayor."""
+    """Protecciones y resistencias agrupadas por contra qué; de cada una, la mayor. También las de sus hijos (una
+    manifestación, un vehículo...), con el nombre de cada uno."""
     found: dict[tuple[str, str], Defense] = {}
     for key, name, elements in items:
-        for element, guard in ((one, each) for one in elements for each in one.guards):
-            against = [(kind, "") for kind in guard.types] + ([("", guard.other)] if guard.other else [])
+        parts = [(element, name) for element in elements] + [
+            (child, child.name) for element in elements for child in element.children if child.tipo != "defense"]
+        guards = ((one, label, child) for one, label in parts for child in one.children if child.tipo == "defense")
+        for _part, part_name, guard in guards:
+            against = [(kind, "") for kind in guard.guard_types] + ([("", guard.guard_other)] if guard.guard_other else [])
             for kind, other in against or [("", "")]:
                 row = found.setdefault((kind, other.lower()), Defense(kind, other))
-                setattr(row, guard.kind, better(getattr(row, guard.kind), guard.value))
-                origin = (key, element.title or name)
+                setattr(row, guard.guard_kind, better(getattr(row, guard.guard_kind), guard.level))
+                origin = (key, part_name)
                 if origin not in row.origins:
                     row.origins.append(origin)
     order = {kind: at for at, kind in enumerate(boosts.GUARD_TYPES)}
