@@ -1931,6 +1931,8 @@ class RecordView(Gtk.Box):
             linked = Gtk.Box(css_classes=["linked"])
             leader = None
             for kind, label in tipo_names().items():
+                if commit is not None and kind == "defense":   # las defensas se añaden en «Datos» del bloque, como
+                    continue                                   # guarda; una manifestación no lleva su propio guard_kind
                 button = Gtk.ToggleButton(label=label, active=kind == current_tipo, group=leader)
                 leader = leader or button
                 self.tipo_buttons[kind] = button
