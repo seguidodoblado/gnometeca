@@ -46,8 +46,9 @@ todo vive en tu equipo.
 - **Consulta personajes**: sus fichas de Universo Marvel y Wikipedia y, si los añades, las de tus *Official Handbook*
   y tus libros del juego de rol de Marvel de TSR (con un taller para corregir sus fichas a mano y ordenar sus poderes, poner su nombre también en español y una imagen a cada
   personaje, sacada de tus páginas y retocada), y los de ComicVine (las fichas en inglés se traducen con Google, sin clave, o con tu asistente), con un buscador propio.
-- **Fichas de rol que se completan**: a cada poder u objeto, sus datos, defensas, imagen (de un archivo, del PDF o
-  buscada en Google Imágenes) y mejoras; resumen de poderes, defensas, equipamiento y vehículos; formas del personaje,
+- **Fichas de rol que se completan**: cada poder u objeto, con su tipo (ataque, defensa, alteración o equipamiento), sus
+  datos, defensas, imagen (de un archivo, del PDF o buscada en Google Imágenes), mejoras, manifestaciones plegables y
+  efecto sobre otro personaje; resumen de poderes, defensas, equipamiento y vehículos; formas del personaje,
   comparadas con los niveles que ganan o pierden; los niveles destacados en las descripciones; sustitución de palabras
   en todos los textos, y la ficha entera en español o en inglés.
 - **Textos largos maquetados** en las fichas (listas, apartados y párrafos), solos cuando el texto lo marca y, si lo
@@ -122,8 +123,9 @@ everything lives on your own machine.
 - **Looks up characters**: their Universo Marvel and Wikipedia pages and, if you add them, those in your *Official
   Handbook* volumes and your TSR Marvel role-playing books (with a workshop to correct their entries by hand, reorder their powers and set their name in Spanish too, plus a picture for each character, cut from your pages and retouched), and
   those from ComicVine (records in English are translated with Google, with no key, or with your assistant), with its own search.
-- **Role-playing records you can complete**: each power or item gets its figures, defenses, picture (from a file, from
-  the PDF or searched on Google Images) and boosts; a summary of powers, defenses, equipment and vehicles; the
+- **Role-playing records you can complete**: each power or item has a type (attack, defense, alteration or equipment), its figures,
+  defenses, picture (from a file, from the PDF or searched on Google Images), boosts, foldable manifestations and an
+  effect on another character; a summary of powers, defenses, equipment and vehicles; the
   character's forms, compared with the column shifts they gain or lose; ranks highlighted in the descriptions; word
   replacement across all texts, and the whole record in Spanish or in English.
 - **Long texts laid out** in the records (lists, headings and paragraphs), by themselves when the text marks it and,

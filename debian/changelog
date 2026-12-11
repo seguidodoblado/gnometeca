@@ -1,3 +1,17 @@
+gnometeca (1.6.0-1) noble; urgency=medium
+
+  * Unified Power with a type (Attack, Defense, Alteration, Equipment)
+    and foldable manifestations, with a migration of saved data (backup
+    first, preview).
+  * Effect of a power on another character; data that differs per form;
+    internal identifiers for powers and items.
+  * The workshop is the only place where a role-playing record is
+    corrected; 'Replace everywhere' per character.
+  * Packaging: debian/control and rules, licence and authorship in
+    pyproject; GTK warnings fixed.
+
+ -- José Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>  Fri, 11 Dec 2026 15:07:11 +0100
+
 gnometeca (1.5.0-1) noble; urgency=medium
 
   * Workshop: text blocks can be moved up and down, and the details

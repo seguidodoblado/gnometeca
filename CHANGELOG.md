@@ -5,8 +5,20 @@ en este archivo.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-11
+
 ### Añadido
 
+- Poder unificado y con tipo: un poder u objeto es un único Poder con su tipo (Ataque, Defensa, Alteración o
+  Equipamiento), y lo que tiene nombre propio pasa a ser una **manifestación**, un hijo del poder a un solo nivel que se
+  pliega y despliega (con un chip que da su número y «Plegar todo» / «Desplegar todo» en la sección). En el resumen de
+  poderes salen aunque no tengan cifras. Al abrir el taller con datos anteriores se ofrece «Unificar», con copia de
+  seguridad previa y un resumen de lo que cambia, que funde antes los poderes que el libro reparte en varias entradas de
+  un mismo bloque.
+- Efecto de un poder: puede afectar a otro personaje en vez de al propio, con texto libre.
+- Un poder guarda nivel, material, daño, alcance y munición distintos por forma, con su propio saneo y remapeo al cambiar
+  de forma.
+- Fila «Sustituir en todo» por personaje en el taller, sobre todo lo escrito, en los dos idiomas y en lo ya añadido.
 - Identificador interno, oculto y estable, para cada poder, talento, contacto u objeto propio y para los añadidos con
   nombre propio (o que un objeto otorga) a un bloque del libro: primer paso para las futuras manifestaciones y efectos,
   y para que Gnocromicón pueda reutilizar estos datos. Los datos guardados antes de este cambio se convierten solos, con
@@ -15,6 +27,12 @@ en este archivo.
 
 ### Corregido
 
+- El resumen de poderes ya no falla con una guarda sin tipo, y las manifestaciones de Forma marcadas como Defensa ya no
+  la crean sin él.
+- El desglose de un vehículo (Cuerpo, Control, Velocidad) ya no vuelve a convertirse en manifestaciones sueltas al
+  unificar, un poder repartido en una entrada por forma conserva esa distinción, y «material» cuenta como contexto para
+  resaltar un rango en la descripción.
+- En el título de un poder de un solo dato, el chip de nivel vuelve a quedar junto a los iconos de tipo.
 - Aviso de GTK «Trying to snapshot GtkBox … without a current allocation» al abrir el retoque a mano: el rótulo del zoom
   se cambiaba en pleno pintado del lienzo.
 - Al cambiar el contenido del panel de fichas se suelta antes el foco, para evitar el aviso de GTK
@@ -25,6 +43,14 @@ en este archivo.
 
 ### Cambiado
 
+- El taller es el único sitio donde se corrige una ficha de rol: el editor en línea de la ficha (nombre en español,
+  correcciones y «Guardar cambios») desaparece y el botón redondo de editar abre esa ficha en el taller. El icono
+  grande de editar bajo el PDF desaparece por redundante.
+- Qué poder otorga un objeto ya no se deduce por tener nivel propio: solo cuenta si lo marcas tú. «Resiste» pasa a
+  llamarse «Resistencia» y se quita el original en inglés de la fórmula de Salud y Karma.
+- «Ocupar también el centro» oculta ahora toda la izquierda (portada y búsqueda), y arrastrando los divisores a mano ya
+  no se puede ensanchar la ficha hasta sus tres columnas. Datos personales se coloca junto a Características cuando el
+  panel es lo bastante ancho.
 - Alineación con el estándar de proyectos Debian: el job de pruebas del CI usa el Python y los paquetes del sistema y deja
   las pruebas de la interfaz a su propio job; se añaden `debian/control` y `debian/rules`, y `pyproject.toml` declara la
   licencia GPL-3.0 o posterior y la autoría.
