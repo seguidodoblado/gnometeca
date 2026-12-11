@@ -683,7 +683,7 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
                 "personaje llega más lejos de «Sobrenatural».") in popover
         assert "1 · Endeble\nFeeble · FE 2" in popover and "10 · Sobrenatural\nUnearthly · UN 100" in popover
         assert "16 · Cósmico 5000\nClass 5000 · CL5000" in popover   # la leyenda no se corta donde llega el personaje
-        assert {"Escala corriente", "Más allá de la escala corriente", "Escala cósmica"} <= set(popover)
+        assert {"Escala corriente", "Escala Divina", "Escala cósmica"} <= set(popover)
         assert "Cómo se calculan la salud y el karma" in popover
         sums = [text for text in popover if text.startswith(("Lucha (F)", "Razón (R)"))]
         assert len(sums) == 2 and "Resistencia (E)" in sums[0] and "Voluntad (P)" in sums[1]
@@ -726,28 +726,9 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
         flags = [b for f in ("🇪🇸", "🇺🇸") for b in buttons(view, f)]
         flags[1].emit("clicked")
         settle()
-        assert "a tester" in chat_texts(view) and buttons(view, "Editar")   # el original también se puede corregir
+        assert "a tester" in chat_texts(view)
         buttons(view, "🇪🇸")[0].emit("clicked")
         settle()
-        view.edit_button.emit("clicked")
-        settle()
-        assert window.preview.measure(horizontal, -1)[0] <= window.preview.get_size_request()[0]
-        rank, number = view.stat_fields["P"]
-        rank.set_selected(["", *rpgrecord.RANKS].index("RM"))
-        number.set_text("30")
-        view.text_fields["Background/Occupation"].get_buffer().set_text("probadora")
-        view.save_button.emit("clicked")
-        settle()
-        assert view.chart.steps[-1] == 6 and "Notable · RM 30" in chat_texts(view) and "probadora" in chat_texts(view)
-        assert any("2 datos corregidos por ti" in text for text in chat_texts(view))
-        assert record.members[0].statistics.abilities[-1] == rpgrecord.Stat()   # lo leído no se toca
-        again = draw()   # se guarda: al volver a abrirla sigue traducida y corregida
-        assert "probadora" in chat_texts(again) and "SEES FAR AWAY." in chat_texts(again)
-        again.edit_button.emit("clicked")
-        settle()
-        reset_record(again)
-        settle()
-        assert again.chart.steps[-1] is None and "A TESTER" in chat_texts(again)
         window._close_preview(None)
     finally:
         gtk.set_property("gtk-xft-dpi", before)
@@ -1610,15 +1591,8 @@ def test_a_character_with_several_forms_has_a_chart_each_and_two_can_be_compared
         assert "Típico · TY 6" in shown and "+7 CS  Sobrenatural · UN 100 " in shown and "Bueno · GD 10" in shown
         assert "999" in shown and "-599 400" in shown
         assert any("«Hela-Cursed»; en línea discontinua (┄), «Alternate Future»" in t for t in shown)
-        view.edit_button.emit("clicked")   # las correcciones, de la forma que se ve y solo de ella
-        settle()
-        view.stat_fields["health"].set_text("42")
-        view.save_button.emit("clicked")
-        settle()
-        assert any(t.startswith("42") for t in chat_texts(view))
         view.form_picker.set_selected(0)
         pump(lambda: view.chart.steps == [5] * 7, what="volver a la primera")
-        assert "42" not in " ".join(chat_texts(view)) and "80" in " ".join(chat_texts(view))
         view.form_picker.set_selected(2)   # la que se comparaba pasa a verse: ya no se compara consigo misma
         pump(lambda: view.chart.steps == [10] * 7 and not view.chart.versus, what="sin comparación")
         window._close_preview(None)
@@ -1868,18 +1842,20 @@ def test_a_plain_save_in_the_workshop_keeps_the_deduced_mark(open_window, tmp_pa
 
 def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, accept_resets, monkeypatch):
     Gtk = window_module.Gtk
-    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+    for path in (settings.RECORDS_DB, settings.RPG_INDEX):
         path.unlink(missing_ok=True)
     numbers = [("RM", 30), ("EX", 20), ("EX", 20), ("EX", 20), ("GD", 10), ("EX", 20), ("RM", 30)]
     stats = rpgrecord.Statistics([rpgrecord.Stat(rank, number) for rank, number in numbers], 90, 60)
-    record = rpgrecord.Record([rpgrecord.Member("MOON KNIGHT", stats, texts={
-        "powers": [("", "He has these."), ("Lunar Strength", "Under the moon, Fighting and Strength rise +1CS. Range 3.")]})])
+    member = rpgrecord.Member("MOON KNIGHT", stats, texts={
+        "powers": [("", "He has these."), ("Lunar Strength", "Under the moon, Fighting and Strength rise +1CS. Range 3.")]})
     window = open_window()
     book = tmp_path / "MU4.pdf"
     book.write_bytes(b"%PDF")
     status = book.stat()
     window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
                                      [handbook.Entry("MOON KNIGHT", [9])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda *_a, **_k: rpgrecord.Record([member]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
     settle()
     window._open_preview("Ficha de personaje", "", "catalog")
     window._cat_load += 1
@@ -1887,67 +1863,74 @@ def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, acce
     window.cat_scroll.set_child(holder)
     from gnometeca.ui.rpgrecordview import ElementStore, RecordView
     store = ElementStore(settings.RPG_INDEX, str(book), [9], "MOON KNIGHT")
-    view = RecordView(window, record, "MU4.pdf:9", elements=store)
+    view = RecordView(window, rpgrecord.Record([member]), "MU4.pdf:9", elements=store)
     holder.append(view)
     settle()
-    assert sorted(view.add_buttons) == ["Contacts", "Powers", "Talents"]
     assert "Equipamiento" not in chat_texts(view)
-    view.add_buttons["Talents"].emit("clicked")   # el personaje no trae talentos: el apartado está para añadirlos
+    # toda la edición pasa por el Taller: la ficha solo muestra, traduce y maqueta
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
     settle()
-    view.element_fields["name"].set_text("Rastreo")
-    view.element_fields["text"].set_text("Sigue cualquier rastro.")
-    view.keep_element.emit("clicked")
+    shop.add_block(0, "talents")   # el personaje no trae talentos: se añaden como cualquier otro bloque
     settle()
-    assert store.load(0)[0].section == "Talents" and "Sigue cualquier rastro." in chat_texts(view)
-    view.add_buttons["Talents"].emit("clicked")
+    shop.editors[0].texts["talents"][0][0].set_text("Rastreo")
+    shop.editors[0].texts["talents"][0][1].get_buffer().set_text("Sigue cualquier rastro.")
     settle()
-    view.element_fields["name"].set_text("Sigilo")
-    view.element_fields["text"].set_text("No se le oye.")
-    view.keep_element.emit("clicked")
+    shop.add_block(0, "talents")
     settle()
-    assert not any(b.get_tooltip_text() == "Subir este elemento" for b in all_of(view, Gtk.Button))   # solo en el taller
-    next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Quitar este elemento").emit("clicked")
+    shop.editors[0].texts["talents"][1][0].set_text("Sigilo")
+    shop.editors[0].texts["talents"][1][1].get_buffer().set_text("No se le oye.")
     settle()
-    next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Quitar este elemento").emit("clicked")
+    assert [title for title, _text in shop.collect().members[0].texts["talents"]] == ["Rastreo", "Sigilo"]
+    assert not any(b.get_tooltip_text() == "Subir este elemento" for b in all_of(view, Gtk.Button))   # nunca en la ficha
+    shop.remove_block(0, "talents", 1)
     settle()
-    view.add_buttons["Powers"].emit("clicked")
+    shop.remove_block(0, "talents", 0)
     settle()
-    view.keep_element.emit("clicked")   # sin nombre no se guarda
-    assert store.load(0) == []
-    next(b for b in all_of(view, Gtk.Button) if b.get_label() == "Cancelar").emit("clicked")
+    assert shop.editors[0].texts["talents"] == []
+    shop.edit_block(0, "powers", 1)   # un poder siempre lleva un bloque detrás: «Lunar Strength», índice 1
     settle()
-    assert list(view.block_buttons) == ["Powers/Lunar Strength"]   # el párrafo sin título no lleva «+»
-    view.block_buttons["Powers/Lunar Strength"].emit("clicked")   # la mejora va en el propio poder
+    form = shop.block_elements
+    assert "Powers/Lunar Strength" in form.block_buttons   # el párrafo sin título no lleva «+»
+    form.block_buttons["Powers/Lunar Strength"].emit("clicked")
     settle()
-    assert not any(check.get_active() for check in view.part_checks.values())   # plegado hasta que lo pidas
-    assert view._image_query() == "Lunar Strength"   # se busca la imagen del poder, no la del personaje
-    view.keep_element.emit("clicked")   # sin nada que añadir no se guarda, y abre «Datos»
-    assert store.load(0) == [] and "name" not in view.element_fields and view.part_checks["data"].get_active()
-    view.part_checks["data"].set_active(False)
-    view.fill_button.emit("clicked")   # propone lo que dice el texto, sin guardar
-    assert view.part_checks["data"].get_active() and view.part_checks["boost"].get_active()
-    assert view.element_fields["S"].get_value_as_int() == 1 and view.element_fields["reach"].get_text() == "area:3"
-    assert store.load(0) == []
-    view.element_fields["reach"].set_text("")
-    view.element_fields["situation"].set_text("Luna llena")
+    assert form.editor_notebook.get_current_page() == form._editor_pages["general"]   # plegado hasta que lo pidas
+    assert form._image_query() == "Lunar Strength"   # se busca la imagen del poder, no la del personaje
+    form.keep_element.emit("clicked")   # sin nada que añadir no se guarda, y abre «Datos»
+    assert (form.elements.load(0) == [] and "name" not in form.element_fields
+           and form.editor_notebook.get_current_page() == form._editor_pages["data"])
+    form._show_editor_part("general")
+    form.fill_button.emit("clicked")   # propone lo que dice el texto, sin guardar
+    assert form.editor_notebook.get_current_page() == form._editor_pages["boost"]   # «Datos» y «Efecto», el último gana
+    assert form.element_fields["S"].get_value_as_int() == 1 and form.element_fields["reach"].get_text() == "area:3"
+    assert form.elements.load(0) == []
+    form.element_fields["reach"].set_text("")
+    form.element_fields["situation"].set_text("Luna llena")
     for letter in "FASE":
-        view.element_fields[letter].set_value(1)
-    view.element_fields["damage"].set_text("EX (20)")
-    view.type_choices[0].emit("clicked")
-    view.add_stat_row("Cuerpo")
-    view.stat_rows[0][1].set_text("30")   # una cifra no elige nivel: manda la lista, que respeta la tuya o pone la suya
-    assert view.stat_rows[0][1].level.get_selected() == 0
-    view.stat_rows[0][1].level.set_selected(list(rpgrecord.RANKS).index("RM") + 1)
-    assert view.stat_rows[0][1].get_text() == "30"
-    view.element_fields["damage"].level.set_selected(list(rpgrecord.RANKS).index("EX") + 1)
-    view.keep_element.emit("clicked")
+        form.element_fields[letter].set_value(1)
+    form.element_fields["damage"].set_text("EX (20)")
+    form.type_choices[0].emit("clicked")
+    form.add_stat_row("Cuerpo")
+    form.stat_rows[0][1].set_text("30")   # una cifra no elige nivel: manda la lista, que respeta la tuya o pone la suya
+    assert form.stat_rows[0][1].level.get_selected() == 0
+    form.stat_rows[0][1].level.set_selected(list(rpgrecord.RANKS).index("RM") + 1)
+    assert form.stat_rows[0][1].get_text() == "30"
+    form.element_fields["damage"].level.set_selected(list(rpgrecord.RANKS).index("EX") + 1)
+    form.keep_element.emit("clicked")
     settle()
-    assert store.load(0)[0].stats == [("Cuerpo", "RM 30")] and store.load(0)[0].damage == "EX 20"
-    assert store.load(0)[0].damage_type == "Slugfest" and "Contundente" in chat_texts(view)
-    assert "Notable · RM 30" in chat_texts(view) and "Excelente · EX 20" in chat_texts(view)
-    assert store.load(0)[0].mods == dict.fromkeys("FASE", 1) and view.chart.steps[0] == 6
-    assert store.load(0)[0].block == "Powers/Lunar Strength" and view.chart.steps[0] != 7
-    assert len(view.switches) == 2   # junto a las características y en su poder
+    assert form.elements.load(0)[0].stats == [("Cuerpo", "RM 30")] and form.elements.load(0)[0].damage == "EX 20"
+    assert form.elements.load(0)[0].damage_type == "Slugfest" and "Contundente" in chat_texts(form)
+    assert "Notable · RM 30" in chat_texts(form) and "Excelente · EX 20" in chat_texts(form)
+    assert form.elements.load(0)[0].mods == dict.fromkeys("FASE", 1)
+    assert form.elements.load(0)[0].block == "Powers/Lunar Strength"
+    shop.block_window.close()
+    settle()
+    shop.destroy()
+    view.redraw()
+    settle()
+    assert len(view.switches) == 2 and view.chart.steps[0] == 6   # junto a las características y en su poder
     view.switches[0].set_active(True)
     settle()
     assert all(switch.get_active() for switch in view.switches)
@@ -1957,35 +1940,53 @@ def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, acce
     view.switches[0].set_active(False)
     settle()
     assert view.chart.steps[0] == 6 and not any(t.startswith("130") for t in chat_texts(view))
-    next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Quitar este elemento").emit("clicked")
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
     settle()
-    assert store.load(0) == [] and accept_resets
+    shop.edit_block(0, "powers", 1)
+    settle()
+    form = shop.block_elements
+    next(b for b in all_of(form, Gtk.Button) if b.get_tooltip_text() == "Quitar este elemento").emit("clicked")
+    settle()
+    assert form.elements.load(0) == [] and accept_resets
     from PIL import Image
 
     from gnometeca import boosts, rpgfixes
     picture = tmp_path / "bola.png"
     Image.new("RGB", (300, 200), "red").save(picture)
-    view.block_buttons["Powers/Lunar Strength"].emit("clicked")
+    form.block_buttons["Powers/Lunar Strength"].emit("clicked")
     settle()
-    view.use_element_image(picture)
+    form.use_element_image(picture)
     settle()
-    view.keep_element.emit("clicked")   # con solo la imagen ya es algo
+    form.keep_element.emit("clicked")   # con solo la imagen ya es algo
     settle()
-    saved = store.load(0)[0].image
+    saved = form.elements.load(0)[0].image
     assert saved and saved in rpgfixes.Fixes(settings.RPG_INDEX).used_images()
+    shop.block_window.close()
+    settle()
+    shop.destroy()
+    view.redraw()
+    settle()
+    # en la ficha, de solo ver: sin botones junto a la imagen, pero se abre en el visor al pulsarla
     shown = []
     monkeypatch.setattr(rpgrecordview, "PageViewer", lambda _w, title, _room, load: shown.append((title, len(load()))))
     small = view.pictures[0].get_child()   # en un hueco igual para todas, sin deformar
     assert small.room == (240, 240) and small.size == (240, 160) and small.texture.get_width() == 300
-    framed = view.pictures[0].get_parent()   # sus botones, redondos, a su derecha
-    edit = next(b for b in all_of(framed, Gtk.Button) if b.get_tooltip_text() == "Editar este elemento")
-    assert edit.has_css_class("circular") and view.pictures[0].get_next_sibling() is edit.get_parent()
-    cell = framed.get_parent()   # la imagen y, debajo, lo que dice el libro, en cursiva
-    below = framed.get_next_sibling()
-    assert below.get_text() == "Under the moon, Fighting and Strength rise +1CS. Range 3." and below.has_css_class("element-text") and cell
+    below = view.pictures[0].get_parent().get_next_sibling()   # debajo, lo que dice el libro, en cursiva
+    assert below.get_text() == "Under the moon, Fighting and Strength rise +1CS. Range 3." and below.has_css_class("element-text")
     view.pictures[0].emit("clicked")
     assert shown == [("Lunar Strength", 1)]
-    next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Quitar este elemento").emit("clicked")
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
+    settle()
+    shop.edit_block(0, "powers", 1)
+    settle()
+    form = shop.block_elements
+    next(b for b in all_of(form, Gtk.Button) if b.get_tooltip_text() == "Quitar este elemento").emit("clicked")
     settle()
     store.save(1, [boosts.Element("Traje")])   # en el taller, lo añadido sigue a su personaje
     fixes = rpgfixes.Fixes(settings.RPG_INDEX)
@@ -1995,6 +1996,9 @@ def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, acce
                                      [handbook.Entry("MOON KNIGHT", [9])]))   # volver a añadir el libro no lo pierde
     settle()
     assert store.load(0)[0].name == "Traje"
+    shop.block_window.close()
+    settle()
+    shop.destroy()
     window._close_preview(None)
 
 
@@ -2028,57 +2032,6 @@ def test_enter_in_the_character_search_asks_wikipedia_and_comicvine(open_window,
     window._fill_characters()
     settle()
     assert "Pulsa Intro para buscar también en Wikipedia y ComicVine." in chat_texts(window.characters_results)
-    window._close_preview(None)
-
-
-def test_editing_a_power_does_not_move_the_scroll(open_window, tmp_path):
-    Gtk = window_module.Gtk
-    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
-        path.unlink(missing_ok=True)
-    book = tmp_path / "MU4.pdf"
-    book.write_bytes(b"%PDF")
-    status = book.stat()
-    window = open_window()
-    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [9])]))
-    settle()
-    window._open_preview("Ficha de personaje", "", "catalog")
-    window._cat_load += 1
-    holder, second = (Gtk.Box(orientation=Gtk.Orientation.VERTICAL) for _ in range(2))
-    both = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-    both.append(holder)
-    both.append(second)   # como en la ficha de verdad: los textos van en otra columna, fuera de la vista
-    window.cat_scroll.set_child(both)
-    window.cat_scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
-    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
-    stats = rpgrecord.Statistics([rpgrecord.Stat("EX", 20)] * 7, 80, 60)
-    record = rpgrecord.Record([rpgrecord.Member("THOR", stats, texts={
-        "powers": [(f"P{number}", "Words of power. " * 12) for number in range(10)]})])
-    view = RecordView(window, record, "MU4.pdf:9", second=second,
-                      elements=ElementStore(settings.RPG_INDEX, str(book), [9], "THOR"))
-    holder.append(view)
-    scrolled = window.cat_scroll.get_vadjustment()
-
-    def calm():
-        for _turn in range(5):
-            settle()
-            time.sleep(0.06)
-
-    def press(button):
-        button().grab_focus()   # como al pulsarlo con el ratón
-        calm()
-        scrolled.set_value((scrolled.get_upper() - scrolled.get_page_size()) / 2)
-        calm()
-        before = scrolled.get_value()
-        assert before > 100, before
-        button().emit("clicked")
-        calm()
-        assert abs(scrolled.get_value() - before) <= 5, (before, scrolled.get_value())
-    calm()
-    press(lambda: view.block_buttons["Powers/P4"])
-    view.element_fields["damage"].set_text("6")
-    press(lambda: view.keep_element)
-    press(lambda: next(b for b in all_of(second, Gtk.Button) if b.get_tooltip_text() == "Editar este elemento"))
-    press(lambda: next(b for b in all_of(second, Gtk.Button) if b.get_label() == "Cancelar"))
     window._close_preview(None)
 
 
@@ -2326,8 +2279,8 @@ def test_the_workshop_opens_from_the_record_marks_what_was_read_and_scans_the_re
     reads.clear()
 
     window._open_found_character(charsearch.Found("Alfa", rpg=["ALFA"]))   # desde la ficha
-    pump(lambda: icon_buttons(window.cat_scroll, "Editar en el taller"), what="el botón")
-    icon_buttons(window.cat_scroll, "Editar en el taller")[0].emit("clicked")
+    pump(lambda: icon_buttons(window.cat_scroll, "Editar:"), what="el botón")
+    icon_buttons(window.cat_scroll, "Editar:")[0].emit("clicked")
     shop = window.workshop
     pump(lambda: shop.current == 0 and shop.baseline is not None, what="el taller en esa ficha")
     assert shop.get_transient_for() is None and shop.parent_window is window and shop.rows.get_row_at_index(0).is_selected()
@@ -2869,68 +2822,6 @@ def test_a_handbook_level_can_be_chosen_on_its_ladder(open_window, tmp_path, mon
     window._close_preview(None)
 
 
-def test_role_playing_record_spanish_name_and_english_corrections_without_the_workshop(open_window):
-    Gtk = window_module.Gtk
-    settings.RPG_TRANSLATIONS.unlink(missing_ok=True)
-    stats = rpgrecord.Statistics([rpgrecord.Stat("EX", 20)] * 7, 80, 60)
-    record = rpgrecord.Record([rpgrecord.Member("THOR", stats, [("Real Name", "Donald Blake"),
-                                                               ("Occupation", "Physician")],
-                                                {"powers": [("Flight", "He flies.")]})])
-    window = open_window()
-    window._open_preview("Ficha de personaje", "", "catalog")
-    window._cat_load += 1
-    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-    header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)   # la cabecera con el nombre, como la de la ficha
-    window._fill_character_name(header, "Thor")
-    holder.name_header, holder.english_name = header, "Thor"
-    window.cat_scroll.set_child(holder)
-    window._rpg_record(window._cat_load, holder, record, "MU1.pdf:3")
-    settle()
-    view = window._rpg_view
-    assert chat_texts(header) == ["Thor"]
-
-    def store():
-        return translate.Translations(settings.RPG_TRANSLATIONS)
-
-    def edit(name=None, field_part=None, text=""):
-        buttons(view, "Editar")[0].emit("clicked")
-        settle()
-        if name is not None:
-            next(e for e in all_of(view, Gtk.Entry) if e.get_placeholder_text() == "Nombre en español").set_text(name)
-        if field_part is not None:
-            key = next(k for k in view.text_fields if field_part in k)
-            view.text_fields[key].get_buffer().set_text(text)
-        buttons(view, "Guardar cambios")[0].emit("clicked")
-        settle()
-    edit(name="Thor el Poderoso")   # el nombre en español: arriba el tuyo y debajo el del libro
-    assert store().name("MU1.pdf:3:0") == "Thor el Poderoso" and chat_texts(header) == ["Thor el Poderoso", "Thor"]
-    buttons(view, "🇺🇸")[0].emit("clicked")   # con el original a la vista, el nombre del libro
-    settle()
-    assert chat_texts(header) == ["Thor"]
-    assert not [e for e in all_of(view, Gtk.Entry) if e.get_placeholder_text() == "Nombre en español"]
-    edit(field_part="Occupation", text="Doctor")   # el inglés se corrige desde la ficha, sin taller
-    assert "Doctor" in chat_texts(view) and "Physician" not in chat_texts(view)
-    assert store().original_edits("MU1.pdf:3:0") == {"Background/Occupation": "Doctor"}
-    assert store().edits("MU1.pdf:3:0") == {}   # y no se mezcla con las correcciones del español
-    buttons(view, "🇪🇸")[0].emit("clicked")
-    settle()
-    assert chat_texts(header)[0] == "Thor el Poderoso"
-    buttons(view, "🇺🇸")[0].emit("clicked")
-    settle()
-    buttons(view, "Editar")[0].emit("clicked")
-    settle()
-    reset_record(view)
-    settle()
-    assert "Physician" in chat_texts(view) and store().original_edits("MU1.pdf:3:0") == {}
-    assert store().name("MU1.pdf:3:0") == ""   # restablecer también quita tu nombre
-    buttons(view, "🇺🇸")[0].emit("clicked")
-    settle()
-    assert "He flies." in chat_texts(view)
-    edit(field_part="Powers/Flight", text="")   # un bloque que dejas sin texto desaparece
-    assert "He flies." not in chat_texts(view) and "Flight" not in chat_texts(view)
-    window._close_preview(None)
-
-
 def _fake_pdf(monkeypatch):
     """Un PDF de mentira: la página es papel con una figura de línea cuyo interior es del color del papel."""
     from PIL import ImageDraw
@@ -3020,7 +2911,6 @@ def test_the_extractor_opens_from_the_record_and_from_the_workshop(open_window, 
     status = book.stat()
     window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3, 4])]))
     media = rpgmedia.MediaRow(window, str(book), [3, 4], "THOR", "Thor", index)
-    assert not media.edit.get_visible() and media.edit.get_parent() is media.pdf_button.get_parent()   # el taller, bajo el PDF
     assert media.extract.get_visible() and media.actions.get_visible()   # sin imagen, es lo que más falta
     assert media.extract.get_tooltip_text().startswith("Extraer una imagen")
     media.extract.emit("clicked")
@@ -3528,10 +3418,10 @@ def test_the_workshop_names_each_book_like_the_version_row(open_window, tmp_path
     assert not shop.row_names[0].get_text().startswith("MU")
 
 
-def test_each_form_shows_what_is_its_own(open_window, tmp_path):
+def test_each_form_shows_what_is_its_own(open_window, tmp_path, monkeypatch):
     Gtk = window_module.Gtk
     from gnometeca.ui.rpgrecordview import ElementStore, RecordView
-    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+    for path in (settings.RECORDS_DB, settings.RPG_INDEX):
         path.unlink(missing_ok=True)
 
     def figures(rank, number):
@@ -3544,32 +3434,42 @@ def test_each_form_shows_what_is_its_own(open_window, tmp_path):
     book.write_bytes(b"%PDF")
     status = book.stat()
     window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda *_a, **_k: rpgrecord.Record([member]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
     settle()
     window._open_preview("Ficha de personaje", "", "catalog")
     holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     window.cat_scroll.set_child(holder)
     store = ElementStore(settings.RPG_INDEX, str(book), [3], "THOR")
+    store.set_belongs(0, "Powers/Needless", [1])   # la espada es de Siegfried
     view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
     holder.append(view)
-    settle()
-    assert not view.others and "Powers/Needless" in view.form_menus
-    checks, apply = view.form_menus["Powers/Needless"]
-    checks[1].set_active(True)   # la espada es de Siegfried
-    apply()
     settle()
     assert store.belongs(0) == {"Powers/Needless": [1]} and "Powers" in view.others
     assert not view.others["Powers"].get_expanded()   # plegado
     view.others["Powers"].set_expanded(True)
     settle()
     assert "Forma: Siegfried" in chat_texts(view)
-    view.add_buttons["Contacts"].emit("clicked")
+    # el contacto se añade como un bloque más (ya no hay una vía aparte para «lo tuyo» sin texto que lo respalde)
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
     settle()
-    assert not view.part_checks["data"].get_visible()
-    view.element_fields["name"].set_text("Frigga")
-    view.element_forms[0].set_active(True)
-    view.keep_element.emit("clicked")
+    shop.add_block(0, "contacts")
     settle()
-    assert store.load(0)[0].section == "Contacts" and store.load(0)[0].forms == [0] and "Contacts" not in view.others
+    shop.editors[0].texts["contacts"][0][0].set_text("Frigga")
+    shop.editors[0].texts["contacts"][0][1].get_buffer().set_text("Su madre.")
+    settle()
+    assert shop.collect().members[0].texts["contacts"] == [("Frigga", "Su madre.")]
+    assert shop.save(reviewed=False)
+    settle()
+    shop.destroy()
+    member.texts["contacts"] = [("Frigga", "Su madre.")]   # lo que el Taller acaba de guardar, en la ficha ya abierta
+    store.set_belongs(0, "Contacts/Frigga", [0])   # solo le interesa a Thor, no a Siegfried
+    view.redraw()
+    settle()
+    assert "Contacts" not in view.others
     view.form_picker.set_selected(1)
     settle()
     assert "Powers" not in view.others and "Contacts" in view.others
@@ -3697,114 +3597,206 @@ def test_a_manifestations_level_only_shows_up_under_the_form_you_are_viewing(ope
     assert "Sobrenatural · UN 100" in chat_texts(view) and "Forma: Original" in chat_texts(view)
 
 
-def test_one_resistance_covers_several_types(open_window, tmp_path):
+def test_a_defense_manifestation_has_its_own_guard_and_only_shows_up_under_its_form(open_window, tmp_path, monkeypatch):
+    from gnometeca import boosts
     from gnometeca.ui.rpgrecordview import ElementStore, RecordView
     Gtk = window_module.Gtk
-    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+    for path in (settings.RECORDS_DB, settings.RPG_INDEX):
         path.unlink(missing_ok=True)
-    member = rpgrecord.Member("THOR", texts={"powers": [("Invulnerability", "He is tough.")]})
+
+    def figures(rank, number):
+        return rpgrecord.Statistics([rpgrecord.Stat(rank, number)] * 7, number * 4, number * 3)
+    member = rpgrecord.Member("SURFER", figures("RM", 30), texts={"powers": [("Skin", "His skin.")]},
+                              form="Original", others=[rpgrecord.Form("Divino X", figures("IN", 40))])
     window = open_window()
-    book = tmp_path / "MU2.pdf"
+    book = tmp_path / "MU6.pdf"
     book.write_bytes(b"%PDF")
     status = book.stat()
-    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("SURFER", [3])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda *_a, **_k: rpgrecord.Record([member]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
     settle()
     window._open_preview("Ficha de personaje", "", "catalog")
     holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     window.cat_scroll.set_child(holder)
-    store = ElementStore(settings.RPG_INDEX, str(book), [3], "THOR")
-    view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
+    store = ElementStore(settings.RPG_INDEX, str(book), [3], "SURFER")
+    # ya con una guarda propia, de todas las formas (como «Piel de armadura» de Thanos de verdad): la Forma solo
+    # se marca en la manifestación que se añade a mano, abajo
+    store.save(0, [boosts.Element("Skin", block="Powers/Skin", tipo="defense", children=[
+        boosts.Element("", tipo="defense", guard_kind="resistance", level="EX", guard_types=["mental"])])])
+    view = RecordView(window, rpgrecord.Record([member]), "surfer", elements=store)
     holder.append(view)
     settle()
-    view.block_buttons["Powers/Invulnerability"].emit("clicked")
+    # se edita desde el Taller (la ficha normal solo muestra, traduce y maqueta)
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
     settle()
-    view.tipo_buttons["defense"].set_active(True)
-    view.add_guard("resistance")
-    _kind, worth, checks, other = view.guard_rows[0]
+    shop.edit_block(0, "powers", 0)
+    settle()
+    form = shop.block_elements
+    # una manifestación de Defensa es ella misma la guarda: ni guard_section (guardas-hijas), ni una lista
+    next(b for b in all_of(form, Gtk.Button) if b.get_label() == "+ Manifestación").emit("clicked")
+    settle()
+    form.tipo_buttons["defense"].set_active(True)
+    assert form.manifestation_guard is not None and form.manifestation_guard.get_visible()
+    assert not form.guard_rows
+    form.element_fields["name"].set_text("Piel de dios")
+    form.guard_kind_buttons["protection"].set_active(True)
+    form.guard_type_checks["physical"].set_active(True)
+    form.element_fields["level"].set_text("MN 75")
+    form.element_forms[0].set_active(True)
+    form.keep_element.emit("clicked")
+    settle()
+    next(b for b in all_of(form, Gtk.Button) if b.get_label() == "+ Manifestación").emit("clicked")
+    settle()
+    form.tipo_buttons["defense"].set_active(True)
+    form.element_fields["name"].set_text("Piel de dios blanco")
+    form.guard_kind_buttons["resistance"].set_active(True)
+    form.guard_type_checks["energy"].set_active(True)
+    form.element_fields["level"].set_text("AM 50")
+    form.element_forms[1].set_active(True)
+    form.keep_element.emit("clicked")
+    settle()
+    shop.block_window.close()
+    settle()
+    shop.destroy()
+    view.redraw()
+    settle()
+    saved = next(element for element in store.load(0) if element.name == "Skin")
+    manifestations = [child for child in saved.children if child.tipo == "defense" and child.forms]
+    assert {(m.guard_kind, m.level, tuple(m.guard_types), tuple(m.forms)) for m in manifestations} == {
+        ("protection", "MN 75", ("physical",), (0,)), ("resistance", "AM 50", ("energy",), (1,))}
+    # la guarda sin Forma (de siempre) se ve en las dos; la de cada manifestación, solo en la suya
+    defense = {(row.kind, row.protection, row.resistance) for row in view.summary["defense"]}
+    assert defense == {("mental", "", "EX"), ("physical", "MN 75", "")}
+    view.form_picker.set_selected(1)
+    settle()
+    defense = {(row.kind, row.protection, row.resistance) for row in view.summary["defense"]}
+    assert defense == {("mental", "", "EX"), ("energy", "", "AM 50")}
+
+
+def test_one_resistance_covers_several_types(open_window, tmp_path, monkeypatch):
+    Gtk = window_module.Gtk
+    for path in (settings.RECORDS_DB, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+    book = tmp_path / "MU2.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window = open_window()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda *_a, **_k: rpgrecord.Record([
+        rpgrecord.Member("THOR", texts={"powers": [("Invulnerability", "He is tough.")]})]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
+    settle()
+    shop.edit_block(0, "powers", 0)
+    settle()
+    form = shop.block_elements
+    form.block_buttons["Powers/Invulnerability"].emit("clicked")
+    settle()
+    form.tipo_buttons["defense"].set_active(True)
+    form.add_guard("resistance")
+    _kind, worth, checks, other = form.guard_rows[0]
     worth.set_text("EX")
     checks["heat"].set_active(True)
     checks["cold"].set_active(True)
     other.set_text("vacío")
-    view.keep_element.emit("clicked")
+    form.keep_element.emit("clicked")
     settle()
-    assert store.load(0)[0].tipo == "defense"
-    saved = store.load(0)[0].children[0]
+    assert form.elements.load(0)[0].tipo == "defense"
+    saved = form.elements.load(0)[0].children[0]
     assert (saved.guard_kind, saved.level, saved.guard_types, saved.guard_other) == (
         "resistance", "EX", ["heat", "cold"], "vacío")
     # el rótulo se queda corto (sin el detalle de contra qué, que no empuje el panel): va en un desplegable aparte
-    assert "Resistencia" in chat_texts(view)
-    hint = next(button for button in all_of(view, Gtk.MenuButton) if button.get_tooltip_text() == "Contra qué")
+    assert "Resistencia" in chat_texts(form)
+    hint = next(button for button in all_of(form, Gtk.MenuButton) if button.get_tooltip_text() == "Contra qué")
     assert hint.get_popover().get_child().get_text() == "fuego o calor, frío, vacío"
+    shop.block_window.close()
+    settle()
+    shop.destroy()
 
 
-def test_choosing_a_tipo_shows_its_own_fields_and_opens_the_part_it_belongs_to(open_window, tmp_path):
-    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
-    Gtk = window_module.Gtk
-    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+def test_choosing_a_tipo_shows_its_own_fields_and_opens_the_part_it_belongs_to(open_window, tmp_path, monkeypatch):
+    for path in (settings.RECORDS_DB, settings.RPG_INDEX):
         path.unlink(missing_ok=True)
-    member = rpgrecord.Member("THOR", texts={"powers": [("Mjolnir", "His hammer.")]})
-    window = open_window()
     book = tmp_path / "MU2.pdf"
     book.write_bytes(b"%PDF")
     status = book.stat()
-    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
-    settle()
-    window._open_preview("Ficha de personaje", "", "catalog")
-    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-    window.cat_scroll.set_child(holder)
-    store = ElementStore(settings.RPG_INDEX, str(book), [3], "THOR")
-    view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
-    holder.append(view)
-    settle()
-    view.block_buttons["Powers/Mjolnir"].emit("clicked")
-    settle()
-    assert not any(check.get_active() for check in view.part_checks.values())   # plegado hasta que lo pidas
-    assert sorted(view.tipo_buttons) == ["alteration", "attack", "defense", "gear"]
-    assert not view.element_fields["damage"].get_parent().get_visible()   # el tipo de partida es «alteración»
-    view.tipo_buttons["attack"].set_active(True)
-    assert view.part_checks["data"].get_active()   # elegir «Ataque» abre «Datos»
-    assert (view.element_fields["damage"].get_parent().get_visible()
-           and not view.element_fields["material"].get_parent().get_visible())
-    view.element_fields["damage"].set_text("EX 20")
-    view.keep_element.emit("clicked")
-    settle()
-    assert store.load(0)[0].tipo == "attack" and store.load(0)[0].damage == "EX 20"
-
-
-def test_choosing_defense_with_nothing_of_its_own_yet_still_offers_a_guard_to_add(open_window, tmp_path):
-    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
-    Gtk = window_module.Gtk
-    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
-        path.unlink(missing_ok=True)
-    member = rpgrecord.Member("THOR", texts={"powers": [("Invulnerability", "He is tough.")]})
     window = open_window()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda *_a, **_k: rpgrecord.Record([
+        rpgrecord.Member("THOR", texts={"powers": [("Mjolnir", "His hammer.")]})]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
+    settle()
+    shop.edit_block(0, "powers", 0)
+    settle()
+    form = shop.block_elements
+    form.block_buttons["Powers/Mjolnir"].emit("clicked")
+    settle()
+    # «General» es la pestaña de partida, plegado hasta que se pide otra
+    assert form.editor_notebook.get_current_page() == form._editor_pages["general"]
+    assert sorted(form.tipo_buttons) == ["alteration", "attack", "defense", "gear"]
+    assert not form.element_fields["damage"].get_parent().get_visible()   # el tipo de partida es «alteración»
+    form.tipo_buttons["attack"].set_active(True)
+    assert form.editor_notebook.get_current_page() == form._editor_pages["data"]   # elegir «Ataque» abre «Datos»
+    assert (form.element_fields["damage"].get_parent().get_visible()
+           and not form.element_fields["material"].get_parent().get_visible())
+    form.element_fields["damage"].set_text("EX 20")
+    form.keep_element.emit("clicked")
+    settle()
+    assert form.elements.load(0)[0].tipo == "attack" and form.elements.load(0)[0].damage == "EX 20"
+    shop.block_window.close()
+    settle()
+    shop.destroy()
+
+
+def test_choosing_defense_with_nothing_of_its_own_yet_still_offers_a_guard_to_add(open_window, tmp_path, monkeypatch):
+    Gtk = window_module.Gtk
+    for path in (settings.RECORDS_DB, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
     book = tmp_path / "MU2.pdf"
     book.write_bytes(b"%PDF")
     status = book.stat()
+    window = open_window()
     window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda *_a, **_k: rpgrecord.Record([
+        rpgrecord.Member("THOR", texts={"powers": [("Invulnerability", "He is tough.")]})]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
     settle()
-    window._open_preview("Ficha de personaje", "", "catalog")
-    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-    window.cat_scroll.set_child(holder)
-    store = ElementStore(settings.RPG_INDEX, str(book), [3], "THOR")
-    view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
-    holder.append(view)
+    shop.edit_block(0, "powers", 0)
     settle()
-    view.block_buttons["Powers/Invulnerability"].emit("clicked")
+    form = shop.block_elements
+    form.block_buttons["Powers/Invulnerability"].emit("clicked")
     settle()
-    view.tipo_buttons["defense"].set_active(True)
-    assert not view.guard_rows   # sin ninguna guarda todavía
-    add = next(b for b in all_of(view, Gtk.Button) if b.get_label() == "+ Protección")
+    form.tipo_buttons["defense"].set_active(True)
+    assert not form.guard_rows   # sin ninguna guarda todavía
+    add = next(b for b in all_of(form, Gtk.Button) if b.get_label() == "+ Protección")
     assert add.get_parent().get_visible()
     add.emit("clicked")
-    kind, worth, checks, _other = view.guard_rows[0]
+    kind, worth, checks, _other = form.guard_rows[0]
     worth.set_text("EX")
     checks["heat"].set_active(True)
-    view.keep_element.emit("clicked")
+    form.keep_element.emit("clicked")
     settle()
     assert kind == "protection"
-    saved = store.load(0)[0].children[0]
+    saved = form.elements.load(0)[0].children[0]
     assert (saved.guard_kind, saved.level, saved.guard_types) == ("protection", "EX", ["heat"])
+    shop.block_window.close()
+    settle()
+    shop.destroy()
 
 
 def test_a_lone_level_does_not_repeat_under_its_own_title_chip(open_window, tmp_path):
@@ -3835,64 +3827,75 @@ def test_a_lone_level_does_not_repeat_under_its_own_title_chip(open_window, tmp_
     assert "Nivel" in texts[texts.index("Garras") :]   # «Garras» tiene algo más: sigue con su propia fila
 
 
-def test_a_power_without_a_picture_still_shows_editar_y_quitar_next_to_its_placeholder(open_window, tmp_path):
+def test_a_power_without_a_picture_still_shows_editar_y_quitar_next_to_its_placeholder(
+        open_window, tmp_path, monkeypatch):
     from gnometeca import boosts
-    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
     Gtk = window_module.Gtk
-    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+    for path in (settings.RECORDS_DB, settings.RPG_INDEX):
         path.unlink(missing_ok=True)
-    member = rpgrecord.Member("THOR", texts={"powers": [("Fuerza", "He is strong.")]})
-    window = open_window()
     book = tmp_path / "MU2.pdf"
     book.write_bytes(b"%PDF")
     status = book.stat()
+    window = open_window()
     window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda *_a, **_k: rpgrecord.Record([
+        rpgrecord.Member("THOR", texts={"powers": [("Fuerza", "He is strong.")]})]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
     settle()
-    window._open_preview("Ficha de personaje", "", "catalog")
-    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-    window.cat_scroll.set_child(holder)
-    store = ElementStore(settings.RPG_INDEX, str(book), [3], "THOR")
-    store.save(0, [boosts.Element("Fuerza", block="Powers/Fuerza", level="UN 100")])
-    view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
-    holder.append(view)
+    shop.edit_block(0, "powers", 0)
     settle()
-    assert "Sin imagen" in chat_texts(view)   # el hueco está, aunque no haya ninguna foto
-    buttons = [b for b in all_of(view, Gtk.Button)
+    form = shop.block_elements
+    form.elements.save(0, [boosts.Element("Fuerza", block="Powers/Fuerza", level="UN 100")])
+    form.redraw()
+    settle()
+    # en el taller (reordenable), sin ninguna imagen, editar y quitar siguen con su tarjeta
+    buttons = [b for b in all_of(form, Gtk.Button)
                if b.get_tooltip_text() in ("Editar este elemento", "Quitar este elemento")]
-    assert len(buttons) == 2   # editar y quitar, siempre al lado del hueco de la imagen
+    assert len(buttons) == 2
+    shop.block_window.close()
+    settle()
+    shop.destroy()
 
 
-def test_gear_offers_a_quick_fill_for_a_vehicles_own_body_control_and_speed(open_window, tmp_path):
-    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+def test_gear_offers_a_quick_fill_for_a_vehicles_own_body_control_and_speed(open_window, tmp_path, monkeypatch):
     Gtk = window_module.Gtk
-    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+    for path in (settings.RECORDS_DB, settings.RPG_INDEX):
         path.unlink(missing_ok=True)
-    member = rpgrecord.Member("THOR", texts={"powers": [("Glider", "His board.")]})
-    window = open_window()
     book = tmp_path / "MU2.pdf"
     book.write_bytes(b"%PDF")
     status = book.stat()
+    window = open_window()
     window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda *_a, **_k: rpgrecord.Record([
+        rpgrecord.Member("THOR", texts={"powers": [("Glider", "His board.")]})]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
     settle()
-    window._open_preview("Ficha de personaje", "", "catalog")
-    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-    window.cat_scroll.set_child(holder)
-    store = ElementStore(settings.RPG_INDEX, str(book), [3], "THOR")
-    view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
-    holder.append(view)
+    shop.edit_block(0, "powers", 0)
     settle()
-    view.block_buttons["Powers/Glider"].emit("clicked")
+    form = shop.block_elements
+    form.block_buttons["Powers/Glider"].emit("clicked")
     settle()
-    fill = next(b for b in all_of(view, Gtk.Button) if b.get_label() == "+ Vehículo")
+    fill = next(b for b in all_of(form, Gtk.Button) if b.get_label() == "+ Vehículo")
     assert not fill.get_visible()   # el tipo de partida es «alteración»: todavía no hace falta
-    view.tipo_buttons["gear"].set_active(True)
+    form.tipo_buttons["gear"].set_active(True)
     assert fill.get_visible()
     fill.emit("clicked")
-    assert [name.get_text() for name, _worth, _line in view.stat_rows] == ["Cuerpo", "Control", "Velocidad"]
-    view.stat_rows[0][1].set_text("20")
-    view.keep_element.emit("clicked")
+    assert [name.get_text() for name, _worth, _line in form.stat_rows] == ["Cuerpo", "Control", "Velocidad"]
+    form.stat_rows[0][1].set_text("20")
+    form.keep_element.emit("clicked")
     settle()
-    assert store.load(0)[0].stats == [("Cuerpo", "20")]
+    assert form.elements.load(0)[0].stats == [("Cuerpo", "20")]
+    shop.block_window.close()
+    settle()
+    shop.destroy()
 
 
 def test_a_migrated_vehicles_own_columns_are_not_shown_as_powers_it_grants(open_window, tmp_path):
@@ -3968,7 +3971,7 @@ def test_a_power_with_several_tipos_shows_an_icon_for_each(open_window, tmp_path
     assert len(marked(van_fold, "Defensa")) == 1 and len(marked(van_fold, "Equipamiento")) == 1
 
 
-def test_personal_data_change_with_the_form(open_window, tmp_path):
+def test_personal_data_change_with_the_form(open_window, tmp_path, monkeypatch):
     from gnometeca.ui.rpgrecordview import ElementStore, RecordView
     Gtk = window_module.Gtk
     for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
@@ -3984,6 +3987,8 @@ def test_personal_data_change_with_the_form(open_window, tmp_path):
     book.write_bytes(b"%PDF")
     status = book.stat()
     window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda *_a, **_k: rpgrecord.Record([member]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
     settle()
     window._open_preview("Ficha de personaje", "", "catalog")
     holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -3992,13 +3997,20 @@ def test_personal_data_change_with_the_form(open_window, tmp_path):
     view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
     holder.append(view)
     settle()
-    view._set_editing(True)
+    # los datos personales por forma se corrigen en el taller, no desde la ficha
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
     settle()
-    view.table_picker.set_selected(2)
-    view.form_fields["1"]["Occupation"][0].get_buffer().set_text("Guerrero")
-    view.save_button.emit("clicked")
+    shop.editors[0].table_picker.set_selected(2)
+    shop.editors[0].form_boxes["1"]["Occupation"][1].get_buffer().set_text("Guerrero")
+    assert shop.save(reviewed=False)
     settle()
+    shop.destroy()
     assert store.form_data(0) == {"1": {"Occupation": {"es": "Guerrero"}}}
+    view.redraw()
+    settle()
     assert "Guerrero" not in chat_texts(view)
     view.form_picker.set_selected(1)
     settle()
@@ -4041,11 +4053,11 @@ def test_my_collection_stays_first_when_a_ficha_is_used(open_window, tmp_path):
     assert window.results.get_selected_row().get_index() == 1
 
 
-def test_the_powers_section_starts_with_a_summary(open_window, tmp_path):
+def test_the_powers_section_starts_with_a_summary(open_window, tmp_path, monkeypatch):
     from gnometeca import boosts
     from gnometeca.ui.rpgrecordview import ElementStore, RecordView
     Gtk = window_module.Gtk
-    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+    for path in (settings.RECORDS_DB, settings.RPG_INDEX):
         path.unlink(missing_ok=True)
     member = rpgrecord.Member("THOR", texts={"powers": [("Invulnerability", "Tough."), ("Mjolnir", "A hammer.")]})
     window = open_window()
@@ -4053,6 +4065,8 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path):
     book.write_bytes(b"%PDF")
     status = book.stat()
     window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda *_a, **_k: rpgrecord.Record([member]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
     settle()
     window._open_preview("Ficha de personaje", "", "catalog")
     holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -4110,12 +4124,23 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path):
     surf_chips = {label.get_label() for label in surf_labels if label.has_css_class("title-chip")}
     assert surf_chips == {"Cósmico 3000 · CL3000", "Asombroso · AM 50"}
     assert "Tabla de surf cósmica" in chat_texts(view)
-    # una manifestación: cuelga sangrada bajo su poder en el resumen, sin tocar el nombre del propio poder
-    next(b for b in all_of(view, Gtk.Button) if b.get_label() == "+ Manifestación").emit("clicked")
+    # una manifestación: cuelga sangrada bajo su poder en el resumen, sin tocar el nombre del propio poder; se añade
+    # desde el Taller (la ficha normal solo muestra, traduce y maqueta)
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
     settle()
-    view.element_fields["name"].set_text("Piel de dios")
-    view.element_fields["level"].set_text("MN")
-    view.keep_element.emit("clicked")
+    shop.edit_block(0, "powers", 0)
+    settle()
+    form = shop.block_elements
+    next(b for b in all_of(form, Gtk.Button) if b.get_label() == "+ Manifestación").emit("clicked")
+    settle()
+    form.element_fields["name"].set_text("Piel de dios")
+    form.element_fields["level"].set_text("MN")
+    form.keep_element.emit("clicked")
+    settle()
+    view.redraw()
     settle()
     assert [row.name for row in view.summary["powers"]] == ["Invulnerability"]
     assert [child.name for row in view.summary["powers"] for child in row.children] == ["Piel de dios"]
@@ -4163,10 +4188,15 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path):
     invulnerability_fold.set_expanded(True)   # para seguir mirando dentro (la manifestación cuelga de aquí)
     settle()
     assert chat_texts(view).count("Tough.") == 1
-    next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Editar esta manifestación").emit("clicked")
+    form.manifestation_folds[0].set_expanded(True)   # plegada de serie: hay que abrirla para ver sus botones
     settle()
-    assert view.element_fields["name"].get_text() == "Piel de dios"
-    view._open_manifestation(None)
+    next(b for b in all_of(form, Gtk.Button) if b.get_tooltip_text() == "Editar esta manifestación").emit("clicked")
+    settle()
+    assert form.element_fields["name"].get_text() == "Piel de dios"
+    form._open_manifestation(None)
+    shop.block_window.close()
+    settle()
+    shop.destroy()
     view._language(False)
     settle()
     assert "Resumen de poderes" in chat_texts(view)
@@ -4187,7 +4217,7 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path):
                   for b in all_of(view, Gtk.Button))
 
 
-def test_forms_compare_powers_levels_are_marked_and_words_replaced(open_window, tmp_path):
+def test_forms_compare_powers_levels_are_marked_and_words_replaced(open_window, tmp_path, monkeypatch):
     from gnometeca import boosts
     from gnometeca.ui.rpgrecordview import ElementStore, RecordView
     Gtk = window_module.Gtk
@@ -4202,6 +4232,8 @@ def test_forms_compare_powers_levels_are_marked_and_words_replaced(open_window, 
     (book := tmp_path / "x.pdf").write_bytes(b"%PDF")
     status = book.stat()
     window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THANOS", [1])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda *_a, **_k: rpgrecord.Record([member]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
     settle()
     store = ElementStore(settings.RPG_INDEX, str(book), [1], "THANOS")
     store.save(0, [boosts.Element("Blast", block="Powers/Blast", level="AM", forms=[0]),
@@ -4222,17 +4254,28 @@ def test_forms_compare_powers_levels_are_marked_and_words_replaced(open_window, 
     assert ("powers", "Blast", "level", "UN") in view.summary_versus
     assert "solo en «Wraith»" in chat_texts(view)
     assert "+2 CS  UN 100 " in chat_texts(view)
-    view.edit_button.emit("clicked")
+    # las palabras se sustituyen desde el taller, en todo lo escrito y en lo que has añadido
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
     settle()
-    view.replace_old.set_text("thanos")
-    view.replace_new.set_text("Tanos")
-    view.replace_button.emit("clicked")
-    view.save_button.emit("clicked")
+    shop.editors[0].replace_old.set_text("thanos")
+    shop.editors[0].replace_new.set_text("Tanos")
+    shop.editors[0].replace_button.emit("clicked")
+    settle()
+    assert [text for _title, text in shop.collect().members[0].texts["powers"]] == [
+        "Tanos has Amazing blasts.", "Tanos flies."]
+    assert shop.save(reviewed=False)
+    settle()
+    shop.destroy()
+    assert store.load(0)[2].text == "Tanos con fuerza monstruosa."
+    member.texts["powers"] = [("Blast", "Tanos has Amazing blasts."), ("Flight", "Tanos flies.")]
+    view.redraw()
     settle()
     for fold in view.section_folds:
         fold.set_expanded(True)
     settle()
-    assert store.load(0)[2].text == "Tanos con fuerza monstruosa."
     assert any(label.get_text().startswith("Tanos has") for label in all_of(view, Gtk.Label))
 
 
@@ -4430,54 +4473,74 @@ def test_an_object_gives_powers_and_boosts_and_a_boost_can_start_on(open_window,
     assert store.load(0)[0].default_on
 
 
-def test_a_power_can_affect_someone_else_instead_of_your_own_character(open_window, tmp_path):
+def test_a_power_can_affect_someone_else_instead_of_your_own_character(open_window, tmp_path, monkeypatch):
+    from gnometeca import boosts
     from gnometeca.ui.rpgrecordview import ElementStore, RecordView
     Gtk = window_module.Gtk
-    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+    for path in (settings.RECORDS_DB, settings.RPG_INDEX):
         path.unlink(missing_ok=True)
-    member = rpgrecord.Member("KHAN", texts={"powers": [("Throne", "His chair.")]})
-    window = open_window()
     book = tmp_path / "MU5.pdf"
     book.write_bytes(b"%PDF")
     status = book.stat()
+    window = open_window()
     window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("KHAN", [4])]))
+    monkeypatch.setattr(rpgrecord, "read", lambda *_a, **_k: rpgrecord.Record([
+        rpgrecord.Member("KHAN", texts={"powers": [("Throne", "His chair.")]})]))
+    monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (900, 1300)))
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
     settle()
-    window._open_preview("Ficha de personaje", "", "catalog")
+    shop.edit_block(0, "powers", 0)
+    settle()
+    form = shop.block_elements
+    form.block_buttons["Powers/Throne"].emit("clicked")
+    settle()
+    assert form.affects_buttons["self"].get_active() and not form.affects_buttons["other"].get_active()
+    form._show_editor_part("boost")
+    form.affects_buttons["other"].set_active(True)
+    form.element_fields["affects_other"].set_text("Control mental: Viuda Negra pierde el control de sus acciones")
+    form.keep_element.emit("clicked")
+    settle()
+    saved = form.elements.load(0)[0]
+    assert saved.affects_other == "Control mental: Viuda Negra pierde el control de sus acciones"
+    assert not saved.mods and saved.health is None and saved.karma is None and not saved.default_on
+    # vuelves a «Personaje»: el texto libre se vacía al guardar y puedes rellenar lo de siempre
+    next(b for b in all_of(form, Gtk.Button) if b.get_tooltip_text() == "Editar este elemento").emit("clicked")
+    settle()
+    assert not form.affects_buttons["self"].get_active() and form.affects_buttons["other"].get_active()
+    form.affects_buttons["self"].set_active(True)
+    form.element_fields["F"].set_value(2)
+    form.keep_element.emit("clicked")
+    settle()
+    saved = form.elements.load(0)[0]
+    assert saved.mods == {"F": 2} and not saved.affects_other
+    shop.block_window.close()
+    settle()
+    shop.destroy()
+    # en la ficha normal (solo muestra, traduce y maqueta) el interruptor sí vive, cuando aplica a ti
+    store = ElementStore(settings.RPG_INDEX, str(book), [4], "KHAN")
+    member = rpgrecord.Member("KHAN", texts={"powers": [("Throne", "His chair.")]})
     holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     window.cat_scroll.set_child(holder)
-    store = ElementStore(settings.RPG_INDEX, str(book), [4], "KHAN")
+    window._open_preview("Ficha de personaje", "", "catalog")
     view = RecordView(window, rpgrecord.Record([member]), "khan", elements=store)
     holder.append(view)
     settle()
-    view.block_buttons["Powers/Throne"].emit("clicked")
+    assert any(switch.get_tooltip_text() == "Aplicar esta mejora a las características"
+              for switch in all_of(view, Gtk.Switch))
+    store.save(0, [boosts.decode({"name": "Throne", "block": "Powers/Throne",
+                                  "affects_other": "Control mental: Viuda Negra pierde el control de sus acciones"})])
+    view.redraw()
     settle()
-    assert view.affects_buttons["self"].get_active() and not view.affects_buttons["other"].get_active()
-    view.part_checks["boost"].set_active(True)
-    view.affects_buttons["other"].set_active(True)
-    view.element_fields["affects_other"].set_text("Control mental: Viuda Negra pierde el control de sus acciones")
-    view.keep_element.emit("clicked")
-    settle()
-    saved = store.load(0)[0]
-    assert saved.affects_other == "Control mental: Viuda Negra pierde el control de sus acciones"
-    assert not saved.mods and saved.health is None and saved.karma is None and not saved.default_on
     # sin interruptor de aplicarlo a uno mismo: no hay otro personaje que trackear en la ficha
     assert not any(switch.get_tooltip_text() == "Aplicar esta mejora a las características"
                   for switch in all_of(view, Gtk.Switch))
     texts = chat_texts(view)
     assert "Efecto" in texts and "Afecta a" in texts
     assert "Control mental: Viuda Negra pierde el control de sus acciones" in texts
-    # vuelves a «Personaje»: el texto libre se vacía al guardar y puedes rellenar lo de siempre
-    next(b for b in all_of(view, Gtk.Button) if b.get_tooltip_text() == "Editar este elemento").emit("clicked")
-    settle()
-    assert not view.affects_buttons["self"].get_active() and view.affects_buttons["other"].get_active()
-    view.affects_buttons["self"].set_active(True)
-    view.element_fields["F"].set_value(2)
-    view.keep_element.emit("clicked")
-    settle()
-    saved = store.load(0)[0]
-    assert saved.mods == {"F": 2} and not saved.affects_other
-    assert any(switch.get_tooltip_text() == "Aplicar esta mejora a las características"
-              for switch in all_of(view, Gtk.Switch))
+    window._close_preview(None)
 
 
 def test_a_wrong_wikipedia_article_can_be_replaced_and_the_choice_is_remembered(open_window, monkeypatch):
@@ -4607,18 +4670,6 @@ def test_a_picture_chosen_from_the_web_is_previewed_and_used(open_window, monkey
                              SimpleNamespace(get_request=lambda: request)) is None
     assert loaded == ["https://example.org/a.jpg"]
     found.close()
-
-
-def test_resources_are_chosen_from_the_scale_when_editing_the_record(app):
-    from gnometeca.ui import rpgrecordview
-    entry, _line = rpgrecordview._level_input("CL3000", "")
-    assert entry.get_text() == "3000" and rpgrecordview._resources_value(entry, "CL3000") == "CL3000"   # sin tocar
-    entry.level.set_selected(["", *rpgrecord.RANKS].index("GD"))
-    plain, _line = rpgrecordview._level_input("GD (10)", "")   # la lista nombra el nivel; la cifra, en su casilla
-    assert plain.level.get_selected_item().get_string() == "Bueno" and plain.get_text() == "10"
-    assert rpgrecordview._resources_value(entry, "CL3000") == "GD (10)"
-    text, _line = rpgrecordview._level_input("Varies", "")
-    assert rpgrecordview._resources_value(text, "Varies") == "Varies"
 
 
 def test_powers_go_folded_below_the_short_sections_and_the_summary_opens_them(open_window, tmp_path, monkeypatch):

@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 
-from . import rpgimages
+from . import rpgimages, textsub
 from .rpgrecord import ABILITIES, RANKS, Stat, Statistics
 
 # contra qué protege o resiste algo, como lo nombran los libros. Se guardan estas claves, no el texto traducido
@@ -57,6 +57,11 @@ class Element:
     children: list["Element"] = field(default_factory=list)   # lo que cuelga de este poder u objeto: una variante
                                             # con nombre propio («Santuario II»), una guarda (tipo=="defense"), o un
                                             # dato suelto repartido; sus propios children van con block=""
+    by_form: dict[str, dict[str, str]] = field(default_factory=dict)   # valores de este mismo poder distintos en
+                                            # cada forma: {forma (su puesto, en texto): {dato: valor}}. Solo lo que
+                                            # cambia de una forma a otra; sin nada aquí, un único valor vale para
+                                            # todas (lo de siempre). Con algo aquí, una forma sin su propia entrada
+                                            # no tiene ese poder (no hay «el valor de por defecto» al que caer)
 
     @property
     def label(self) -> str:
@@ -129,6 +134,54 @@ def renumbered(chosen: Sequence[int], origins: Sequence[int | None]) -> list[int
     return marked([now for now, before in enumerate(origins) if before in chosen], len(origins))
 
 
+# los datos de un poder que pueden tener un valor distinto por forma, en vez de uno solo para todas
+BY_FORM_FIELDS = ("level", "material", "damage", "reach", "ammo", "guard_kind", "guard_types", "guard_other")
+
+
+def value_for_form(element: Element, name: str, form: int | None) -> str:
+    """El valor de `name` (uno de `BY_FORM_FIELDS`) tal como se ve en la forma `form`: el de siempre, si el poder no
+    se ha diferenciado por forma (o no hay forma que mirar); si se ha diferenciado, el propio de esa forma, o nada
+    si esa forma no tiene uno (no cae a ningún valor «por defecto»)."""
+    if not element.by_form or form is None:
+        return getattr(element, name)
+    return element.by_form.get(str(form), {}).get(name, "")
+
+
+def in_form_by_values(element: Element, form: int | None) -> bool:
+    """Si un poder diferenciado por forma (`by_form`) pertenece a la forma `form`: tiene algo propio ahí. Sin
+    diferenciar, o sin forma que mirar, no se filtra por esto (pertenece a todas, como siempre)."""
+    return not element.by_form or form is None or str(form) in element.by_form
+
+
+def substitute_text(element: Element, pairs: Sequence[tuple[str, str]]) -> tuple[Element, int]:
+    """Cambia esas palabras, enteras y sin distinguir mayúsculas, en su texto y su «cuándo se aplica» (y, si es tuyo,
+    sin bloque, también su nombre), y en sus hijos; (el elemento con los cambios, cuántos)."""
+    def changed(target, names) -> tuple[dict, int]:
+        total, made = 0, {}
+        for name in names:
+            value = getattr(target, name)
+            for old, new in pairs:
+                value, count = textsub.replace(value, old, new)
+                total += count
+            made[name] = value
+        return made, total
+    made, total = changed(element, ("text", "situation") if element.block else ("name", "text", "situation"))
+    children = []
+    for child in element.children:
+        child_made, count = changed(child, ("name", "text", "situation"))
+        children.append(replace(child, **child_made))
+        total += count
+    if children:
+        made["children"] = children
+    return replace(element, **made), total
+
+
+def renumbered_by_form(by_form: dict[str, dict[str, str]], origins: Sequence[int | None]) -> dict[str, dict[str, str]]:
+    """`by_form` cuando cambian las formas: mismo `origins` que `renumbered`. Lo de una forma quitada se pierde."""
+    before_of = {str(before): str(now) for now, before in enumerate(origins) if before is not None}
+    return {before_of[form]: values for form, values in by_form.items() if form in before_of}
+
+
 def block_keys(title: str, subtitles: Sequence[str]) -> list[str]:
     """Cómo se reconoce cada bloque de un apartado («Powers», «Talents»): por su título o, si no tiene, por su puesto."""
     keys: list[str] = []
@@ -199,6 +252,7 @@ def decode(data) -> Element | None:
         if found.grant not in ("yes", "no"):
             found.grant = ""
         found.guard_types = [key for key in found.guard_types if key in GUARD_TYPES]
+        found.by_form = _clean_by_form(found.by_form)
         children = [replace(made, block="") for row in raw_children if (made := decode(row)) is not None]
         found.children = [*children, *(made for row in raw_guards if (made := _guard_child(row)) is not None)]
         if legacy_title and not children:   # de antes de las manifestaciones: el «Nombre propio» llevaba sus datos
@@ -210,6 +264,20 @@ def decode(data) -> Element | None:
                            affects_other="", children=[migrated])
     except (TypeError, ValueError, AttributeError):
         return None
+    return found
+
+
+def _clean_by_form(by_form) -> dict[str, dict[str, str]]:
+    """Solo formas con número válido y datos de `BY_FORM_FIELDS` con texto; filas y formas vacías, fuera."""
+    if not isinstance(by_form, dict):
+        return {}
+    found = {}
+    for form, values in by_form.items():
+        if not str(form).isdigit() or not isinstance(values, dict):
+            continue
+        row = {name: str(value) for name, value in values.items() if name in BY_FORM_FIELDS and str(value).strip()}
+        if row:
+            found[str(form)] = row
     return found
 
 

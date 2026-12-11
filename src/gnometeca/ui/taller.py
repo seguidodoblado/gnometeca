@@ -33,6 +33,7 @@ from ..settings import RECORDS_DB, RPG_INDEX, RPG_TRANSLATIONS, Settings
 from . import confirm
 from .constants import TRANSLATE_ICONS
 from .pageviewer import PagesArea, zoom_bar
+from .replacebar import ReplaceRow, replace_in
 from .rpgchart import RankChart
 from .rpgmedia import accept_drop, image_filters, texture_from
 from .rpgrecordview import (
@@ -453,6 +454,7 @@ class MemberEditor(Gtk.Box):
             "Es el que se ve en la ficha en español, y también sirve para buscarla"))
         spanish.append(self.es_name)
         self.append(spanish)
+        self.append(self._replace_row(member))
 
         body = column(margin_end=10)
         self.picture = None
@@ -515,7 +517,9 @@ class MemberEditor(Gtk.Box):
         for section, title in model.SECTIONS:
             head = Gtk.Box(spacing=8)
             head.append(Gtk.Label(label=title, xalign=0, hexpand=True, css_classes=["meta-title"]))
-            head.append(button(_("+ bloque"), lambda s=section: workshop.add_block(number, s)))
+            # todo lo que añades lleva un bloque detrás, aunque te lo escribas tú mismo: nunca algo suelto sin texto
+            add_labels = {"Powers": _("+ Poder"), "Talents": _("+ Talento"), "Contacts": _("+ Contacto")}
+            head.append(button(add_labels.get(title, _("+ bloque")), lambda s=section: workshop.add_block(number, s)))
             body.append(head)
             blocks = []
             for index, ((subtitle, text), (es_title, es_text)) in enumerate(zip(
@@ -609,6 +613,31 @@ class MemberEditor(Gtk.Box):
                 rows[label] = own
             found[form] = rows
         return rpgforms.clean(found)
+
+    def _replace_fields(self) -> list:
+        """Todo lo que es texto tuyo de este personaje: sus datos personales y sus bloques, en los dos idiomas."""
+        found = [*self.background.values(), *self.background_es.values()]
+        for boxes in self.form_boxes.values():
+            found += [english for english, _spanish, _before in boxes.values()]
+            found += [spanish for _english, spanish, _before in boxes.values()]
+        for blocks in self.texts.values():
+            for heading, words, es_heading, es_words in blocks:
+                found += [heading, words, es_heading, es_words]
+        return found
+
+    def _replace_row(self, member: r.Member) -> Gtk.Widget:
+        """Cambiar una palabra o un nombre por otro en todo lo escrito de este personaje (datos personales y
+        bloques) y en lo que ya le has añadido; viene con su nombre en inglés y el que le has puesto en español."""
+        def apply(old: str, new: str) -> str:
+            total = replace_in(self._replace_fields(), old, new)
+            added = self.workshop.replace_everywhere(self.number, old, new)
+            return _("Cambiado {texts} veces en los textos y {added} en lo que tiene añadido.").format(
+                texts=total, added=added)
+        row = ReplaceRow(member.name.title(), member.es_name, apply, _(
+            "Cambia las palabras enteras, sin distinguir mayúsculas, en todo lo escrito de este personaje (datos "
+            "personales y bloques, en los dos idiomas) y en lo que ya le has añadido"))
+        self.replace_old, self.replace_new, self.replace_button = row.old, row.new, row.button
+        return row
 
     def _mover(self, section: str, index: int):
         menu = Gtk.MenuButton(label=_("Mover a"), tooltip_text=_("Pasa este texto a otro personaje"))
@@ -1433,6 +1462,20 @@ class Workshop(Gtk.Window):
             member.es_form = forms[0].es_name if forms else ""
             member.others = forms[1:]
         self._change(remove, form=max(0, at - 1))
+
+    def replace_everywhere(self, number: int, old: str, new: str) -> int:
+        """Lo que cambia en lo ya guardado de este personaje (sus textos los sustituye el propio editor, con sus
+        campos): cuántas veces. Sin nada guardado todavía, no hay nada que tocar aquí."""
+        origin = self.editors[number].origin
+        if self.current is None or origin is None:
+            return 0
+        volume, entry = self.entries[self.current]
+        store = ElementStore(self.fixes.path, volume.path, entry.pages, entry.name)
+        found = [boosts.substitute_text(element, [(old, new)]) for element in store.load(origin)]
+        total = sum(count for _element, count in found)
+        if total:
+            store.save(origin, [element for element, _count in found])
+        return total
 
     # ---- Lo añadido a un poder o talento -------------------------------------------------
     def block_has(self, origin: int | None, section: str, subtitles: list[str], index: int) -> bool:

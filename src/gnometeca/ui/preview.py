@@ -96,7 +96,7 @@ class PreviewMixin:
         close.connect("clicked", self._close_preview)
         # todo el centro, sin la portada ni la búsqueda: para trabajar con un personaje o con el asistente
         self._expanded: int | None = None   # dónde estaba el divisor antes de ocupar el centro
-        self.expand_button = Gtk.ToggleButton(icon_name=pick_icon("view-fullscreen-symbolic", "go-first-symbolic"),
+        self.expand_button = Gtk.ToggleButton(icon_name=pick_icon("sidebar-show-symbolic", "view-fullscreen-symbolic"),
                                               tooltip_text=_("Ocupar también el centro"))
         self.expand_button.connect("toggled", lambda b: self._expand_panel(b.get_active()))
         for widget in (self.preview_title, self.use_ficha, self.preview_link, self.assistant_back,
@@ -386,8 +386,7 @@ class PreviewMixin:
             paned.set_resize_end_child(False)
             paned.set_position(position)
         self._placing = False
-        self.expand_button.set_icon_name(pick_icon(*(("view-restore-symbolic", "go-last-symbolic") if expand else
-                                                     ("view-fullscreen-symbolic", "go-first-symbolic"))))
+        self.expand_button.set_icon_name(pick_icon("sidebar-show-symbolic", "view-fullscreen-symbolic"))
         self.expand_button.set_tooltip_text(_("Volver a ver el centro") if expand else _("Ocupar también el centro"))
 
     def _layout_changed(self):

@@ -151,8 +151,7 @@ class RpgMixin:
             controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)   # personaje, forma y botones
             side.append(controls)
             # tu imagen y, al lado, la miniatura de sus páginas: la ficha no se alarga con ellas
-            media = MediaRow(self, volume.path, entry.pages, entry.name, handbook.display_name(entry.name),
-                             on_edit=lambda v=volume, e=entry: self._open_workshop(v.path, list(e.pages)))
+            media = MediaRow(self, volume.path, entry.pages, entry.name, handbook.display_name(entry.name))
             box.remove(header)   # pasa a la disposición de la ficha, que la coloca según el ancho
             layout = RecordLayout(header, media, side)
             box.append(layout)

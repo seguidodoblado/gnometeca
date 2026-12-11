@@ -189,3 +189,33 @@ def test_migrating_a_loose_stat_alongside_a_single_vehicle_label_still_becomes_a
     migrated = given[0]
     assert not migrated.stats   # un solo dato de vehículo (Control) no basta: no hay vehículo que reconocer
     assert [child.name for child in migrated.children] == ["Control", "Alcance"]
+
+
+def test_without_by_form_the_value_and_the_form_are_as_always():
+    power = boosts.Element("Skin", level="EX")
+    assert boosts.value_for_form(power, "level", 1) == "EX"
+    assert boosts.value_for_form(power, "level", None) == "EX"
+    assert boosts.in_form_by_values(power, 1) is True
+    assert boosts.in_form_by_values(power, None) is True
+
+
+def test_with_by_form_a_form_without_its_own_entry_has_nothing_there():
+    power = boosts.Element("Skin", level="EX", by_form={"0": {"level": "MN 75"}, "1": {"level": "AM 50"}})
+    assert boosts.value_for_form(power, "level", 0) == "MN 75"
+    assert boosts.value_for_form(power, "level", 1) == "AM 50"
+    assert boosts.value_for_form(power, "level", 2) == ""   # ni rastro: no cae al «EX» compartido
+    assert boosts.in_form_by_values(power, 0) is True
+    assert boosts.in_form_by_values(power, 2) is False
+    assert boosts.value_for_form(power, "level", None) == "EX"   # sin forma que mirar, el de siempre
+
+
+def test_decoding_sanitizes_by_form_dropping_unknown_fields_and_empty_rows():
+    found = boosts.decode({"name": "Skin", "by_form": {
+        "0": {"level": "MN 75", "unknown": "x", "guard_types": "physical"},
+        "1": {"level": ""}, "not-a-form": {"level": "AM"}, "2": "not-a-dict"}})
+    assert found.by_form == {"0": {"level": "MN 75", "guard_types": "physical"}}
+
+
+def test_renumbering_by_form_follows_its_forms_and_drops_removed_ones():
+    by_form = {"0": {"level": "MN 75"}, "1": {"level": "AM 50"}}
+    assert boosts.renumbered_by_form(by_form, [1, None]) == {"0": {"level": "AM 50"}}
