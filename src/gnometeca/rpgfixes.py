@@ -292,9 +292,18 @@ class Fixes:
         """Al guardar la ficha con las formas cambiadas, las marcas les siguen. `origins`: personaje -> el puesto que
         tenía antes cada forma de ahora."""
         elements, belongs = self._mine(book, pages, "elements"), self._mine(book, pages, "belongs")
-        moved = {member: [{**row, "forms": boosts.renumbered(row["forms"], origins[int(member)])}
-                          if row.get("forms") and int(member) in origins else row for row in rows]
-                 for member, rows in elements.items()}
+
+        def moved_row(row, member):
+            if int(member) not in origins:
+                return row
+            changed = dict(row)
+            if row.get("forms"):
+                changed["forms"] = boosts.renumbered(row["forms"], origins[int(member)])
+            if row.get("by_form"):
+                changed["by_form"] = boosts.renumbered_by_form(row["by_form"], origins[int(member)])
+            return changed
+
+        moved = {member: [moved_row(row, member) for row in rows] for member, rows in elements.items()}
         blocks = {member: {block: found for block, forms in rows.items() if (found := (
             boosts.renumbered(forms, origins[int(member)]) if int(member) in origins else forms))}
             for member, rows in belongs.items()}

@@ -7,7 +7,6 @@ from threading import Thread
 from .. import rpg, rpgfixes, rpgimages, thumbs
 from ..i18n import _, ngettext
 from ..settings import RPG_INDEX, RPG_THUMBS
-from .constants import WORKSHOP_ICONS
 from .widgets import Gdk, Gio, GLib, Gtk, later, pick_icon, release_focus
 
 IMAGE_ROOM = (220, 400)     # lo que ocupa tu imagen en el panel: el mismo hueco para todas
@@ -61,8 +60,7 @@ def accept_drop(widget, take):
 class MediaRow(Gtk.Box):
     """`index`: tu rpg.json, donde queda anotada la imagen. `show_slot` la cambia al elegir personaje o forma."""
 
-    def __init__(self, window, path: str, pages: list[int], name: str, title: str, index: Path = RPG_INDEX,
-                 on_edit=None):
+    def __init__(self, window, path: str, pages: list[int], name: str, title: str, index: Path = RPG_INDEX):
         super().__init__(spacing=10, halign=Gtk.Align.CENTER)
         self.window, self.path, self.pages, self.entry_name, self.title = window, path, list(pages), name, title
         self.index, self.member, self.form = index, 0, 0
@@ -107,13 +105,6 @@ class MediaRow(Gtk.Box):
         self.pdf_button.connect("clicked", lambda _b: self._open_pages())
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, valign=Gtk.Align.START)
         side.append(self.pdf_button)
-        # el taller, aparte y bien a la vista: es la herramienta de la ficha, no un retoque de la imagen
-        self.edit = Gtk.Button(child=Gtk.Image(icon_name=pick_icon(*WORKSHOP_ICONS), pixel_size=32),
-                               css_classes=["circular", "workshop-open"], halign=Gtk.Align.CENTER,
-                               tooltip_text=_("Editar en el taller: corrige a mano esta ficha (personajes, formas, "
-                                              "datos, textos, español e imágenes)"), visible=on_edit is not None)
-        self.edit.connect("clicked", lambda _b: on_edit() if on_edit is not None else None)
-        side.append(self.edit)
         self.append(side)
         self.show_slot(0, 0)
 

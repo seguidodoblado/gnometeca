@@ -187,6 +187,8 @@ def defenses(items: Sequence[tuple[str, str, Sequence]]) -> list[Defense]:
             (child, child.name) for element in elements for child in element.children if child.tipo != "defense"]
         guards = ((one, label, child) for one, label in parts for child in one.children if child.tipo == "defense")
         for _part, part_name, guard in guards:
+            if guard.guard_kind not in boosts.GUARD_KINDS:   # dato incompleto (p. ej. una manifestación rota): se ignora
+                continue
             against = [(kind, "") for kind in guard.guard_types] + ([("", guard.guard_other)] if guard.guard_other else [])
             for kind, other in against or [("", "")]:
                 row = found.setdefault((kind, other.lower()), Defense(kind, other))

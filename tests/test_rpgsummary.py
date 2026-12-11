@@ -24,6 +24,12 @@ def test_defenses_are_grouped_by_what_they_stop_and_keep_the_highest():
     assert rpgsummary.better("mucho", "FE") == "FE" and rpgsummary.better("EX", "mucho") == "EX"
 
 
+def test_a_guard_with_no_guard_kind_is_ignored_instead_of_crashing():
+    skin = boosts.Element("s", children=[guard("", "", []), guard("protection", "MN", ["physical"])])
+    found = rpgsummary.defenses([("a", "Skin", [skin])])
+    assert [(row.kind, row.protection) for row in found] == [("physical", "MN")]
+
+
 def test_levels_written_as_loose_stats_count_too():
     telepathy = boosts.Element("t", stats=[("Nivel (Vigilantes)", "CL5000"), ("Nivel (Mortales)", "UN")])
     flight = boosts.Element("f", reach="3", stats=[("Nivel", "AM"), ("Niveles", "no")])
