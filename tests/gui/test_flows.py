@@ -3552,6 +3552,41 @@ def test_clicking_a_ranked_chip_opens_where_it_falls_in_the_three_scales(open_wi
     assert strip.value_rank == "CL1000" and strip.typical_rank == "TY"
 
 
+def test_a_power_with_only_a_level_still_gets_its_own_ranked_band(open_window, tmp_path):
+    from gnometeca import boosts
+    from gnometeca.ui import rpgscale
+    from gnometeca.ui.rpgrecordview import ElementStore, RecordView
+    Gtk = window_module.Gtk
+    for path in (settings.RPG_TRANSLATIONS, settings.RPG_INDEX):
+        path.unlink(missing_ok=True)
+    member = rpgrecord.Member("THOR", texts={"powers": [("Telepathy", "His other power.")]})
+    window = open_window()
+    book = tmp_path / "MU2.pdf"
+    book.write_bytes(b"%PDF")
+    status = book.stat()
+    window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3])]))
+    settle()
+    window._open_preview("Ficha de personaje", "", "catalog")
+    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.cat_scroll.set_child(holder)
+    store = ElementStore(settings.RPG_INDEX, str(book), [3], "THOR")
+    # con un solo dato propio (el nivel) la tabla «Datos propios» solía descartarse del todo (ya lo decía el chip
+    # de su título): eso dejaba a este poder sin banda y, con ella, sin forma de abrir las tres escalas (bug visto
+    # al probarlo a mano). La banda tiene que verse igual con uno o con varios datos propios.
+    store.save(0, [boosts.Element("Telepathy", block="Powers/Telepathy", tipos=["alteration"], level="UN 100")])
+    view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
+    holder.append(view)
+    settle()
+    chip = next(label for label in all_of(view, Gtk.Label)
+               if label.get_text() == "Sobrenatural · UN 100" and label.has_css_class("meta-value"))
+    hook = chip.get_parent()
+    assert hook.scale_revealer is not None
+    hook.open_scale_strip()
+    settle()
+    strip = next(iter(all_of(hook.scale_revealer, rpgscale.ScaleStrip)))
+    assert strip.value_rank == "UN"
+
+
 def test_a_manifestations_switch_shows_the_blocks_translated_title_and_keeps_applying(
         open_window, tmp_path, monkeypatch):
     from gnometeca import boosts

@@ -1171,8 +1171,6 @@ class RecordView(Gtk.Box):
         own += [(label, value, label == _("Daño"), "") for label, value in _details(seen)]
         own += [(_guard_label(guard, self.original), guard.level, True, _guard_hint(guard, self.original))
                for guard in element.children if guard.is_guard and self._here(guard)]
-        if len(own) == 1 and own[0][0] == _("Nivel"):   # ya lo dice el chip de su título: no lo repitas aquí
-            own = []
         accent = _element_accent(element)   # el nivel que colorea el marco de la tarjeta
         if own:
             table = MetaTable()
