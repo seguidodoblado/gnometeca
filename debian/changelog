@@ -1,3 +1,14 @@
+gnometeca (1.7.0-1) noble; urgency=medium
+
+  * Several aspects per power, vehicles with a nature of their own, data
+    per form (with data conversion after a backup) and a redesigned edit
+    form.
+  * Three rank scales, Null and Beyond ranks, English names for your
+    additions.
+  * Remove Google image search and fill-from-text.
+
+ -- José Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>  Sun, 13 Dec 2026 21:22:12 +0100
+
 gnometeca (1.6.0-1) noble; urgency=medium
 
   * Unified Power with a type (Attack, Defense, Alteration, Equipment)

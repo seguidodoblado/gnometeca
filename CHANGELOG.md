@@ -5,6 +5,36 @@ en este archivo.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-13
+
+### Añadido
+
+- Aspectos múltiples: un poder o manifestación puede ser a la vez Ataque, Defensa y Alteración, sin que marcar uno oculte
+  o descarte los datos de otro. El equipamiento es una marca aparte.
+- El vehículo tiene naturaleza propia, con Cuerpo, Control, Velocidad y Protección.
+- Formas: las manifestaciones pueden variar por forma, hay más datos por forma, «Igual en todas las Formas del
+  personaje» como interruptor, y la ficha marca los poderes que cambian de una forma a otra.
+- Las tres escalas del juego (corriente, divina y cósmica): al pulsar una banda con rango se despliega dónde cae el valor.
+- Rangos Nulo (Shift 0) y Más allá (Beyond).
+- Nombre y descripción en inglés de lo que añades (poderes, objetos, talentos, contactos y manifestaciones).
+- En el taller, cada bloque se pliega (con botones para todos), las formas se reordenan y el índice empieza plegado.
+
+### Cambiado
+
+- Rediseño del formulario de edición de un elemento: cabecera, imagen en su columna, datos separados, cambio claro entre
+  «Personaje» y «Afecta a otro», y ventana más grande y maximizable.
+- La imagen se edita solo en el taller; la ficha la muestra y permite ampliarla.
+- «Mover a» otro personaje pasa a ser «Copiar a»: el bloque se queda también en el de origen.
+- «Sustituir en todo» cambia el nombre inglés solo en tu traducción española y en lo añadido, no en el texto del libro.
+- La ficha abre siempre con solo Características y el resumen desplegados; ya no recuerda los pliegues.
+- En pantalla completa, Talentos, Contactos, Interpretación e Historia pasan a la columna izquierda.
+- Los datos guardados se convierten al nuevo modelo al abrir el taller, con copia de seguridad previa y confirmación.
+
+### Eliminado
+
+- El buscador de imágenes de Google y el relleno de datos desde el texto del libro; los sustituirá una ayuda con el
+  asistente.
+
 ## [1.6.0] - 2026-12-11
 
 ### Añadido
