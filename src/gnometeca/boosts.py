@@ -501,7 +501,7 @@ def ranked(value: str) -> Stat | None:
     """«EX», «ex 20» o «CL1000 (1000)»: el nivel y su cifra. None si no se dice el nivel, y se enseña como está escrito:
     una cifra suelta («10» puntos de daño, 14 rondas) es una cantidad, aunque coincida con la de un nivel."""
     text = value.strip()
-    found = re.fullmatch(r"(CL\s?\d{4}|[A-Za-z]{2,3})\s*\(?\s*(\d*)\s*\)?", text, re.IGNORECASE)
+    found = re.fullmatch(r"(CL\s?\d{4}|SH0|[A-Za-z]{2,3})\s*\(?\s*(\d*)\s*\)?", text, re.IGNORECASE)
     rank = found[1].upper().replace(" ", "") if found else ""
     return Stat(rank, int(found[2]) if found[2] else RANKS[rank]) if rank in RANKS else None
 

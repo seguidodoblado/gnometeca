@@ -79,17 +79,18 @@ def ability_names() -> dict[str, str]:
 
 def rank_name(rank: str) -> str:
     """El nombre del rango en el idioma de la aplicación; en inglés, el de los libros."""
-    return {"FE": _("Endeble"), "PR": _("Pobre"), "TY": _("Típico"), "GD": _("Bueno"), "EX": _("Excelente"),
-            "RM": _("Notable"), "IN": _("Increíble"), "AM": _("Asombroso"), "MN": _("Monstruoso"),
-            "UN": _("Sobrenatural"), "SHX": _("Divino X"), "SHY": _("Divino Y"), "SHZ": _("Divino Z"),
-            "CL1000": _("Cósmico 1000"), "CL3000": _("Cósmico 3000"), "CL5000": _("Cósmico 5000")}.get(rank, "")
+    return {"SH0": _("Nulo"), "FE": _("Endeble"), "PR": _("Pobre"), "TY": _("Típico"), "GD": _("Bueno"),
+            "EX": _("Excelente"), "RM": _("Notable"), "IN": _("Increíble"), "AM": _("Asombroso"),
+            "MN": _("Monstruoso"), "UN": _("Sobrenatural"), "SHX": _("Divino X"), "SHY": _("Divino Y"),
+            "SHZ": _("Divino Z"), "CL1000": _("Cósmico 1000"), "CL3000": _("Cósmico 3000"),
+            "CL5000": _("Cósmico 5000"), "BY": _("Más allá")}.get(rank, "")
 
 
 # como vienen en los libros: de aquí salen las siglas (no se traducen)
-RANK_ENGLISH = {"FE": "Feeble", "PR": "Poor", "TY": "Typical", "GD": "Good", "EX": "Excellent", "RM": "Remarkable",
-                "IN": "Incredible", "AM": "Amazing", "MN": "Monstrous", "UN": "Unearthly", "SHX": "Shift X",
-                "SHY": "Shift Y", "SHZ": "Shift Z", "CL1000": "Class 1000", "CL3000": "Class 3000",
-                "CL5000": "Class 5000"}
+RANK_ENGLISH = {"SH0": "Shift 0", "FE": "Feeble", "PR": "Poor", "TY": "Typical", "GD": "Good", "EX": "Excellent",
+                "RM": "Remarkable", "IN": "Incredible", "AM": "Amazing", "MN": "Monstrous", "UN": "Unearthly",
+                "SHX": "Shift X", "SHY": "Shift Y", "SHZ": "Shift Z", "CL1000": "Class 1000", "CL3000": "Class 3000",
+                "CL5000": "Class 5000", "BY": "Beyond"}
 
 
 def verdict(statistics: Statistics) -> tuple[str, str]:

@@ -20,8 +20,9 @@ def level_color(step: int) -> tuple[float, float, float]:
 
 
 def level_text(stat) -> str:
-    """«EX 20»; en los Class, la cifra ya va en el nombre («CL5000») y repetirla ensancharía la etiqueta para nada."""
-    if stat.rank.startswith("CL") and stat.number == RANKS.get(stat.rank):
+    """«EX 20»; en los Class, la cifra ya va en el nombre («CL5000») y repetirla ensancharía la etiqueta para nada. En
+    «Beyond» no hay cifra real que mostrar: si lleva la de relleno (`RANKS["BY"]`), se omite igual."""
+    if (stat.rank.startswith("CL") or stat.rank == "BY") and stat.number == RANKS.get(stat.rank):
         return stat.rank
     return f"{stat.rank} {stat.number if stat.number is not None else ''}".rstrip()
 

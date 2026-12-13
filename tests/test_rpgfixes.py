@@ -141,8 +141,8 @@ def test_a_text_can_be_copied_to_another_character():
 
 
 def test_slider_steps_and_spanish_pieces():
-    assert model.slider_text(6, "") == "RM 30" and model.slider_text(10, "un 120") == "UN 120"
-    assert model.slider_text(0, "RM 30") == "" and model.slider_step("zz") == 0 and model.slider_step("rm") == 6
+    assert model.slider_text(7, "") == "RM 30" and model.slider_text(11, "un 120") == "UN 120"
+    assert model.slider_text(0, "RM 30") == "" and model.slider_step("zz") == 0 and model.slider_step("rm") == 7
     record = R.Record([R.Member("A", background=[("Occupation", "None")], texts={"powers": [("Flight", "x" * 40)]})])
     wanted = model.pending(record)
     assert [english for _where, _label, english in wanted] == ["None", "Flight", "x" * 40]

@@ -670,24 +670,24 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
         open_folds(view)
         pump(lambda: view.chart.get_width() > 0, what="que se dibuje el gráfico")
         settle()
-        assert view.chart.steps == [5, 4, 10, 5, 3, 3, None] and view.chart.rings == 10   # lo que falta, no es un cero
+        assert view.chart.steps == [6, 5, 11, 6, 4, 4, None] and view.chart.rings == 11   # lo que falta, no es un cero
         assert "Voluntad ?" in view.chart.get_tooltip_text()
         shown = chat_texts(view)
         assert {"Excelente · EX 20", "No se ha podido leer", "Datos personales", "Ana"} <= set(shown)
-        assert "1 · Endeble\nFE 2" not in shown   # la escala no está en la ficha: no empuja la tabla
+        assert "2 · Endeble\nFE 2" not in shown   # la escala no está en la ficha: no empuja la tabla
         icon_buttons(view, "Escala de valores")[0].emit("clicked")
         settle()
         help_window = window.scale_window
         assert help_window.get_visible() and help_window.get_title() == "Escala de valores"
         popover = [label.get_text() for label in labels(help_window.content)]
         assert not any(label.get_selectable() for label in labels(help_window.content))   # nada sale ya marcado
-        assert ("Hay 16 niveles. El gráfico dibuja 10 anillos, del 1 en el centro hacia fuera, y se amplía solo si el "
+        assert ("Hay 18 niveles. El gráfico dibuja 11 anillos, del 1 en el centro hacia fuera, y se amplía solo si el "
                 "personaje llega más lejos de «Sobrenatural».") in popover
         # el nombre en inglés ya no sale en la celda (issue #45): al pasar el ratón, si hace falta
-        assert "1 · Endeble\nFE 2" in popover and "10 · Sobrenatural\nUN 100" in popover
-        feeble = next(label for label in labels(help_window.content) if label.get_text() == "1 · Endeble\nFE 2")
+        assert "2 · Endeble\nFE 2" in popover and "11 · Sobrenatural\nUN 100" in popover
+        feeble = next(label for label in labels(help_window.content) if label.get_text() == "2 · Endeble\nFE 2")
         assert feeble.get_tooltip_text() == "Feeble"
-        assert "16 · Cósmico 5000\nCL5000" in popover   # la leyenda no se corta donde llega el personaje
+        assert "17 · Cósmico 5000\nCL5000" in popover   # la leyenda no se corta donde llega el personaje
         assert {"Escala corriente", "Escala Divina", "Escala cósmica"} <= set(popover)
         assert "Cómo se calculan la salud y el karma" in popover
         sums = [text for text in popover if text.startswith(("Lucha", "Razón"))]
@@ -705,7 +705,7 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
         window.scale_window.close()
         classes = {label.get_text(): [c for c in label.get_css_classes() if c.startswith("rank-")]
                    for label in labels(view)}
-        assert classes["Excelente · EX 20"] == ["rank-5"]   # cada valor, del color de su nivel
+        assert classes["Excelente · EX 20"] == ["rank-6"]   # cada valor, del color de su nivel
         assert classes["No se ha podido leer"] == []        # y sin color lo que no se sabe
         for expanded in (False, True):   # ni plegada ni con todo abierto ensancha el panel, con tu letra
             widgets = [view]
@@ -721,7 +721,7 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
             assert window.preview.measure(horizontal, -1)[0] <= window.preview.get_size_request()[0]
         view.picker.set_selected(1)
         settle()
-        assert view.chart.rings == 14 and view.chart.steps == [14] * 7   # lo que pasa de «Sobrenatural» abre anillos
+        assert view.chart.rings == 15 and view.chart.steps == [15] * 7   # lo que pasa de «Sobrenatural» abre anillos
         view.picker.set_selected(0)
         settle()
         assert not (tmp_path / "acp.log").exists()   # nada se envía sin pulsarlo
@@ -1351,9 +1351,9 @@ def test_each_level_of_the_scale_is_painted_with_its_own_colour(open_window):
         data = window.get_renderer().render_texture(node, None).save_to_png_bytes().get_data()
         return Image.open(io.BytesIO(data)).convert("RGB").getpixel((width - 4, height - 4))
 
-    cells = (table.get_child_at(0, row) for row in range(19))   # los 16 niveles y los tres encabezados de grupo
+    cells = (table.get_child_at(0, row) for row in range(21))   # los 18 niveles y los tres encabezados de grupo
     keys = [cell for cell in cells if cell is not None and "rank-key" in cell.get_css_classes()]
-    assert len(keys) == 16
+    assert len(keys) == 18
     values = rpgrecordview._statistics_table(rpgrecord.Statistics(
         [rpgrecord.Stat("MN", 75)] * 7, resources="GD (10)", health=66))
     both = window_module.Gtk.Box(orientation=window_module.Gtk.Orientation.VERTICAL)
@@ -1363,8 +1363,8 @@ def test_each_level_of_the_scale_is_painted_with_its_own_colour(open_window):
     window.cat_scroll.set_child(both)
     pump(lambda: all(key.get_width() > 0 and colour(key) is not None for key in keys), what="que se pinte la tabla")
     settle()
-    expected = ["90a4ae", "64b5f6", "4dd0c4", "81c784", "c5e066", "ffe14d", "ffbd45", "fb8c00", "e64a19", "b71c1c",
-                "f48fb1", "d81b60", "880e4f", "b39ddb", "7e57c2", "4527a0"]
+    expected = ["cfd8dc", "90a4ae", "64b5f6", "4dd0c4", "81c784", "c5e066", "ffe14d", "ffbd45", "fb8c00", "e64a19",
+                "b71c1c", "f48fb1", "d81b60", "880e4f", "b39ddb", "7e57c2", "4527a0", "12071f"]
     for key, wanted in zip(keys, expected, strict=True):
         painted = colour(key)
         assert all(abs(got - int(wanted[at:at + 2], 16)) <= 3 for got, at in zip(painted, (0, 2, 4), strict=True)), (
@@ -1437,15 +1437,15 @@ def test_the_chart_is_painted_in_bands_with_the_colours_of_the_legend(open_windo
     center_x, center_y = width / 2, height / 2 + 6
     radius = chart._fitted_radius(width, height, center_x, center_y)   # como en el dibujo
     angle = -math.pi / 2 + math.pi / 7   # entre dos puntas, lejos de los radios y de los rótulos
-    for level in range(2, 11):
-        far = radius * (level - 0.5) / 10 * math.cos(math.pi / 7)   # en mitad de su franja
+    for level in range(2, 12):
+        far = radius * (level - 0.5) / 11 * math.cos(math.pi / 7)   # en mitad de su franja
         at = (round(center_x + far * math.cos(angle) - bounds.get_x()),
               round(center_y + far * math.sin(angle) - bounds.get_y()))
         got = image.getpixel(at)
 
         def distance(index, got=got):
             return sum((a - b * 255) ** 2 for a, b in zip(got, rpgchart.level_color(index), strict=True))
-        assert min(range(1, 17), key=distance) == level, (level, got)
+        assert min(range(1, 19), key=distance) == level, (level, got)
 
 
 def test_the_large_window_stacks_the_pages_and_zooms_towards_the_mouse(open_window):
@@ -1537,7 +1537,7 @@ def test_the_level_of_each_corner_has_its_colour_and_a_done_transfer_looks_muted
     settle()
     image, bounds = painted(chart)
     assert chart.badges[6] is None   # lo que no se sabe, sin color
-    for step, (x, y, _width, height) in enumerate(chart.badges[:6], 1):
+    for step, (x, y, _width, height) in enumerate(chart.badges[:6], 2):   # FE ya no es el nivel 1 (Nulo, issue #45 revisado)
         got = image.getpixel((round(x + 2 - bounds.get_x()), round(y + height / 2 - bounds.get_y())))
         assert all(abs(a - b * 255) <= 4 for a, b in zip(got, rpgchart.level_color(step), strict=True)), (step, got)
 
@@ -1588,22 +1588,22 @@ def test_a_character_with_several_forms_has_a_chart_each_and_two_can_be_compared
             needed = window.preview.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0]
             assert needed <= window.preview.get_size_request()[0], needed
         fits()
-        assert view.chart.steps == [5] * 7 and not view.chart.versus
+        assert view.chart.steps == [6] * 7 and not view.chart.versus
         assert "Excelente · EX 20" in chat_texts(view)
         view.form_picker.set_selected(1)
-        pump(lambda: view.chart.steps == [3] * 7, what="el gráfico de la otra forma")
+        pump(lambda: view.chart.steps == [4] * 7, what="el gráfico de la otra forma")
         assert "Típico · TY 6" in chat_texts(view) and any(t.startswith("Revisar") for t in chat_texts(view))
         view.versus_picker.set_selected(2)   # las demás: «Original» y «Alternate Future»
-        pump(lambda: view.chart.versus == [10] * 7, what="la comparación")
+        pump(lambda: view.chart.versus == [11] * 7, what="la comparación")
         fits()
         shown = chat_texts(view)
         assert "Típico · TY 6" in shown and "+7 CS  Sobrenatural · UN 100 " in shown and "Bueno · GD 10" in shown
         assert "999" in shown and "-599 400" in shown
         assert any("«Hela-Cursed»; en línea discontinua (┄), «Alternate Future»" in t for t in shown)
         view.form_picker.set_selected(0)
-        pump(lambda: view.chart.steps == [5] * 7, what="volver a la primera")
+        pump(lambda: view.chart.steps == [6] * 7, what="volver a la primera")
         view.form_picker.set_selected(2)   # la que se comparaba pasa a verse: ya no se compara consigo misma
-        pump(lambda: view.chart.steps == [10] * 7 and not view.chart.versus, what="sin comparación")
+        pump(lambda: view.chart.steps == [11] * 7 and not view.chart.versus, what="sin comparación")
         window._close_preview(None)
     finally:
         gtk.set_property("gtk-xft-dpi", before)
@@ -1749,7 +1749,7 @@ def test_the_workshop_corrects_a_record_that_the_application_then_shows(open_win
     monkeypatch.setattr(rpg, "page_image", lambda _path, page, _upright=False: make_cover(page, (600, 800)))
     window._open_found_character(charsearch.Found("Thor", rpg=["THOR"]))
     pump(lambda: "Ficha revisada y corregida a mano." in chat_texts(window.cat_scroll), what="la corregida")
-    assert window._rpg_view.chart.steps[0] == 10 and window._rpg_view.ident.endswith(":fixed")
+    assert window._rpg_view.chart.steps[0] == 11 and window._rpg_view.ident.endswith(":fixed")
 
     shop.export(settings.RPG_INDEX)
     assert "Elige otro sitio" in shop.status.get_text()
@@ -1932,16 +1932,16 @@ def test_your_elements_boost_the_record_by_situation(open_window, tmp_path, acce
     shop.destroy()
     view.redraw()
     settle()
-    assert len(view.switches) == 2 and view.chart.steps[0] == 6   # junto a las características y en su poder
+    assert len(view.switches) == 2 and view.chart.steps[0] == 7   # junto a las características y en su poder
     view.switches[0].set_active(True)
     settle()
     assert all(switch.get_active() for switch in view.switches)
-    assert view.chart.steps[0] == 7 and any(t.startswith("130") for t in chat_texts(view))
+    assert view.chart.steps[0] == 8 and any(t.startswith("130") for t in chat_texts(view))
     assert any(t.startswith("+1 CS antes: ") for t in chat_texts(view))   # lo que ha hecho la mejora
     assert not any(t.startswith("-1 CS") for t in chat_texts(view))
     view.switches[0].set_active(False)
     settle()
-    assert view.chart.steps[0] == 6 and not any(t.startswith("130") for t in chat_texts(view))
+    assert view.chart.steps[0] == 7 and not any(t.startswith("130") for t in chat_texts(view))
     shop = taller.Workshop(window)
     shop.present()
     shop.open_entry(0)
@@ -2067,11 +2067,11 @@ def test_the_workshop_sliders_draw_the_chart_and_both_languages_are_edited(open_
     settle()
     form = shop.editors[0].forms[0]
     assert len(form.sliders) == 7 and form.chart.steps == [None] * 7
-    form.sliders[0].set_value(6)   # el deslizador escribe y dibuja
-    assert form.abilities[0].get_text() == "RM 30" and form.chart.steps[0] == 6
+    form.sliders[0].set_value(7)   # el deslizador escribe y dibuja
+    assert form.abilities[0].get_text() == "RM 30" and form.chart.steps[0] == 7
     form.abilities[1].set_text("un 120")   # y teclear mueve el deslizador, respetando la cifra
-    assert round(form.sliders[1].get_value()) == 10 and form.chart.steps[1] == 10
-    form.sliders[1].set_value(10)
+    assert round(form.sliders[1].get_value()) == 11 and form.chart.steps[1] == 11
+    form.sliders[1].set_value(11)
     assert form.abilities[1].get_text() == "un 120"
     form.sliders[0].set_value(0)
     assert form.abilities[0].get_text() == "" and form.chart.steps[0] is None
@@ -2460,11 +2460,11 @@ def test_a_record_can_be_renamed_in_the_workshop_list(open_window, tmp_path, mon
 def test_workshop_resources_follow_the_scale_with_a_slider(open_window, app, tmp_path, monkeypatch):
     form = _workshop_form(open_window, tmp_path, monkeypatch)
     assert form.resources_slider.get_adjustment().get_upper() == form.sliders[0].get_adjustment().get_upper()
-    form.resources_slider.set_value(4)   # GD
+    form.resources_slider.set_value(5)   # GD
     assert form.resources.get_text() == "GD 10"
     assert form.statistics().resources == "GD (10)"   # como lo escribe el libro
     form.resources.set_text("rm")   # y teclear lo mueve
-    assert round(form.resources_slider.get_value()) == 6 and form.statistics().resources == "RM (30)"
+    assert round(form.resources_slider.get_value()) == 7 and form.statistics().resources == "RM (30)"
     form.resources.set_text("Varies")   # un texto que no es de la escala se respeta, sin marcarlo como error
     assert form.statistics().resources == "Varies" and "taller-wrong" not in form.resources.get_css_classes()
     assert not form.wrong
@@ -2490,17 +2490,17 @@ def test_workshop_health_and_karma_add_up_by_themselves_unless_you_make_an_excep
 
 
 def test_every_level_of_the_scale_has_its_own_colour_in_two_families():
-    """16 niveles, 16 colores: los Shift en rosas y los Class, más fuertes, en morados; cada familia, de claro a oscuro."""
+    """18 niveles, 18 colores: los Shift en rosas y los Class, más fuertes, en morados; cada familia, de claro a oscuro."""
     import colorsys
 
     from gnometeca.ui.constants import RANK_PALETTE
     from gnometeca.ui.rpgchart import level_color
-    assert len(RANK_PALETTE) == len(rpgrecord.RANKS) == 16
-    assert len({color for color, _light in RANK_PALETTE}) == 16
-    assert len({level_color(step) for step in range(1, 17)}) == 16
-    shift, cosmic = (colorsys.rgb_to_hls(*level_color(step)) for step in (12, 15))
+    assert len(RANK_PALETTE) == len(rpgrecord.RANKS) == 18
+    assert len({color for color, _light in RANK_PALETTE}) == 18
+    assert len({level_color(step) for step in range(1, 19)}) == 18
+    shift, cosmic = (colorsys.rgb_to_hls(*level_color(step)) for step in (13, 16))
     assert 0.88 < shift[0] < 0.98 and 0.68 < cosmic[0] < 0.78   # rosa y morado: dos tonos distintos
-    for steps in ((11, 12, 13), (14, 15, 16)):
+    for steps in ((12, 13, 14), (15, 16, 17)):
         lightness = [colorsys.rgb_to_hls(*level_color(step))[1] for step in steps]
         assert lightness == sorted(lightness, reverse=True)   # cada familia se oscurece con el nivel
 
@@ -4496,10 +4496,10 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path, monkeyp
                         if isinstance(e.get_label_widget(), Gtk.Box) and
                         any(label.get_label() == "Mjolnir" for label in all_of(e.get_label_widget(), Gtk.Label)))
     # con varios datos no hay un único color para todo el título: sin teñir, y cada dato en su propia banda
-    assert not any(mjolnir_fold.get_label_widget().has_css_class(f"rank-{n}") for n in range(1, 17))
+    assert not any(mjolnir_fold.get_label_widget().has_css_class(f"rank-{n}") for n in range(1, 19))
     mjolnir_labels = all_of(mjolnir_fold.get_label_widget(), Gtk.Label)
-    assert {label.get_label() for label in mjolnir_labels if label.has_css_class("rank-8")} == {"Nivel"}
-    assert {label.get_label() for label in mjolnir_labels if label.has_css_class("rank-10")} == {"Daño"}
+    assert {label.get_label() for label in mjolnir_labels if label.has_css_class("rank-9")} == {"Nivel"}
+    assert {label.get_label() for label in mjolnir_labels if label.has_css_class("rank-11")} == {"Daño"}
     # el nivel de cada banda, en un chip a la derecha (letra reducida), con el mismo rótulo que el de un solo dato
     mjolnir_chips = {label.get_label() for label in mjolnir_labels if label.has_css_class("title-chip")}
     assert mjolnir_chips == {"Asombroso · AM 50", "Sobrenatural · UN 100"}
@@ -4509,8 +4509,8 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path, monkeyp
                      if any(label.get_label() == "Tabla de surf cósmica"
                             for label in all_of(e.get_label_widget(), Gtk.Label)))
     surf_labels = all_of(surf_fold.get_label_widget(), Gtk.Label)
-    assert {label.get_label() for label in surf_labels if label.has_css_class("rank-15")} == {"Control", "Velocidad"}
-    assert {label.get_label() for label in surf_labels if label.has_css_class("rank-8")} == {"Resistencia"}
+    assert {label.get_label() for label in surf_labels if label.has_css_class("rank-16")} == {"Control", "Velocidad"}
+    assert {label.get_label() for label in surf_labels if label.has_css_class("rank-9")} == {"Resistencia"}
     surf_chips = {label.get_label() for label in surf_labels if label.has_css_class("title-chip")}
     assert surf_chips == {"Cósmico 3000 · CL3000", "Asombroso · AM 50"}
     assert "Tabla de surf cósmica" in chat_texts(view)
@@ -4569,14 +4569,14 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path, monkeyp
         fold.set_expanded(True)
     view.manifestation_folds[0].set_expanded(True)   # plegada de serie
     settle()
-    # el marco de su tarjeta se tiñe del color de su nivel (MN: noveno de la rampa, sin cabecera «Datos» por tarjeta)
+    # el marco de su tarjeta se tiñe del color de su nivel (MN: décimo de la rampa, sin cabecera «Datos» por tarjeta)
     cards = [box for box in all_of(view, Gtk.Box) if box.has_css_class("element-card")]
-    assert any(card.has_css_class("rank-9") for card in cards)
-    # el título de «Invulnerability» (con un dato EX, quinto de la rampa) ya es su propio pliegue, coloreado del
+    assert any(card.has_css_class("rank-10") for card in cards)
+    # el título de «Invulnerability» (con un dato EX, sexto de la rampa) ya es su propio pliegue, coloreado del
     # todo, con el nivel en un chip que se ve aunque esté plegado
     invulnerability_fold = next(e for e in view.block_folds
                                 if isinstance(e.get_label_widget(), Gtk.Box) and
-                                e.get_label_widget().has_css_class("rank-5"))
+                                e.get_label_widget().has_css_class("rank-6"))
     invulnerability_fold.set_expanded(False)
     settle()
     # en inglés (la ficha original, en curso): el chip también lo sigue, como ya hace cada fila de datos
@@ -4602,10 +4602,10 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path, monkeyp
     # (no de un único color para todo el título)
     vehicle_at = next(at for at, found in enumerate(view.mine) if found.name == "Santuario II")
     vehicle_fold = next(e for e in view.block_folds if e.get_child() is view.block_boxes[f"own:{vehicle_at}"])
-    assert not any(vehicle_fold.get_label_widget().has_css_class(f"rank-{n}") for n in range(1, 17))
+    assert not any(vehicle_fold.get_label_widget().has_css_class(f"rank-{n}") for n in range(1, 19))
     vehicle_labels = all_of(vehicle_fold.get_label_widget(), Gtk.Label)
-    assert {label.get_label() for label in vehicle_labels if label.has_css_class("rank-9")} == {"Cuerpo", "Control"}
-    assert {label.get_label() for label in vehicle_labels if label.has_css_class("rank-15")} == {"Velocidad"}
+    assert {label.get_label() for label in vehicle_labels if label.has_css_class("rank-10")} == {"Cuerpo", "Control"}
+    assert {label.get_label() for label in vehicle_labels if label.has_css_class("rank-16")} == {"Velocidad"}
     vehicle_chips = {label.get_label() for label in vehicle_labels if label.has_css_class("title-chip")}
     assert vehicle_chips == {"Monstruoso · MN 75", "Cósmico 3000 · CL3000"}
     # plegado, no se ven sus botones de editar/quitar (van dentro, como los de un poder del libro)

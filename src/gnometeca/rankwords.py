@@ -8,12 +8,15 @@ import re
 # los nombres de nivel tal como vienen en los libros, en inglés: de aquí sale su sigla
 _RANKS = {"feeble": "FE", "poor": "PR", "typical": "TY", "good": "GD", "excellent": "EX", "remarkable": "RM",
           "incredible": "IN", "amazing": "AM", "monstrous": "MN", "unearthly": "UN", "shift x": "SHX",
-          "shift y": "SHY", "shift z": "SHZ", "class 1000": "CL1000", "class 3000": "CL3000", "class 5000": "CL5000"}
+          "shift y": "SHY", "shift z": "SHZ", "class 1000": "CL1000", "class 3000": "CL3000", "class 5000": "CL5000",
+          "beyond": "BY"}
 # lo que significa casi siempre un nivel y lo que también se dice de cualquier cosa
 _SPANISH = {"FE": r"endebles?", "MN": r"monstruos[oa]s?", "UN": r"sobrenatural(?:es)?|ultraterren[oa]s?",
             "AM": r"asombros[oa]s?", "IN": r"incre[ií]bles?", "RM": r"notables?", "EX": r"excelentes?"}
 _COMMON = {"FE": r"d[ée]bil(?:es)?|floj[oa]s?", "PR": r"pobres?|deficientes?", "TY": r"t[íi]pic[oa]s?|normal(?:es)?",
-           "GD": r"buen[oa]s?|buen", "RM": r"extraordinari[oa]s?|destacables?", "AM": r"sorprendentes?|impresionantes?"}
+           "GD": r"buen[oa]s?|buen", "RM": r"extraordinari[oa]s?|destacables?", "AM": r"sorprendentes?|impresionantes?",
+           # «más allá» es una frase corriente: solo cuenta si el original ya decía «Beyond», o junto a «rango»/«nivel»
+           "BY": r"m[áa]s all[áa]"}
 _SHIFT = r"(?:shift|cambio|turno|desplazamiento|divino)[ -]?"
 _CLASS = r"(?:class|clase|c[óo]smico|CL)[ -]?"
 _CONTEXT = r"(?:rango|nivel|intensidad|material)(?:\s+(?:de|es|era))?\s+$"
@@ -22,7 +25,8 @@ _BOOK = "|".join(name.title() for name in _RANKS if " " not in name)
 
 
 def _numbered() -> list[tuple[str, str]]:
-    found = [(f"SH{letter}", rf"{_SHIFT}{letter}") for letter in "XYZ"]
+    found = [("SH0", rf"{_SHIFT}0")]
+    found += [(f"SH{letter}", rf"{_SHIFT}{letter}") for letter in "XYZ"]
     found += [(f"CL{number}", rf"{_CLASS}{number[0]}\.?{number[1:]}") for number in ("1000", "3000", "5000")]
     return found
 
@@ -32,6 +36,8 @@ def written(word: str, code: str, in_spanish: bool) -> str:
     «Cósmico». En inglés, como venga."""
     if not in_spanish:
         return word
+    if code == "SH0":   # «Nulo», no «Divino»: es el extremo de abajo, no de la escala divina (issue #45 revisado)
+        return "Nulo"
     if code.startswith("SH"):
         return f"Divino {code[-1]}"
     if code.startswith("CL"):

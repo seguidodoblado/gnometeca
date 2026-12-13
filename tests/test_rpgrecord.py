@@ -58,7 +58,7 @@ def test_texts_go_as_sections_and_your_corrections_go_on_top():
     assert fixed.abilities[1] == R.Stat("RM", 30) and fixed.abilities[6] == R.Stat() and fixed.health == 110
     assert member.statistics.abilities[1] == R.Stat("EX", 20) and member.statistics.health == 100
     assert [R.rank_step(stat) for stat in (R.Stat("FE", 2), R.Stat("UN", 100), R.Stat("CL5000", 5000), R.Stat())] == [
-        1, 10, 16, None]
+        2, 11, 17, None]
 
 
 

@@ -14,9 +14,9 @@ gi.require_version("PangoCairo", "1.0")
 from gi.repository import PangoCairo
 
 TIERS = (
-    ("corriente", ("FE", "PR", "TY", "GD", "EX", "RM", "IN", "AM", "MN", "UN")),
+    ("corriente", ("SH0", "FE", "PR", "TY", "GD", "EX", "RM", "IN", "AM", "MN", "UN")),
     ("divina", ("SHX", "SHY", "SHZ")),
-    ("cosmica", ("CL1000", "CL3000", "CL5000")),
+    ("cosmica", ("CL1000", "CL3000", "CL5000", "BY")),
 )
 _TIER_OF = {rank: name for name, ranks in TIERS for rank in ranks}
 # hasta dónde llega cada efigie por encima de su base (y=0), a escala 1: para dejar sitio a su rótulo por encima sin
@@ -44,7 +44,8 @@ def tier_of(rank: str) -> str | None:
 
 def rank_scope(rank: str) -> str:
     """Hasta dónde llega un nivel, en pocas palabras. Es un resumen orientativo nuestro, no el texto de los libros."""
-    return {"FE": _("Muy por debajo de lo normal en una persona."),
+    return {"SH0": _("Nulo: no hay facultad que valga la pena medir."),
+            "FE": _("Muy por debajo de lo normal en una persona."),
             "PR": _("Algo por debajo de la media."),
             "TY": _("Lo normal en una persona adulta."),
             "GD": _("Por encima de la media: alguien en forma o preparado."),
@@ -61,7 +62,9 @@ def rank_scope(rank: str) -> str:
                      "quedan los cósmicos."),
             "CL1000": _("Poder capaz de alterar un planeta entero."),
             "CL3000": _("Poder capaz de afectar a un sistema estelar o a una galaxia."),
-            "CL5000": _("El máximo: poder capaz de remodelar el universo.")}.get(rank, "")
+            "CL5000": _("El máximo: poder capaz de remodelar el universo."),
+            "BY": _("Más allá de toda medida: sin límite conocido, por encima de cualquier otro nivel.")}.get(
+                rank, "")
 
 
 def _global_index(rank: str) -> int:

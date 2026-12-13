@@ -20,7 +20,9 @@ def test_boosts_add_up_may_be_negative_and_your_figure_wins():
     found = boosts.apply(moon_knight(), two)
     assert found.abilities[4].rank == "RM" and found.abilities[5].rank == "PR"
     assert found.karma == 60 + 20 - 16 and found.health == 7
-    assert boosts.shift(Stat("FE", 2), -2) == Stat("FE", 2) and boosts.shift(Stat(), 1) == Stat()
+    # FE ya no es el suelo (debajo está Nulo, issue #45 revisado): dos pasos abajo llega hasta ahí y no más
+    assert boosts.shift(Stat("FE", 2), -2) == Stat("SH0", 0) and boosts.shift(Stat("SH0", 0), -1) == Stat("SH0", 0)
+    assert boosts.shift(Stat(), 1) == Stat()
 
 
 def test_an_element_survives_being_saved_and_nonsense_is_ignored():
