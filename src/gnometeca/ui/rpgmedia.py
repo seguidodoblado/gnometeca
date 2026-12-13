@@ -14,10 +14,9 @@ DETAIL = 3                  # con cuántos puntos por cada uno se prepara, para 
 THUMB_ROOM = (104, 146)     # y la miniatura de la primera página
 
 
-def texture_from(path: Path, room: tuple[int, int]):
-    """La imagen reducida para que quepa en `room`; None si no se puede leer.
-
-    Si tiene fondo transparente se conserva (PNG): se ve el del tema, claro u oscuro."""
+def image_bytes_from(path: Path, room: tuple[int, int]) -> bytes | None:
+    """Lo mismo que `texture_from`, pero solo los bytes codificados, sin construir la textura: para cuando se
+    hace desde un hilo (la textura, al volver al principal: no es seguro hacerlo fuera de él, issue #45)."""
     try:
         from PIL import Image
         with Image.open(path) as opened:
@@ -31,7 +30,16 @@ def texture_from(path: Path, room: tuple[int, int]):
         image.save(buffer, "PNG")
     else:
         image.save(buffer, "JPEG", quality=90)
-    return Gdk.Texture.new_from_bytes(GLib.Bytes.new(buffer.getvalue()))
+    return buffer.getvalue()
+
+
+def texture_from(path: Path, room: tuple[int, int]):
+    """La imagen reducida para que quepa en `room`; None si no se puede leer.
+
+    Si tiene fondo transparente se conserva (PNG): se ve el del tema, claro u oscuro. Solo vale llamarlo desde
+    el hilo principal; si no, usa `image_bytes_from` y construye la textura al volver a él."""
+    data = image_bytes_from(path, room)
+    return Gdk.Texture.new_from_bytes(GLib.Bytes.new(data)) if data is not None else None
 
 
 def image_filters():
@@ -81,8 +89,6 @@ class MediaRow(Gtk.Box):
         self.extract = icon(("image-crop-symbolic", "edit-cut-symbolic", "camera-photo-symbolic"),
                             _("Extraer una imagen de las páginas del PDF: arrastras un rectángulo sobre la figura"),
                             self._extract)
-        self.google = icon(("system-search-symbolic", "edit-find-symbolic"), _("Buscar en Google Imágenes"),
-                           self._google)
         self.recut = icon(("applications-graphics-symbolic", "edit-select-all-symbolic"),
                           _("Recortar o retocar esta imagen (se guarda como una nueva)"), self._recut)
         self.remove = icon(("user-trash-symbolic", "edit-delete-symbolic"),
@@ -90,7 +96,7 @@ class MediaRow(Gtk.Box):
         mine.append(self.actions)
         self.problem = Gtk.Label(wrap=True, max_width_chars=26, css_classes=["warning"], visible=False)
         mine.append(self.problem)
-        accept_drop(mine, self.use_file)
+        accept_drop(mine, self.edit_file)
         self.append(mine)
 
         book = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -109,19 +115,21 @@ class MediaRow(Gtk.Box):
         self.show_slot(0, 0)
 
     def load_thumbnail(self):
-        """Desde un hilo: dibujar la primera página tarda un momento."""
+        """Desde un hilo: dibujar la primera página tarda un momento. Solo decodifica; la textura de GTK se
+        construye en `_thumbnail`, ya en el hilo principal (no es seguro hacerlo fuera de él, issue #45)."""
         image = thumbs.get(RPG_THUMBS, self.path, self.pages[0], THUMB_ROOM, rpg.page_image)
-        texture = None
+        data = None
         if image is not None:
-            from .handbook import _texture
-            texture = _texture(image, max(THUMB_ROOM))
-        later(self._thumbnail, texture)
+            from .handbook import _texture_bytes
+            data = _texture_bytes(image, max(THUMB_ROOM))
+        later(self._thumbnail, data)
 
-    def _thumbnail(self, texture):
-        if texture is None:
+    def _thumbnail(self, data):
+        if data is None:
             self.thumb.append(Gtk.Label(label=_("No se puede leer"), wrap=True, max_width_chars=12))
         else:
-            self.thumb.append(Gtk.Picture(paintable=texture, can_shrink=False))
+            from .handbook import _texture_from_bytes
+            self.thumb.append(Gtk.Picture(paintable=_texture_from_bytes(data), can_shrink=False))
 
     def _open_pages(self):
         self.window._handbook_large(self.path, [(page, False) for page in self.pages], 0, self.title, rpg.large_page)
@@ -164,7 +172,7 @@ class MediaRow(Gtk.Box):
                                      else _("Poner otra imagen a esta forma"))
         self.remove.set_visible(self.own)
         self.recut.set_visible(texture is not None)
-        self.actions.set_visible(any(button.get_visible() for button in (self.change, self.extract, self.google, self.recut,
+        self.actions.set_visible(any(button.get_visible() for button in (self.change, self.extract, self.recut,
                                                                         self.remove)))
 
     def _extract(self):
@@ -173,11 +181,6 @@ class MediaRow(Gtk.Box):
         self.window.extractor = ImageExtractor(self.window, self.path, self.pages, self.title,
                                                lambda name: self._set(name), self.index)
         self.window.extractor.present()
-
-    def _google(self):
-        from .imagesearch import open_search
-        self.window.image_search = open_search(self.window, self.entry_name, self.use_file,
-                                               (self.path, self.pages, self.title, self.index))
 
     def _recut(self):
         """La imagen que se ve, en la herramienta de extraer: lo que salga la sustituye."""
@@ -199,8 +202,8 @@ class MediaRow(Gtk.Box):
 
         def load():
             from .handbook import LARGE_SIDE
-            texture = texture_from(found, (LARGE_SIDE, LARGE_SIDE))
-            return [texture] if texture is not None else []
+            data = image_bytes_from(found, (LARGE_SIDE, LARGE_SIDE))
+            return [data] if data is not None else []
         from .pageviewer import PageViewer
         self.window.page_viewer = PageViewer(self.window, self.title, self.window._screen_room(), load)
 
@@ -211,7 +214,7 @@ class MediaRow(Gtk.Box):
             except GLib.Error:
                 return
             if found.get_path() is not None:
-                self.use_file(Path(found.get_path()))
+                self.edit_file(Path(found.get_path()))
         Gtk.FileDialog(title=_("Imagen del personaje"), filters=image_filters()).open(self.window, None, chosen)
 
     def use_file(self, source: Path):
@@ -224,6 +227,15 @@ class MediaRow(Gtk.Box):
             except (rpgimages.ImageError, OSError) as error:
                 later(self._failed, str(error))
         Thread(target=run, daemon=True).start()
+
+    def edit_file(self, source: Path):
+        """Como `use_file`, pero abriendo antes el recorte (como extraer del PDF): para cuando la eliges o la
+        arrastras tú, no para cuando la pone otro código (el taller, al copiar de otra forma…)."""
+        member, form = self.member, self.form
+        from .extractor import ImageExtractor
+        self.window.extractor = ImageExtractor(self.window, self.path, self.pages, self.title,
+                                               lambda name: self._set(name, member, form), self.index, picture=source)
+        self.window.extractor.present()
 
     def _failed(self, message: str):
         self.problem.set_text(message)

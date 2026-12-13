@@ -21,10 +21,13 @@ class Row:
 
     note: str = ""    # bajo su nombre: lo que otorga un objeto, o por cuál se tiene un poder
     children: list["Row"] = field(default_factory=list)   # sus manifestaciones, sangradas debajo
+    varies_by_form: bool = False   # un chip discreto lo marca: no es igual en todas las formas (issue #45)
 
     @property
     def empty(self) -> bool:
-        return not (self.level or self.damage or self.damage_type or self.reach or self.ammo or self.material)
+        # con datos solo por forma (ninguno en la casilla única), no está vacía: tiene los suyos (issue #45)
+        return not (self.level or self.damage or self.damage_type or self.reach or self.ammo or self.material
+                   or self.varies_by_form)
 
 
 def _loose_pairs(pairs: Sequence[tuple[str, str]], labels: Sequence[str]) -> list[tuple[str, str]]:
@@ -54,8 +57,9 @@ def _element_rows(key: str, name: str, element, levels: Sequence[str], materials
     material = element.material or next((value for note, value in _loose(element, materials) if not note), "")
     harm = _loose(element, damages)
     damage = element.damage or next((value for note, value in harm if not note), "")
-    main = Row(key, name, level, damage, element.damage_type, element.reach, element.ammo, material)
-    guards = [child for child in element.children if child.tipo == "defense"]
+    main = Row(key, name, level, damage, element.damage_type, element.reach, element.ammo, material,
+              varies_by_form=bool(element.by_form))
+    guards = [child for child in element.children if child.is_guard]
     if not level and not loose and guards:   # sin nivel propio: el mayor de lo que protege o resiste
         main.from_guards = list(dict.fromkeys((guard.guard_kind, guard.level) for guard in guards if guard.level))
         main.level = reduce(better, (value for _kind, value in main.from_guards), "")
@@ -90,7 +94,7 @@ def rows(items: Sequence[tuple[str, str, Sequence]], levels: Sequence[str] = ("N
                   for row in _element_rows(key, name, element, levels, materials, damages)]
         parent = filled or [Row(key, name)]
         children = [_manifestation_row(key, manifestation, levels, materials, damages)
-                    for element in elements for manifestation in element.children if manifestation.tipo != "defense"]
+                    for element in elements for manifestation in element.children if not manifestation.is_guard]
         if children:
             parent[0].children.extend(children)
         found += parent
@@ -109,10 +113,11 @@ class Vehicle:
 
 def _vehicle(key: str, name: str, element, labels: Sequence[Sequence[str]]) -> Vehicle | None:
     """None si no lo es: hacen falta al menos dos de cuerpo, control y velocidad (un «Control» suelto no basta).
-    Antes de tener tipo, esto iba en `element.stats`; ya migrado, cada uno es un hijo de Equipamiento con su rótulo
-    por nombre (de ahí el `tipo == "gear"`: un hijo de otro tipo no cuenta, aunque se llame igual por casualidad)."""
-    pairs = element.stats or ([(child.name, child.level) for child in element.children if child.tipo != "defense"]
-                              if element.tipo == "gear" else [])
+    Antes de ser una naturaleza explícita, esto iba en `element.stats`; ya migrado, cada uno es un hijo con su
+    rótulo por nombre (de ahí el `element.vehicle`: un hijo de otra cosa, aunque se llame igual por casualidad, no
+    cuenta)."""
+    pairs = element.stats or ([(child.name, child.level) for child in element.children if not child.is_guard]
+                              if element.vehicle else [])
     values = []
     for wanted in labels:
         found = _loose_pairs(pairs, wanted)
@@ -184,8 +189,11 @@ def defenses(items: Sequence[tuple[str, str, Sequence]]) -> list[Defense]:
     found: dict[tuple[str, str], Defense] = {}
     for key, name, elements in items:
         parts = [(element, name) for element in elements] + [
-            (child, child.name) for element in elements for child in element.children if child.tipo != "defense"]
-        guards = ((one, label, child) for one, label in parts for child in one.children if child.tipo == "defense")
+            (child, child.name) for element in elements for child in element.children if not child.is_guard]
+        # lo que protege o resiste puede ser una guarda-hija sin nombre (`is_guard`) o una manifestación con
+        # Defensa activa, que lleva su propia «Guarda propia» puesta en ella misma, no en un hijo (issue #45)
+        guards = ((one, label, candidate) for one, label in parts
+                 for candidate in (one, *(child for child in one.children if child.is_guard)))
         for _part, part_name, guard in guards:
             if guard.guard_kind not in boosts.GUARD_KINDS:   # dato incompleto (p. ej. una manifestación rota): se ignora
                 continue

@@ -5,8 +5,10 @@ o si van junto a «rango», «intensidad», «material» y similares."""
 import colorsys
 import re
 
-from .rpgfill import _RANKS
-
+# los nombres de nivel tal como vienen en los libros, en inglés: de aquí sale su sigla
+_RANKS = {"feeble": "FE", "poor": "PR", "typical": "TY", "good": "GD", "excellent": "EX", "remarkable": "RM",
+          "incredible": "IN", "amazing": "AM", "monstrous": "MN", "unearthly": "UN", "shift x": "SHX",
+          "shift y": "SHY", "shift z": "SHZ", "class 1000": "CL1000", "class 3000": "CL3000", "class 5000": "CL5000"}
 # lo que significa casi siempre un nivel y lo que también se dice de cualquier cosa
 _SPANISH = {"FE": r"endebles?", "MN": r"monstruos[oa]s?", "UN": r"sobrenatural(?:es)?|ultraterren[oa]s?",
             "AM": r"asombros[oa]s?", "IN": r"incre[ií]bles?", "RM": r"notables?", "EX": r"excelentes?"}

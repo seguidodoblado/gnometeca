@@ -2,7 +2,7 @@ from gnometeca import boosts, rpgsummary
 
 
 def guard(kind: str, value: str, types=(), other: str = "") -> boosts.Element:
-    return boosts.Element("", tipo="defense", guard_kind=kind, level=value, guard_types=list(types),
+    return boosts.Element("", tipos=["defense"], guard_kind=kind, level=value, guard_types=list(types),
                           guard_other=other)
 
 
@@ -28,6 +28,14 @@ def test_a_guard_with_no_guard_kind_is_ignored_instead_of_crashing():
     skin = boosts.Element("s", children=[guard("", "", []), guard("protection", "MN", ["physical"])])
     found = rpgsummary.defenses([("a", "Skin", [skin])])
     assert [(row.kind, row.protection) for row in found] == [("physical", "MN")]
+
+
+def test_a_power_with_its_own_by_form_values_is_marked_as_varying_by_form():
+    # el chip de la ficha lo marca (issue #45): no es igual en todas las formas
+    blast = boosts.Element("b", by_form={"0": {"damage": "RM 30"}, "1": {"damage": "SHX 150"}})
+    plain = boosts.Element("p", level="EX")
+    found = rpgsummary.rows([("k", "Blast", [blast]), ("j", "Plain", [plain])])
+    assert [(row.name, row.varies_by_form) for row in found] == [("Blast", True), ("Plain", False)]
 
 
 def test_levels_written_as_loose_stats_count_too():
@@ -71,16 +79,16 @@ def test_vehicles_have_their_own_table_with_their_figures():
     assert [key for key, _name, _elements in rest] == ["t", "m"]   # el tanque, además, por su daño
 
 
-def test_a_migrated_vehicle_is_told_apart_by_its_children_once_it_has_a_type():
-    # tras la migración de tipos (`boosts.migrate_tipos`), Cuerpo/Control/Velocidad ya no van en `stats`: son hijos
+def test_a_migrated_vehicle_is_told_apart_by_its_children_once_it_is_marked_as_one():
+    # tras la migración (`boosts.migrate_tipos`), Cuerpo/Control/Velocidad ya no van en `stats`: son hijos
     labels = (("Cuerpo", "Body"), ("Control",), ("Velocidad",), ("Protección",))
-    board = boosts.Element("Surfboard", tipo="gear", children=[
-        boosts.Element("Cuerpo", tipo="alteration", level="MN"), boosts.Element("Control", tipo="alteration", level="MN"),
-        boosts.Element("Velocidad", tipo="alteration", level="CL3000")])
-    gadget = boosts.Element("Gadget", tipo="gear", children=[boosts.Element("Munición", tipo="alteration", level="5")])
-    # un hijo que se llame igual por casualidad, pero sin ser Equipamiento, no cuenta como columna de vehículo
-    not_gear = boosts.Element("Poder", tipo="alteration", children=[
-        boosts.Element("Cuerpo", tipo="alteration", level="MN"), boosts.Element("Control", tipo="alteration", level="MN")])
+    board = boosts.Element("Surfboard", vehicle=True, children=[
+        boosts.Element("Cuerpo", tipos=["alteration"], level="MN"), boosts.Element("Control", tipos=["alteration"], level="MN"),
+        boosts.Element("Velocidad", tipos=["alteration"], level="CL3000")])
+    gadget = boosts.Element("Gadget", vehicle=True, children=[boosts.Element("Munición", tipos=["alteration"], level="5")])
+    # un hijo que se llame igual por casualidad, pero sin ser un vehículo, no cuenta como columna de vehículo
+    not_gear = boosts.Element("Poder", tipos=["alteration"], children=[
+        boosts.Element("Cuerpo", tipos=["alteration"], level="MN"), boosts.Element("Control", tipos=["alteration"], level="MN")])
     found, rest = rpgsummary.vehicles(
         [("b", "Tabla de surf", [board]), ("g", "Gadget", [gadget]), ("p", "Poder", [not_gear])], labels)
     assert [(one.name, one.body, one.control, one.speed) for one in found] == [("Tabla de surf", "MN", "MN", "CL3000")]

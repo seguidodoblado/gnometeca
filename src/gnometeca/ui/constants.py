@@ -99,7 +99,10 @@ entry.search > text { margin-left: 8px; }
    background-color: alpha(@theme_selected_bg_color, 0.55); }
 button.tipo-marked { border: 1.5px solid rgba(0, 0, 0, 0.6); }
 button.tipo-unmarked { opacity: 0.35; }
-button.tipo-mini { min-width: 20px; min-height: 20px; padding: 2px; }
+/* icono y texto corto, nunca solo el icono (issue #45): una pildora, no un circulo */
+button.tipo-chip { border-radius: 999px; padding: 2px 8px; }
+button.tipo-chip.tipo-mini { padding: 1px 6px; min-height: 0; }
+label.tipo-chip-label { font-size: 0.72em; font-weight: bold; }
 .other-character { font-size: 0.9em; padding: 4px 14px; border-radius: 999px;
                    border: 1px solid alpha(currentColor, 0.22); }
 .rank-caption { font-size: 0.78em; opacity: 0.6; }

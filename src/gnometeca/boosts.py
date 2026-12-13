@@ -10,14 +10,15 @@ from .rpgrecord import ABILITIES, RANKS, Stat, Statistics
 
 # contra qué protege o resiste algo, como lo nombran los libros. Se guardan estas claves, no el texto traducido
 GUARD_TYPES = ("physical", "energy", "heat", "cold", "electricity", "radiation", "light", "toxins", "disease", "aging",
-               "blunt", "force", "corrosion", "pressure", "mental", "magic")
+               "blunt", "force", "telekinesis", "corrosion", "pressure", "mental", "magic")
 GUARD_KINDS = ("protection", "resistance")
-# el tipo de un poder (kind=="power"): qué forma tiene su dato mecánico y qué enseña su formulario
-TIPOS = ("attack", "defense", "alteration", "gear")
+# los aspectos de un poder (kind=="power"): qué forma tienen sus datos propios; puede tener varios a la vez
+# (issue #45). «gear» no es uno de ellos: es la marca booleana del equipamiento ordinario (`Element.gear`)
+TIPOS = ("attack", "defense", "alteration")
 # los mismos, y los tipos de daño del juego, como vienen en los libros: para la vista en inglés
 GUARD_ENGLISH = ("Physical attacks", "Energy", "Fire or heat", "Cold", "Electricity", "Radiation", "Light or laser",
-                 "Toxins and poisons", "Disease", "Aging", "Blunt attacks", "Force attacks", "Corrosion or acid",
-                 "Pressure or vacuum", "Mental attacks", "Magic")
+                 "Toxins and poisons", "Disease", "Aging", "Blunt attacks", "Force attacks", "Telekinetic attacks",
+                 "Corrosion or acid", "Pressure or vacuum", "Mental attacks", "Magic")
 DAMAGE_ENGLISH = ("Slugfest", "Edged", "Shooting", "Throwing Edged", "Throwing Blunt", "Energy", "Force", "Grappling",
                   "Charging")
 
@@ -26,7 +27,9 @@ DAMAGE_ENGLISH = ("Slugfest", "Edged", "Shooting", "Throwing Edged", "Throwing B
 class Element:
     name: str
     kind: str = "power"                    # «power», «talent» o «contact»: en qué apartado va si es tuyo
-    tipo: str = ""                         # con kind=="power": una de `TIPOS` — qué forma tienen sus datos propios
+    tipos: list[str] = field(default_factory=list)   # con kind=="power": sus aspectos, de `TIPOS` — qué forma
+                                            # tienen sus propios datos; puede tener varios, activarlos no oculta
+                                            # los de los demás (issue #45)
     situation: str = ""                    # cuándo se aplica («luna llena»); sin ella, el nombre hace de rótulo
     mods: dict[str, int] = field(default_factory=dict)   # característica (letra) -> niveles que sube o baja
     health: int | None = None              # si la ficha da otra cifra que la calculada, manda la tuya
@@ -42,6 +45,8 @@ class Element:
                                             # kind=="power" no se usa: cada uno es un hijo suyo (ver `children`)
     forms: list[int] = field(default_factory=list)   # de qué formas del personaje es (su puesto); vacío: de todas
     gear: bool = False                     # un poder tuyo marcado como equipamiento
+    vehicle: bool = False                  # su naturaleza es un vehículo propio, con Cuerpo, Control, Velocidad y
+                                            # Protección (fuera del flujo normal de aspectos; issue #45)
     level: str = ""                        # el nivel del poder u objeto
     material: str = ""                     # la resistencia de su material
     guard_kind: str = ""                   # con tipo=="defense": si protege o resiste («protection»/«resistance»)
@@ -62,6 +67,20 @@ class Element:
                                             # cambia de una forma a otra; sin nada aquí, un único valor vale para
                                             # todas (lo de siempre). Con algo aquí, una forma sin su propia entrada
                                             # no tiene ese poder (no hay «el valor de por defecto» al que caer)
+
+    @property
+    def tipo(self) -> str:
+        """Compatibilidad con el selector de un único tipo de hoy, hasta que el formulario tenga interruptores de
+        aspecto (issue #45): el primero de sus aspectos, o «» si no tiene ninguno."""
+        return self.tipos[0] if self.tipos else ""
+
+    @property
+    def is_guard(self) -> bool:
+        """Si es una guarda-hija (de la pestaña «Guardas» del bloque, o sin manifestaciones): nunca tiene nombre
+        propio. Una manifestación, en cambio, siempre lo tiene, aunque uno de sus aspectos sea Defensa; por eso
+        no vale mirar `tipo` para distinguirlas (bug visto al probar a mano: una manifestación con Defensa activa
+        se guardaba como guarda del poder principal, issue #45)."""
+        return not self.name
 
     @property
     def label(self) -> str:
@@ -182,6 +201,44 @@ def renumbered_by_form(by_form: dict[str, dict[str, str]], origins: Sequence[int
     return {before_of[form]: values for form, values in by_form.items() if form in before_of}
 
 
+def manifestation_forms(parent_forms: Sequence[int], own_forms: Sequence[int]) -> list[int]:
+    """Las formas de una manifestación (issue #45): las suyas, si caen todas dentro de las que tenga su poder
+    (vacías: de todas, así que cualquier propia vale); si no tiene ninguna propia que valga, hereda las del poder
+    tal cual."""
+    if own_forms:
+        valid = sorted(form for form in own_forms if not parent_forms or form in parent_forms)
+        if valid:
+            return valid
+    return list(parent_forms)
+
+
+def renumbered_row(row: dict, origins: Sequence[int | None]) -> dict:
+    """Una fila tal como se guarda (ver `decode`), con sus formas, las de `by_form` y las de sus manifestaciones (a
+    cualquier profundidad) renumeradas al cambiar las formas del personaje (ver `renumbered`); las manifestaciones,
+    además, saneadas para seguir dentro de las que le queden al poder (ver `manifestation_forms`)."""
+    changed = dict(row)
+    forms = row.get("forms") or []
+    if forms:
+        forms = renumbered(forms, origins)
+        changed["forms"] = forms
+    if row.get("by_form"):
+        changed["by_form"] = renumbered_by_form(row["by_form"], origins)
+    if row.get("children"):
+        changed["children"] = [_sanitized_row_forms(renumbered_row(child, origins), forms)
+                               for child in row["children"]]
+    return changed
+
+
+def _sanitized_row_forms(row: dict, parent_forms: Sequence[int]) -> dict:
+    forms = manifestation_forms(parent_forms, row.get("forms") or [])
+    changed = dict(row)
+    if forms:
+        changed["forms"] = forms
+    else:
+        changed.pop("forms", None)
+    return changed
+
+
 def block_keys(title: str, subtitles: Sequence[str]) -> list[str]:
     """Cómo se reconoce cada bloque de un apartado («Powers», «Talents»): por su título o, si no tiene, por su puesto."""
     keys: list[str] = []
@@ -234,11 +291,14 @@ def decode(data) -> Element | None:
         for name in ("health", "karma"):
             value = getattr(found, name)
             setattr(found, name, None if value is None else int(value))
-        for name in ("name", "kind", "tipo", "situation", "damage", "damage_type", "reach", "ammo", "block", "text",
+        for name in ("name", "kind", "situation", "damage", "damage_type", "reach", "ammo", "block", "text",
                      "level", "material", "guard_kind", "guard_other", "situation_en", "affects_other", "grant", "id"):
             setattr(found, name, str(getattr(found, name)))
-        if found.tipo not in TIPOS:
-            found.tipo = ""
+        raw_tipos = data.get("tipos", data.get("tipo", []))   # «tipo»: de antes de los aspectos (issue #45)
+        if isinstance(raw_tipos, str):
+            raw_tipos = [raw_tipos] if raw_tipos else []
+        found.tipos = [key for key in dict.fromkeys(raw_tipos) if isinstance(key, str) and key in TIPOS]
+        found.vehicle = found.vehicle is True
         if found.guard_kind not in GUARD_KINDS:
             found.guard_kind = ""
         found.damage_type = damage_key(found.damage_type)
@@ -259,9 +319,11 @@ def decode(data) -> Element | None:
             migrated = replace(found, name=legacy_title, block="", kind="power", forms=[], gear=False, grant="",
                                id=new_id(), text="")   # también sus datos, mejora, imagen y guardas ya convertidas
             found = replace(found, situation="", mods={}, health=None, karma=None, damage="", reach="", ammo="",
-                           damage_type="", image="", stats=[], tipo="", level="", material="", guard_kind="",
+                           damage_type="", image="", stats=[], tipos=[], level="", material="", guard_kind="",
                            guard_types=[], guard_other="", situation_en="", labels_en={}, default_on=False,
                            affects_other="", children=[migrated])
+        found.children = [replace(child, forms=manifestation_forms(found.forms, child.forms))
+                         for child in found.children]
     except (TypeError, ValueError, AttributeError):
         return None
     return found
@@ -326,7 +388,7 @@ def _merge(elements: Sequence[Element]) -> tuple[Element, bool]:
                 base = replace(base, **{name: getattr(other, name)})
     children = [child for one in elements for child in one.children]
     if len({tuple(sorted(one.forms)) for one in elements}) > 1:
-        children += [Element(name=label, kind="power", tipo="alteration", level=value, forms=one.forms)
+        children += [Element(name=label, kind="power", tipos=["alteration"], level=value, forms=one.forms)
                      for one in elements for label, value in one.stats]
         stats = []
     else:
@@ -334,17 +396,25 @@ def _merge(elements: Sequence[Element]) -> tuple[Element, bool]:
     return replace(base, children=children, stats=stats), False
 
 
-def infer_tipo(element: Element) -> str:
-    """El tipo de un poder sin tipo propio, por heurística (al migrar uno de antes de este cambio, o como valor de
-    partida al elegirlo en su formulario): con una guarda, de defensa; con datos de ataque, de ataque; marcado como
-    equipamiento, de equipamiento; si no, de alteración (el caso base de la issue #37)."""
-    if any(child.tipo == "defense" for child in element.children):
-        return "defense"
+def infer_tipos(element: Element) -> list[str]:
+    """Qué aspectos convienen a un poder según sus propios datos (heurística usada al migrar uno de antes de la
+    issue #45, o como aspectos de partida al elegirlos en su formulario): con una guarda, de defensa; con datos de
+    ataque, de ataque; con mejora propia (mods, salud, karma o que afecte a otro), de alteración. Puede convenirle
+    más de uno a la vez (p. ej. Mjolnir: Ataque y Alteración); ninguno si no hay ninguna pista."""
+    found = []
+    if any("defense" in child.tipos for child in element.children):
+        found.append("defense")
     if element.damage or element.damage_type or element.reach or element.ammo:
-        return "attack"
-    if element.gear:
-        return "gear"
-    return "alteration"
+        found.append("attack")
+    if element.mods or element.health is not None or element.karma is not None or element.affects_other:
+        found.append("alteration")
+    return found
+
+
+def infer_tipo(element: Element) -> str:
+    """Compatibilidad con el selector de un único tipo de hoy (issue #45): el primer aspecto que convenga, o
+    «alteration» si no hay ninguna pista (el caso base de la issue #37)."""
+    return next(iter(infer_tipos(element)), "alteration")
 
 
 _VEHICLE_BODY = ("Cuerpo", "Body")
@@ -365,22 +435,26 @@ def _vehicle_indexes(stats: Sequence[tuple[str, str]]) -> set[int]:
 
 
 def _assign_tipo(element: Element) -> Element:
-    """El mismo poder, con tipo si le faltaba y sus datos sueltos de `stats` convertidos en hijos (también en sus
-    propios hijos) — salvo el desglose de un vehículo, que se queda en `stats` (ver `_vehicle_indexes`)."""
+    """El mismo poder, con los aspectos que le falten por tener (los que ya tenía, más los que convenga por
+    heurística: nunca se quita uno que ya tuviera, issue #45), su vehículo explícito si se reconoce por sus datos,
+    y sus datos sueltos de `stats` convertidos en hijos (también en sus propios hijos) — salvo el desglose de un
+    vehículo, que se queda en `stats` (ver `_vehicle_indexes`)."""
     children = [_assign_tipo(child) if child.kind == "power" else child for child in element.children]
-    vehicle = _vehicle_indexes(element.stats)
-    kept = [pair for at, pair in enumerate(element.stats) if at in vehicle]
-    loose = [pair for at, pair in enumerate(element.stats) if at not in vehicle]
-    extra = [Element(name=label, kind="power", tipo="alteration", level=value) for label, value in loose]
+    vehicle_marks = _vehicle_indexes(element.stats)
+    kept = [pair for at, pair in enumerate(element.stats) if at in vehicle_marks]
+    loose = [pair for at, pair in enumerate(element.stats) if at not in vehicle_marks]
+    extra = [Element(name=label, kind="power", tipos=["alteration"], level=value) for label, value in loose]
     children = [*children, *extra]
-    tipo = element.tipo or infer_tipo(replace(element, children=children))
-    return replace(element, tipo=tipo, stats=kept, children=children)
+    detected = infer_tipos(replace(element, children=children))
+    tipos = list(dict.fromkeys([*element.tipos, *detected])) if element.tipos else (detected or ["alteration"])
+    vehicle = element.vehicle or bool(vehicle_marks)
+    return replace(element, tipos=tipos, stats=kept, children=children, vehicle=vehicle)
 
 
 def migrate_tipos(elements: Sequence[Element]) -> tuple[list[Element], int]:
     """Los mismos elementos tuyos, con los poderes repartidos en varias entradas de un mismo bloque del libro
-    fundidos en uno, y con tipo (y sus datos sueltos convertidos en hijos) los que no lo tenían ya. (lista, cuántos
-    ha tocado)."""
+    fundidos en uno, y con sus aspectos y su vehículo, si lo es, los que no los tenían ya asignados (y sus datos
+    sueltos convertidos en hijos). (lista, cuántos ha tocado)."""
     groups: dict[str, list[int]] = {}
     for at, element in enumerate(elements):
         if element.kind == "power" and element.block:
@@ -415,7 +489,7 @@ def _guard_child(data) -> Element | None:
     kind = data.get("kind")
     if kind not in GUARD_KINDS:
         return None
-    return Element(name="", kind="power", tipo="defense", guard_kind=kind, level=str(data.get("value", "")),
+    return Element(name="", kind="power", tipos=["defense"], guard_kind=kind, level=str(data.get("value", "")),
                    guard_types=[key for key in data.get("types", []) if key in GUARD_TYPES],
                    guard_other=str(data.get("other", "")))
 

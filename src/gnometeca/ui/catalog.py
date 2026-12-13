@@ -905,12 +905,9 @@ class CatalogPanelMixin:
                            lambda: self._cat_enlarge(data, title or self.preview_title.get_text(), larger))
 
     def _cat_enlarge(self, data: bytes, title: str, larger):
+        # solo los bytes: la textura la construye PageViewer al volver al hilo principal (issue #45)
         def load():
-            found = (larger() if larger is not None else None) or data
-            try:
-                return [Gdk.Texture.new_from_bytes(GLib.Bytes.new(found))]
-            except GLib.Error:
-                return []
+            return [(larger() if larger is not None else None) or data]
         self.page_viewer = PageViewer(self, title, self._screen_room(), load)
 
     def _cat_draw_character(self, page: str, character, images: list[tuple[bytes, str]]):

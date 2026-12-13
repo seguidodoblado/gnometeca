@@ -145,7 +145,6 @@ class ImageSlot(Gtk.Box):
         actions.append(button(_("Elegir imagen…"), self.choose, _("O arrastra un archivo sobre el recuadro")))
         actions.append(button(_("Extraer del PDF…"), self.extract,
                               _("Arrastra un rectángulo sobre la figura, en las páginas de esta ficha")))
-        actions.append(button("Google…", self.google, _("Buscar en Google Imágenes")))
         self.recut = button(_("Retocar…"), lambda: self.extract(own=True),
                             _("Recortar o retocar esta imagen (se guarda como una nueva)"))
         actions.append(self.recut)
@@ -153,7 +152,7 @@ class ImageSlot(Gtk.Box):
         actions.append(self.remove)
         side.append(actions)
         self.append(side)
-        accept_drop(self, self.use_file)
+        accept_drop(self, self.edit_file)
         self._show()
 
     def _show(self):
@@ -184,20 +183,23 @@ class ImageSlot(Gtk.Box):
                                                  self.workshop.fixes.path, picture=shown if own else None)
         self.workshop.extractor.present()
 
-    def google(self):
-        if self.workshop.current is None:
-            return
-        from .imagesearch import open_search
-        volume, entry = self.workshop.entries[self.workshop.current]
-        title = handbook.display_name(entry.name)
-        self.workshop.image_search = open_search(self.workshop, title, self.use_file,
-                                                 (volume.path, list(entry.pages), title, self.workshop.fixes.path))
-
     def use_file(self, source: Path):
         try:
             self.set_image(rpgimages.add(self.workshop.fixes.path, source))
         except (rpgimages.ImageError, OSError) as error:
             self.workshop.status.set_text(str(error))
+
+    def edit_file(self, source: Path):
+        """Como `use_file`, pero abriendo antes el recorte (como extraer del PDF): para cuando la eliges o la
+        arrastras tú, no para cuando la pone otro código."""
+        if self.workshop.current is None:
+            return
+        from .extractor import ImageExtractor
+        volume, entry = self.workshop.entries[self.workshop.current]
+        self.workshop.extractor = ImageExtractor(self.workshop, volume.path, list(entry.pages),
+                                                 handbook.display_name(entry.name), self.set_image,
+                                                 self.workshop.fixes.path, picture=source)
+        self.workshop.extractor.present()
 
     def choose(self):
         def chosen(dialog, result):
@@ -205,7 +207,7 @@ class ImageSlot(Gtk.Box):
                 found = dialog.open_finish(result)
             except GLib.Error:
                 return
-            self.use_file(Path(found.get_path()))
+            self.edit_file(Path(found.get_path()))
         Gtk.FileDialog(title=_("Imagen del personaje"), filters=image_filters()).open(self.workshop, None, chosen)
 
 
@@ -468,12 +470,15 @@ class MemberEditor(Gtk.Box):
             origins = getattr(member, "form_origins", [])
             editor.origin = origins[len(self.forms)] if len(self.forms) < len(origins) else None
             label = tab_label("", 16)
-            place = len(self.forms)
-            name_form_tab(label, editor, place)
+            name_form_tab(label, editor, len(self.forms))
+            # la posición se busca en `self.forms` en el momento (no se fija al crear la pestaña): arrastrarlas
+            # para cambiar el orden no deja números viejos en las que no se han tocado desde entonces
             for entry in (editor.name, editor.es_name):
-                entry.connect("changed", lambda _e, shown=label, of=editor, at=place: name_form_tab(shown, of, at))
+                entry.connect("changed", lambda _e, shown=label, of=editor: name_form_tab(shown, of, self.forms.index(of)))
             self.forms_book.append_page(editor, label)
+            self.forms_book.set_tab_reorderable(editor, True)
             self.forms.append(editor)
+        self.forms_book.connect("page-reordered", self._form_reordered)
         actions = Gtk.Box(spacing=6)
         if self.forms:
             body.append(self.forms_book)
@@ -613,6 +618,13 @@ class MemberEditor(Gtk.Box):
                 rows[label] = own
             found[form] = rows
         return rpgforms.clean(found)
+
+    def _form_reordered(self, notebook, _child, _new_position):
+        """Arrastrar una pestaña de forma a otro sitio: `self.forms` pasa a llevar ese orden (de ahí sale el que se
+        guarda, en `collect()`), y se renumeran las que no tienen nombre propio."""
+        self.forms = [notebook.get_nth_page(at) for at in range(notebook.get_n_pages())]
+        for at, editor in enumerate(self.forms):
+            name_form_tab(notebook.get_tab_label(editor), editor, at)
 
     def _replace_fields(self) -> list:
         """Todo lo que es texto tuyo de este personaje: sus datos personales y sus bloques, en los dos idiomas."""
@@ -1164,6 +1176,8 @@ class Workshop(Gtk.Window):
         self._enable(False)
 
         def pages():
+            # solo lo decodificado desde este hilo; la textura la construye «show_pages» ya en el principal
+            # (no es seguro hacerlo fuera de él, issue #45: el cuelgue visto al cerrar el Taller)
             found = []
             for page in entry.pages:
                 if load != self._load:
@@ -1171,12 +1185,12 @@ class Workshop(Gtk.Window):
                 if (image := rpg.large_page(volume.path, page)) is not None:
                     buffer = io.BytesIO()
                     image.save(buffer, "JPEG", quality=90)
-                    found.append(Gdk.Texture.new_from_bytes(GLib.Bytes.new(buffer.getvalue())))
+                    found.append(buffer.getvalue())
             later(show_pages, found)
 
         def show_pages(found):
             if load == self._load and found:
-                self.pages.show_pages(found)
+                self.pages.show_pages([Gdk.Texture.new_from_bytes(GLib.Bytes.new(data)) for data in found])
                 self.pages.open_at(0)
 
         def text():
@@ -1502,11 +1516,12 @@ class Workshop(Gtk.Window):
         names = [model.form_label(form.es_name or form.name, at) for at, form in enumerate(forms)]
         self.block_elements = BlockElements(self.parent_window, store, editor.origin,
                                             boosts.block_keys(title, headings)[index], shown, title,
-                                            editor.texts[section][index][1].text,
                                             tuple(names) if boosts.distinct(forms) else ())
         self._close_block()
-        window = self.block_window = Gtk.Window(title=shown, transient_for=self, destroy_with_parent=True,
-                                                default_width=520, default_height=720)
+        # más ancha, con sitio para la imagen en su propia columna (issue #45); sin «transient_for», como el
+        # propio Taller (ver su constructor): a una ventana dependiente el escritorio no le deja maximizarse
+        window = self.block_window = Gtk.Window(title=shown, application=self.get_application(),
+                                                default_width=960, default_height=800, resizable=True)
         window.set_child(scrolled(self.block_elements))
         clicked = editor.block_buttons[section, index]
 
@@ -1763,8 +1778,8 @@ class Workshop(Gtk.Window):
 
     def _convert_tipos(self):
         """Si hay poderes repartidos en varias entradas de un mismo bloque, con guardas o con datos sueltos de antes
-        de este cambio, los convierte: primero una copia de seguridad que no se borra sola, luego, si aceptas, el
-        tipo de cada uno (ver issues #36 y #37)."""
+        de este cambio, los convierte: primero una copia de seguridad que no se borra sola, luego, si aceptas, sus
+        aspectos (ver issues #36, #37 y #45)."""
         changed = self.fixes.preview_tipos()
         if not changed:
             return
@@ -1785,11 +1800,11 @@ class Workshop(Gtk.Window):
             self.status.set_text(_("No se ha podido hacer una copia de seguridad: no se convierte nada."))
             return
         dialog = Gtk.AlertDialog(
-            message=_("¿Unificar en un único Poder, con su tipo?"),
-            detail=_("Se van a fundir los poderes repartidos en varias entradas de un mismo bloque del libro y a dar "
-                     "un tipo (Ataque, Defensa, Alteración o Equipamiento) a {count} poderes y objetos de tus "
-                     "fichas, a partir de sus datos. Ya tienes una copia de seguridad antes de este cambio; revisa "
-                     "el tipo propuesto de cada uno después.").format(count=changed),
+            message=_("¿Unificar en un único Poder, con sus aspectos?"),
+            detail=_("Se van a fundir los poderes repartidos en varias entradas de un mismo bloque del libro y a "
+                     "dar sus aspectos (Ataque, Defensa o Alteración) a {count} poderes y objetos de tus fichas, a "
+                     "partir de sus datos. Ya tienes una copia de seguridad antes de este cambio; revisa los "
+                     "aspectos propuestos de cada uno después.").format(count=changed),
             buttons=[_("Más tarde"), _("Unificar")], cancel_button=0, default_button=1)
 
         def answered(source, result):
@@ -1799,7 +1814,7 @@ class Workshop(Gtk.Window):
                 return
             if chosen == 1:
                 self.fixes.apply_tipos()
-                self.status.set_text(_("Poderes unificados y con tipo."))
+                self.status.set_text(_("Poderes unificados y con sus aspectos."))
                 if self.current is not None:
                     number, self.current, self.baseline = self.current, None, None
                     self.open_entry(number)

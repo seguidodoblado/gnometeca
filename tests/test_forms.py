@@ -27,11 +27,11 @@ def test_contacts_of_your_own_go_to_their_section():
 
 
 def test_guards_become_defense_children_and_keep_their_type_keys_ignoring_unknown_ones():
-    made = boosts.Element("Skin", children=[boosts.Element("", tipo="defense", guard_kind="resistance", level="EX",
+    made = boosts.Element("Skin", children=[boosts.Element("", tipos=["defense"], guard_kind="resistance", level="EX",
                                                             guard_types=["heat", "cold"], guard_other="vacío")])
     assert boosts.decode(boosts.encode(made)).children == made.children
     odd = {"name": "x", "guards": [{"kind": "resistance", "value": "EX", "types": ["heat", "nope"]}, {"kind": "?"}]}
-    assert boosts.decode(odd).children == [boosts.Element("", tipo="defense", guard_kind="resistance", level="EX",
+    assert boosts.decode(odd).children == [boosts.Element("", tipos=["defense"], guard_kind="resistance", level="EX",
                                                            guard_types=["heat"])]
 
 
