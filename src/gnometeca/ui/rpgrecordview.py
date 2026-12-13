@@ -2741,8 +2741,10 @@ class RecordView(Gtk.Box):
         empty(len(order))
         for widget in top:
             self.texts.append(widget)
-        if self.wide and "Background" in placed:   # a dos columnas: Datos personales, bajo Características
-            self.holder.append(placed.pop("Background"))
+        if self.wide:   # a dos columnas: estos, bajo Características; los poderes reparten mejor a la derecha
+            for title in ("Background", "Talents", "Contacts", "Role-playing notes", "History"):
+                if title in placed:
+                    self.holder.append(placed.pop(title))
         # los poderes, tras su resumen y plegados; luego, los apartados cortos
         first = ("Powers", "Background", "Talents", "Contacts")
         for title in sorted(placed, key=lambda found: first.index(found) if found in first else len(first)):

@@ -140,11 +140,6 @@ class ScaleStrip(Gtk.DrawingArea):
         cr.translate(x, TRACK_Y - 2)
         self._effigy(cr, scale, color, kind)
         cr.restore()
-        cr.set_source_rgba(ink.red, ink.green, ink.blue, 0.85)
-        cr.set_line_width(1)
-        cr.move_to(x, TRACK_Y)
-        cr.line_to(x, TRACK_Y - (34 if big else 20))
-        cr.stroke()
         top = TRACK_Y - 2 - _TOP_REACH[kind] * scale   # lo más alto que llega la efigie: el rótulo va encima, sin tocarla
         y = top - CAPTION_GAP
         if below_y is not None:   # que el borde de abajo de este rótulo no llegue a tocar el de `below_y`
