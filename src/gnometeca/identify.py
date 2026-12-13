@@ -3,6 +3,7 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path
 
 from . import tebeosfera as tb
@@ -11,7 +12,7 @@ from .comicvine import ComicVineClient, ComicVineError
 from .covers import read_cover, thumbnail_bytes
 from .gcd import GcdHit, GcdIndex, fold
 from .hashing import dhash_bytes, dhash_file, similarity
-from .i18n import _
+from .i18n import _, ngettext
 from .library import Library
 from .tbficha import TbFicha
 from .tbficha import edition_notes as tb_edition_notes
@@ -38,6 +39,13 @@ CATALOG_SOURCES = ("Universo Marvel", "Tebeosfera")   # catálogos de ediciones 
 MARVEL_METADATA = ("Volume", "Year", "Month", "Day", "Count", "Web", "Translator", "Letterer", "CoverArtist", "Format",
                    "Writer", "Penciller", "Inker", "Colorist", "Editor", "Genre", "Characters", "LanguageISO")
 MARVEL_PER_ISSUE = ("GTIN", "Title", "NotesBlock", "BlackAndWhite")   # de un solo ejemplar: solo al etiquetar un archivo suelto
+# ComicVine (inglés, por el principio de la palabra) -> campo(s) de ComicInfo; lo que no se reconoce se ignora
+COMICVINE_ROLE_STEMS = (("writ", ("Writer",)), ("pencil", ("Penciller",)), ("ink", ("Inker",)),
+                        ("colo", ("Colorist",)), ("letter", ("Letterer",)), ("cover", ("CoverArtist",)),
+                        ("edit", ("Editor",)), ("translat", ("Translator",)), ("artist", ("Penciller", "Inker")))
+# campos de ComicInfo que trae la ficha completa de un número de ComicVine (Summary se trata aparte: va a per_issue)
+COMICVINE_METADATA = ("Year", "Month", "Day", "Writer", "Penciller", "Inker", "Colorist", "Letterer", "CoverArtist",
+                     "Editor", "Translator", "Characters", "Teams", "StoryArc", "Locations")
 
 SOURCE_ORDER = {"Mi colección": 0, "Tebeosfera": 1, "Universo Marvel": 2, "GCD": 3}   # a igual parecido, el primero gana
 
@@ -88,6 +96,79 @@ class Outcome:
     notes: list[str] = field(default_factory=list)
 
 
+def _comicvine_role_fields(role: str) -> tuple[str, ...]:
+    """Los campos de ComicInfo de un rol de ComicVine («writer», «inker, colorist»…); () si no se reconoce."""
+    found: list[str] = []
+    for word in re.split(r",| and ", role.lower()):
+        word = word.strip()
+        for stem, fields in COMICVINE_ROLE_STEMS:
+            if word.startswith(stem):
+                found += [name for name in fields if name not in found]
+    return tuple(found)
+
+
+def _comicvine_credits(people: list[dict]) -> dict[str, str]:
+    """`person_credits` -> campo de ComicInfo -> nombres unidos por «, », sin repetir."""
+    found: dict[str, list[str]] = {}
+    for person in people:
+        name = str(person.get("name") or "").strip()
+        if not name:
+            continue
+        for field_name in _comicvine_role_fields(str(person.get("role") or "")):
+            names = found.setdefault(field_name, [])
+            if name not in names:
+                names.append(name)
+    return {field_name: ", ".join(names) for field_name, names in found.items()}
+
+
+def comicvine_issue_extra(issue: dict) -> dict[str, str]:
+    """Los campos de ComicInfo que trae la ficha completa de un número de ComicVine: fecha exacta, créditos,
+    personajes, equipos, lugares, saga y resumen (`Summary`, que en `ui/metadata.py` se trata aparte, por ejemplar)."""
+    extra: dict[str, str] = {}
+    date = str(issue.get("cover_date") or "")
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+        year, month, day = date.split("-")
+        extra.update({"Year": year, "Month": str(int(month)), "Day": str(int(day))})
+    extra.update(_comicvine_credits(issue.get("person_credits") or []))
+    for key, source in (("Characters", "character_credits"), ("Teams", "team_credits"),
+                       ("StoryArc", "story_arc_credits"), ("Locations", "location_credits")):
+        names = [str(item.get("name") or "").strip() for item in issue.get(source) or []]
+        if names := [name for name in names if name]:
+            extra[key] = ", ".join(dict.fromkeys(names))
+    if summary := _issue_summary(issue):
+        extra["Summary"] = summary
+    return extra
+
+
+class _Synopsis(HTMLParser):
+    """El primer párrafo del `description` de un número (antes de «Creators»/«Characters», que ya se recogen aparte,
+    estructurados): la propia web los compone con un encabezado HTML, así que basta con pararse ahí."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._done = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("h1", "h2", "h3", "h4", "table"):
+            self._done = True
+        elif tag in ("p", "br") and self.parts:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self._done:
+            self.parts.append(data)
+
+
+def _issue_summary(issue: dict) -> str:
+    """El resumen de un número: `deck` si lo trae (no siempre), o si no el principio de `description`."""
+    if deck := str(issue.get("deck") or "").strip():
+        return deck
+    parser = _Synopsis()
+    parser.feed(str(issue.get("description") or ""))
+    return " ".join("".join(parser.parts).split())
+
+
 def _issue_candidate(issue: dict) -> Candidate:
     volume = issue.get("volume") or {}
     number = issue.get("issue_number") or ""
@@ -97,7 +178,55 @@ def _issue_candidate(issue: dict) -> Candidate:
                      subtitle=" · ".join(p for p in (issue.get("name"), issue.get("cover_date")) if p),
                      image_url=image.get("super_url") or image.get("screen_url") or image.get("medium_url") or "",
                      series=series, issue_name=issue.get("name") or "", number=number,
-                     year=(issue.get("cover_date") or str(volume.get("start_year") or ""))[:4])
+                     year=(issue.get("cover_date") or str(volume.get("start_year") or ""))[:4],
+                     extra=comicvine_issue_extra(issue))
+
+
+def comicvine_issue_candidate(record: dict, publisher: str = "") -> Candidate:
+    """Envoltorio público de `_issue_candidate`, para usarlo fuera de este módulo (p. ej. al resolver una serie)."""
+    candidate = _issue_candidate(record)
+    candidate.publisher = publisher
+    return candidate
+
+
+def comicvine_issue_detail(client, record: dict) -> dict:
+    """La ficha completa de un número (créditos, personajes, equipos, lugares y saga: la lista de ComicVine no los
+    da, solo la ficha por identificador). Si falla la consulta, se sigue con lo que ya se tenía."""
+    ident = record.get("id")
+    if not ident:
+        return record
+    try:
+        return client.issue(int(ident))
+    except (ComicVineError, OSError, TypeError, ValueError):
+        return record
+
+
+def _comicvine_series_candidate(volume: dict) -> Candidate:
+    """Una serie de ComicVine sin un número concreto resuelto: candidato de nivel «serie», navegable (como
+    `_marvel_candidate`/`_tebeosfera_candidate`). El total de números va en el subtítulo: ComicVine a veces tiene
+    más de una ficha de serie con el mismo nombre y año (una reimpresión, una variante…), y es lo único que las
+    distingue a simple vista en la lista de resultados."""
+    image = volume.get("image") or {}
+    publisher = str((volume.get("publisher") or {}).get("name") or "")
+    count = str(volume.get("count_of_issues") or "").strip()
+    issues = ngettext("{count} número", "{count} números", int(count)).format(count=count) if count.isdigit() else ""
+    return Candidate(volume.get("name") or "?", "ComicVine", url=volume.get("site_detail_url", ""),
+                     subtitle=" · ".join(str(p) for p in (publisher, volume.get("start_year"), issues) if p),
+                     image_url=image.get("super_url") or image.get("screen_url") or image.get("medium_url") or "",
+                     series=volume.get("name") or "", year=str(volume.get("start_year") or ""), publisher=publisher,
+                     extra={"level": "series", "volume_id": str(volume.get("id") or "")})
+
+
+def comicvine_alternative_candidate(series: Candidate, item: dict) -> Candidate:
+    """Una fila del índice de números de una serie de ComicVine, para elegir a mano: ya lleva su propio número, así
+    que al elegirla se resuelve al momento (como `alternative_candidate`/`tebeosfera_alternative`)."""
+    volume = item.get("volume") or {}
+    number = item.get("issue_number") or ""
+    name = volume.get("name") or series.series or series.title
+    return Candidate(f"{name} #{number}" if number else name, "ComicVine", url=item.get("site_detail_url", ""),
+                     subtitle=" · ".join(p for p in (item.get("name"), item.get("cover_date")) if p),
+                     series=name, number=number, year=str(item.get("cover_date") or "")[:4],
+                     publisher=series.publisher, extra={"level": "series", "volume_id": series.extra.get("volume_id", "")})
 
 
 def _gcd_candidate(hit: GcdHit, exact: bool = False) -> Candidate:
@@ -334,16 +463,19 @@ def _add_comicvine(client, text: str, outcome: Outcome, variants, progress, publ
         # cada serie supone una consulta más (y, si hay número, otra por cada portada a comparar): esto es lo que
         # tarda varios segundos, así que se informa serie a serie en vez de un único mensaje fijo todo el rato
         progress(_("Comparando con ComicVine ({index}/{len}): «{get}»…").format(index=index, len=len(volumes), get=volume.get('name', '')))
-        records = client.issues(volume["id"], outcome.issue_number) if outcome.issue_number \
-            else [{"volume": volume, "image": volume.get("image"),
-                   "site_detail_url": volume.get("site_detail_url")}]
+        records = client.issues(volume["id"], outcome.issue_number) if outcome.issue_number else []
+        if not records:   # sin número escrito, o ComicVine no tiene ese número: su índice, para elegir a mano
+            outcome.candidates.append(_comicvine_series_candidate(volume))
+            continue
+        publisher_name = str((volume.get("publisher") or {}).get("name") or "")
         for record in records:
-            candidate = _issue_candidate(record)
             date = record.get("cover_date") or ""
-            if wanted and outcome.issue_number and date[:4].isdigit() and int(date[:4]) != wanted:
+            if wanted and date[:4].isdigit() and int(date[:4]) != wanted:
                 continue
+            candidate = _issue_candidate(comicvine_issue_detail(client, record))
+            candidate.publisher = publisher_name
             candidate.subtitle = candidate.subtitle or " · ".join(
-                str(p) for p in ((volume.get("publisher") or {}).get("name"), volume.get("start_year")) if p)
+                str(p) for p in (publisher_name, volume.get("start_year")) if p)
             image = record.get("image") or {}
             url = image.get("medium_url") or image.get("small_url")
             if url:

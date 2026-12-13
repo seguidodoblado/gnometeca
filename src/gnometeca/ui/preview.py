@@ -14,6 +14,9 @@ from ..identify import (
     Candidate,
     alternative_candidate,
     attach_cover,
+    comicvine_alternative_candidate,
+    comicvine_issue_candidate,
+    comicvine_issue_detail,
     ficha_key,
     gcd_issue_candidate,
     marvel_issue_candidate,
@@ -23,6 +26,7 @@ from ..identify import (
     tebeosfera_issue_candidate,
     tebeosfera_page_candidate,
 )
+from ..metaform import LABELS
 from ..settings import (
     TEBEOSFERA_DB,
     UNIVERSOMARVEL_DB,
@@ -185,8 +189,7 @@ class PreviewMixin:
         chosen = shown is not None and self.selected is not None and ficha_key(self.selected) == shown
         self.ficha_used.set_visible(chosen)
         self.ficha_gcstar.set_visible(chosen)
-        # una ficha de ComicVine solo se ve al elegirla: no hay nada que «usar»
-        self.use_ficha.set_visible(shown is not None and not chosen and shown[0] != "ComicVine")
+        self.use_ficha.set_visible(shown is not None and not chosen)
         target = self._normalize_target()
         if chosen:
             self._refresh_ficha_gcstar(target)
@@ -215,11 +218,37 @@ class PreviewMixin:
             value = meta_cell("", "meta-value", selectable=True, hexpand=True)
             table.row(label, value)
             self.native_values[key] = value
+        self.native_facts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)   # créditos, personajes… si hay
         self.native_picture = Gtk.Picture(can_shrink=True, content_fit=Gtk.ContentFit.CONTAIN, vexpand=True)
         attribution = self._attribution("ComicVine", "https://comicvine.gamespot.com/")
-        for widget in (table.grid, self.native_picture, attribution):
+        for widget in (table.grid, self.native_facts, self.native_picture, attribution):
             box.append(widget)
-        return box
+        # con créditos, personajes y resumen puede pedir más alto que la pantalla (como el resto de páginas del
+        # panel): sin esto, pedía ensanchar/estirar la ventana entera y rompía el maximizado
+        scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        scroll.set_child(box)
+        scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
+        return scroll
+
+    def _fill_native_facts(self, candidate: Candidate):
+        """Lo que trae la ficha del número además de nombre, año y número: editorial, créditos, personajes, equipos,
+        saga, lugares y resumen (todo menos las fechas exactas, que ya están arriba)."""
+        while (child := self.native_facts.get_first_child()) is not None:
+            self.native_facts.remove(child)
+        rows = [(_("Editorial"), candidate.publisher)]
+        rows += [(LABELS.get(key, key), candidate.extra.get(key, "")) for key in (
+            "StoryArc", "Writer", "Penciller", "Inker", "Colorist", "Letterer", "CoverArtist", "Editor",
+            "Translator", "Characters", "Teams", "Locations")]
+        present = [(label, value) for label, value in rows if value]
+        if present:
+            table = MetaTable()
+            table.grid.set_margin_end(10)
+            for label, value in present:
+                table.row(label, meta_cell(value, "meta-value", selectable=True, hexpand=True))
+            self.native_facts.append(table.grid)
+        if summary := candidate.extra.get("Summary", ""):
+            self.native_facts.append(Gtk.Label(label=summary, xalign=0, wrap=True, max_width_chars=40,
+                                               css_classes=["dim-label"]))
 
     def _row_selected(self, _box, row):
         self._just_selected = row   # el mismo clic avisa además de que la fila se ha activado
@@ -233,6 +262,11 @@ class PreviewMixin:
         self._update_normalize()
         if candidate.path is not None:   # un archivo tuyo: qué tienes, en vez de una ficha de internet
             self._show_local(candidate.path)
+        elif candidate.source == "ComicVine" and candidate.extra.get("level") == "series":
+            if self._is_single_issue(candidate) or self.number.get_text().strip():
+                self._resolve_catalog(candidate)
+            else:
+                self._show_comicvine_series(candidate)   # su índice de números, para elegir con un clic
         elif candidate.source == "ComicVine":
             self._show_native(candidate)
         elif candidate.source in CATALOG_SOURCES and candidate.extra.get("level") == "series" and (
@@ -262,7 +296,10 @@ class PreviewMixin:
 
     @staticmethod
     def _is_single_issue(series: Candidate) -> bool:
-        """Un candidato de nivel «serie» que ya es la ficha de un número (un especial, un libro): no pide número."""
+        """Un candidato de nivel «serie» que ya es la ficha de un número (un especial, un libro, o una fila elegida
+        del índice de una serie de ComicVine, que ya trae su número): no pide número."""
+        if series.source == "ComicVine":
+            return bool(series.number)
         if series.source == "Tebeosfera":
             return bool(series.extra.get("single"))
         return series.extra["page"].startswith("esp/")
@@ -278,18 +315,25 @@ class PreviewMixin:
         self._start_search_progress("marvel")
         image = self.image   # la portada abierta, para compararla con la de la ficha
         self.status.set_text(_("Consultando la ficha en {site}…").format(site=site) if single else
-                             _("Buscando el nº {number} de «{series_title}» en {site}…").format(number=number, series_title=series.title, site=site))
+                             _("Buscando el nº {number} de «{series_title}» en {site}…").format(
+                                 number=number, series_title=series.title, site=site) if number else
+                             _("Consultando el índice de «{series_title}» en {site}…").format(
+                                 series_title=series.title, site=site))
 
         def run():
+            fetch = (self._fetch_comicvine if site == "ComicVine" else
+                     self._fetch_tebeosfera if site == "Tebeosfera" else self._fetch_marvel)
             try:
-                candidate, others = (self._fetch_tebeosfera if site == "Tebeosfera" else self._fetch_marvel)(
-                    series, number, image)
-            except (UniversoMarvelError, TebeosferaError, OSError) as error:
+                candidate, others = fetch(series, number, image)
+            except (UniversoMarvelError, TebeosferaError, ComicVineError, OSError) as error:
                 later(self._marvel_resolved, request, series, None, _("No se pudo consultar {site}: {error}").format(site=site, error=error))
                 return
             if candidate is None:
-                later(self._marvel_resolved, request, series, None, _("«{series_title}» no tiene el nº {number} en {site} (o no está catalogado todavía).").format(series_title=series.title, number=number, site=site) + (_(" Elige una de sus fichas en la lista.") if others else ""),
-                      others)
+                problem = (_("«{series_title}» no tiene el nº {number} en {site} (o no está catalogado todavía).").format(
+                    series_title=series.title, number=number, site=site) if number else
+                    _("Elige un número de «{series_title}» en la lista.").format(series_title=series.title))
+                later(self._marvel_resolved, request, series, None,
+                      problem + (_(" Elige una de sus fichas en la lista.") if others and number else ""), others)
             else:
                 later(self._marvel_resolved, request, series, candidate, "")
         Thread(target=run, daemon=True).start()
@@ -329,6 +373,167 @@ class PreviewMixin:
             pass
         return candidate, []
 
+    def _fetch_comicvine(self, series: Candidate, number: str, image) -> tuple[Candidate | None, list[Candidate]]:
+        """A diferencia de Marvel/Tebeosfera (con índice local), aquí «lo más cercano al número» no es posible sin
+        traer el índice entero: se ofrece sencillamente el principio de la serie, por número."""
+        client = ComicVineClient(self.settings.api_key.strip())
+        volume_id = int(series.extra.get("volume_id") or 0)
+        wanted = series.number or number
+        if wanted:
+            candidate = self._comicvine_find_issue(client, volume_id, wanted, series.publisher, image)
+            if candidate is not None:
+                return candidate, []
+        found, _total = client.volume_issues(volume_id, limit=MAX_ALTERNATIVES)
+        return None, [comicvine_alternative_candidate(series, item) for item in found]
+
+    @staticmethod
+    def _comicvine_find_issue(client, volume_id: int, number: str, publisher: str, image) -> Candidate | None:
+        records = client.issues(volume_id, number)
+        if not records:
+            return None
+        record = records[0]   # variantes de portada del mismo número no se distinguen aquí
+        candidate = comicvine_issue_candidate(comicvine_issue_detail(client, record), publisher)
+        image_dict = record.get("image") or {}
+        url = image_dict.get("medium_url") or image_dict.get("small_url")
+        if url:
+            try:
+                attach_cover(candidate, client.download(url), image)
+            except (ComicVineError, OSError):
+                pass
+        return candidate
+
+    # ---- Índice de una serie de ComicVine (sin número escrito) ----------------------------------
+    def _show_comicvine_series(self, series: Candidate):
+        """Sus números, como botones, igual que ya pasa con Universo Marvel y Tebeosfera: elegir uno solo lo enseña
+        (arriba, en una ficha breve); hace falta «Usar esta ficha» para que pase a ser el resultado."""
+        self._cat_site = "ComicVine"
+        self._cat_open(series.title, series.url)
+        self.cat_bar.set_visible(False)
+        self._cat_set_tabs([])
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=4, margin_end=10)
+        preview = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.append(preview)
+        self._cat_set_content(box)
+        self._cv_series_load(self._cat_load, series, box, preview, 0)
+
+    def _cv_series_load(self, load: int, series: Candidate, box, preview, offset: int):
+        from .catalog import ERRORS, new_client
+        spinner = self._cat_text(_("Consultando…"), "dim-label")
+        box.append(spinner)
+        volume_id = int(series.extra.get("volume_id") or 0)
+        key = self.settings.api_key.strip()
+
+        def run():
+            try:
+                with self._cat_lock:
+                    if "ComicVine" not in self._cat_clients:
+                        self._cat_clients["ComicVine"] = new_client("ComicVine")
+                    found, total = self._cat_clients["ComicVine"].volume_issues(key, volume_id, offset)
+            except ERRORS as error:
+                later(self._cv_series_failed, load, spinner, str(error))
+            else:
+                later(self._cv_series_put, load, series, box, preview, spinner, found, total, offset)
+        Thread(target=run, daemon=True).start()
+
+    def _cv_series_put(self, load: int, series: Candidate, box, preview, spinner, found: list, total: int,
+                       offset: int):
+        if load != self._cat_load or spinner.get_parent() is None:
+            return
+        box.remove(spinner)
+        if not found and not offset:
+            box.append(Gtk.Label(label=_("ComicVine no tiene números catalogados de esta serie."), xalign=0,
+                                 wrap=True, max_width_chars=40, css_classes=["dim-label"]))
+            return
+        flow = self._cat_flow()
+        buttons = {}
+        for issue in found:
+            button = Gtk.Button(label=issue.number or issue.name or "?", tooltip_text=issue.name or None)
+            button.connect("clicked", lambda _b, i=issue: self._cv_series_pick(series, i, preview, buttons))
+            flow.append(button)
+            buttons[issue.number] = button
+        box.append(flow)
+        shown = offset + len(found)
+        if shown < total:
+            more = Gtk.Button(label=_("Cargar más ({shown} de {total})").format(shown=shown, total=total),
+                              halign=Gtk.Align.START)
+            more.connect("clicked", lambda _b: self._cv_series_more(load, series, box, preview, more, shown))
+            box.append(more)
+
+    def _cv_series_more(self, load: int, series: Candidate, box, preview, button, offset: int):
+        box.remove(button)
+        self._cv_series_load(load, series, box, preview, offset)
+
+    def _cv_series_failed(self, load: int, spinner, problem: str):
+        if load == self._cat_load and spinner.get_parent() is not None:
+            spinner.set_text(_("No se pudo consultar: {problem}").format(problem=problem))
+
+    def _cv_series_pick(self, series: Candidate, issue, preview, buttons: dict):
+        """Pide y enseña esa ficha arriba del índice, sin elegirla todavía: hace falta «Usar esta ficha», igual que
+        al elegir un número del índice de Universo Marvel o Tebeosfera."""
+        for number, button in buttons.items():
+            button.set_css_classes([] if number != issue.number else ["suggested-action"])
+        while (child := preview.get_first_child()) is not None:
+            preview.remove(child)
+        preview.append(self._cat_text(_("Consultando la ficha…"), "dim-label"))
+        self._cv_preview_request += 1
+        request = self._cv_preview_request
+        self._cv_previewed = None
+        client = ComicVineClient(self.settings.api_key.strip())
+        volume_id = int(series.extra.get("volume_id") or 0)
+        image = self.image
+
+        def run():
+            try:
+                candidate = self._comicvine_find_issue(client, volume_id, issue.number, series.publisher, image)
+            except ComicVineError as error:
+                later(self._cv_preview_failed, request, preview, str(error))
+            else:
+                later(self._cv_previewed_ready, request, series, preview, candidate)
+        Thread(target=run, daemon=True).start()
+
+    def _cv_preview_failed(self, request: int, preview, problem: str):
+        if request != self._cv_preview_request:
+            return
+        while (child := preview.get_first_child()) is not None:
+            preview.remove(child)
+        preview.append(self._cat_text(_("No se pudo consultar: {problem}").format(problem=problem)))
+
+    def _cv_previewed_ready(self, request: int, series: Candidate, preview, candidate: Candidate | None):
+        if request != self._cv_preview_request or self.selected is not series:
+            return
+        while (child := preview.get_first_child()) is not None:
+            preview.remove(child)
+        if candidate is None:
+            preview.append(self._cat_text(_("Ese número ya no está en ComicVine.")))
+            return
+        self._cv_previewed = candidate
+        row = Gtk.Box(spacing=10)
+        if candidate.cover and (picture := self._cat_picture(candidate.cover)) is not None:
+            picture.set_size_request(70, 100)
+            row.append(picture)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        text.append(Gtk.Label(label=candidate.title, xalign=0, wrap=True, max_width_chars=40, css_classes=["heading"]))
+        if candidate.subtitle:
+            text.append(Gtk.Label(label=candidate.subtitle, xalign=0, wrap=True, max_width_chars=40,
+                                  css_classes=["dim-label"]))
+        row.append(text)
+        preview.append(row)
+        self.preview_title.set_text(candidate.title)
+        self.preview_link.set_uri(candidate.url or GCD_SITE)
+        self.preview_link.set_visible(bool(candidate.url))
+        self._set_shown_ficha(ficha_key(candidate))
+
+    def _cv_use_previewed(self):
+        """Confirma la ficha que se estaba viendo (sin elegir) del índice de ComicVine: pasa a ser el resultado."""
+        candidate = self._cv_previewed
+        if candidate is None:
+            return
+        series = self.selected
+        self._set_shown_ficha(None)
+        rest = [c for c in self.candidates if c is not series and ficha_key(c) != ficha_key(candidate)]
+        self._show_candidates([candidate, *rest])
+        self._select_candidate(candidate)
+
     def _marvel_resolved(self, request: int, series: Candidate, candidate: Candidate | None, problem: str,
                          alternatives: list[Candidate] = ()):
         if request != self._marvel_request:
@@ -340,7 +545,7 @@ class PreviewMixin:
             if alternatives:   # las fichas de esa serie, para elegir una (la serie deja de estar elegida)
                 rest = [c for c in self.candidates if c is not series]
                 self._show_candidates([*alternatives, *rest])
-            elif not self._is_single_issue(series):
+            elif series.source != "ComicVine" and not self._is_single_issue(series):
                 self._show_catalog_series(series)   # sus números, para elegir con un clic
             self.status.set_text(problem)
             return
@@ -652,6 +857,7 @@ class PreviewMixin:
                  "issue": f"#{candidate.number}" if candidate.number else "—"}
         for key, text in shown.items():
             self.native_values[key].set_text(text)
+        self._fill_native_facts(candidate)
         self._set_picture(candidate.cover)   # la miniatura ya descargada, mientras llega la grande
         self._open_preview(_("Ficha de ComicVine"), candidate.url, "native")
         self._set_shown_ficha(ficha_key(candidate))

@@ -1,5 +1,6 @@
 """Cliente mínimo de la API de ComicVine (clave gratuita: https://comicvine.gamespot.com/api/)."""
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -13,6 +14,12 @@ USER_AGENT = "gnometeca/0.1 (+https://github.com/)"
 
 class ComicVineError(RuntimeError):
     pass
+
+
+def _issue_number_key(number: str) -> tuple:
+    """Orden natural de un número de cómic: «2» antes que «10», letras al final si no hay dígitos."""
+    digits = re.match(r"\s*(\d+)", number)
+    return (0, int(digits.group(1)), number) if digits else (1, 0, number)
 
 
 def _fetch(url: str) -> bytes:
@@ -30,7 +37,7 @@ class ComicVineClient:
     def __init__(self, api_key: str, fetch: Callable[[str], bytes] = _fetch):
         self.api_key, self._fetch = api_key, fetch
 
-    def _get(self, path: str, **params) -> list[dict]:
+    def _get_page(self, path: str, **params) -> tuple[list[dict], int]:
         query = urllib.parse.urlencode({"api_key": self.api_key, "format": "json", **params})
         try:
             data = json.loads(self._fetch(f"{API}/{path}/?{query}"))
@@ -38,15 +45,43 @@ class ComicVineClient:
             raise ComicVineError(_("Respuesta de ComicVine no válida.")) from error
         if data.get("status_code") != 1:
             raise ComicVineError(_("ComicVine: {error}").format(error=data.get('error', _('error desconocido'))))
-        return data.get("results", [])
+        return data.get("results", []), int(data.get("number_of_total_results") or 0)
+
+    def _get(self, path: str, **params) -> list[dict]:
+        return self._get_page(path, **params)[0]
 
     def search_volumes(self, text: str, limit: int = 5) -> list[dict]:
         return self._get("search", resources="volume", query=text, limit=limit,
                          field_list="id,name,start_year,publisher,image,site_detail_url,count_of_issues")
 
     def issues(self, volume_id: int, number: str) -> list[dict]:
+        # la lista de números (a diferencia de la ficha de uno por su identificador, `issue()`) no da créditos
+        # ni personajes ni equipos ni lugares, los pida o no: no están en sus campos documentados.
         return self._get("issues", filter=f"volume:{volume_id},issue_number:{number}",
-                         field_list="id,name,issue_number,cover_date,volume,image,site_detail_url")
+                         field_list="id,name,issue_number,cover_date,volume,image,site_detail_url,description,deck")
+
+    def issue(self, ident: int) -> dict:
+        """La ficha completa de un número por su identificador: con créditos, personajes, equipos, lugares y saga,
+        que `issues()` (la lista) no trae."""
+        # 4000 es el tipo «número» en las direcciones de ComicVine
+        return self._get(f"issue/4000-{ident}",
+                         field_list="id,name,issue_number,cover_date,volume,image,site_detail_url,description,deck,"
+                                    "person_credits,character_credits,team_credits,story_arc_credits,"
+                                    "location_credits")
+
+    def _issue_list(self, limit: int, offset: int, sort: str, **filters) -> tuple[list[dict], int]:
+        filter_text = ",".join(f"{key}:{value}" for key, value in filters.items())
+        return self._get_page("issues", filter=filter_text, limit=limit, offset=offset, sort=sort,
+                              field_list="id,name,issue_number,cover_date,volume,site_detail_url")
+
+    def character_issues(self, character_id: int, limit: int = 100, offset: int = 0) -> tuple[list[dict], int]:
+        return self._issue_list(limit, offset, "cover_date:asc", character=character_id)
+
+    def volume_issues(self, volume_id: int, limit: int = 100, offset: int = 0) -> tuple[list[dict], int]:
+        # ComicVine ordena issue_number como texto («10» antes que «2»): se reordena aquí.
+        results, total = self._issue_list(limit, offset, "issue_number:asc", volume=volume_id)
+        results.sort(key=lambda item: _issue_number_key(str(item.get("issue_number") or "")))
+        return results, total
 
     def search_characters(self, text: str, limit: int = 10) -> list[dict]:
         return self._get("search", resources="character", query=text, limit=limit,

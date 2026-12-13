@@ -575,6 +575,59 @@ def test_character_wikipedia_and_comicvine_data_are_drawn_as_tables(open_window)
 
     window._show_native(Candidate("Alf", "ComicVine", number="3", year="1988"))
     assert [window.native_values[key].get_text() for key in ("name", "year", "issue")] == ["Alf", "1988", "#3"]
+    assert window.native_facts.get_first_child() is None   # sin créditos ni resumen, no hay nada que enseñar
+
+    rich = Candidate("Alf", "ComicVine", number="3", year="1988", publisher="Acme",
+                     extra={"Writer": "Jane Writer", "Characters": "Thor, Loki", "Summary": "Un resumen."})
+    window._show_native(rich)
+    found = chat_texts(window.native_facts)
+    assert "Editorial" in found and "Acme" in found
+    assert "Guion" in found and "Jane Writer" in found
+    assert "Personajes" in found and "Thor, Loki" in found
+    assert "Un resumen." in found
+    window._close_preview(None)
+
+
+def test_comicvine_series_without_a_number_offers_its_index_in_natural_order(open_window, monkeypatch):
+    window = open_window()
+    window.settings.api_key = "clave"
+
+    numbers = ["9", "11", "2", "1", "10"]   # como lo daría la API, sin ordenar bien
+
+    def _issue_list(_self, limit, offset, _sort, **_filters):
+        results = [{"id": at, "issue_number": value, "volume": {"name": "Right Series"}}
+                   for at, value in enumerate(numbers)]
+        return results[offset:offset + limit], len(numbers)
+
+    def issues(_self, _volume_id, number):
+        return [{"id": 99, "issue_number": number, "name": "Elegido", "cover_date": "1999-01-01",
+                 "volume": {"name": "Right Series"}, "site_detail_url": "http://cv/x", "image": {}}]
+
+    def issue(_self, ident):
+        return {"id": ident, "issue_number": "2", "name": "Elegido", "cover_date": "1999-01-01",
+                "volume": {"name": "Right Series"}, "site_detail_url": "http://cv/x", "image": {},
+                "person_credits": [{"name": "Jane Writer", "role": "writer"}]}
+
+    monkeypatch.setattr(comicvine.ComicVineClient, "_issue_list", _issue_list)
+    monkeypatch.setattr(comicvine.ComicVineClient, "issues", issues)
+    monkeypatch.setattr(comicvine.ComicVineClient, "issue", issue)
+
+    series = Candidate("Right Series", "ComicVine", extra={"level": "series", "volume_id": "1"})
+    window._show_candidates([series])
+    window.results.select_row(window.results.get_row_at_index(0))
+    settle()
+
+    index_buttons = all_of(window.cat_scroll, window_module.Gtk.Button)
+    assert [b.get_label() for b in index_buttons] == ["1", "2", "9", "10", "11"]   # orden natural, no de texto
+
+    index_buttons[1].emit("clicked")   # el «2»: se enseña, pero no se elige todavía
+    settle()
+    assert window.selected is series and window.use_ficha.get_visible()
+    assert window._cv_previewed.extra["Writer"] == "Jane Writer"   # de la ficha completa por identificador
+
+    window.use_ficha.emit("clicked")   # «Usar esta ficha»: ahora sí se elige
+    settle()
+    assert window.selected.number == "2" and window.selected.title == "Right Series #2"
     window._close_preview(None)
 
 

@@ -93,6 +93,8 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixi
         self._gcstar_cache: tuple = (False, None)   # (estado del .gcs, lo que ya contiene)
         self._gcstar_marks: list = []               # (archivo, marca) de cada fila de «Mi colección»
         self._marvel_request = 0   # descarta la respuesta de una ficha si ya se eligió otra cosa
+        self._cv_preview_request = 0   # igual, para la vista previa de un número del índice de ComicVine
+        self._cv_previewed: Candidate | None = None   # esa ficha, vista pero aún no elegida: la confirma «Usar esta ficha»
         self._gcd_api_request = 0  # igual, para la consulta a la API pública de GCD (último recurso)
         self._generation = 0   # sube al limpiar: descarta los resultados de una búsqueda ya en marcha
         self._handbook_index = None   # tu Official Handbook, si lo has añadido

@@ -802,10 +802,17 @@ class CatalogPanelMixin:
         expander.connect("notify::expanded", opened)
         return expander
 
-    def _cat_blocks(self, box, blocks: list[tuple[str, str]], lookup=None):
-        """`lookup`: con él, los párrafos largos se reparten (ver `textlayout`)."""
+    def _cat_blocks(self, box, blocks: list[tuple[str, str]], lookup=None) -> list[tuple]:
+        """`lookup`: con él, los párrafos largos se reparten (ver `textlayout`). Devuelve, de los bloques «img» (si
+        hay), el hueco ya añadido y su url, para que quien llame pida esas imágenes (aquí no: son de ComicVine, con
+        su propia clave y ritmo de peticiones; a quien no le interesen, los ignora)."""
+        pictures = []
         for kind, text in blocks:
-            if kind == "h":
+            if kind == "img":
+                holder = Gtk.Box(halign=Gtk.Align.CENTER, margin_top=4, margin_bottom=4)
+                box.append(holder)
+                pictures.append((holder, text))
+            elif kind == "h":
                 box.append(self._cat_text(text, "heading"))
             elif kind == "li":
                 item = self._cat_text(f"• {text}", "char-text")
@@ -818,6 +825,7 @@ class CatalogPanelMixin:
                         if marked := layoutbar.laid(text):
                             made.set_markup(marked)
                 box.append(made)
+        return pictures
 
     @staticmethod
     def _cat_character_box():
@@ -990,6 +998,9 @@ class CatalogPanelMixin:
 
     def _use_catalog_ficha(self):
         """La ficha que se ve pasa a ser el resultado elegido, con todos sus datos."""
+        if self._cat_site == "ComicVine":   # su índice no usa `_cat_collection`: la ficha vista queda aparte
+            self._cv_use_previewed()
+            return
         page, title, collection = self._cat_page, self._cat_title, self._cat_collection
         if not page or not title:
             return

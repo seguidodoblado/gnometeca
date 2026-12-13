@@ -13,6 +13,7 @@ from ..gcd import IssueDetails
 from ..i18n import _, ngettext
 from ..identify import (
     CATALOG_SOURCES,
+    COMICVINE_METADATA,
     MARVEL_METADATA,
     MARVEL_PER_ISSUE,
 )
@@ -230,6 +231,15 @@ class MetadataMixin:
             notice = (_("Créditos, género y personajes: de la ficha del número en GCD (los de alguna historia, de la "
                         "original reimpresa).") if details.inherited else
                       _("Créditos, género y personajes: de la ficha del número en GCD."))
+        elif self.selected is not None and self.selected.source == "ComicVine" and len(files) == 1:
+            cv_extra = {key: self.selected.extra[key] for key in COMICVINE_METADATA if self.selected.extra.get(key)}
+            if cv_extra:
+                extra.update(cv_extra)
+                notice = _("Créditos, personajes, equipos y lugares: de la ficha del número en ComicVine.")
+            if self.selected.extra.get("Summary"):
+                per_issue["Summary"] = self.selected.extra["Summary"]
+            extra["Web"] = self.selected.url
+            publisher = publisher or self.selected.publisher
         if usa is not None:
             extra.update({key: value for key, value in usa.credits.items() if value})
             if usa.summary:   # la sinopsis de las historias, para el Resumen (solo si el archivo no lo tiene ya)

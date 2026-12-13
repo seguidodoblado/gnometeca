@@ -40,6 +40,14 @@ def test_the_description_is_split_into_sections_with_powers_first():
     assert found[2].blocks == [("p", "Nació aquí."), ("h", "Detalle"), ("li", "uno")]
 
 
+def test_images_land_in_their_exact_place_in_the_text():
+    html = ("<h2>Origin</h2><p>Antes.</p><figure><img src='https://comicvine.gamespot.com/a.jpg'/>"
+            "<figcaption>pie</figcaption></figure><p>Después.</p><img src='https://comicvine.gamespot.com/b.jpg'/>")
+    found = cv.parse_description(html)
+    assert found[0].blocks == [("p", "Antes."), ("img", "https://comicvine.gamespot.com/a.jpg"), ("p", "Después."),
+                              ("img", "https://comicvine.gamespot.com/b.jpg")]
+
+
 def test_a_long_story_is_cut_between_blocks():
     blocks = [("p", "a" * 30), ("p", "b" * 30), ("p", "c" * 90), ("p", "d")]
     parts = cv.chunks(blocks, 70)
@@ -61,6 +69,12 @@ class Client:
         return hit(ident, "Letha", description="<h2>Origin</h2><p>x</p>", powers=[{"name": "Agility"}],
                    first_appeared_in_issue={"name": "Blood", "issue_number": "9"})
 
+    def character_issues(self, character_id, limit, offset):
+        Client.calls.append(("issues", character_id, limit, offset))
+        issue = {"id": 1, "volume": {"name": "Blood"}, "issue_number": "9", "name": "", "cover_date": "1999-01-01",
+                 "site_detail_url": "https://comicvine.gamespot.com/blood-9"}
+        return ([issue] if offset == 0 else []), 1
+
 
 def test_answers_are_cached_without_the_key(tmp_path):
     Client.calls = []
@@ -73,6 +87,19 @@ def test_answers_are_cached_without_the_key(tmp_path):
     assert found.first_appearance == "Blood (#9)" and found.powers == ["Agility"]
     raw, when = cache.get_page("search:letha")
     assert isinstance(when, datetime) and b"clave-secreta" not in raw and json.loads(raw)
+
+
+def test_issues_are_paginated_and_cached(tmp_path):
+    Client.calls = []
+    cache = UniversoMarvelIndex(tmp_path / "comicvine.db")
+    service = cv.ComicVineCharacters(cache, Client, interval=0)
+    for _again in range(2):
+        found, total = service.issues("clave-secreta", 7)
+    assert Client.calls == [("issues", 7, 100, 0)]   # la segunda vez, de la caché
+    assert total == 1 and found[0].series == "Blood" and found[0].number == "9"
+    assert found[0].url == "https://comicvine.gamespot.com/blood-9"
+    raw, _when = cache.get_page("character-issues:7:0:100")
+    assert b"clave-secreta" not in raw
 
 
 def test_images_only_come_from_comicvine(tmp_path):

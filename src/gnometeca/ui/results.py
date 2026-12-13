@@ -121,7 +121,7 @@ class ResultsMixin:
             verdict = _("Coincidencia probable") if good else _("Poco parecida")
             how = _("{verdict} · {candidate_similarity:.0%} de parecido").format(
                 verdict=verdict, candidate_similarity=candidate.similarity)
-        elif candidate.source in CATALOG_SOURCES:
+        elif candidate.source in (*CATALOG_SOURCES, "ComicVine"):
             if candidate.extra.get("level") != "series":
                 return None
             if self._is_single_issue(candidate):

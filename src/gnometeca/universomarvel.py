@@ -252,6 +252,7 @@ def _like(token: str) -> str:
 class UniversoMarvelIndex:
     def __init__(self, path: Path):
         self.path = path
+        path.parent.mkdir(parents=True, exist_ok=True)   # p. ej. ComicVine, sin índice local propio que ya la cree
 
     def is_ready(self) -> bool:
         if not self.path.exists():
