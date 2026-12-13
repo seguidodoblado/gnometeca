@@ -1896,8 +1896,10 @@ class RecordView(Gtk.Box):
         self.tipo_buttons: dict = {}
         if is_power:
             # interruptores independientes, no excluyentes: un poder puede tener varios aspectos a la vez
-            # (Mjolnir: Ataque y Alteración), activar uno no apaga los demás (issue #45)
-            current_tipos = set(element.tipos) or set(boosts.infer_tipos(element)) or {"alteration"}
+            # (Mjolnir: Ataque y Alteración), activar uno no apaga los demás (issue #45). Sin ninguno marcado de
+            # serie: mejor que al usuario se le olvide marcar uno que no al revés, que se le quede en Alteración
+            # sin serlo
+            current_tipos = set(element.tipos) or set(boosts.infer_tipos(element))
             tipo_line = Gtk.Box(spacing=8)
             tipo_line.append(Gtk.Label(label=_("Aspectos"), xalign=0, css_classes=["heading"]))
             linked = Gtk.Box(css_classes=["linked"])
@@ -2295,7 +2297,8 @@ class RecordView(Gtk.Box):
                 box.append(button)
             bar.append(box)
         # toda la edición pasa por el taller: aquí solo el icono que lo abre, del mismo tamaño que sus vecinos
-        self.edit_button = Gtk.Button(icon_name=pick_icon(*WORKSHOP_ICONS), css_classes=["circular", "handbook-edit"],
+        self.edit_button = Gtk.Button(icon_name=pick_icon(*WORKSHOP_ICONS),
+                                      css_classes=["circular", "handbook-edit", "suggested-action"],
                                       valign=Gtk.Align.CENTER, tooltip_text=_("Editar") + ": " + _(
                                           "corrige a mano esta ficha en el taller"))
         if self.elements is not None:

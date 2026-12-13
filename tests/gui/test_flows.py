@@ -766,7 +766,7 @@ def test_the_role_playing_tab_shows_your_pages_and_remembers_a_choice(open_windo
     pump(lambda: len(pictures(window.cat_scroll)) == 1, what="la miniatura del libro")
     settle()
     assert asked == [215] and [b.get_tooltip_text() for b in window.version_buttons] == ["MU4 Gamer's Handbook"]
-    assert "PDF · 2 págs." in chat_texts(window.cat_scroll) and "+ Añadir imagen" in chat_texts(window.cat_scroll)
+    assert "PDF · 2 págs." in chat_texts(window.cat_scroll) and "Sin imagen" in chat_texts(window.cat_scroll)
     pump(lambda: window._rpg_view is not None and window._rpg_view.get_parent() is not None, what="las tablas")
     settle()
     top = lambda widget: widget.compute_bounds(window.cat_scroll.get_child())[1].get_y()
@@ -2155,25 +2155,31 @@ def test_your_pictures_head_the_record_one_for_each_form(open_window, app, tmp_p
 
         def seen():
             return media.shown.name if media.shown is not None else ""
+        fits()
+        assert not seen() and not media.image_button.get_sensitive()
 
-        def add(name):
-            old = seen()
-            media.use_file(mine[name])
-            pump(lambda: seen() not in ("", old), what="la imagen")
-            return seen()
-        fits()
-        assert not seen() and not media.change.get_visible() and not media.remove.get_visible()
-        main = add("principal")
-        fits()
+        # las imágenes solo se añaden y cambian en el taller; la ficha solo las ve (y las amplía)
+        shop = taller.Workshop(window)
+        shop.present()
+        shop.open_entry(0)
+        pump(lambda: shop.baseline is not None, what="la ficha en el taller")
+        slots = [form.picture for form in shop.editors[0].forms]
+        assert [slot.name_of_image for slot in slots] == ["", ""] and not shop.dirty
+        slots[0].use_file(mine["principal"])
+        main = slots[0].name_of_image
+        assert main
+        slots[1].use_file(mine["rana"])
+        frog = slots[1].name_of_image
+        assert frog and frog != main
+        assert shop.save(reviewed=True)
+        shop.destroy()
+
+        # al cambiar de forma, la ficha relee el hueco y ve lo que acabas de guardar en el taller
         view.form_picker.set_selected(1)
-        pump(lambda: media.form == 1, what="la otra forma")
-        assert seen() == main and not media.remove.get_visible()   # sin la suya, la principal
-        assert media.change.get_tooltip_text() == "Poner otra imagen a esta forma"
-        frog = add("rana")
-        assert frog != main and media.remove.get_visible()
+        pump(lambda: media.form == 1 and seen() == frog, what="la otra forma")
         fits()
         view.form_picker.set_selected(0)
-        pump(lambda: media.form == 0 and seen() == main, what="volver a la primera")
+        pump(lambda: media.form == 0 and seen() == main, what="volver a la primera, ya con su imagen")
         view.picker.set_selected(1)
         pump(lambda: media.member == 1, what="el otro personaje")
         assert not seen()   # no hereda la de Thor
@@ -2183,28 +2189,19 @@ def test_your_pictures_head_the_record_one_for_each_form(open_window, app, tmp_p
         pump(lambda: window.page_viewer.area.pages, what="la imagen en grande")
         assert len(window.page_viewer.area.pages) == 1
         window.page_viewer.close()
-        (tmp_path / "mal.png").write_text("no")
-        media.use_file(tmp_path / "mal.png")
-        pump(lambda: media.problem.get_visible(), what="el aviso")
-        assert seen() == main
 
-        # el taller las ve, en su forma, y lo que cambies allí llega a la aplicación
+        # quitarla también se hace en el taller
         shop = taller.Workshop(window)
         shop.present()
         shop.open_entry(0)
-        pump(lambda: shop.baseline is not None, what="la ficha en el taller")
-        slots = [form.picture for form in shop.editors[0].forms]
-        assert [slot.name_of_image for slot in slots] == [main, frog] and not shop.dirty
-        slots[1].set_image("")
-        assert "principal" in slots[1].note.get_text() and shop.dirty
-        assert shop.editors[1].forms[0].picture.name_of_image == ""
-        shop.editors[1].forms[0].picture.use_file(mine["rana"])
+        pump(lambda: shop.baseline is not None, what="la ficha en el taller otra vez")
+        shop.editors[0].forms[0].picture.set_image("")
+        assert shop.dirty
         assert shop.save(reviewed=True)
         shop.destroy()
         view.picker.set_selected(1)
-        pump(lambda: media.member == 1 and seen() == frog, what="la que pusiste en el taller")
-        media.remove.emit("clicked")
-        assert not seen()
+        view.picker.set_selected(0)   # fuerza a releer el hueco: ya sin imagen
+        pump(lambda: not seen(), what="ya sin imagen, quitada en el taller")
         window._close_preview(None)
     finally:
         gtk.set_property("gtk-xft-dpi", before)
@@ -2897,25 +2894,36 @@ def test_a_tiny_selection_is_not_a_figure_and_the_pages_can_be_turned(open_windo
     extractor.close()
 
 
-def test_the_extractor_opens_from_the_record_and_from_the_workshop(open_window, tmp_path, monkeypatch):
-    from gnometeca import rpgfixes
+def test_the_record_shows_the_picture_you_extract_in_the_workshop(open_window, tmp_path, monkeypatch):
+    """La imagen solo se añade en el taller; la ficha solo la ve (comparten `ImageExtractor`)."""
     from gnometeca.ui import rpgmedia
     _fake_pdf(monkeypatch)
+    monkeypatch.setattr(rpgrecord, "read", lambda _path, _pages, **_more: rpgrecord.Record([rpgrecord.Member(
+        "THOR", rpgrecord.Statistics([rpgrecord.Stat("EX", 20)] * 7, 80, 60))]))
     window, index = open_window(), settings.RPG_INDEX
     book = tmp_path / "libro.pdf"
     book.write_bytes(b"%PDF")
     status = book.stat()
     window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime, [handbook.Entry("THOR", [3, 4])]))
     media = rpgmedia.MediaRow(window, str(book), [3, 4], "THOR", "Thor", index)
-    assert media.extract.get_visible() and media.actions.get_visible()   # sin imagen, es lo que más falta
-    assert media.extract.get_tooltip_text().startswith("Extraer una imagen")
-    media.extract.emit("clicked")
-    extractor = window.extractor
+    assert media.shown is None and not media.image_button.get_sensitive()
+
+    shop = taller.Workshop(window)
+    shop.present()
+    shop.open_entry(0)
+    pump(lambda: shop.baseline is not None, what="la ficha en el taller")
+    slot = shop.editors[0].forms[0].picture
+    slot.extract.emit("clicked")
+    extractor = slot.workshop.extractor
     pump(lambda: all(extractor.images), what="las páginas")
     extractor.selector.select((0.1, 0.05, 0.9, 0.95))
     pump(lambda: extractor.use_button.get_sensitive(), what="la vista previa")
     extractor.use_button.emit("clicked")
-    pump(lambda: bool(rpgfixes.Fixes(index).images(str(book), [3, 4])), what="que la ficha tenga su imagen")
+    pump(lambda: bool(slot.name_of_image), what="que la forma tenga su imagen")
+    assert shop.save(reviewed=True)
+    shop.destroy()
+
+    media.show_slot(0, 0)
     assert media.shown is not None   # y ya se ve en la ficha
 
 
@@ -2924,7 +2932,7 @@ def test_the_workshop_can_extract_the_picture_from_the_pages_of_the_entry(open_w
     _fake_pdf(monkeypatch)   # después del taller: sus páginas de mentira dejan paso a las de este PDF
     slot = form.picture
     assert slot.name_of_image == ""
-    buttons(slot, "Extraer del PDF…")[0].emit("clicked")
+    slot.extract.emit("clicked")
     extractor = slot.workshop.extractor
     assert extractor.pages == [1] and extractor.path.endswith("MU1.pdf")   # las páginas de la ficha abierta
     pump(lambda: all(extractor.images), what="la página")
@@ -3961,7 +3969,8 @@ def test_choosing_a_tipo_shows_its_own_fields_and_opens_the_part_it_belongs_to(o
     # «General» es la pestaña de partida, plegado hasta que se pide otra
     assert form.editor_notebook.get_current_page() == form._editor_pages["general"]
     assert sorted(form.tipo_buttons) == ["alteration", "attack", "defense"]
-    assert not form.element_fields["damage"].get_parent().get_visible()   # el tipo de partida es «alteración»
+    assert not any(button.get_active() for button in form.tipo_buttons.values())   # ninguno marcado de partida
+    assert not form.element_fields["damage"].get_parent().get_visible()
     form.tipo_buttons["attack"].set_active(True)
     assert form.editor_notebook.get_current_page() == form._editor_pages["data"]   # elegir «Ataque» abre «Datos»
     assert (form.element_fields["damage"].get_parent().get_visible()
@@ -3998,7 +4007,8 @@ def test_turning_on_a_second_aspect_keeps_the_first_ones_data_like_mjolnir(open_
     form = shop.block_elements
     form.block_buttons["Powers/Mjolnir"].emit("clicked")
     settle()
-    form.element_fields["F"].set_value(2)   # su parte de Alteración: te da fuerza extra
+    form.tipo_buttons["alteration"].set_active(True)   # marcas su parte de Alteración: te da fuerza extra
+    form.element_fields["F"].set_value(2)
     form.tipo_buttons["attack"].set_active(True)   # y, a la vez, su parte de Ataque: lo lanzas
     assert form.tipo_buttons["alteration"].get_active()   # activar Ataque no ha apagado Alteración
     form.element_fields["damage"].set_text("RM 30")
@@ -4616,29 +4626,37 @@ def test_forms_compare_powers_levels_are_marked_and_words_replaced(open_window, 
     assert ("powers", "Blast", "level", "UN") in view.summary_versus
     assert "solo en «Wraith»" in chat_texts(view)
     assert "+2 CS  UN 100 " in chat_texts(view)
-    # las palabras se sustituyen desde el taller, en todo lo escrito y en lo que has añadido
+    # las palabras se sustituyen desde el taller, solo en la traducción española y en lo que has añadido: el
+    # inglés no se toca (es el nombre del libro, no el tuyo)
     shop = taller.Workshop(window)
     shop.present()
     shop.open_entry(0)
     pump(lambda: shop.baseline is not None and shop.pages.pages and not shop.pages.opening, what="la ficha")
     settle()
+    # ya traducido (a medias: el nombre en inglés se coló sin traducir, como haría una traducción automática)
+    blocks = shop.editors[0].texts["powers"]
+    blocks[0][3].get_buffer().set_text("Thanos tiene ráfagas asombrosas.")
+    blocks[1][3].get_buffer().set_text("Thanos vuela.")
     shop.editors[0].replace_old.set_text("thanos")
     shop.editors[0].replace_new.set_text("Tanos")
     shop.editors[0].replace_button.emit("clicked")
     settle()
-    assert [text for _title, text in shop.collect().members[0].texts["powers"]] == [
-        "Tanos has Amazing blasts.", "Tanos flies."]
+    collected = shop.collect().members[0]
+    assert [text for _title, text in collected.texts["powers"]] == [
+        "Thanos has Amazing blasts.", "Thanos flies."]
+    assert [text for _title, text in collected.es_texts["powers"]] == [
+        "Tanos tiene ráfagas asombrosas.", "Tanos vuela."]
     assert shop.save(reviewed=False)
     settle()
     shop.destroy()
     assert store.load(0)[2].text == "Tanos con fuerza monstruosa."
-    member.texts["powers"] = [("Blast", "Tanos has Amazing blasts."), ("Flight", "Tanos flies.")]
+    member.texts["powers"] = [("Blast", "Thanos has Amazing blasts."), ("Flight", "Thanos flies.")]
     view.redraw()
     settle()
     for fold in view.section_folds:
         fold.set_expanded(True)
     settle()
-    assert any(label.get_text().startswith("Tanos has") for label in all_of(view, Gtk.Label))
+    assert any(label.get_text().startswith("Thanos has") for label in all_of(view, Gtk.Label))
 
 
 def test_your_situations_and_data_names_have_an_english_version(open_window, tmp_path):
@@ -5083,10 +5101,17 @@ def test_workshop_books_fold_and_opening_a_record_brings_the_list_to_it(open_win
                                          [handbook.Entry(f"HERO {n}", [n]) for n in range(1, 41)]))
     shop = taller.Workshop(window)
     shop.present()
+    first = {path: min(n for n, (volume, _entry) in enumerate(shop.entries) if volume.path == path)
+             for path in books}
     mine = [n for n, (volume, _entry) in enumerate(shop.entries) if volume.path == books[1]]
-    shop.toggle_book(books[1])
-    assert shop._stubs == {mine[0]} and not shop.rows.get_row_at_index(mine[0]).get_child().get_visible()
+    # al abrir el taller, los libros empiezan todos plegados: solo se ve su rótulo
+    assert shop._stubs == set(first.values())
+    assert not shop.rows.get_row_at_index(mine[0]).get_child().get_visible()
     assert not shop._listed(shop.rows.get_row_at_index(mine[5]))
+    shop.toggle_book(books[1])   # lo despliegas a mano
+    assert mine[0] not in shop._stubs and shop._listed(shop.rows.get_row_at_index(mine[5]))
+    shop.toggle_book(books[1])   # y lo vuelves a plegar
+    assert shop._stubs == set(first.values())
     shop.search.set_text("hero 6")
     shop.refilter()
     assert shop._listed(shop.rows.get_row_at_index(mine[5])) and not shop._stubs

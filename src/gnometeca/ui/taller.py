@@ -32,10 +32,10 @@ from ..naming import FLAGS
 from ..settings import RECORDS_DB, RPG_INDEX, RPG_TRANSLATIONS, Settings
 from . import confirm
 from .constants import TRANSLATE_ICONS
-from .pageviewer import PagesArea, zoom_bar
+from .pageviewer import PagesArea, PageViewer, zoom_bar
 from .replacebar import ReplaceRow, replace_in
 from .rpgchart import RankChart
-from .rpgmedia import accept_drop, image_filters, texture_from
+from .rpgmedia import DETAIL, IMAGE_ROOM, accept_drop, image_bytes_from, image_filters, texture_from
 from .rpgrecordview import (
     BlockElements,
     ElementStore,
@@ -44,6 +44,7 @@ from .rpgrecordview import (
     chart_with_scale,
 )
 from .uatu import PREFERRED_MODEL
+from .viewer import ViewerMixin
 from .widgets import Gdk, Gio, GLib, Gtk, Pango, later, pick_icon
 
 
@@ -130,38 +131,55 @@ class TextBox(Gtk.TextView):
 
 
 class ImageSlot(Gtk.Box):
-    """Tu imagen para un personaje o una de sus formas. Se guarda con la ficha."""
+    """Tu imagen para un personaje o una de sus formas. Se guarda con la ficha. Del mismo tamaño que en la ficha, y
+    con los mismos iconos de acción: solo aquí se edita (en la ficha, solo se ve y se puede ampliar)."""
 
     def __init__(self, workshop, name: str, fallback: str = ""):
-        super().__init__(spacing=10)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.START)
         self.workshop, self.name_of_image, self.fallback = workshop, name, fallback
-        self.preview = Gtk.Box(width_request=90, height_request=110, halign=Gtk.Align.START,
-                               css_classes=["taller-block"])
-        self.append(self.preview)
-        side = column(valign=Gtk.Align.CENTER)
-        self.note = Gtk.Label(xalign=0, wrap=True, max_width_chars=30, css_classes=["dim-label"])
-        side.append(self.note)
-        actions = Gtk.Box(spacing=6)
-        actions.append(button(_("Elegir imagen…"), self.choose, _("O arrastra un archivo sobre el recuadro")))
-        actions.append(button(_("Extraer del PDF…"), self.extract,
-                              _("Arrastra un rectángulo sobre la figura, en las páginas de esta ficha")))
-        self.recut = button(_("Retocar…"), lambda: self.extract(own=True),
-                            _("Recortar o retocar esta imagen (se guarda como una nueva)"))
-        actions.append(self.recut)
-        self.remove = button(_("Quitar"), lambda: self.set_image(""))
-        actions.append(self.remove)
-        side.append(actions)
-        self.append(side)
+        self.image_button = Gtk.Button(css_classes=["media-card"], halign=Gtk.Align.CENTER)
+        self.image_button.connect("clicked", lambda _b: self._open_image())
+        self.append(self.image_button)
+        self.actions = Gtk.Box(spacing=2, halign=Gtk.Align.CENTER)
+
+        def icon(names, tip, action):
+            made = Gtk.Button(icon_name=pick_icon(*names), css_classes=["flat"], tooltip_text=tip)
+            made.connect("clicked", lambda _b: action())
+            self.actions.append(made)
+            return made
+        self.change = icon(("insert-image-symbolic", "document-open-symbolic"), _("Elegir imagen…"), self.choose)
+        self.extract = icon(("image-crop-symbolic", "edit-cut-symbolic", "camera-photo-symbolic"),
+                            _("Extraer del PDF: arrastras un rectángulo sobre la figura, en sus páginas"),
+                            self._extract)
+        self.recut = icon(("applications-graphics-symbolic", "edit-select-all-symbolic"),
+                          _("Recortar o retocar esta imagen (se guarda como una nueva)"), lambda: self._extract(own=True))
+        self.remove = icon(("user-trash-symbolic", "edit-delete-symbolic"), _("Quitar"), lambda: self.set_image(""))
+        self.append(self.actions)
+        self.note = Gtk.Label(xalign=0, wrap=True, max_width_chars=26, justify=Gtk.Justification.CENTER,
+                              css_classes=["dim-label"])
+        self.append(self.note)
         accept_drop(self, self.edit_file)
         self._show()
 
     def _show(self):
-        clear(self.preview)
         shown = self.name_of_image or self.fallback
         found = rpgimages.path(self.workshop.fixes.path, shown) if shown else None
-        texture = texture_from(found, (88, 108)) if found is not None else None
+        self.shown = found
+        texture = texture_from(found, (IMAGE_ROOM[0] * DETAIL, IMAGE_ROOM[1] * DETAIL)) if found is not None else None
         if texture is not None:
-            self.preview.append(Gtk.Picture(paintable=texture, can_shrink=False, hexpand=True))
+            from .handbook import Sheet
+            self.image_button.set_child(Sheet(texture, IMAGE_ROOM, fill=True))
+            self.image_button.set_tooltip_text(_("Ver la imagen en grande"))
+            self.image_button.set_cursor_from_name("zoom-in")
+        else:
+            content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.CENTER,
+                              width_request=IMAGE_ROOM[0], height_request=IMAGE_ROOM[1] // 2)
+            content.append(Gtk.Label(label=_("Sin imagen"), css_classes=["heading"], wrap=True, max_width_chars=16,
+                                     justify=Gtk.Justification.CENTER))
+            self.image_button.set_child(content)
+            self.image_button.set_tooltip_text(None)
+            self.image_button.set_cursor_from_name("default")
+        self.image_button.set_sensitive(texture is not None)
         self.remove.set_sensitive(bool(self.name_of_image))
         self.recut.set_sensitive(found is not None)
         self.note.set_text(_("Su imagen.") if self.name_of_image else
@@ -171,7 +189,20 @@ class ImageSlot(Gtk.Box):
         self.name_of_image = name
         self._show()
 
-    def extract(self, own: bool = False):
+    def _open_image(self):
+        if self.shown is None or self.workshop.current is None:
+            return
+        found = self.shown
+        _volume, entry = self.workshop.entries[self.workshop.current]
+
+        def load():
+            from .handbook import LARGE_SIDE
+            data = image_bytes_from(found, (LARGE_SIDE, LARGE_SIDE))
+            return [data] if data is not None else []
+        self.workshop.page_viewer = PageViewer(self.workshop, handbook.display_name(entry.name),
+                                               self.workshop._screen_room(), load)
+
+    def _extract(self, own: bool = False):
         """Saca la imagen de las páginas de la ficha que se está corrigiendo; con `own`, recorta la que ya tiene."""
         if self.workshop.current is None:
             return
@@ -218,7 +249,12 @@ class FormEditor(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6, margin_start=6, margin_end=6)
         self.original = form.statistics
         self.picture = ImageSlot(workshop, form.image, fallback)
-        self.append(self.picture)
+        self.chart_holder = Gtk.Box(halign=Gtk.Align.CENTER, valign=Gtk.Align.START)
+        self.chart = None
+        top = Gtk.Box(spacing=10)
+        top.append(self.picture)
+        top.append(self.chart_holder)
+        self.append(top)
         grid = Gtk.Grid(column_spacing=8, row_spacing=4)
         self.name = Gtk.Entry(text=form.name, hexpand=True, placeholder_text=_("Cómo se llama esta versión, si hay varias"),
                               tooltip_text=_("Distingue las formas de un personaje en su pestaña y en el gráfico: por "
@@ -278,9 +314,6 @@ class FormEditor(Gtk.Box):
         self.append(grid)
         self.report = Gtk.Label(xalign=0, wrap=True)
         self.append(self.report)
-        self.chart_holder = Gtk.Box(halign=Gtk.Align.CENTER)
-        self.chart = None
-        self.append(self.chart_holder)
         self.check()
 
     def _ranked_row(self, grid, row: int, title: str, text: str):
@@ -486,6 +519,8 @@ class MemberEditor(Gtk.Box):
             actions.append(button(_("+ Otra forma"), lambda: workshop.add_form(number),
                                   _("Otra forma del personaje, con sus características y su gráfico")))
             actions.append(button(_("Quitar esta forma"), lambda: workshop.remove_form(number)))
+            actions.append(button("◀", lambda: workshop.shift_form(number, -1), _("Ponerla antes")))
+            actions.append(button("▶", lambda: workshop.shift_form(number, 1), _("Ponerla después")))
         else:
             actions.append(button(_("+ Añadir características (gráfico)"), lambda: workshop.add_form(number),
                                   css_classes=["suggested-action"]))
@@ -516,6 +551,12 @@ class MemberEditor(Gtk.Box):
         else:
             body.append(grid)
 
+        self.block_expanders: list[Gtk.Expander] = []
+        fold_controls = Gtk.Box(spacing=6)
+        fold_controls.append(button(_("Plegar todos los bloques"), lambda: self._fold_blocks(False),
+                                    _("Para solo tener a la vista el que vayas a editar")))
+        fold_controls.append(button(_("Desplegar todos los bloques"), lambda: self._fold_blocks(True)))
+        body.append(fold_controls)
         self.texts: dict[str, list] = {}
         self.block_buttons: dict = {}
         self.block_arrows: dict = {}
@@ -561,8 +602,16 @@ class MemberEditor(Gtk.Box):
                                     _("Quitar este bloque")))
                 top.append(tools)
                 words, es_words = TextBox(text), TextBox(es_text)
-                frame.append(top)
-                frame.append(both(words, es_words))
+                # plegado, para identificarlo basta su nombre en inglés (el del libro, sin bandera): al desplegar
+                # vuelve a verse tal cual está ahora (los dos subtítulos, las herramientas y el texto)
+                fold_label = Gtk.Label(label=subtitle, xalign=0, ellipsize=Pango.EllipsizeMode.END)
+                heading.connect("changed", lambda entry, flabel=fold_label: flabel.set_text(entry.get_text()))
+                child = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=8)
+                child.append(top)
+                child.append(both(words, es_words))
+                expander = Gtk.Expander(label_widget=fold_label, child=child, expanded=True)
+                self.block_expanders.append(expander)
+                frame.append(expander)
                 body.append(frame)
                 blocks.append((heading, words, es_heading, es_words))
             self.texts[section] = blocks
@@ -619,6 +668,10 @@ class MemberEditor(Gtk.Box):
             found[form] = rows
         return rpgforms.clean(found)
 
+    def _fold_blocks(self, expanded: bool):
+        for expander in self.block_expanders:
+            expander.set_expanded(expanded)
+
     def _form_reordered(self, notebook, _child, _new_position):
         """Arrastrar una pestaña de forma a otro sitio: `self.forms` pasa a llevar ese orden (de ahí sale el que se
         guarda, en `collect()`), y se renumeran las que no tienen nombre propio."""
@@ -627,27 +680,27 @@ class MemberEditor(Gtk.Box):
             name_form_tab(notebook.get_tab_label(editor), editor, at)
 
     def _replace_fields(self) -> list:
-        """Todo lo que es texto tuyo de este personaje: sus datos personales y sus bloques, en los dos idiomas."""
-        found = [*self.background.values(), *self.background_es.values()]
+        """Lo que es texto tuyo de este personaje en español: sus datos personales y sus bloques. El nombre en
+        inglés no se toca: solo su traducción."""
+        found = list(self.background_es.values())
         for boxes in self.form_boxes.values():
-            found += [english for english, _spanish, _before in boxes.values()]
             found += [spanish for _english, spanish, _before in boxes.values()]
         for blocks in self.texts.values():
-            for heading, words, es_heading, es_words in blocks:
-                found += [heading, words, es_heading, es_words]
+            for _heading, _words, es_heading, es_words in blocks:
+                found += [es_heading, es_words]
         return found
 
     def _replace_row(self, member: r.Member) -> Gtk.Widget:
-        """Cambiar una palabra o un nombre por otro en todo lo escrito de este personaje (datos personales y
-        bloques) y en lo que ya le has añadido; viene con su nombre en inglés y el que le has puesto en español."""
+        """Cambiar el nombre en inglés por el que le has puesto en español, en toda la traducción de este personaje
+        (datos personales y bloques) y en lo que ya le has añadido; viene con los dos nombres puestos."""
         def apply(old: str, new: str) -> str:
             total = replace_in(self._replace_fields(), old, new)
             added = self.workshop.replace_everywhere(self.number, old, new)
             return _("Cambiado {texts} veces en los textos y {added} en lo que tiene añadido.").format(
                 texts=total, added=added)
         row = ReplaceRow(member.name.title(), member.es_name, apply, _(
-            "Cambia las palabras enteras, sin distinguir mayúsculas, en todo lo escrito de este personaje (datos "
-            "personales y bloques, en los dos idiomas) y en lo que ya le has añadido"))
+            "Cambia el nombre en inglés por este, en toda tu traducción al español (datos personales y bloques) y "
+            "en lo que ya le has añadido; el texto en inglés no se toca"))
         self.replace_old, self.replace_new, self.replace_button = row.old, row.new, row.button
         return row
 
@@ -691,7 +744,7 @@ class MemberEditor(Gtk.Box):
         return found
 
 
-class Workshop(Gtk.Window):
+class Workshop(ViewerMixin, Gtk.Window):
     """`parent`: la ventana de Gnometeca (sus ajustes, y a quien se avisa al guardar)."""
 
     def __init__(self, parent, index: Path = RPG_INDEX, records: Path = RECORDS_DB, on_saved=None):
@@ -731,8 +784,10 @@ class Workshop(Gtk.Window):
         self.filter.connect("notify::selected", lambda *_a: self.refilter())
         self.progress = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
         self.rows = Gtk.ListBox()
-        # los libros que has plegado: se recuerdan mientras Gnometeca esté abierta
-        self.folded: set[str] = vars(parent).setdefault("workshop_folded", set()) if parent else set()
+        # al abrir el taller, todos los libros empiezan plegados menos el que estés editando; lo que despliegues o
+        # pliegues a mano se recuerda mientras Gnometeca esté abierta
+        self.folded: set[str] = vars(parent).setdefault(
+            "workshop_folded", {volume.path for volume, _entry in self.entries}) if parent else set()
         self._stubs: set[int] = set()   # la fila que, plegado un libro, solo enseña su rótulo
         self.rows.set_filter_func(self._listed)
         self.rows.set_header_func(self._book_header)   # cada libro, una vez, encima de sus fichas
@@ -1476,6 +1531,28 @@ class Workshop(Gtk.Window):
             member.es_form = forms[0].es_name if forms else ""
             member.others = forms[1:]
         self._change(remove, form=max(0, at - 1))
+
+    def shift_form(self, number: int, step: int):
+        at = self.editors[number].forms_book.get_current_page()
+        to = at + step
+
+        def shift(record):
+            member = record.members[number]
+            forms = member.forms
+            if not 0 <= to < len(forms):
+                return
+            order = list(range(len(forms)))
+            order.insert(to, order.pop(at))
+            member.form_data = rpgforms.renumbered(getattr(member, "form_data", {}), order)
+            origins = getattr(member, "form_origins", [])
+            if len(origins) == len(forms):
+                origins.insert(to, origins.pop(at))
+                member.form_origins = origins
+            forms.insert(to, forms.pop(at))
+            member.statistics, member.form, member.image, member.es_form = (
+                forms[0].statistics, forms[0].name, forms[0].image, forms[0].es_name)
+            member.others = forms[1:]
+        self._change(shift, form=to)
 
     def replace_everywhere(self, number: int, old: str, new: str) -> int:
         """Lo que cambia en lo ya guardado de este personaje (sus textos los sustituye el propio editor, con sus
