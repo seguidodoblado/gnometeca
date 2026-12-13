@@ -177,7 +177,8 @@ class IdentifyMixin:
                                          halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         self.cover_placeholder.add_css_class("dim-label")
         self.cover_placeholder.append(Gtk.Image(icon_name="gnometeca", pixel_size=96))
-        self.cover_placeholder.append(Gtk.Label(label=_("Ningún cómic abierto")))
+        self.cover_placeholder.append(Gtk.Label(label=_("Ningún cómic abierto. Arrastra y suelta alguno"), wrap=True,
+                                                justify=Gtk.Justification.CENTER))
         self.cover_overlay = Gtk.Overlay(vexpand=True)   # muestra un icono genérico mientras no hay portada
         self.cover_overlay.set_child(self.picture)
         self.cover_overlay.add_overlay(self.cover_placeholder)

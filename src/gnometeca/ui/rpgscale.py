@@ -181,10 +181,13 @@ class ScaleStrip(Gtk.DrawingArea):
             rounded(cr, -12, -34, 24, 34, 12)
             cr.fill()
         elif kind == "cosmica":
-            self._star(cr, 0, -43, 13, 8, 0.45)   # el estallido cósmico, del mismo alcance que el halo divino
-            cr.fill()
             bright = tuple(component + (1 - component) * 0.6 for component in (red, green, blue))
+            self._star(cr, 0, -43, 13, 8, 0.45)   # el estallido cósmico, del mismo alcance que el halo divino
+            cr.fill_preserve()
+            # un borde más claro que el relleno: sin él, apagada (poca alfa) casi no se distinguía de la de divina
             cr.set_source_rgba(*bright, alpha)
+            cr.set_line_width(1)
+            cr.stroke()
             cr.arc(0, -43, 5, 0, 2 * math.pi)
             cr.fill()
             cr.set_source_rgba(red, green, blue, alpha)

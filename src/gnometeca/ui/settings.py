@@ -243,8 +243,8 @@ class SettingsMixin:
             "reiniciar; cambiarlo reinicia la aplicación conservando el cómic abierto y los campos."))
         theme_buttons = Gtk.Box(spacing=8, halign=Gtk.Align.START)
         self.theme_buttons = {}
-        for dark, text, icons in ((False, _("Claro"), ("weather-clear",)), (True, _("Oscuro"), ("weather-clear-night",)),
-                                   (None, _("Sistema"), ("preferences-desktop-theme",))):
+        for dark, text, icons in ((None, _("Sistema"), ("preferences-desktop-theme",)), (False, _("Claro"), ("weather-clear",)),
+                                   (True, _("Oscuro"), ("weather-clear-night",))):
             button = icon_button(icons, text)
             button.connect("clicked", lambda _b, d=dark: self._set_theme(d))
             self.theme_buttons[dark] = button
