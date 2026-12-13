@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnometeca 1.6.0\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-12-13 01:31+0100\n"
+"POT-Creation-Date: 2026-12-13 21:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -215,7 +215,7 @@ msgid "Rotulación"
 msgstr ""
 
 #: src/gnometeca/catalogview.py:175 src/gnometeca/metaform.py:160
-#: src/gnometeca/ui/metadata.py:75 src/gnometeca/ui/rpgrecordview.py:2048
+#: src/gnometeca/ui/metadata.py:75 src/gnometeca/ui/rpgrecordview.py:2059
 msgid "Traducción"
 msgstr ""
 
@@ -275,7 +275,7 @@ msgstr ""
 
 #: src/gnometeca/catalogview.py:271 src/gnometeca/ui/catalog.py:433
 #: src/gnometeca/ui/cvpanel.py:352 src/gnometeca/ui/handbook.py:823
-#: src/gnometeca/ui/rpgrecordview.py:2285
+#: src/gnometeca/ui/rpgrecordview.py:2310
 msgid "Original"
 msgid_plural "Originales"
 msgstr[0] ""
@@ -294,7 +294,7 @@ msgstr ""
 msgid "{title} (de {count})"
 msgstr ""
 
-#: src/gnometeca/catalogview.py:297 src/gnometeca/ui/rpgrecordview.py:2430
+#: src/gnometeca/catalogview.py:297 src/gnometeca/ui/rpgrecordview.py:2456
 msgid "Origen"
 msgstr ""
 
@@ -1076,14 +1076,14 @@ msgid ""
 msgstr ""
 
 #: src/gnometeca/rpgworkshop.py:53 src/gnometeca/ui/rpgrecordview.py:216
-#: src/gnometeca/ui/rpgrecordview.py:522 src/gnometeca/ui/rpgrecordview.py:596
-#: src/gnometeca/ui/taller.py:252
+#: src/gnometeca/ui/rpgrecordview.py:532 src/gnometeca/ui/rpgrecordview.py:584
+#: src/gnometeca/ui/taller.py:284
 msgid "Salud"
 msgstr ""
 
 #: src/gnometeca/rpgworkshop.py:53 src/gnometeca/ui/rpgrecordview.py:216
-#: src/gnometeca/ui/rpgrecordview.py:522 src/gnometeca/ui/rpgrecordview.py:597
-#: src/gnometeca/ui/taller.py:252
+#: src/gnometeca/ui/rpgrecordview.py:532 src/gnometeca/ui/rpgrecordview.py:585
+#: src/gnometeca/ui/taller.py:284
 msgid "Karma"
 msgstr ""
 
@@ -1308,12 +1308,12 @@ msgstr ""
 #: src/gnometeca/ui/library.py:167 src/gnometeca/ui/metadata.py:364
 #: src/gnometeca/ui/normalizers.py:149 src/gnometeca/ui/normalizers.py:255
 #: src/gnometeca/ui/normalizers.py:412 src/gnometeca/ui/normalizers.py:597
-#: src/gnometeca/ui/rpgrecordview.py:2165
-#: src/gnometeca/ui/rpgrecordview.py:2261 src/gnometeca/ui/taller.py:1285
+#: src/gnometeca/ui/rpgrecordview.py:2188
+#: src/gnometeca/ui/rpgrecordview.py:2286 src/gnometeca/ui/taller.py:1349
 msgid "Cancelar"
 msgstr ""
 
-#: src/gnometeca/ui/backup.py:124 src/gnometeca/ui/taller.py:1767
+#: src/gnometeca/ui/backup.py:124 src/gnometeca/ui/taller.py:1846
 msgid "Convertir"
 msgstr ""
 
@@ -1520,8 +1520,8 @@ msgid "Edición española"
 msgstr ""
 
 #: src/gnometeca/ui/catalog.py:541 src/gnometeca/ui/catalog.py:904
-#: src/gnometeca/ui/catalog.py:950 src/gnometeca/ui/rpgmedia.py:156
-#: src/gnometeca/ui/rpgrecordview.py:1227
+#: src/gnometeca/ui/catalog.py:950 src/gnometeca/ui/rpgmedia.py:134
+#: src/gnometeca/ui/rpgrecordview.py:1237 src/gnometeca/ui/taller.py:172
 msgid "Ver la imagen en grande"
 msgstr ""
 
@@ -1758,8 +1758,8 @@ msgid "Incompletas"
 msgstr ""
 
 #: src/gnometeca/ui/constants.py:12 src/gnometeca/ui/identify.py:358
-#: src/gnometeca/ui/rpgrecordview.py:998 src/gnometeca/ui/rpgrecordview.py:1008
-#: src/gnometeca/ui/taller.py:60 src/gnometeca/ui/taller.py:592
+#: src/gnometeca/ui/rpgrecordview.py:987 src/gnometeca/ui/rpgrecordview.py:997
+#: src/gnometeca/ui/taller.py:57 src/gnometeca/ui/taller.py:651
 msgid "Todas"
 msgstr ""
 
@@ -1853,7 +1853,7 @@ msgstr ""
 msgid "Otros"
 msgstr ""
 
-#: src/gnometeca/ui/cvpanel.py:290 src/gnometeca/ui/taller.py:805
+#: src/gnometeca/ui/cvpanel.py:290 src/gnometeca/ui/taller.py:878
 #: src/gnometeca/ui/uatu.py:209
 msgid "Detener"
 msgstr ""
@@ -1864,13 +1864,13 @@ msgid ""
 msgstr ""
 
 #: src/gnometeca/ui/cvpanel.py:306 src/gnometeca/ui/handbook.py:536
-#: src/gnometeca/ui/rpgrecordview.py:942 src/gnometeca/ui/taller.py:1360
+#: src/gnometeca/ui/rpgrecordview.py:931 src/gnometeca/ui/taller.py:1424
 #, python-brace-format
 msgid "No se ha podido traducir: {problem}"
 msgstr ""
 
 #: src/gnometeca/ui/cvpanel.py:309 src/gnometeca/ui/handbook.py:662
-#: src/gnometeca/ui/rpgrecordview.py:950
+#: src/gnometeca/ui/rpgrecordview.py:939
 msgid "Traducción automática: puede no ser fiel."
 msgstr ""
 
@@ -1900,7 +1900,7 @@ msgid "{name} está traduciendo… {done} de {total} · {time}"
 msgstr ""
 
 #: src/gnometeca/ui/cvpanel.py:351 src/gnometeca/ui/handbook.py:822
-#: src/gnometeca/ui/rpgrecordview.py:2283
+#: src/gnometeca/ui/rpgrecordview.py:2308
 msgid "En español"
 msgstr ""
 
@@ -2456,7 +2456,7 @@ msgid "No se ha podido leer el texto de esta ficha: abajo tienes sus páginas."
 msgstr ""
 
 #: src/gnometeca/ui/handbook.py:553 src/gnometeca/ui/handbook.py:561
-#: src/gnometeca/ui/taller.py:234 src/gnometeca/ui/taller.py:458
+#: src/gnometeca/ui/taller.py:266 src/gnometeca/ui/taller.py:493
 msgid "Nombre en español"
 msgstr ""
 
@@ -2470,7 +2470,7 @@ msgstr ""
 msgid "Lo que sigue en inglés es lo que no se repite de una ficha a otra."
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:666 src/gnometeca/ui/rpgrecordview.py:954
+#: src/gnometeca/ui/handbook.py:666 src/gnometeca/ui/rpgrecordview.py:943
 #, python-brace-format
 msgid "Con {count} dato corregido por ti."
 msgid_plural "Con {count} datos corregidos por ti."
@@ -2559,7 +2559,7 @@ msgid ""
 "el nombre en español"
 msgstr ""
 
-#: src/gnometeca/ui/handbook.py:877 src/gnometeca/ui/rpgrecordview.py:2293
+#: src/gnometeca/ui/handbook.py:877 src/gnometeca/ui/rpgrecordview.py:2319
 msgid "Editar"
 msgstr ""
 
@@ -2735,7 +2735,7 @@ msgstr ""
 msgid "Eliminar el ComicInfo.xml de este archivo"
 msgstr ""
 
-#: src/gnometeca/ui/identify.py:231 src/gnometeca/ui/rpgrecordview.py:1913
+#: src/gnometeca/ui/identify.py:231 src/gnometeca/ui/rpgrecordview.py:1924
 msgid "Datos"
 msgstr ""
 
@@ -3008,7 +3008,7 @@ msgstr[1] ""
 msgid "Guardar maquetación"
 msgstr ""
 
-#: src/gnometeca/ui/layoutbar.py:91 src/gnometeca/ui/taller.py:790
+#: src/gnometeca/ui/layoutbar.py:91 src/gnometeca/ui/taller.py:863
 msgid "Descartar"
 msgstr ""
 
@@ -3147,9 +3147,9 @@ msgid ""
 "los nombres de las carpetas."
 msgstr ""
 
-#: src/gnometeca/ui/library.py:127 src/gnometeca/ui/rpgrecordview.py:1602
-#: src/gnometeca/ui/rpgrecordview.py:1624 src/gnometeca/ui/settings.py:543
-#: src/gnometeca/ui/settings.py:587 src/gnometeca/ui/taller.py:155
+#: src/gnometeca/ui/library.py:127 src/gnometeca/ui/rpgrecordview.py:1608
+#: src/gnometeca/ui/rpgrecordview.py:1630 src/gnometeca/ui/settings.py:543
+#: src/gnometeca/ui/settings.py:587 src/gnometeca/ui/taller.py:156
 msgid "Quitar"
 msgstr ""
 
@@ -3211,7 +3211,7 @@ msgstr ""
 
 #: src/gnometeca/ui/localpanel.py:24 src/gnometeca/ui/localpanel.py:39
 #: src/gnometeca/ui/normalizers.py:100 src/gnometeca/ui/preview.py:214
-#: src/gnometeca/ui/rpgrecordview.py:1871
+#: src/gnometeca/ui/rpgrecordview.py:1878
 msgid "Nombre"
 msgstr ""
 
@@ -3517,7 +3517,7 @@ msgstr ""
 msgid "Categoría (se guarda en las etiquetas)"
 msgstr ""
 
-#: src/gnometeca/ui/metadata.py:347 src/gnometeca/ui/rpgrecordview.py:1855
+#: src/gnometeca/ui/metadata.py:347 src/gnometeca/ui/rpgrecordview.py:1862
 #: src/gnometeca/ui/settings.py:96
 msgid "General"
 msgstr ""
@@ -4053,7 +4053,7 @@ msgid ""
 "Deshecho un lote de {pairs_count} renombrado(s), el último: {name} → {name_2}"
 msgstr ""
 
-#: src/gnometeca/ui/pageviewer.py:204 src/gnometeca/ui/taller.py:774
+#: src/gnometeca/ui/pageviewer.py:204 src/gnometeca/ui/taller.py:847
 msgid "Rueda o arrastrar: mover · Mayús + rueda: zoom"
 msgstr ""
 
@@ -4243,61 +4243,32 @@ msgstr ""
 msgid "Por título; portada sin comparar"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:46
+#: src/gnometeca/ui/rpgmedia.py:45
 msgid "Imágenes"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:88 src/gnometeca/ui/rpgmedia.py:171
-msgid "Cambiar la imagen"
-msgstr ""
-
-#: src/gnometeca/ui/rpgmedia.py:90
-msgid ""
-"Extraer una imagen de las páginas del PDF: arrastras un rectángulo sobre la "
-"figura"
-msgstr ""
-
-#: src/gnometeca/ui/rpgmedia.py:93 src/gnometeca/ui/taller.py:153
-msgid "Recortar o retocar esta imagen (se guarda como una nueva)"
-msgstr ""
-
-#: src/gnometeca/ui/rpgmedia.py:95
-msgid "Quita la imagen de la ficha; tu archivo no se borra"
-msgstr ""
-
-#: src/gnometeca/ui/rpgmedia.py:105
+#: src/gnometeca/ui/rpgmedia.py:84
 #, python-brace-format
 msgid "PDF · {count} pág."
 msgid_plural "PDF · {count} págs."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/gnometeca/ui/rpgmedia.py:109
+#: src/gnometeca/ui/rpgmedia.py:88
 msgid "Ver todas las páginas de esta ficha en grande"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:129
+#: src/gnometeca/ui/rpgmedia.py:108
 msgid "No se puede leer"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:160
-msgid "+ Añadir imagen"
+#: src/gnometeca/ui/rpgmedia.py:139 src/gnometeca/ui/rpgrecordview.py:198
+#: src/gnometeca/ui/taller.py:177
+msgid "Sin imagen"
 msgstr ""
 
-#: src/gnometeca/ui/rpgmedia.py:163
-msgid "o arrastra un archivo aquí"
-msgstr ""
-
-#: src/gnometeca/ui/rpgmedia.py:167
-msgid "Elige una imagen tuya para este personaje"
-msgstr ""
-
-#: src/gnometeca/ui/rpgmedia.py:172
-msgid "Poner otra imagen a esta forma"
-msgstr ""
-
-#: src/gnometeca/ui/rpgmedia.py:218 src/gnometeca/ui/taller.py:215
-msgid "Imagen del personaje"
+#: src/gnometeca/ui/rpgmedia.py:141
+msgid "añádela en el Taller"
 msgstr ""
 
 #: src/gnometeca/ui/rpgpanel.py:28
@@ -4364,47 +4335,51 @@ msgid ""
 "Tu elección se recordará."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:77
+#: src/gnometeca/ui/rpgrecordview.py:76
 msgid "Lucha"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:77
+#: src/gnometeca/ui/rpgrecordview.py:76
 msgid "Agilidad"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:77
+#: src/gnometeca/ui/rpgrecordview.py:76
 msgid "Fuerza"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:77 src/gnometeca/ui/rpgrecordview.py:323
+#: src/gnometeca/ui/rpgrecordview.py:76 src/gnometeca/ui/rpgrecordview.py:333
 msgid "Resistencia"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:77
+#: src/gnometeca/ui/rpgrecordview.py:76
 msgid "Razón"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:77
+#: src/gnometeca/ui/rpgrecordview.py:76
 msgid "Intuición"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:78
+#: src/gnometeca/ui/rpgrecordview.py:77
 msgid "Voluntad"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:83
+#: src/gnometeca/ui/rpgrecordview.py:82
+msgid "Nulo"
+msgstr ""
+
+#: src/gnometeca/ui/rpgrecordview.py:82
 msgid "Endeble"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:83
+#: src/gnometeca/ui/rpgrecordview.py:82
 msgid "Pobre"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:83
+#: src/gnometeca/ui/rpgrecordview.py:82
 msgid "Típico"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:83
+#: src/gnometeca/ui/rpgrecordview.py:82
 msgid "Bueno"
 msgstr ""
 
@@ -4412,15 +4387,15 @@ msgstr ""
 msgid "Excelente"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:84
+#: src/gnometeca/ui/rpgrecordview.py:83
 msgid "Notable"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:84
+#: src/gnometeca/ui/rpgrecordview.py:83
 msgid "Increíble"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:84
+#: src/gnometeca/ui/rpgrecordview.py:83
 msgid "Asombroso"
 msgstr ""
 
@@ -4428,15 +4403,15 @@ msgstr ""
 msgid "Monstruoso"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:85
+#: src/gnometeca/ui/rpgrecordview.py:84
 msgid "Sobrenatural"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:85
+#: src/gnometeca/ui/rpgrecordview.py:84
 msgid "Divino X"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:85
+#: src/gnometeca/ui/rpgrecordview.py:84
 msgid "Divino Y"
 msgstr ""
 
@@ -4444,16 +4419,20 @@ msgstr ""
 msgid "Divino Z"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:86
+#: src/gnometeca/ui/rpgrecordview.py:85
 msgid "Cósmico 1000"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:86
+#: src/gnometeca/ui/rpgrecordview.py:85
 msgid "Cósmico 3000"
 msgstr ""
 
 #: src/gnometeca/ui/rpgrecordview.py:86
 msgid "Cósmico 5000"
+msgstr ""
+
+#: src/gnometeca/ui/rpgrecordview.py:86
+msgid "Más allá"
 msgstr ""
 
 #: src/gnometeca/ui/rpgrecordview.py:99
@@ -4470,7 +4449,7 @@ msgid ""
 "Revisar: faltan valores o las sumas no cuadran. Compruébalo en la página."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:106 src/gnometeca/ui/rpgrecordview.py:2427
+#: src/gnometeca/ui/rpgrecordview.py:106 src/gnometeca/ui/rpgrecordview.py:2453
 msgid "Poderes"
 msgstr ""
 
@@ -4534,374 +4513,302 @@ msgstr ""
 msgid "Rango por revisar"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:198
-msgid "Sin imagen"
-msgstr ""
-
 #: src/gnometeca/ui/rpgrecordview.py:213
 msgid "Afecta a"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:230 src/gnometeca/ui/rpgrecordview.py:1163
-#: src/gnometeca/ui/rpgrecordview.py:1498
-#: src/gnometeca/ui/rpgrecordview.py:1785
-#: src/gnometeca/ui/rpgrecordview.py:1982
-#: src/gnometeca/ui/rpgrecordview.py:2345
-#: src/gnometeca/ui/rpgrecordview.py:2396
+#: src/gnometeca/ui/rpgrecordview.py:240 src/gnometeca/ui/rpgrecordview.py:1172
+#: src/gnometeca/ui/rpgrecordview.py:1503
+#: src/gnometeca/ui/rpgrecordview.py:1792
+#: src/gnometeca/ui/rpgrecordview.py:1993
+#: src/gnometeca/ui/rpgrecordview.py:2371
+#: src/gnometeca/ui/rpgrecordview.py:2422
 msgid "Daño"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:230 src/gnometeca/ui/rpgrecordview.py:1177
+#: src/gnometeca/ui/rpgrecordview.py:240 src/gnometeca/ui/rpgrecordview.py:1184
 msgid "Tipo"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:231 src/gnometeca/ui/rpgrecordview.py:1994
-#: src/gnometeca/ui/rpgrecordview.py:2397
+#: src/gnometeca/ui/rpgrecordview.py:241 src/gnometeca/ui/rpgrecordview.py:2005
+#: src/gnometeca/ui/rpgrecordview.py:2423
 msgid "Alcance"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:232 src/gnometeca/ui/rpgrecordview.py:1995
-#: src/gnometeca/ui/rpgrecordview.py:2397
+#: src/gnometeca/ui/rpgrecordview.py:242 src/gnometeca/ui/rpgrecordview.py:2006
+#: src/gnometeca/ui/rpgrecordview.py:2423
 msgid "Munición"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:273
+#: src/gnometeca/ui/rpgrecordview.py:283
 msgid "Contundente (Slugfest)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:273
+#: src/gnometeca/ui/rpgrecordview.py:283
 msgid "Cortante (Edged)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:273
+#: src/gnometeca/ui/rpgrecordview.py:283
 msgid "Disparo (Shooting)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:274
+#: src/gnometeca/ui/rpgrecordview.py:284
 msgid "Arrojadiza cortante (Throwing Edged)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:274
+#: src/gnometeca/ui/rpgrecordview.py:284
 msgid "Arrojadiza contundente (Throwing Blunt)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:275
+#: src/gnometeca/ui/rpgrecordview.py:285
 msgid "Energía (Energy)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:275
+#: src/gnometeca/ui/rpgrecordview.py:285
 msgid "Fuerza (Force)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:275
+#: src/gnometeca/ui/rpgrecordview.py:285
 msgid "Presa (Grappling)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:275
+#: src/gnometeca/ui/rpgrecordview.py:285
 msgid "Embestida (Charging)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:297
+#: src/gnometeca/ui/rpgrecordview.py:307
 msgid "Físico"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:297
+#: src/gnometeca/ui/rpgrecordview.py:307
 msgid "Energía"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:297
+#: src/gnometeca/ui/rpgrecordview.py:307
 msgid "Fuego o calor"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:297
+#: src/gnometeca/ui/rpgrecordview.py:307
 msgid "Frío"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:297
+#: src/gnometeca/ui/rpgrecordview.py:307
 msgid "Electricidad"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:297
+#: src/gnometeca/ui/rpgrecordview.py:307
 msgid "Radiación"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:298
+#: src/gnometeca/ui/rpgrecordview.py:308
 msgid "Luz o láser"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:298
+#: src/gnometeca/ui/rpgrecordview.py:308
 msgid "Toxinas y venenos"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:298
+#: src/gnometeca/ui/rpgrecordview.py:308
 msgid "Enfermedades"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:298
+#: src/gnometeca/ui/rpgrecordview.py:308
 msgid "Envejecimiento"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:298
+#: src/gnometeca/ui/rpgrecordview.py:308
 msgid "Golpes contundentes"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:301
+#: src/gnometeca/ui/rpgrecordview.py:311
 msgid "Cinética"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:301
+#: src/gnometeca/ui/rpgrecordview.py:311
 msgid "Telequinesis"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:301 src/gnometeca/ui/rpgrecordview.py:318
+#: src/gnometeca/ui/rpgrecordview.py:311 src/gnometeca/ui/rpgrecordview.py:328
 msgid "Corrosión o ácido"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:301
+#: src/gnometeca/ui/rpgrecordview.py:311
 msgid "Presión o vacío"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:301
+#: src/gnometeca/ui/rpgrecordview.py:311
 msgid "Mental"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:301
+#: src/gnometeca/ui/rpgrecordview.py:311
 msgid "Magia"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:309
+#: src/gnometeca/ui/rpgrecordview.py:319
 msgid "Daño físico de contacto en general: golpes, cortes, disparos"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:310
+#: src/gnometeca/ui/rpgrecordview.py:320
 msgid "Energía genérica, cuando no encaja en una de las concretas de abajo"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:311
+#: src/gnometeca/ui/rpgrecordview.py:321
 msgid "Fuego, llamas o calor intenso"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:311
+#: src/gnometeca/ui/rpgrecordview.py:321
 msgid "Frío extremo"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:311
+#: src/gnometeca/ui/rpgrecordview.py:321
 msgid "Descargas eléctricas"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:312
+#: src/gnometeca/ui/rpgrecordview.py:322
 msgid "Radiación (nuclear, cósmica...)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:312
+#: src/gnometeca/ui/rpgrecordview.py:322
 msgid "Luz muy intensa o un láser"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:313
+#: src/gnometeca/ui/rpgrecordview.py:323
 msgid "Venenos y sustancias tóxicas"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:313
+#: src/gnometeca/ui/rpgrecordview.py:323
 msgid "Enfermedades, infecciones"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:313
+#: src/gnometeca/ui/rpgrecordview.py:323
 msgid "Envejecimiento forzado"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:314
+#: src/gnometeca/ui/rpgrecordview.py:324
 msgid ""
 "Solo impacto o concusión (puñetazos, porrazos, caídas); no cubre cortes ni "
 "disparos"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:315
+#: src/gnometeca/ui/rpgrecordview.py:325
 msgid ""
 "El daño de un poder de tipo Fuerza (campos o golpes de energía cinética); no "
 "es tu característica Fuerza"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:317
+#: src/gnometeca/ui/rpgrecordview.py:327
 msgid "Ataques telequinéticos: mover o golpear con la mente, sin tocarlo"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:318
+#: src/gnometeca/ui/rpgrecordview.py:328
 msgid "Presión, vacío o profundidad (altitud, el espacio, el fondo del mar...)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:319
+#: src/gnometeca/ui/rpgrecordview.py:329
 msgid "Ataques psíquicos o mentales, no físicos"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:319
+#: src/gnometeca/ui/rpgrecordview.py:329
 msgid "Magia o hechizos"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:323 src/gnometeca/ui/rpgrecordview.py:1785
-#: src/gnometeca/ui/rpgrecordview.py:2348
-#: src/gnometeca/ui/rpgrecordview.py:2399
+#: src/gnometeca/ui/rpgrecordview.py:333 src/gnometeca/ui/rpgrecordview.py:1792
+#: src/gnometeca/ui/rpgrecordview.py:2374
+#: src/gnometeca/ui/rpgrecordview.py:2425
 msgid "Protección"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:329
+#: src/gnometeca/ui/rpgrecordview.py:339
 msgid "Ataque"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:329 src/gnometeca/ui/rpgrecordview.py:2429
+#: src/gnometeca/ui/rpgrecordview.py:339 src/gnometeca/ui/rpgrecordview.py:2455
 msgid "Defensa"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:329
+#: src/gnometeca/ui/rpgrecordview.py:339
 msgid "Alteración"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:330 src/gnometeca/ui/rpgrecordview.py:2432
+#: src/gnometeca/ui/rpgrecordview.py:340 src/gnometeca/ui/rpgrecordview.py:2458
 msgid "Equipamiento"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:337
+#: src/gnometeca/ui/rpgrecordview.py:347
 msgid "At"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:337
+#: src/gnometeca/ui/rpgrecordview.py:347
 msgid "Def"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:337
+#: src/gnometeca/ui/rpgrecordview.py:347
 msgid "Alt"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:338
+#: src/gnometeca/ui/rpgrecordview.py:348
 msgid "Eq"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:381 src/gnometeca/ui/rpgrecordview.py:1753
+#: src/gnometeca/ui/rpgrecordview.py:391 src/gnometeca/ui/rpgrecordview.py:1760
 msgid "Contra qué"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:503 src/gnometeca/ui/rpgrecordview.py:936
+#: src/gnometeca/ui/rpgrecordview.py:513 src/gnometeca/ui/rpgrecordview.py:925
 msgid "Características"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:505
+#: src/gnometeca/ui/rpgrecordview.py:515
 msgid "antes:"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:522 src/gnometeca/ui/taller.py:248
+#: src/gnometeca/ui/rpgrecordview.py:532 src/gnometeca/ui/taller.py:280
 msgid "Recursos"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:523 src/gnometeca/ui/taller.py:278
+#: src/gnometeca/ui/rpgrecordview.py:533 src/gnometeca/ui/taller.py:310
 msgid "Popularidad"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:544
-msgid "Muy por debajo de lo normal en una persona."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:545
-msgid "Algo por debajo de la media."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:546
-msgid "Lo normal en una persona adulta."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:547
-msgid "Por encima de la media: alguien en forma o preparado."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:548
-msgid "Propio de un atleta o de un experto."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:549
-msgid "Excepcional: al nivel de los mejores del mundo."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:550
-msgid "En el límite de lo humano, o ya más allá."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:551
-msgid "Claramente sobrehumano."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:552
-msgid "Sobrehumano a gran escala: pocos llegan."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:553
-msgid "Poder de otro mundo, que roza lo divino."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:554
-msgid ""
-"El primer escalón por encima de lo sobrenatural: poder propio de seres de "
-"otro plano o de dioses menores."
-msgstr ""
-
 #: src/gnometeca/ui/rpgrecordview.py:556
-msgid "Poder divino: el de los grandes dioses y de quienes se les acercan."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:557
-msgid ""
-"El techo de lo que un solo ser puede hacer sin salir de la escala de los "
-"dioses; por encima solo quedan los cósmicos."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:559
-msgid "Poder capaz de alterar un planeta entero."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:560
-msgid "Poder capaz de afectar a un sistema estelar o a una galaxia."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:561
-msgid "El máximo: poder capaz de remodelar el universo."
-msgstr ""
-
-#: src/gnometeca/ui/rpgrecordview.py:568
 msgid "Escala corriente"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:568
+#: src/gnometeca/ui/rpgrecordview.py:556
 msgid "Escala Divina"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:569
+#: src/gnometeca/ui/rpgrecordview.py:557
 msgid "Escala cósmica"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:607
+#: src/gnometeca/ui/rpgrecordview.py:593
 #, python-brace-format
 msgid "(la ficha dice {total})"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:608
+#: src/gnometeca/ui/rpgrecordview.py:594
 #, python-brace-format
 msgid "En esta ficha: {sum}"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:619 src/gnometeca/ui/rpgrecordview.py:641
+#: src/gnometeca/ui/rpgrecordview.py:605 src/gnometeca/ui/rpgrecordview.py:627
 msgid "Escala de valores"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:622
+#: src/gnometeca/ui/rpgrecordview.py:608
 msgid "Cómo se calculan la salud y el karma"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:624
+#: src/gnometeca/ui/rpgrecordview.py:610
 msgid "Se suman los valores de cada característica."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:625
+#: src/gnometeca/ui/rpgrecordview.py:611
 msgid "La escala"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:626
+#: src/gnometeca/ui/rpgrecordview.py:612
 #, python-brace-format
 msgid ""
 "Hay {levels} niveles. El gráfico dibuja {rings} anillos, del 1 en el centro "
@@ -4909,462 +4816,559 @@ msgid ""
 "«Sobrenatural»."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:719
+#: src/gnometeca/ui/rpgrecordview.py:705
 msgid ""
 "No se ha podido separar con seguridad la información de esta ficha. "
 "Compruébala en el PDF de arriba."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:723
+#: src/gnometeca/ui/rpgrecordview.py:709
 msgid ""
 "No se ha podido leer el texto de esta ficha. Compruébala en el PDF de arriba."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:729
+#: src/gnometeca/ui/rpgrecordview.py:715
 msgid "Ficha revisada y corregida a mano."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:730
+#: src/gnometeca/ui/rpgrecordview.py:716
 msgid "Leído de la página con reconocimiento de texto: puede tener erratas."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:733 src/gnometeca/ui/taller.py:1411
-#: src/gnometeca/ui/taller.py:1423
+#: src/gnometeca/ui/rpgrecordview.py:719 src/gnometeca/ui/taller.py:1475
+#: src/gnometeca/ui/taller.py:1487
 #, python-brace-format
 msgid "Personaje {number}"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:881
+#: src/gnometeca/ui/rpgrecordview.py:867
 msgid "Forma:"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:884
+#: src/gnometeca/ui/rpgrecordview.py:870
 msgid "Comparar con:"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:884
+#: src/gnometeca/ui/rpgrecordview.py:870
 msgid "Ninguna"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:920
+#: src/gnometeca/ui/rpgrecordview.py:909
 #, python-brace-format
 msgid "En color, con {what}; en línea discontinua (┄), sin mejoras."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:924
+#: src/gnometeca/ui/rpgrecordview.py:913
 #, python-brace-format
 msgid "En color, «{shown}»; en línea discontinua (┄), «{other}»."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:933
+#: src/gnometeca/ui/rpgrecordview.py:922
 msgid ""
 "* La cifra no se leyó bien: sale de la suma del juego y coincide con su "
 "rango."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:948
+#: src/gnometeca/ui/rpgrecordview.py:937
 msgid "Los textos siguen en inglés hasta que pidas su traducción."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:993 src/gnometeca/ui/rpgrecordview.py:1008
+#: src/gnometeca/ui/rpgrecordview.py:982 src/gnometeca/ui/rpgrecordview.py:997
 #, python-brace-format
 msgid "Forma: {names}"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1035
-#: src/gnometeca/ui/rpgrecordview.py:1591 src/gnometeca/ui/taller.py:1082
-#: src/gnometeca/ui/taller.py:1597
+#: src/gnometeca/ui/rpgrecordview.py:1024
+#: src/gnometeca/ui/rpgrecordview.py:1597 src/gnometeca/ui/taller.py:1155
+#: src/gnometeca/ui/taller.py:1677
 #, python-brace-format
 msgid "No se ha podido guardar: {error}"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1082
+#: src/gnometeca/ui/rpgrecordview.py:1071
 msgid "Desplegar todo"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1082
+#: src/gnometeca/ui/rpgrecordview.py:1071
 msgid "Plegar todo"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1096
+#: src/gnometeca/ui/rpgrecordview.py:1085
 #, python-brace-format
 msgid "{count} de otra forma"
 msgid_plural "{count} de otras formas"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1116
+#: src/gnometeca/ui/rpgrecordview.py:1121
 msgid "Aplicar esta mejora a las características"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1161
-#: src/gnometeca/ui/rpgrecordview.py:1166
-#: src/gnometeca/ui/rpgrecordview.py:1496
-#: src/gnometeca/ui/rpgrecordview.py:1785
-#: src/gnometeca/ui/rpgrecordview.py:1917
-#: src/gnometeca/ui/rpgrecordview.py:1980
-#: src/gnometeca/ui/rpgrecordview.py:2343
-#: src/gnometeca/ui/rpgrecordview.py:2396
+#: src/gnometeca/ui/rpgrecordview.py:1170
+#: src/gnometeca/ui/rpgrecordview.py:1501
+#: src/gnometeca/ui/rpgrecordview.py:1792
+#: src/gnometeca/ui/rpgrecordview.py:1928
+#: src/gnometeca/ui/rpgrecordview.py:1991
+#: src/gnometeca/ui/rpgrecordview.py:2369
+#: src/gnometeca/ui/rpgrecordview.py:2422
 msgid "Nivel"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1162
-#: src/gnometeca/ui/rpgrecordview.py:1497
-#: src/gnometeca/ui/rpgrecordview.py:1786
-#: src/gnometeca/ui/rpgrecordview.py:1917
-#: src/gnometeca/ui/rpgrecordview.py:1981
-#: src/gnometeca/ui/rpgrecordview.py:2344
+#: src/gnometeca/ui/rpgrecordview.py:1171
+#: src/gnometeca/ui/rpgrecordview.py:1502
+#: src/gnometeca/ui/rpgrecordview.py:1793
+#: src/gnometeca/ui/rpgrecordview.py:1928
+#: src/gnometeca/ui/rpgrecordview.py:1992
+#: src/gnometeca/ui/rpgrecordview.py:2370
 msgid "Resistencia del material"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1187
-#: src/gnometeca/ui/rpgrecordview.py:2044
+#: src/gnometeca/ui/rpgrecordview.py:1197
+#: src/gnometeca/ui/rpgrecordview.py:2055
 msgid "Efecto"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1196
-#: src/gnometeca/ui/rpgrecordview.py:1911 src/gnometeca/ui/settings.py:739
+#: src/gnometeca/ui/rpgrecordview.py:1206
+#: src/gnometeca/ui/rpgrecordview.py:1922 src/gnometeca/ui/settings.py:739
 msgid "Imagen"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1248
+#: src/gnometeca/ui/rpgrecordview.py:1258
 msgid "Quitar imagen"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1294
+#: src/gnometeca/ui/rpgrecordview.py:1298
 msgid "Imagen del objeto o poder"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1304
+#: src/gnometeca/ui/rpgrecordview.py:1308
 msgid "Elegir imagen… (o arrastra un archivo aquí)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1307
+#: src/gnometeca/ui/rpgrecordview.py:1311 src/gnometeca/ui/taller.py:152
 msgid ""
 "Extraer del PDF: arrastras un rectángulo sobre la figura, en sus páginas"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1420 src/gnometeca/ui/taller.py:425
+#: src/gnometeca/ui/rpgrecordview.py:1425 src/gnometeca/ui/taller.py:454
 msgid "Detalles"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1436
+#: src/gnometeca/ui/rpgrecordview.py:1441
 #, python-brace-format
 msgid "Añadir datos, imagen o una mejora a «{name}»"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1450
+#: src/gnometeca/ui/rpgrecordview.py:1455
 msgid "Editar este elemento"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1453
+#: src/gnometeca/ui/rpgrecordview.py:1458
 msgid "Quitar este elemento"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1465
+#: src/gnometeca/ui/rpgrecordview.py:1470
 msgid "Subir este elemento"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1466
+#: src/gnometeca/ui/rpgrecordview.py:1471
 msgid "Bajar este elemento"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1601
-#: src/gnometeca/ui/rpgrecordview.py:1623
+#: src/gnometeca/ui/rpgrecordview.py:1607
+#: src/gnometeca/ui/rpgrecordview.py:1629
 #, python-brace-format
 msgid "Se quitará «{name}» de esta ficha."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1602
+#: src/gnometeca/ui/rpgrecordview.py:1608
 msgid "¿Quitar este elemento?"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1624
+#: src/gnometeca/ui/rpgrecordview.py:1630
 msgid "¿Quitar esta manifestación?"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1631
+#: src/gnometeca/ui/rpgrecordview.py:1637
 msgid "Editar esta manifestación"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1634
+#: src/gnometeca/ui/rpgrecordview.py:1640
 msgid "Quitar esta manifestación"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1706
+#: src/gnometeca/ui/rpgrecordview.py:1713
 msgid "+ Manifestación"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1715
+#: src/gnometeca/ui/rpgrecordview.py:1722
 msgid "Tipo (opcional)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1716
+#: src/gnometeca/ui/rpgrecordview.py:1723
 msgid "Los tipos de daño del juego"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1740
-#: src/gnometeca/ui/rpgrecordview.py:2424
+#: src/gnometeca/ui/rpgrecordview.py:1747
+#: src/gnometeca/ui/rpgrecordview.py:2450
 msgid "Sin concretar"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1742
-#: src/gnometeca/ui/rpgrecordview.py:1795
+#: src/gnometeca/ui/rpgrecordview.py:1749
+#: src/gnometeca/ui/rpgrecordview.py:1802
 msgid "Quitar este dato"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1744
-#: src/gnometeca/ui/rpgrecordview.py:1793
-#: src/gnometeca/ui/rpgrecordview.py:1983
-#: src/gnometeca/ui/rpgrecordview.py:1987
+#: src/gnometeca/ui/rpgrecordview.py:1751
+#: src/gnometeca/ui/rpgrecordview.py:1800
+#: src/gnometeca/ui/rpgrecordview.py:1994
+#: src/gnometeca/ui/rpgrecordview.py:1998
 msgid "Cifra"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1751
-#: src/gnometeca/ui/rpgrecordview.py:2034
+#: src/gnometeca/ui/rpgrecordview.py:1758
+#: src/gnometeca/ui/rpgrecordview.py:2045
 msgid "Otro tipo (opcional)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1757
+#: src/gnometeca/ui/rpgrecordview.py:1764
 msgid "Contra qué (opcional)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1785
-#: src/gnometeca/ui/rpgrecordview.py:1818
-#: src/gnometeca/ui/rpgrecordview.py:2347
-#: src/gnometeca/ui/rpgrecordview.py:2398
+#: src/gnometeca/ui/rpgrecordview.py:1792
+#: src/gnometeca/ui/rpgrecordview.py:1825
+#: src/gnometeca/ui/rpgrecordview.py:2373
+#: src/gnometeca/ui/rpgrecordview.py:2424
 msgid "Cuerpo"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1785
-#: src/gnometeca/ui/rpgrecordview.py:1818
-#: src/gnometeca/ui/rpgrecordview.py:2347
-#: src/gnometeca/ui/rpgrecordview.py:2398
+#: src/gnometeca/ui/rpgrecordview.py:1792
+#: src/gnometeca/ui/rpgrecordview.py:1825
+#: src/gnometeca/ui/rpgrecordview.py:2373
+#: src/gnometeca/ui/rpgrecordview.py:2424
 msgid "Control"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1785
-#: src/gnometeca/ui/rpgrecordview.py:1818
-#: src/gnometeca/ui/rpgrecordview.py:2347
-#: src/gnometeca/ui/rpgrecordview.py:2398
+#: src/gnometeca/ui/rpgrecordview.py:1792
+#: src/gnometeca/ui/rpgrecordview.py:1825
+#: src/gnometeca/ui/rpgrecordview.py:2373
+#: src/gnometeca/ui/rpgrecordview.py:2424
 msgid "Velocidad"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1791
+#: src/gnometeca/ui/rpgrecordview.py:1798
 msgid "Dato (p. ej. Ataque de presa)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1803
+#: src/gnometeca/ui/rpgrecordview.py:1810
 msgid "El dato en inglés (opcional)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1815
+#: src/gnometeca/ui/rpgrecordview.py:1822
 msgid "+ Dato"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1816
+#: src/gnometeca/ui/rpgrecordview.py:1823
 msgid "+ Características"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1818
+#: src/gnometeca/ui/rpgrecordview.py:1825
 msgid "+ Vehículo"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1825
+#: src/gnometeca/ui/rpgrecordview.py:1832
 msgid "Añadir"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1878
+#: src/gnometeca/ui/rpgrecordview.py:1885
 msgid "Descripción (opcional)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1885 src/gnometeca/ui/taller.py:424
+#: src/gnometeca/ui/rpgrecordview.py:1894 src/gnometeca/ui/taller.py:453
 msgid "Forma"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1896
+#: src/gnometeca/ui/rpgrecordview.py:1907
 msgid "Aspectos"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1953
+#: src/gnometeca/ui/rpgrecordview.py:1964
 msgid "Igual en todas las Formas del personaje"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1993
+#: src/gnometeca/ui/rpgrecordview.py:2004
 msgid "Tipo de daño"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:1996
-#: src/gnometeca/ui/rpgrecordview.py:1999
+#: src/gnometeca/ui/rpgrecordview.py:2007
+#: src/gnometeca/ui/rpgrecordview.py:2010
 msgid "Cantidad"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2004
+#: src/gnometeca/ui/rpgrecordview.py:2015
 msgid "Guardas"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2007
+#: src/gnometeca/ui/rpgrecordview.py:2018
 msgid "+ Protección"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2007
+#: src/gnometeca/ui/rpgrecordview.py:2018
 msgid "+ Resistencia"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2037
+#: src/gnometeca/ui/rpgrecordview.py:2048
 msgid "Guarda propia"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2041
+#: src/gnometeca/ui/rpgrecordview.py:2052
 msgid "Otros datos"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2047
+#: src/gnometeca/ui/rpgrecordview.py:2058
 msgid "Cuándo se aplica (opcional)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2049
+#: src/gnometeca/ui/rpgrecordview.py:2063
+msgid "Nombre, en inglés (opcional)"
+msgstr ""
+
+#: src/gnometeca/ui/rpgrecordview.py:2069
+msgid "Descripción, en inglés (opcional)"
+msgstr ""
+
+#: src/gnometeca/ui/rpgrecordview.py:2072
 msgid "Cuándo se aplica, en inglés (opcional)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2052 src/gnometeca/ui/taller.py:453
-#: src/gnometeca/ui/taller.py:1412
+#: src/gnometeca/ui/rpgrecordview.py:2075 src/gnometeca/ui/taller.py:488
+#: src/gnometeca/ui/taller.py:1476
 msgid "Personaje"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2053
+#: src/gnometeca/ui/rpgrecordview.py:2076
 msgid "Afecta a otro"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2070
+#: src/gnometeca/ui/rpgrecordview.py:2093
 msgid "Niveles que sube o baja (CS)"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2079
+#: src/gnometeca/ui/rpgrecordview.py:2102
 msgid "Activada de serie"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2080
+#: src/gnometeca/ui/rpgrecordview.py:2103
 msgid ""
 "Para lo que el personaje siempre lleva encima: al abrir la ficha ya está "
 "aplicada"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2082
+#: src/gnometeca/ui/rpgrecordview.py:2105
 msgid "Salud, si no es la calculada"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2083
+#: src/gnometeca/ui/rpgrecordview.py:2106
 msgid "Karma, si no es el calculado"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2084
+#: src/gnometeca/ui/rpgrecordview.py:2107
 msgid "A quién y qué le pasa"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2088
+#: src/gnometeca/ui/rpgrecordview.py:2111
 msgid "Es un poder que da el objeto"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2089
+#: src/gnometeca/ui/rpgrecordview.py:2112
 msgid "Sale también entre los poderes, con el nombre del objeto"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2163
+#: src/gnometeca/ui/rpgrecordview.py:2186
 #, python-brace-format
 msgid "¿Apagar «{aspect}»?"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2164
+#: src/gnometeca/ui/rpgrecordview.py:2187
 msgid "Tiene datos propios: si apagas este aspecto, se quitan."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2165
+#: src/gnometeca/ui/rpgrecordview.py:2188
 msgid "Apagar"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2187 src/gnometeca/ui/settings.py:215
+#: src/gnometeca/ui/rpgrecordview.py:2210 src/gnometeca/ui/settings.py:215
 #: src/gnometeca/ui/settings.py:849 src/gnometeca/ui/settings.py:878
-#: src/gnometeca/ui/taller.py:789 src/gnometeca/ui/taller.py:793
+#: src/gnometeca/ui/taller.py:862 src/gnometeca/ui/taller.py:866
 #: src/gnometeca/ui/versionrow.py:71
 msgid "Guardar"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2271
+#: src/gnometeca/ui/rpgrecordview.py:2296
 msgid "Manifestaciones"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2294
+#: src/gnometeca/ui/rpgrecordview.py:2320
 msgid "corrige a mano esta ficha en el taller"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2362
+#: src/gnometeca/ui/rpgrecordview.py:2388
 #, python-brace-format
 msgid "otorga: {what}"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2367
+#: src/gnometeca/ui/rpgrecordview.py:2393
 #, python-brace-format
 msgid "por: {name}"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2396
+#: src/gnometeca/ui/rpgrecordview.py:2422
 msgid "Material"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2431
+#: src/gnometeca/ui/rpgrecordview.py:2457
 msgid "Contra"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2433
+#: src/gnometeca/ui/rpgrecordview.py:2459
 msgid "Vehículos"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2451
-#: src/gnometeca/ui/rpgrecordview.py:2452
+#: src/gnometeca/ui/rpgrecordview.py:2477
+#: src/gnometeca/ui/rpgrecordview.py:2478
 #, python-brace-format
 msgid "solo en «{form}»"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2471
+#: src/gnometeca/ui/rpgrecordview.py:2497
 msgid "Resumen de poderes"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2474
+#: src/gnometeca/ui/rpgrecordview.py:2500
 #, python-brace-format
 msgid ""
 "Debajo, lo que cambia en «{other}», con los niveles (CS) que gana o pierde."
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2518
+#: src/gnometeca/ui/rpgrecordview.py:2544
 #, python-brace-format
 msgid "Ir a «{name}»"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2537
+#: src/gnometeca/ui/rpgrecordview.py:2563
 msgid "Cambia según la forma"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2599
+#: src/gnometeca/ui/rpgrecordview.py:2625
 msgid "Plegar o desplegar las manifestaciones"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2692 src/gnometeca/ui/taller.py:495
+#: src/gnometeca/ui/rpgrecordview.py:2717 src/gnometeca/ui/taller.py:535
 msgid "Datos personales"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2771
+#: src/gnometeca/ui/rpgrecordview.py:2798
 msgid ""
 "Envía a Google los datos y textos de este personaje que siguen en inglés (no "
 "las páginas). La traducción se guarda en tu equipo"
 msgstr ""
 
-#: src/gnometeca/ui/rpgrecordview.py:2773
+#: src/gnometeca/ui/rpgrecordview.py:2800
 #, python-brace-format
 msgid ""
 "Envía al modelo «{model}» de tu asistente los datos y textos de este "
 "personaje que siguen en inglés (no las páginas). La traducción se guarda en "
 "tu equipo"
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:28
+msgid "Corriente"
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:28
+msgid "Divina"
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:28
+msgid "Cósmica"
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:47
+msgid "Nulo: no hay facultad que valga la pena medir."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:48
+msgid "Muy por debajo de lo normal en una persona."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:49
+msgid "Algo por debajo de la media."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:50
+msgid "Lo normal en una persona adulta."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:51
+msgid "Por encima de la media: alguien en forma o preparado."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:52
+msgid "Propio de un atleta o de un experto."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:53
+msgid "Excepcional: al nivel de los mejores del mundo."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:54
+msgid "En el límite de lo humano, o ya más allá."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:55
+msgid "Claramente sobrehumano."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:56
+msgid "Sobrehumano a gran escala: pocos llegan."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:57
+msgid "Poder de otro mundo, que roza lo divino."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:58
+msgid ""
+"El primer escalón por encima de lo sobrenatural: poder propio de seres de "
+"otro plano o de dioses menores."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:60
+msgid "Poder divino: el de los grandes dioses y de quienes se les acercan."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:61
+msgid ""
+"El techo de lo que un solo ser puede hacer sin salir de la escala de los "
+"dioses; por encima solo quedan los cósmicos."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:63
+msgid "Poder capaz de alterar un planeta entero."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:64
+msgid "Poder capaz de afectar a un sistema estelar o a una galaxia."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:65
+msgid "El máximo: poder capaz de remodelar el universo."
+msgstr ""
+
+#: src/gnometeca/ui/rpgscale.py:66
+msgid ""
+"Más allá de toda medida: sin límite conocido, por encima de cualquier otro "
+"nivel."
 msgstr ""
 
 #: src/gnometeca/ui/settings.py:64
@@ -5888,7 +5892,7 @@ msgstr ""
 msgid "Guardar como plantilla"
 msgstr ""
 
-#: src/gnometeca/ui/settings.py:612 src/gnometeca/ui/taller.py:766
+#: src/gnometeca/ui/settings.py:612 src/gnometeca/ui/taller.py:839
 msgid "Importar…"
 msgstr ""
 
@@ -6216,477 +6220,489 @@ msgid ""
 "Ruta guardada (vacía): el botón «Transferir a GCstar…» queda desactivado."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:55
+#: src/gnometeca/ui/taller.py:52
 msgid "no se muestra"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:55
+#: src/gnometeca/ui/taller.py:52
 msgid "no se lee nada"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:55
+#: src/gnometeca/ui/taller.py:52
 msgid "sin características"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:56
+#: src/gnometeca/ui/taller.py:53
 msgid "en «Revisar»"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:56
+#: src/gnometeca/ui/taller.py:53
 msgid "sin cifra fija"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:60
+#: src/gnometeca/ui/taller.py:57
 msgid "Con problemas"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:60
+#: src/gnometeca/ui/taller.py:57
 msgid "Sin revisar"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:60
+#: src/gnometeca/ui/taller.py:57
 msgid "Revisadas"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:60
+#: src/gnometeca/ui/taller.py:57
 msgid "Con cambios guardados"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:149
+#: src/gnometeca/ui/taller.py:150
 msgid "Elegir imagen…"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:149
-msgid "O arrastra un archivo sobre el recuadro"
+#: src/gnometeca/ui/taller.py:155
+msgid "Recortar o retocar esta imagen (se guarda como una nueva)"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:150
-msgid "Extraer del PDF…"
-msgstr ""
-
-#: src/gnometeca/ui/taller.py:151
-msgid "Arrastra un rectángulo sobre la figura, en las páginas de esta ficha"
-msgstr ""
-
-#: src/gnometeca/ui/taller.py:152
-msgid "Retocar…"
-msgstr ""
-
-#: src/gnometeca/ui/taller.py:171
+#: src/gnometeca/ui/taller.py:185
 msgid "Su imagen."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:172
+#: src/gnometeca/ui/taller.py:186
 msgid "Sin imagen propia: se ve la principal."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:172
+#: src/gnometeca/ui/taller.py:186
 msgid "Sin imagen."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:227
+#: src/gnometeca/ui/taller.py:242
+msgid "Imagen del personaje"
+msgstr ""
+
+#: src/gnometeca/ui/taller.py:259
 msgid "Cómo se llama esta versión, si hay varias"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:228
+#: src/gnometeca/ui/taller.py:260
 msgid ""
 "Distingue las formas de un personaje en su pestaña y en el gráfico: por "
 "ejemplo, «Original» o «Hela-Cursed». Sin nombre, la primera es «Base»."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:230
+#: src/gnometeca/ui/taller.py:262
 msgid "Nombre de la forma"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:233
+#: src/gnometeca/ui/taller.py:265
 msgid "Es el que se ve en la ficha en español"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:258
+#: src/gnometeca/ui/taller.py:290
 msgid ""
 "Se calcula sola con las características. Escribe otra cifra para una "
 "excepción; borra el campo para volver a lo automático."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:276
+#: src/gnometeca/ui/taller.py:308
 msgid "Negativa para los villanos."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:424
+#: src/gnometeca/ui/taller.py:453
 msgid "Forma ✓"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:425
+#: src/gnometeca/ui/taller.py:454
 msgid "Detalles ✓"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:460
+#: src/gnometeca/ui/taller.py:495
 msgid "Es el que se ve en la ficha en español, y también sirve para buscarla"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:487
+#: src/gnometeca/ui/taller.py:525
 msgid "+ Otra forma"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:488
+#: src/gnometeca/ui/taller.py:526
 msgid "Otra forma del personaje, con sus características y su gráfico"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:489
+#: src/gnometeca/ui/taller.py:527
 msgid "Quitar esta forma"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:491
+#: src/gnometeca/ui/taller.py:528
+msgid "Ponerla antes"
+msgstr ""
+
+#: src/gnometeca/ui/taller.py:529
+msgid "Ponerla después"
+msgstr ""
+
+#: src/gnometeca/ui/taller.py:531
 msgid "+ Añadir características (gráfico)"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:527
+#: src/gnometeca/ui/taller.py:562
+msgid "Plegar todos los bloques"
+msgstr ""
+
+#: src/gnometeca/ui/taller.py:563
+msgid "Para solo tener a la vista el que vayas a editar"
+msgstr ""
+
+#: src/gnometeca/ui/taller.py:564
+msgid "Desplegar todos los bloques"
+msgstr ""
+
+#: src/gnometeca/ui/taller.py:573
 msgid "+ Poder"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:527
+#: src/gnometeca/ui/taller.py:573
 msgid "+ Talento"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:527
+#: src/gnometeca/ui/taller.py:573
 msgid "+ Contacto"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:528
+#: src/gnometeca/ui/taller.py:574
 msgid "+ bloque"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:535
+#: src/gnometeca/ui/taller.py:581
 msgid "Subtítulo (nombre del poder)"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:536
+#: src/gnometeca/ui/taller.py:582
 msgid "Subtítulo en español"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:540
+#: src/gnometeca/ui/taller.py:586
 msgid "Subir este bloque"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:541
+#: src/gnometeca/ui/taller.py:587
 msgid "Bajar este bloque"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:550
+#: src/gnometeca/ui/taller.py:596
 msgid "Volver a traducir este bloque"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:556
+#: src/gnometeca/ui/taller.py:602
 msgid "Los datos, la mejora, la imagen y la forma de este bloque"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:562
+#: src/gnometeca/ui/taller.py:608
 msgid "Quitar este bloque"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:596
+#: src/gnometeca/ui/taller.py:655
 msgid "Tabla de datos personales:"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:640
+#: src/gnometeca/ui/taller.py:710
 #, python-brace-format
 msgid "Cambiado {texts} veces en los textos y {added} en lo que tiene añadido."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:643
+#: src/gnometeca/ui/taller.py:713
 msgid ""
-"Cambia las palabras enteras, sin distinguir mayúsculas, en todo lo escrito "
-"de este personaje (datos personales y bloques, en los dos idiomas) y en lo "
-"que ya le has añadido"
+"Cambia el nombre en inglés por este, en toda tu traducción al español (datos "
+"personales y bloques) y en lo que ya le has añadido; el texto en inglés no "
+"se toca"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:649
-msgid "Mover a"
+#: src/gnometeca/ui/taller.py:719
+msgid "Copiar a"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:649
-msgid "Pasa este texto a otro personaje"
+#: src/gnometeca/ui/taller.py:719
+msgid "Copia este texto a otro personaje (se queda también en este)"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:693
+#: src/gnometeca/ui/taller.py:764
 msgid "Taller de fichas"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:722
+#: src/gnometeca/ui/taller.py:793
 msgid "Buscar ficha o libro"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:757 src/gnometeca/ui/taller.py:987
+#: src/gnometeca/ui/taller.py:830 src/gnometeca/ui/taller.py:1060
 msgid "Revisar todas"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:758
+#: src/gnometeca/ui/taller.py:831
 msgid ""
 "Lee en segundo plano las fichas que aún no se han leído, para saber cuáles "
 "tienen problemas. No usa internet ni ningún modelo. Tarda mucho; puedes "
 "detenerlo y seguir otro día"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:764
+#: src/gnometeca/ui/taller.py:837
 msgid "Exportar ZIP…"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:765
+#: src/gnometeca/ui/taller.py:838
 msgid ""
 "rpg.json con tus correcciones (sin las rutas de tu equipo) y tus imágenes"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:766
+#: src/gnometeca/ui/taller.py:839
 msgid "Trae las correcciones de un ZIP exportado o de otro rpg.json"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:778
+#: src/gnometeca/ui/taller.py:851
 msgid "Elige una ficha en la lista"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:781
+#: src/gnometeca/ui/taller.py:854
 msgid "+ Personaje"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:782
+#: src/gnometeca/ui/taller.py:855
 msgid "Quitar personaje"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:783
+#: src/gnometeca/ui/taller.py:856
 msgid "Ponerlo antes"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:784
+#: src/gnometeca/ui/taller.py:857
 msgid "Ponerlo después"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:787
+#: src/gnometeca/ui/taller.py:860
 msgid "Hay cambios sin guardar."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:791
+#: src/gnometeca/ui/taller.py:864
 msgid "Seguir aquí"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:794
+#: src/gnometeca/ui/taller.py:867
 msgid "Guarda tus cambios (Gnometeca ya los usa); la ficha sigue sin revisar"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:795
+#: src/gnometeca/ui/taller.py:868
 msgid "Guardar como revisada y siguiente"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:803 src/gnometeca/ui/taller.py:1391
+#: src/gnometeca/ui/taller.py:876 src/gnometeca/ui/taller.py:1455
 msgid "Traducir lo que falta"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:809
+#: src/gnometeca/ui/taller.py:882
 msgid "Volver a traducir toda la ficha"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:940
+#: src/gnometeca/ui/taller.py:1013
 msgid "Deteniendo… termina la ficha en curso."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:946
+#: src/gnometeca/ui/taller.py:1019
 msgid "Todas las fichas están leídas."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:949
+#: src/gnometeca/ui/taller.py:1022
 msgid "Detener la revisión"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:982
+#: src/gnometeca/ui/taller.py:1055
 #, python-brace-format
 msgid "Revisando… {done} de {total}"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:988
+#: src/gnometeca/ui/taller.py:1061
 msgid "Revisión detenida."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:988
+#: src/gnometeca/ui/taller.py:1061
 msgid "Revisión terminada."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1018
+#: src/gnometeca/ui/taller.py:1091
 msgid "Desplegar"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1018
+#: src/gnometeca/ui/taller.py:1091
 msgid "Plegar"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1027
+#: src/gnometeca/ui/taller.py:1100
 msgid "Cambiar el nombre en el índice (F2)"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1040
+#: src/gnometeca/ui/taller.py:1113
 #, python-brace-format
 msgid "Volver al nombre del libro: «{name}»"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1132
+#: src/gnometeca/ui/taller.py:1205
 #, python-brace-format
 msgid ""
 "{books} fichas · {reviewed} revisadas · {pending} con problemas por revisar"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1167
+#: src/gnometeca/ui/taller.py:1239
 msgid "Leyendo la ficha… La primera vez puede tardar un rato."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1234
+#: src/gnometeca/ui/taller.py:1298
 msgid "Revisada y guardada."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1234
+#: src/gnometeca/ui/taller.py:1298
 msgid "Con cambios guardados."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1237
+#: src/gnometeca/ui/taller.py:1301
 #, python-brace-format
 msgid "Tal como se lee: {problem}."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1238
+#: src/gnometeca/ui/taller.py:1302
 msgid "Tal como se lee."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1278
+#: src/gnometeca/ui/taller.py:1342
 msgid ""
 "Guarda antes tus cambios: así podrás descartar la traducción nueva sin "
 "perderlos."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1281
+#: src/gnometeca/ui/taller.py:1345
 #, python-brace-format
 msgid "¿Volver a traducir toda la ficha con {name}?"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1283
+#: src/gnometeca/ui/taller.py:1347
 msgid ""
 "Sustituye todo el español de la ficha, también lo que hayas escrito a mano. "
 "Queda sin guardar: si no te convence, cierra sin guardar."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1285
+#: src/gnometeca/ui/taller.py:1349
 msgid "Volver a traducir"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1303
+#: src/gnometeca/ui/taller.py:1367
 msgid "No falta nada por traducir."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1362
+#: src/gnometeca/ui/taller.py:1426
 msgid "Traducción terminada: repásala y guarda."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1364
+#: src/gnometeca/ui/taller.py:1428
 #, python-brace-format
 msgid ""
 "Ha llegado la traducción de «{name}»: aparecerá al abrirla (no la cierres "
 "sin guardarla)."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1383
+#: src/gnometeca/ui/taller.py:1447
 msgid "Deteniendo…"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1384
+#: src/gnometeca/ui/taller.py:1448
 #, python-brace-format
 msgid "Traduciendo… {done} de {total}"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1388
+#: src/gnometeca/ui/taller.py:1452
 #, python-brace-format
 msgid "Sin versión en español: {count}"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1389
+#: src/gnometeca/ui/taller.py:1453
 msgid "Las dos versiones, completas."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1392
+#: src/gnometeca/ui/taller.py:1456
 msgid ""
 "Envía a Google solo el texto en inglés que no tiene versión en español "
 "(nunca las páginas ni las imágenes), para que lo repases"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1394
+#: src/gnometeca/ui/taller.py:1458
 #, python-brace-format
 msgid ""
 "Envía a tu modelo «{model}» solo el texto en inglés que no tiene versión en "
 "español (nunca las páginas ni las imágenes), para que lo repases"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1512
+#: src/gnometeca/ui/taller.py:1597
 msgid "Guarda la ficha antes de añadir datos a un bloque."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1566
+#: src/gnometeca/ui/taller.py:1646
 msgid "No se ha guardado: hay características que no se entienden (en rojo)."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1615
+#: src/gnometeca/ui/taller.py:1695
 msgid "Guardada como revisada."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1615
+#: src/gnometeca/ui/taller.py:1695
 msgid "Cambios guardados."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1635
+#: src/gnometeca/ui/taller.py:1715
 msgid ""
 "Se borrarán tus cambios de esta ficha y su marca de revisada: vuelve a lo "
 "leído."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1691
+#: src/gnometeca/ui/taller.py:1770
 msgid "Exportar tus correcciones e imágenes"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1695
+#: src/gnometeca/ui/taller.py:1774
 msgid "Elige otro sitio: ese es el índice que usa Gnometeca."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1700
+#: src/gnometeca/ui/taller.py:1779
 #, python-brace-format
 msgid "No se ha podido exportar: {error}"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1702
+#: src/gnometeca/ui/taller.py:1781
 msgid " Ojo: la ficha abierta tiene cambios sin guardar, que no van."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1703
+#: src/gnometeca/ui/taller.py:1782
 #, python-brace-format
 msgid "Exportadas {books} fichas y {pictures} imágenes a «{name}»."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1708
+#: src/gnometeca/ui/taller.py:1787
 msgid "Guarda o descarta los cambios de esta ficha antes de importar."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1720
+#: src/gnometeca/ui/taller.py:1799
 msgid "Importar correcciones (las repetidas se sustituyen)"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1733
+#: src/gnometeca/ui/taller.py:1812
 #, python-brace-format
 msgid "Importadas: {new} nuevas y {replaced} sustituidas."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1757 src/gnometeca/ui/taller.py:1760
-#: src/gnometeca/ui/taller.py:1807 src/gnometeca/ui/taller.py:1810
+#: src/gnometeca/ui/taller.py:1836 src/gnometeca/ui/taller.py:1839
+#: src/gnometeca/ui/taller.py:1886 src/gnometeca/ui/taller.py:1889
 msgid "No se ha podido hacer una copia de seguridad: no se convierte nada."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1763
+#: src/gnometeca/ui/taller.py:1842
 msgid "¿Dar identificador interno a lo que lo necesita?"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1764
+#: src/gnometeca/ui/taller.py:1843
 #, python-brace-format
 msgid ""
 "Se va a dar identificador interno, estable aunque lo renombres o lo "
@@ -6694,19 +6710,19 @@ msgid ""
 "fichas. Ya tienes una copia de seguridad antes de este cambio."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1767 src/gnometeca/ui/taller.py:1818
+#: src/gnometeca/ui/taller.py:1846 src/gnometeca/ui/taller.py:1897
 msgid "Más tarde"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1776
+#: src/gnometeca/ui/taller.py:1855
 msgid "Identificadores internos añadidos."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1813
+#: src/gnometeca/ui/taller.py:1892
 msgid "¿Unificar en un único Poder, con sus aspectos?"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1814
+#: src/gnometeca/ui/taller.py:1893
 #, python-brace-format
 msgid ""
 "Se van a fundir los poderes repartidos en varias entradas de un mismo bloque "
@@ -6716,11 +6732,11 @@ msgid ""
 "uno después."
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1818
+#: src/gnometeca/ui/taller.py:1897
 msgid "Unificar"
 msgstr ""
 
-#: src/gnometeca/ui/taller.py:1827
+#: src/gnometeca/ui/taller.py:1906
 msgid "Poderes unificados y con sus aspectos."
 msgstr ""
 
