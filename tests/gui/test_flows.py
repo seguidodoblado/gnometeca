@@ -1711,10 +1711,10 @@ def test_the_workshop_corrects_a_record_that_the_application_then_shows(open_win
     settle()
     shop.editors[0].forms[1].name.set_text("Hela-Cursed")
     shop.editors[0].forms[1].abilities[2].set_text("am")
-    shop.move_block(0, "history", 0, 1)
+    shop.copy_block(0, "history", 0, 1)
     settle()
     assert shop.collect().members[1].texts["history"] == [("", "Born in a cave.")]
-    shop.move_block(1, "history", 0, 0)
+    assert shop.collect().members[0].texts["history"] == [("", "Born in a cave.")]   # se queda también en el origen
     shop.add_member()
     settle()
     assert shop.book.get_n_pages() == 3
@@ -2089,13 +2089,11 @@ def test_the_workshop_sliders_draw_the_chart_and_both_languages_are_edited(open_
     assert shop.dirty and "repásala y guarda" in shop.translation.get_text()
     shop.add_member()
     settle()
-    shop.move_block(0, "powers", 0, 1)   # el español viaja con su texto
+    shop.copy_block(0, "powers", 0, 1)   # el español viaja con su texto, y se queda también en el original
     settle()
     first, second = shop.collect().members
-    assert first.es_texts["powers"] == [("", "escrito mientras tanto")]
+    assert first.es_texts["powers"] == [("ES Flight", "ES He flies."), ("", "escrito mientras tanto")]
     assert second.es_texts["powers"] == [("ES Flight", "ES He flies.")]
-    shop.move_block(1, "powers", 0, 0)
-    settle()
     shop.book.set_current_page(1)
     shop.remove_member()
     settle()
@@ -4510,6 +4508,9 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path, monkeyp
     settle()
     form.element_fields["name"].set_text("Piel de dios")
     form.element_fields["level"].set_text("MN")
+    # su nombre y descripción también se pueden traducir, como «Cuándo se aplica» (issue #45)
+    form.element_fields["name_en"].set_text("Godskin")
+    form.element_fields["text_en"].set_text("His invulnerable hide.")
     form.keep_element.emit("clicked")
     settle()
     view.redraw()
@@ -4518,9 +4519,14 @@ def test_the_powers_section_starts_with_a_summary(open_window, tmp_path, monkeyp
     assert [child.name for row in view.summary["powers"] for child in row.children] == ["Piel de dios"]
     assert view.summary["defense"][0].origins == [("Powers/Invulnerability", "Invulnerability")]
     assert view.summary_links["Powers/Invulnerability"].get_tooltip_text() == "Ir a «Invulnerability»"
-    assert "Piel de dios" in chat_texts(view)
+    assert "Piel de dios" in chat_texts(view) and "Godskin" not in chat_texts(view)
     assert [manifestation.name for element in store.load(0) for manifestation in element.children
             if element.name == "Invulnerability" and manifestation.tipo != "defense"] == ["Piel de dios"]
+    view._language(True)
+    settle()
+    assert "Godskin" in chat_texts(view) and "Piel de dios" not in chat_texts(view)
+    view._language(False)
+    settle()
     view._language(True)   # con la bandera del original: contra qué, en inglés
     settle()
     english = set(chat_texts(view))   # y los rótulos, también los que se guardaron como datos

@@ -249,7 +249,7 @@ class FormEditor(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6, margin_start=6, margin_end=6)
         self.original = form.statistics
         self.picture = ImageSlot(workshop, form.image, fallback)
-        self.chart_holder = Gtk.Box(halign=Gtk.Align.CENTER, valign=Gtk.Align.START)
+        self.chart_holder = Gtk.Box(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, hexpand=True)
         self.chart = None
         top = Gtk.Box(spacing=10)
         top.append(self.picture)
@@ -454,6 +454,12 @@ def _block_label(section: str, has: bool) -> str:
     return _("Detalles ✓") if has else _("Detalles")
 
 
+def _fold_title(english: str, spanish: str) -> str:
+    """El rótulo de un bloque plegado: su subtítulo, con la traducción si ya la tiene, como en las filas del
+    índice de personajes."""
+    return " · ".join(part for part in (english, spanish) if part)
+
+
 def _moved_blocks(before: r.Record, after: r.Record) -> dict[int, dict[str, str]]:
     """Personaje (por su puesto de ahora) -> claves de bloques que cambian al guardar (ver `boosts.moved_keys`)."""
     old = {getattr(member, "origin", None): member for member in before.members}
@@ -602,10 +608,15 @@ class MemberEditor(Gtk.Box):
                                     _("Quitar este bloque")))
                 top.append(tools)
                 words, es_words = TextBox(text), TextBox(es_text)
-                # plegado, para identificarlo basta su nombre en inglés (el del libro, sin bandera): al desplegar
-                # vuelve a verse tal cual está ahora (los dos subtítulos, las herramientas y el texto)
-                fold_label = Gtk.Label(label=subtitle, xalign=0, ellipsize=Pango.EllipsizeMode.END)
-                heading.connect("changed", lambda entry, flabel=fold_label: flabel.set_text(entry.get_text()))
+                # plegado, para identificarlo basta su título (sin bandera), con la traducción si ya la tiene, como
+                # en las filas del índice de personajes: al desplegar vuelve a verse tal cual está ahora (los dos
+                # subtítulos, las herramientas y el texto)
+                fold_label = Gtk.Label(label=_fold_title(subtitle, es_title), xalign=0, ellipsize=Pango.EllipsizeMode.END)
+
+                def _update_fold(_entry, flabel=fold_label, heading=heading, es_heading=es_heading):
+                    flabel.set_text(_fold_title(heading.get_text(), es_heading.get_text()))
+                heading.connect("changed", _update_fold)
+                es_heading.connect("changed", _update_fold)
                 child = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=8)
                 child.append(top)
                 child.append(both(words, es_words))
@@ -705,13 +716,14 @@ class MemberEditor(Gtk.Box):
         return row
 
     def _mover(self, section: str, index: int):
-        menu = Gtk.MenuButton(label=_("Mover a"), tooltip_text=_("Pasa este texto a otro personaje"))
+        menu = Gtk.MenuButton(label=_("Copiar a"), tooltip_text=_("Copia este texto a otro personaje (se queda "
+                                                                    "también en este)"))
         names = self.workshop.member_names()
         box = column(margin_top=4, margin_bottom=4, margin_start=4, margin_end=4)
         popover = Gtk.Popover(child=box)
         for target, name in enumerate(names):
             if target != self.number:
-                box.append(button(name, lambda t=target, p=popover: (p.popdown(), self.workshop.move_block(
+                box.append(button(name, lambda t=target, p=popover: (p.popdown(), self.workshop.copy_block(
                     self.number, section, index, t))))
         menu.set_popover(popover)
         menu.set_sensitive(len(names) > 1)
@@ -1623,8 +1635,8 @@ class Workshop(ViewerMixin, Gtk.Window):
     def shift_block(self, number: int, section: str, index: int, step: int):
         self._change(lambda rec: model.shift_block(rec, number, section, index, step))
 
-    def move_block(self, number: int, section: str, index: int, target: int):
-        self._change(lambda rec: model.move_block(rec, number, section, index, target))
+    def copy_block(self, number: int, section: str, index: int, target: int):
+        self._change(lambda rec: model.copy_block(rec, number, section, index, target))
 
     # ---- Guardar ---------------------------------------------------------------------------
     def save(self, reviewed: bool, advance: bool = False) -> bool:

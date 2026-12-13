@@ -53,6 +53,8 @@ class Element:
     guard_types: list[str] = field(default_factory=list)   # con tipo=="defense": contra qué (claves de `GUARD_TYPES`)
     guard_other: str = ""                  # con tipo=="defense": un tipo que no esté en la lista
     situation_en: str = ""                 # «cuándo se aplica», en inglés
+    name_en: str = ""                      # su nombre, en inglés (si lo has traducido)
+    text_en: str = ""                      # su descripción, en inglés (si la has traducido)
     labels_en: dict[str, str] = field(default_factory=dict)   # datos tuyos en inglés: «Nivel (Mortales)» -> «Level (Mortals)»
     default_on: bool = False               # la mejora viene activada: lo que el personaje siempre lleva encima
     affects_other: str = ""                # si el efecto no es sobre ti sino sobre otro, a quién y qué le pasa;
@@ -123,6 +125,7 @@ def in_view(element: Element, original: bool) -> Element:
     if original:
         return replace(element, damage_type=damage_key(element.damage_type),
                        situation=element.situation_en or element.situation,
+                       name=element.name_en or element.name, text=element.text_en or element.text,
                        stats=[(element.labels_en.get(label, label), value) for label, value in element.stats],
                        children=children)
     return replace(element, children=children)

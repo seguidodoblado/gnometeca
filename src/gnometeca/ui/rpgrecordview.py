@@ -1544,7 +1544,7 @@ class RecordView(Gtk.Box):
         return self._title_with_stats(title, self._element_stats(element), extra)
 
     def _own_title(self, element, extra: list[Gtk.Widget] | None = None) -> Gtk.Widget:
-        return self._multi_title(element.name, element, extra)
+        return self._multi_title(boosts.in_view(element, self.original).name, element, extra)
 
     def _own_rows(self, table, section: str, away: bool = False):
         """Al final del apartado: lo tuyo, como un bloque más (todo lo nuevo se añade con un bloque, nunca suelto). Con
@@ -1557,8 +1557,9 @@ class RecordView(Gtk.Box):
                 table.full(self._element_editor(mine, at, section=section))
                 continue
             buttons = self._element_buttons(mine, at, "")
+            seen_text = boosts.in_view(element, self.original).text
             parts = [self._form_note(element.forms) if away else None, self._element_picture(element),
-                     _description(element.text, None if self.original else "") if element.text else None,
+                     _description(seen_text, None if self.original else "") if seen_text else None,
                      self._element_card(mine, at, buttons=buttons)]
             body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["meta-cell", "meta-value"],
                            hexpand=True)
@@ -1652,8 +1653,8 @@ class RecordView(Gtk.Box):
         su pliegue."""
         # con sus propios chips de tipo, como el título de un bloque o de lo tuyo (issue #45): una manifestación
         # también tiene sus aspectos, y conviene verlos sin desplegarla
-        label = self._multi_title(_poder_label(manifestation, self.original), manifestation,
-                                  self._tipo_buttons([manifestation], small=True))
+        label = self._multi_title(_poder_label(boosts.in_view(manifestation, self.original), self.original),
+                                  manifestation, self._tipo_buttons([manifestation], small=True))
         expander = Gtk.Expander(label_widget=label, child=child, expanded=self.folds.get(fold_id, False))
         expander.connect("notify::expanded", lambda widget, _p: self.folds.__setitem__(fold_id, widget.get_expanded()))
         self.manifestation_folds.append(expander)
@@ -1676,8 +1677,9 @@ class RecordView(Gtk.Box):
             picture = self._element_picture(manifestation) or _no_picture()
             buttons = self._manifestation_buttons(key, at, manifestations, number)
             card = self._element_card(manifestations, number, framed=False)
+            seen_text = boosts.in_view(manifestation, self.original).text
             parts = [self._with_buttons(picture, buttons) if buttons else picture,
-                     _description(manifestation.text, None if self.original else "") if manifestation.text else None,
+                     _description(seen_text, None if self.original else "") if seen_text else None,
                      card]
             for part in parts:
                 if part is not None:
@@ -2053,7 +2055,19 @@ class RecordView(Gtk.Box):
             element.boosts or element.situation or element.health is not None or element.karma is not None),
             attach=not is_contacts)
         entry("situation", element.situation, _("Cuándo se aplica (opcional)"), boost)
-        traduccion = add_page("translation", _("Traducción"), bool(element.situation_en), attach=not is_contacts)
+        traduccion = add_page("translation", _("Traducción"),
+                              bool(element.situation_en or element.name_en or element.text_en),
+                              attach=not is_contacts or not key)
+        if not key:
+            entry("name_en", element.name_en, _("Nombre, en inglés (opcional)"), traduccion)
+            text_en = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False, top_margin=4, bottom_margin=4,
+                                   left_margin=8, right_margin=8, height_request=80, vexpand=False,
+                                   css_classes=["meta-cell", "meta-edit"])
+            text_en.get_buffer().set_text(element.text_en)
+            fields["text_en"] = text_en.get_buffer()
+            traduccion.append(Gtk.Label(label=_("Descripción, en inglés (opcional)"), xalign=0,
+                                        css_classes=["dim-label"]))
+            traduccion.append(Gtk.Frame(child=text_en))
         entry("situation_en", element.situation_en, _("Cuándo se aplica, en inglés (opcional)"), traduccion)
         # a quién afecta: a ti (los campos de siempre) o a otro (solo un texto libre, sin aplicarse a tus propias
         # características: no hay otro personaje que trackear en la ficha)
@@ -2236,6 +2250,8 @@ class RecordView(Gtk.Box):
                 karma=number_in("karma") if on_self else None, damage=_level_value(damage) if uniform else "",
                 reach=text("reach") if uniform else "", ammo=text("ammo") if uniform else "", block=key,
                 text="" if key else fields["text"].get_text(*fields["text"].get_bounds(), False).strip(),
+                name_en="" if key else text("name_en"),
+                text_en="" if key else fields["text_en"].get_text(*fields["text_en"].get_bounds(), False).strip(),
                 stats=[(label.get_text().strip(), _level_value(value)) for label, value, _line in self.stat_rows
                  if label.get_text().strip() and _level_value(value)], image=self.element_image,
                 damage_type=boosts.damage_key(text("damage_type"), damage_types()),
