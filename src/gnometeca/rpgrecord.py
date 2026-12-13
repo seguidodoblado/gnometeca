@@ -18,9 +18,11 @@ READER = 6   # súbelo si cambia cómo se lee una ficha: las guardadas se vuelve
 COLUMNS = ((0.0, 0.352), (0.352, 0.658), (0.658, 1.0))
 TOP, BOTTOM = 0.075, 0.955          # entre la franja del nombre y el número de página
 ABILITIES = "FASERIP"
-# los rangos del juego y su cifra corriente (las clases y «Shift», más allá de lo humano)
-RANKS = {"FE": 2, "PR": 4, "TY": 6, "GD": 10, "EX": 20, "RM": 30, "IN": 40, "AM": 50, "MN": 75, "UN": 100,
-         "SHX": 150, "SHY": 200, "SHZ": 500, "CL1000": 1000, "CL3000": 3000, "CL5000": 5000}
+# los rangos del juego y su cifra corriente (las clases y «Shift», más allá de lo humano); «SH0» (Nulo, debajo de
+# Endeble) y «BY» (Beyond/Más allá, sin cifra fija en los libros: su número es solo un relleno para ordenarlo y
+# colorearlo, nunca un dato real) son los dos extremos de la escala (issue #45 revisado)
+RANKS = {"SH0": 0, "FE": 2, "PR": 4, "TY": 6, "GD": 10, "EX": 20, "RM": 30, "IN": 40, "AM": 50, "MN": 75, "UN": 100,
+         "SHX": 150, "SHY": 200, "SHZ": 500, "CL1000": 1000, "CL3000": 3000, "CL5000": 5000, "BY": 10000}
 _BY_NUMBER = {number: rank for rank, number in RANKS.items()}
 _ALIASES = {"FB": "FE", "PA": "PR", "TV": "TY", "6D": "GD", "G0": "GD", "BM": "RM", "1N": "IN", "LN": "IN",
             "AN": "AM", "MM": "MN", "ON": "UN", "UM": "UN"}

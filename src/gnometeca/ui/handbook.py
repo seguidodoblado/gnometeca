@@ -29,12 +29,25 @@ LARGE_SIDE = 3200
 STACKED = 90         # un dato más largo que esto va bajo su etiqueta
 
 
-def _texture(image, side: int):
+def _texture_bytes(image, side: int) -> bytes:
+    """La imagen reducida y codificada: lo que de verdad tarda. Esto sí vale hacerlo desde un hilo aparte; lo que
+    no vale es construir la textura de GTK ahí (no es seguro fuera del hilo principal, y puede colgar el
+    renderizador: issue #45, visto al guardar en el Taller)."""
     image = image.copy()
     image.thumbnail((side, side))
     buffer = io.BytesIO()
     image.save(buffer, "JPEG", quality=90)
-    return Gdk.Texture.new_from_bytes(GLib.Bytes.new(buffer.getvalue()))
+    return buffer.getvalue()
+
+
+def _texture_from_bytes(data: bytes):
+    """La textura de GTK a partir de lo que dio `_texture_bytes`: solo desde el hilo principal."""
+    return Gdk.Texture.new_from_bytes(GLib.Bytes.new(data))
+
+
+def _texture(image, side: int):
+    """Atajo cuando ya se está en el hilo principal: decodifica y construye la textura de un tirón."""
+    return _texture_from_bytes(_texture_bytes(image, side))
 
 
 def _appearances(intro: str, entries: list[tuple[str, str]]) -> str:
@@ -438,7 +451,9 @@ class HandbookMixin:
                     for page, upright in wanted:
                         image = handbook.page_image(path, page, upright)
                         if image is not None:
-                            images.append((_texture(image, SHARP_SIDE), page, upright))
+                            # solo lo decodificado, nunca la textura: se construye en el hilo principal
+                            # (`_handbook_pages`), no aquí
+                            images.append((_texture_bytes(image, SHARP_SIDE), page, upright))
                     later(self._handbook_pages, load, target, path, name, images)
                 # la lámina primero; las páginas de datos, debajo de la ficha, para poder comprobarla
                 if entry.figure is not None:
@@ -911,9 +926,9 @@ class HandbookMixin:
         if not images:
             holder.append(Gtk.Label(label=_("No se pudieron leer sus páginas: ¿se ha movido el archivo?"), xalign=0,
                                     wrap=True))
-        group = [(page, upright) for _texture_, page, upright in images]
-        for number, (texture, page, upright) in enumerate(images):
-            holder.append(zoom_button(Sheet(texture), _("Ver la página en grande"),
+        group = [(page, upright) for _data, page, upright in images]
+        for number, (data, page, upright) in enumerate(images):
+            holder.append(zoom_button(Sheet(_texture_from_bytes(data)), _("Ver la página en grande"),
                                       lambda n=number: self._handbook_large(path, group, n, handbook.display_name(name))))
 
     def _handbook_other(self, character: str, queries: list[str]):
@@ -990,9 +1005,11 @@ class HandbookMixin:
         render = read or handbook.page_image
 
         def load():
+            # desde el hilo de `PageViewer`: solo lo decodificado, la textura la construye él al volver al
+            # hilo principal (issue #45)
             found = []
             for page, upright in pages:
                 if (image := render(path, page, upright)) is not None:
-                    found.append(_texture(image, LARGE_SIDE))
+                    found.append(_texture_bytes(image, LARGE_SIDE))
             return found
         self.page_viewer = PageViewer(self, title, self._screen_room(), load, first)

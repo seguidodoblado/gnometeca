@@ -4,7 +4,7 @@ from threading import Thread
 
 from .. import pagelayout
 from ..i18n import _
-from .widgets import Gdk, Gtk, gi, icon_button, later
+from .widgets import Gdk, GLib, Gtk, gi, icon_button, later
 
 gi.require_version("Graphene", "1.0")
 from gi.repository import Graphene
@@ -187,8 +187,10 @@ class PagesArea(Gtk.ScrolledWindow):
 
 
 class PageViewer(Gtk.Window):
-    """`load()` devuelve las texturas, en orden (se llama desde un hilo); `first`: la que se ve al abrir; `room`: lo
-    más que puede medir. La ventana se enseña cuando ya sabe qué páginas tiene, con el tamaño que les va."""
+    """`load()` devuelve las páginas ya decodificadas (bytes de imagen), en orden (se llama desde un hilo: la
+    textura de GTK se construye aquí, de vuelta en el hilo principal, nunca en el de `load()` — issue #45);
+    `first`: la que se ve al abrir; `room`: lo más que puede medir. La ventana se enseña cuando ya sabe qué
+    páginas tiene, con el tamaño que les va."""
 
     def __init__(self, parent, title: str, room: tuple[int, int], load, first: int = 0):
         super().__init__(title=title, transient_for=parent)
@@ -215,8 +217,14 @@ class PageViewer(Gtk.Window):
             return True
         return self.area.key(value)
 
-    def _loaded(self, textures: list):
+    def _loaded(self, pages: list):
         self._parent.set_cursor(None)
+        textures = []
+        for data in pages:
+            try:
+                textures.append(Gdk.Texture.new_from_bytes(GLib.Bytes.new(data)))
+            except GLib.Error:
+                pass
         if not textures:
             self.area.column.append(Gtk.Label(label=_("No se pudieron leer las páginas de tu archivo: ¿lo has movido?"),
                                               wrap=True, margin_top=24, margin_bottom=24))

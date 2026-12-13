@@ -20,7 +20,9 @@ def test_boosts_add_up_may_be_negative_and_your_figure_wins():
     found = boosts.apply(moon_knight(), two)
     assert found.abilities[4].rank == "RM" and found.abilities[5].rank == "PR"
     assert found.karma == 60 + 20 - 16 and found.health == 7
-    assert boosts.shift(Stat("FE", 2), -2) == Stat("FE", 2) and boosts.shift(Stat(), 1) == Stat()
+    # FE ya no es el suelo (debajo está Nulo, issue #45 revisado): dos pasos abajo llega hasta ahí y no más
+    assert boosts.shift(Stat("FE", 2), -2) == Stat("SH0", 0) and boosts.shift(Stat("SH0", 0), -1) == Stat("SH0", 0)
+    assert boosts.shift(Stat(), 1) == Stat()
 
 
 def test_an_element_survives_being_saved_and_nonsense_is_ignored():
@@ -129,44 +131,58 @@ def test_powers_split_across_several_entries_of_the_same_block_get_fused_into_on
     picture = boosts.Element("", block="Powers/0", image="vuelo.png")
     loose = boosts.Element("", block="Powers/0", stats=[("En atmosfera planetaria", "AM 50")])
     given, count = boosts.migrate_tipos([level, picture, loose])
-    assert count == 2   # la fusión, y darle tipo (su hijo del dato suelto no se cuenta aparte)
+    assert count == 2   # la fusión, y darle sus aspectos (su hijo del dato suelto no se cuenta aparte)
     assert len(given) == 1
     fused = given[0]
-    assert fused.level == "EX 20" and fused.image == "vuelo.png" and fused.tipo == "alteration" and not fused.stats
-    assert fused.children == [boosts.Element("En atmosfera planetaria", kind="power", tipo="alteration", level="AM 50")]
+    assert fused.level == "EX 20" and fused.image == "vuelo.png" and fused.tipos == ["alteration"] and not fused.stats
+    assert fused.children == [boosts.Element("En atmosfera planetaria", kind="power", tipos=["alteration"], level="AM 50")]
 
 
 def test_a_real_conflict_between_two_split_entries_is_not_guessed_and_they_stay_apart():
     first = boosts.Element("", block="Powers/0", level="EX 20")
     second = boosts.Element("", block="Powers/0", level="RM 30")   # dos niveles distintos: no se sabe cuál es
     given, count = boosts.migrate_tipos([first, second])
-    assert count == 2   # no se funden, pero cada uno recibe tipo igualmente
-    assert len(given) == 2 and {element.tipo for element in given} == {"alteration"}
+    assert count == 2   # no se funden, pero cada uno recibe aspecto igualmente
+    assert len(given) == 2 and {tuple(element.tipos) for element in given} == {("alteration",)}
 
 
 def test_tipo_is_inferred_from_what_the_power_already_has():
     attack = boosts.Element("Garras", damage="RM 30")
-    defense = boosts.Element("Piel", children=[boosts.Element("", tipo="defense", guard_kind="protection", level="GD 10")])
-    gear = boosts.Element("Casco", gear=True)
+    defense = boosts.Element("Piel", children=[boosts.Element("", tipos=["defense"], guard_kind="protection", level="GD 10")])
+    gear = boosts.Element("Casco", gear=True)   # «gear» ya no es un aspecto: sin otros datos, cae en alteración
     alteration = boosts.Element("Conciencia Cósmica", mods={"R": 2})
     given, count = boosts.migrate_tipos([attack, defense, gear, alteration])
     assert count == 4
-    assert [element.tipo for element in given] == ["attack", "defense", "gear", "alteration"]
+    assert [element.tipos for element in given] == [["attack"], ["defense"], ["alteration"], ["alteration"]]
+    assert given[2].gear   # la marca booleana se conserva, aparte de sus aspectos
 
 
 def test_migrate_tipos_leaves_what_already_has_a_tipo_alone():
-    done = boosts.Element("Garras", tipo="attack", damage="RM 30")
+    done = boosts.Element("Garras", tipos=["attack"], damage="RM 30")
     given, count = boosts.migrate_tipos([done])
     assert count == 0 and given == [done]
+
+
+def test_a_power_mixing_concepts_keeps_every_aspect_it_has_data_for():
+    # Mjolnir: Ataque (lo lanzas) y Alteración (te da vuelo y controla el clima) a la vez (issue #45)
+    mjolnir = boosts.Element("Mjolnir", damage="RM 30", mods={"F": 2})
+    given, count = boosts.migrate_tipos([mjolnir])
+    assert count == 1 and given[0].tipos == ["attack", "alteration"]
+
+
+def test_migrating_adds_a_missing_aspect_without_dropping_the_one_already_chosen():
+    hammer = boosts.Element("Mjolnir", tipos=["attack"], damage="RM 30", mods={"F": 2})
+    given, count = boosts.migrate_tipos([hammer])
+    assert count == 1 and given[0].tipos == ["attack", "alteration"]
 
 
 def test_migrating_a_vehicles_own_stats_keeps_them_as_stats_not_as_manifestations():
     ship = boosts.Element("Sanctuary II", gear=True,
                            stats=[("Cuerpo", "MN 75"), ("Control", "CL3000"), ("Velocidad", "CL3000")])
     given, count = boosts.migrate_tipos([ship])
-    assert count == 1   # solo darle tipo: sus datos de vehículo no se cuentan como convertidos en hijos
+    assert count == 1   # solo marcarlo: sus datos de vehículo no se cuentan como convertidos en hijos
     migrated = given[0]
-    assert migrated.tipo == "gear" and not migrated.children
+    assert migrated.vehicle and migrated.tipos == ["alteration"] and not migrated.children
     assert migrated.stats == [("Cuerpo", "MN 75"), ("Control", "CL3000"), ("Velocidad", "CL3000")]
 
 
@@ -219,3 +235,15 @@ def test_decoding_sanitizes_by_form_dropping_unknown_fields_and_empty_rows():
 def test_renumbering_by_form_follows_its_forms_and_drops_removed_ones():
     by_form = {"0": {"level": "MN 75"}, "1": {"level": "AM 50"}}
     assert boosts.renumbered_by_form(by_form, [1, None]) == {"0": {"level": "AM 50"}}
+
+
+def test_decoding_sanitizes_a_manifestations_forms_to_fit_inside_its_powers():
+    # una manifestación con una forma que su poder no tiene no puede quedar fuera de sus formas (issue #45)
+    found = boosts.decode({"name": "Skin", "forms": [0, 1], "children": [
+        {"name": "Piel de dios", "forms": [1, 2]}, {"name": "Siempre", "forms": []}]})
+    assert [child.forms for child in found.children] == [[1], [0, 1]]
+
+
+def test_decoding_a_manifestation_with_no_valid_form_inherits_its_powers_forms():
+    found = boosts.decode({"name": "Skin", "forms": [0, 1], "children": [{"name": "Fuera", "forms": [5]}]})
+    assert found.children[0].forms == [0, 1]

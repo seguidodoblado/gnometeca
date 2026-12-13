@@ -296,12 +296,7 @@ class Fixes:
         def moved_row(row, member):
             if int(member) not in origins:
                 return row
-            changed = dict(row)
-            if row.get("forms"):
-                changed["forms"] = boosts.renumbered(row["forms"], origins[int(member)])
-            if row.get("by_form"):
-                changed["by_form"] = boosts.renumbered_by_form(row["by_form"], origins[int(member)])
-            return changed
+            return boosts.renumbered_row(row, origins[int(member)])
 
         moved = {member: [moved_row(row, member) for row in rows] for member, rows in elements.items()}
         blocks = {member: {block: found for block, forms in rows.items() if (found := (

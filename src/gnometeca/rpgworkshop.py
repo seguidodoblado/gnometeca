@@ -312,17 +312,13 @@ def categories(store, books) -> dict[str, str]:
     return found
 
 
-def move_block(record: r.Record, source: int, section: str, index: int, target: int) -> None:
-    """Pasa un bloque de texto de un personaje a otro, al final del mismo apartado."""
+def copy_block(record: r.Record, source: int, section: str, index: int, target: int) -> None:
+    """Copia un bloque de texto de un personaje a otro, al final del mismo apartado (se queda también en el de
+    origen)."""
     origin, destination = record.members[source], record.members[target]
     spanish, theirs = aligned(origin, section), aligned(destination, section)
-    blocks = origin.texts[section]
-    block = blocks.pop(index)
-    if not blocks:
-        del origin.texts[section]
-    destination.texts.setdefault(section, []).append(block)
-    set_spanish(destination, section, [*theirs, spanish.pop(index)])   # el español va con su texto
-    set_spanish(origin, section, spanish)
+    destination.texts.setdefault(section, []).append(origin.texts[section][index])
+    set_spanish(destination, section, [*theirs, spanish[index]])   # el español va con su texto
 
 
 def shift_block(record: r.Record, number: int, section: str, index: int, step: int) -> None:
