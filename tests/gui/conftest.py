@@ -47,6 +47,13 @@ def settle():
             break
 
 
+def open_folds(view):
+    """Los apartados de una ficha vienen plegados de serie, salvo Características (issue #45): para que una prueba
+    pueda leer su contenido sin tener que desplegarlo uno a uno."""
+    for fold in view.section_folds:
+        fold.set_expanded(True)
+
+
 def all_of(widget, kind, found=None) -> list:
     found = [] if found is None else found
     if isinstance(widget, kind):
@@ -220,8 +227,7 @@ def open_window(app, isolation):
     opened = []
 
     def build(**values):
-        # los Poderes, que de serie vienen plegados, abiertos: plegado, su contenido no se puede mirar
-        settings.Settings(**{"record_folds": {"Powers": True}, **values}).save()
+        settings.Settings(**values).save()
         window = window_module.Window(app)
         window.settings.translator = "assistant"   # el de las pruebas, de pega; Google nunca se llama de verdad
         window.present()

@@ -689,7 +689,7 @@ class RecordView(Gtk.Box):
         self.manifestation_form: tuple[str, int, int] | None = None   # la que se edita: (poder, puesto, su puesto; -1: nueva)
         self.original, self.problem = False, ""
         self.wide = False   # a la par con Características (ver `_set_wide_mode`): con dos columnas, no antes
-        self.folds: dict[str, bool] = dict(window.settings.record_folds)   # qué apartados dejas abiertos o cerrados
+        self.folds: dict[str, bool] = {}   # qué apartados dejas abiertos o cerrados, solo mientras dure esta ficha
         self.section_folds: list = []
         self.manifestation_folds: list = []
         self.block_folds: list = []
@@ -2701,8 +2701,7 @@ class RecordView(Gtk.Box):
                     body.append(self._other_forms(title, len(away), rest.grid))
                 if summary is not None:
                     top.append(summary)
-                placed[title] = self._fold(titles[title], body, title != "Powers" and bool(self._own(title))
-                                           or self.element_form == (f"+{title}", -1), title)
+                placed[title] = self._fold(titles[title], body, self.element_form == (f"+{title}", -1), title)
         for source, section in zip(original, shown, strict=True):
             empty(order.index(source.title))
             if source.title == "Background":
@@ -2714,7 +2713,7 @@ class RecordView(Gtk.Box):
                         table.stacked(labels.get(label, label), _value(value))
                     else:
                         table.row(labels.get(label, label), _value(value or "—"), wrap_label=True)
-                placed[source.title] = self._fold(_("Datos personales"), table.grid, True, source.title)
+                placed[source.title] = self._fold(_("Datos personales"), table.grid, False, source.title)
                 continue
             extra = None
             if self.elements is not None and source.title in self.blocks:
@@ -2756,7 +2755,7 @@ class RecordView(Gtk.Box):
             if source.title == "Powers" and self.elements is not None and (
                     summary := self._summary(source, section.fields)) is not None:
                 top.append(summary)
-            placed[source.title] = self._fold(titles[source.title], body, source.title in KEYED[1:], source.title)
+            placed[source.title] = self._fold(titles[source.title], body, False, source.title)
         empty(len(order))
         for widget in top:
             self.texts.append(widget)
@@ -2782,9 +2781,9 @@ class RecordView(Gtk.Box):
         return box
 
     def _folded(self, key: str, expanded: bool):
+        """Solo mientras dure esta ficha abierta: sin memoria entre sesiones ni entre personajes, para que siempre
+        se abra con el mismo aspecto (Características a la vista, lo demás plegado)."""
         self.folds[key] = expanded
-        self.window.settings.record_folds[key] = expanded
-        self.window.settings.save()
 
     def _language(self, original: bool):
         self.original = original

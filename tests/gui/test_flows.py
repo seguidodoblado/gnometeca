@@ -18,6 +18,7 @@ from conftest import (
     images,
     labels,
     load,
+    open_folds,
     pictures,
     pump,
     reset_record,
@@ -666,6 +667,7 @@ def test_a_role_playing_record_has_its_chart_and_is_translated_and_corrected(ope
             settle()
             return window._rpg_view
         view = draw()
+        open_folds(view)
         pump(lambda: view.chart.get_width() > 0, what="que se dibuje el gráfico")
         settle()
         assert view.chart.steps == [5, 4, 10, 5, 3, 3, None] and view.chart.rings == 10   # lo que falta, no es un cero
@@ -772,6 +774,7 @@ def test_the_role_playing_tab_shows_your_pages_and_remembers_a_choice(open_windo
     top = lambda widget: widget.compute_bounds(window.cat_scroll.get_child())[1].get_y()
     assert all(top(page) < top(window._rpg_view) for page in pictures(window.cat_scroll))   # las páginas, arriba
     pump(lambda: "Características" in chat_texts(window.cat_scroll), what="la ficha en tablas")
+    open_folds(window._rpg_view)
     shown = chat_texts(window.cat_scroll)
     assert {"Lucha", "Excelente · EX 20", "✓ Las sumas de salud y karma cuadran.", "Nombre real"} <= set(shown)
     assert all(p.measure(window_module.Gtk.Orientation.VERTICAL, -1)[0] > 100 for p in pictures(window.cat_scroll))
@@ -1323,6 +1326,8 @@ def test_a_book_record_is_not_read_again_after_reopening_the_application(open_wi
         window._rpg_read(handbook.Volume(str(book), status.st_size, status.st_mtime,
                                          [handbook.Entry("THOR", [5, 6])]))
         window._open_found_character(charsearch.Found("Thor", rpg=["THOR"]))
+        pump(lambda w=window: w._rpg_view is not None, what="la ficha (vista)")
+        open_folds(window._rpg_view)
         pump(lambda w=window: "Thor Odinson" in " ".join(chat_texts(w.cat_scroll)), what="la ficha")
         window.destroy()
     assert len(reads) == 1
@@ -1637,6 +1642,7 @@ def test_translating_a_record_does_not_move_the_scroll(open_window, monkeypatch)
     window.cat_scroll.get_child().set_vscroll_policy(window_module.Gtk.ScrollablePolicy.NATURAL)
     window._rpg_record(window._cat_load, holder, record, "x:1")
     view = window._rpg_view
+    open_folds(view)
     scrolled = window.cat_scroll.get_vadjustment()
 
     def calm():
@@ -2103,6 +2109,8 @@ def test_the_workshop_sliders_draw_the_chart_and_both_languages_are_edited(open_
     monkeypatch.setattr(rpgrecordview, "spanish_interface", lambda: True)
     monkeypatch.setattr(rpg, "page_image", lambda _path, page, _upright=False: make_cover(page, (600, 800)))
     window._open_found_character(charsearch.Found("Odin", rpg=["ODIN"]))
+    pump(lambda: window._rpg_view is not None, what="la ficha (vista)")
+    open_folds(window._rpg_view)
     pump(lambda: "mi versión" in chat_texts(window.cat_scroll), what="la ficha en español")
     shown = chat_texts(window.cat_scroll)
     assert "ES He flies." in shown and "ES Flight" in shown
@@ -2564,13 +2572,14 @@ def test_record_characteristics_and_personal_data_fold_and_the_sums_are_coloured
     assert verdict(view).has_css_class("taller-good")   # cuadran: en verde, como en el taller
     sections = folds(view)
     assert {"Características", "Datos personales", "Poderes"} <= set(sections)
-    assert sections["Características"].get_expanded() and sections["Datos personales"].get_expanded()
+    # de serie: Características a la vista, todo lo demás plegado, sin memoria entre fichas (issue #45)
+    assert sections["Características"].get_expanded() and not sections["Datos personales"].get_expanded()
     sections["Características"].set_expanded(False)
-    sections["Datos personales"].set_expanded(False)
+    sections["Datos personales"].set_expanded(True)
     view.redraw()   # al traducir o editar, la ficha se dibuja otra vez: lo plegado sigue plegado
     settle()
     sections = folds(view)
-    assert not sections["Características"].get_expanded() and not sections["Datos personales"].get_expanded()
+    assert not sections["Características"].get_expanded() and sections["Datos personales"].get_expanded()
     window._close_preview(None)
     _window, view = draw(99)
     assert verdict(view).has_css_class("taller-bad") and not verdict(view).has_css_class("taller-good")
@@ -3449,7 +3458,7 @@ def test_each_form_shows_what_is_its_own(open_window, tmp_path, monkeypatch):
     settle()
     assert store.belongs(0) == {"Powers/Needless": [1]} and "Powers" in view.others
     assert not view.others["Powers"].get_expanded()   # plegado
-    view.others["Powers"].set_expanded(True)
+    open_folds(view)   # para ver dentro, incluido el apartado «Poderes» (plegado de serie)
     settle()
     assert "Forma: Siegfried" in chat_texts(view)
     # el contacto se añade como un bloque más (ya no hay una vía aparte para «lo tuyo» sin texto que lo respalde)
@@ -3500,6 +3509,7 @@ def test_a_powers_title_and_chip_stay_together_even_in_a_wide_panel(open_window,
     holder.append(view)
     settle()
     pump(lambda: view.get_width() > 1000, what="que el panel se ensanche")
+    open_folds(view)   # Poderes viene plegado de serie: hace falta para medir su contenido
     settle()
     fold = next(e for e in view.block_folds
                if any(label.get_label() == "Mjolnir" for label in all_of(e.get_label_widget(), Gtk.Label)))
@@ -3507,6 +3517,8 @@ def test_a_powers_title_and_chip_stay_together_even_in_a_wide_panel(open_window,
     title = next(lbl for lbl in all_of(label_widget, Gtk.Label) if not lbl.has_css_class("title-chip"))
     chip = next(lbl for lbl in all_of(label_widget, Gtk.Label) if lbl.has_css_class("title-chip"))
     button = next(iter(all_of(label_widget, Gtk.Button)))
+    # recién desplegado el apartado, el título puede tardar un ciclo más en medirse de verdad
+    pump(lambda: title.compute_bounds(view)[1].get_width() > 0, what="que el título se mida")
     _ok1, title_bounds = title.compute_bounds(view)
     _ok2, chip_bounds = chip.compute_bounds(view)
     _ok3, button_bounds = button.compute_bounds(view)
@@ -3539,6 +3551,7 @@ def test_clicking_a_ranked_chip_opens_where_it_falls_in_the_three_scales(open_wi
     view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
     holder.append(view)
     settle()
+    open_folds(view)   # Poderes viene plegado de serie
     # la misma banda que ya se ve bajo la imagen (issue #45): pulsarla despliega debajo dónde cae, sin una tabla de
     # rangos aparte. La envuelve un Gtk.Box (rpgscale.wrap): el propio dato es un Gtk.Label seleccionable, y poner el
     # gesto ahí no basta (su gesto de selección de texto se queda con el clic antes de que llegue al nuestro, visto
@@ -3583,6 +3596,7 @@ def test_a_power_with_only_a_level_still_gets_its_own_ranked_band(open_window, t
     view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
     holder.append(view)
     settle()
+    open_folds(view)   # Poderes viene plegado de serie
     chip = next(label for label in all_of(view, Gtk.Label)
                if label.get_text() == "Sobrenatural · UN 100" and label.has_css_class("meta-value"))
     hook = chip.get_parent()
@@ -3705,6 +3719,10 @@ def test_a_manifestations_level_only_shows_up_under_the_form_you_are_viewing(ope
         boosts.Element("Nivel", kind="power", tipos=["alteration"], level="SHX 150", forms=[1])])])
     view = RecordView(window, rpgrecord.Record([member]), "surfer", elements=store)
     holder.append(view)
+    settle()
+    # solo el apartado «Poderes» (plegado de serie): la manifestación de otra forma debe seguir plegada
+    next(e for e in view.section_folds if e.get_label_widget() is not None
+        and e.get_label_widget().get_text() == "Poderes").set_expanded(True)
     settle()
 
     others_key = "manifestation:Powers/Teleport:0"
@@ -4173,6 +4191,7 @@ def test_a_lone_level_does_not_repeat_under_its_own_title_chip(open_window, tmp_
     view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
     holder.append(view)
     settle()
+    open_folds(view)   # Poderes viene plegado de serie
     texts = chat_texts(view)
     at = texts.index("Sobrenatural · UN 100")   # el chip de «Fuerza»: nada de «Nivel» a su alrededor, no se repite
     # entre el chip y la imagen van los rótulos de aspecto, siempre con texto, nunca solo el icono (issue #45)
@@ -4349,6 +4368,7 @@ def test_personal_data_change_with_the_form(open_window, tmp_path, monkeypatch):
     view = RecordView(window, rpgrecord.Record([member]), "thor", elements=store)
     holder.append(view)
     settle()
+    open_folds(view)   # Datos personales viene plegado de serie
     # los datos personales por forma se corrigen en el taller, no desde la ficha
     shop = taller.Workshop(window)
     shop.present()
@@ -4914,6 +4934,7 @@ def test_a_power_can_affect_someone_else_instead_of_your_own_character(open_wind
     view = RecordView(window, rpgrecord.Record([member]), "khan", elements=store)
     holder.append(view)
     settle()
+    open_folds(view)   # Poderes viene plegado de serie
     assert any(switch.get_tooltip_text() == "Aplicar esta mejora a las características"
               for switch in all_of(view, Gtk.Switch))
     store.save(0, [boosts.decode({"name": "Throne", "block": "Powers/Throne",
@@ -5025,7 +5046,7 @@ def test_assistant_templates_are_imported_used_and_deleted(open_window, tmp_path
 
 def test_powers_go_folded_below_the_short_sections_and_the_summary_opens_them(open_window, tmp_path, monkeypatch):
     Gtk = window_module.Gtk
-    window = open_window(record_folds={})
+    window = open_window()
     record = rpgrecord.Record([rpgrecord.Member("ANA", None, [("Real Name", "Ana")], {
         "powers": [("Leaping", "She leaps.")], "talents": [("", "Law.")], "history": [("", "Born.")]})])
     window._open_preview("Ficha de personaje", "", "catalog")
@@ -5043,12 +5064,12 @@ def test_powers_go_folded_below_the_short_sections_and_the_summary_opens_them(op
     assert titles and not powers.get_expanded()
     view.block_boxes["inside"] = powers.get_child()
     view._go_to("inside")
-    assert powers.get_expanded() and settings.Settings.load().record_folds["Powers"]
+    assert powers.get_expanded()   # sin memoria entre fichas (issue #45): no se guarda en los ajustes
 
 
 def test_personal_data_joins_characteristics_in_the_wide_two_column_layout(open_window):
     Gtk = window_module.Gtk
-    window = open_window(record_folds={})
+    window = open_window()
     statistics = rpgrecord.Statistics([rpgrecord.Stat("EX", rpgrecord.RANKS["EX"]) for _n in range(7)], 80)
     record = rpgrecord.Record([rpgrecord.Member("ANA", statistics, [("Real Name", "Ana")], {
         "powers": [("Leaping", "She leaps.")]})])
@@ -5227,6 +5248,7 @@ def test_translating_a_character_record_translates_the_block_titles_too(open_win
     window.cat_scroll.set_child(holder)
     window._rpg_record(window._cat_load, holder, record, "x:1")
     view = window._rpg_view
+    open_folds(view)   # Poderes viene plegado de serie
     view.translate_button.emit("clicked")
     pump(lambda: "ES Storm Call" in " ".join(chat_texts(view)), what="el título traducido")
     original = rpgrecord.sections(record.members[0])
