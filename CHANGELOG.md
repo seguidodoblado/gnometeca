@@ -5,6 +5,30 @@ en este archivo.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-14
+
+### Añadido
+
+- ComicVine: al identificar un número, ficha completa con créditos, personajes, equipos, lugares y saga; índice de la
+  serie navegable cuando no hay número o no coincide, con «Usar esta ficha» para confirmar.
+- Fichas de personaje de ComicVine con las imágenes de la biografía en su sitio y una galería de portadas de los cómics
+  en los que sale.
+
+### Cambiado
+
+- Sin cómic abierto, el hueco invita a arrastrar y soltar uno; «Sistema» va primero en tema e idioma; la efigie
+  cósmica apagada se ve mejor.
+
+### Corregido
+
+- Traducir con Google ya no descarta un campo entero si falla una parte.
+- Los cómics de un personaje de ComicVine ya no salen sin filtrar.
+- ComicVine ya no falla en una instalación nueva sin biblioteca catalogada.
+
+### Eliminado
+
+- La transferencia a GCstar y el botón de extraer la portada.
+
 ## [1.7.0] - 2026-12-13
 
 ### Añadido

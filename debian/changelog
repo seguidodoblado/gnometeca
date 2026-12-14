@@ -1,3 +1,14 @@
+gnometeca (1.8.0-1) noble; urgency=medium
+
+  * ComicVine: full credits, navigable series index, pictures in
+    character biographies and a gallery of the comics each character
+    appears in.
+  * Remove the GCstar transfer and the extract cover button.
+  * Fix unfiltered character comics and Google translation dropping
+    whole fields.
+
+ -- José Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>  Mon, 14 Dec 2026 04:41:48 +0100
+
 gnometeca (1.7.0-1) noble; urgency=medium
 
   * Several aspects per power, vehicles with a nature of their own, data

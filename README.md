@@ -40,7 +40,6 @@ todo vive en tu equipo.
   los años del material original (Universo Marvel o ComicVine).
 - **Escribe metadatos** `ComicInfo.xml` (el formato que entienden Kavita, Komga y ComicTagger), con deshacer y con
   datos de las fichas de Universo Marvel y de Tebeosfera.
-- **Transfiere** el cómic catalogado a tu colección de [GCstar](https://www.gcstar.org/), con su portada.
 - **Copias de seguridad** verificadas de sus índices y ajustes, con restauración.
 - **Busca dónde comprar** el ejemplar y abre otras webs de cómic.
 - **Consulta personajes**: sus fichas de Universo Marvel y Wikipedia y, si los añades, las de tus *Official Handbook*
@@ -117,7 +116,6 @@ everything lives on your own machine.
   original material (Universo Marvel or ComicVine).
 - **Writes** `ComicInfo.xml` metadata (the format read by Kavita, Komga and ComicTagger), with undo and data from
   Universo Marvel and Tebeosfera records.
-- **Transfers** the cataloged comic to your [GCstar](https://www.gcstar.org/) collection, with its cover.
 - **Verified backups** of its indexes and settings, with restore.
 - **Finds where to buy** the issue and opens other comic websites.
 - **Looks up characters**: their Universo Marvel and Wikipedia pages and, if you add them, those in your *Official

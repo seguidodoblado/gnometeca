@@ -14,7 +14,7 @@ autor no recibe ningún dato de quien la usa.
   escribe en tus archivos.
 - **Tus ajustes:** carpetas, patrón de nombres, mensaje, modelos y personalidad del asistente de IA, carpeta de las copias de seguridad
   y, si la pones, tu clave de la API de ComicVine.
-- **Registros de deshacer** de renombrados, metadatos y transferencias a GCstar.
+- **Registros de deshacer** de renombrados y metadatos.
 
 ## Dónde se guardan
 
@@ -123,7 +123,7 @@ author does not receive any data from the people who use it.
   fingerprint and read the barcode) and the `ComicInfo.xml` metadata that the application writes into your files.
 - **Your settings:** folders, naming pattern, AI assistant message, models and personality, backup folder and, if you set it, your
   ComicVine API key.
-- **Undo logs** for renames, metadata and GCstar transfers.
+- **Undo logs** for renames and metadata.
 
 ## Where it is stored
 
