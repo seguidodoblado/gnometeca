@@ -239,10 +239,11 @@ class ComicVineCharacters:
     def issues(self, api_key: str, character_id: int, offset: int = 0,
               limit: int = 100) -> tuple[list[IssueHit], int]:
         """Una página del listado de cómics en los que sale, con el total."""
-        # «v2»: fuerza a descartar lo que se cacheó con el filtro equivocado (character en vez de
-        # character_credits), que traía el listado entero sin filtrar.
+        # «v3»: fuerza a descartar lo que se cacheó filtrando /issues/ por personaje (ni «character» ni
+        # «character_credits» son campos admitidos ahí: el filtro se ignoraba sin avisar y daba el listado
+        # entero sin filtrar). Ahora se piden los números por su identificador, los que trae el propio personaje.
         return self._cached(
-            f"character-issues-v2:{character_id}:{offset}:{limit}",
+            f"character-issues-v3:{character_id}:{offset}:{limit}",
             lambda: self._client(api_key).character_issues(character_id, limit, offset),
             lambda raw: ([parse_issue(item) for item in raw[0]], raw[1]))
 

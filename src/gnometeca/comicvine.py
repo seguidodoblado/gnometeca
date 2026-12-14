@@ -74,11 +74,31 @@ class ComicVineClient:
         return self._get_page("issues", filter=filter_text, limit=limit, offset=offset, sort=sort,
                               field_list="id,name,issue_number,cover_date,volume,site_detail_url")
 
+    def character_issue_ids(self, character_id: int) -> list[int]:
+        """Todos los identificadores de números en los que sale, en el orden que ya los da ComicVine (los más
+        recientes primero; comprobado con Sif, 996 apariciones en una sola respuesta, sin paginar). `/issues/` no
+        admite filtrar por personaje: ni «character», ni «character_credits» ni «characters» hacen nada, el
+        filtro se ignora sin avisar y da el listado entero sin filtrar (más de un millón de números, issue #—,
+        visto con Sif). Lo que sí trae el personaje, de una sola vez, es su propia lista de números."""
+        data = self._get(f"character/4005-{character_id}", field_list="issue_credits")
+        return [int(item["id"]) for item in (data.get("issue_credits") or [])]
+
+    def issues_by_ids(self, ids: list[int]) -> dict[int, dict]:
+        """Ficha resumida (serie, número, fecha, enlace) de unos números por su identificador. El filtro `id`
+        admite varios valores separados por «|» (a diferencia de la coma, que exige todos los campos a la vez),
+        pero el orden de la respuesta no es el de la petición: se reordena en `character_issues`."""
+        if not ids:
+            return {}
+        filter_text = "id:" + "|".join(str(ident) for ident in ids)
+        results, _total = self._get_page("issues", filter=filter_text, limit=len(ids),
+                                         field_list="id,name,issue_number,cover_date,volume,site_detail_url")
+        return {int(item["id"]): item for item in results}
+
     def character_issues(self, character_id: int, limit: int = 100, offset: int = 0) -> tuple[list[dict], int]:
-        # «character» (lo que se usó al principio) no es un campo real de /issues/: el filtro se ignoraba sin
-        # avisar, y daba el listado entero sin filtrar (issue #—, visto con Sif: salían números de Dragon Ball y
-        # un total de más de un millón). El campo real del número que trae los personajes es «character_credits».
-        return self._issue_list(limit, offset, "cover_date:asc", character_credits=character_id)
+        ids = self.character_issue_ids(character_id)
+        page_ids = ids[offset:offset + limit]
+        by_id = self.issues_by_ids(page_ids)
+        return [by_id[ident] for ident in page_ids if ident in by_id], len(ids)
 
     def volume_issues(self, volume_id: int, limit: int = 100, offset: int = 0) -> tuple[list[dict], int]:
         # ComicVine ordena issue_number como texto («10» antes que «2»): se reordena aquí.

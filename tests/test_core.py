@@ -254,21 +254,31 @@ def test_comicvine_volume_issues_sorts_numbers_naturally():
     assert total == 5
 
 
-def test_comicvine_character_issues_filters_by_character_credits_not_character():
+def test_comicvine_character_issues_uses_the_characters_own_list_not_an_issues_filter():
     import json
 
-    captured = {}
+    captured = []
 
     def fetch(url: str) -> bytes:
-        captured["url"] = url
-        return json.dumps({"status_code": 1, "results": [], "number_of_total_results": 0}).encode()
+        captured.append(url)
+        if "/character/4005-77/" in url:
+            # el orden que da ComicVine (el más reciente primero): el 2 va antes que el 1 en la respuesta
+            return json.dumps({"status_code": 1, "results": {
+                "issue_credits": [{"id": 2}, {"id": 1}, {"id": 3}]}}).encode()
+        # /issues/ no admite filtrar por personaje (se probó con Sif: cualquier campo se ignora sin avisar y da
+        # el listado entero sin filtrar), así que el cliente pide los números de uno en uno por su identificador
+        issues = {1: {"id": 1, "issue_number": "1", "volume": {"name": "Blood"}},
+                 2: {"id": 2, "issue_number": "2", "volume": {"name": "Blood"}},
+                 3: {"id": 3, "issue_number": "3", "volume": {"name": "Blood"}}}
+        # la respuesta a un filtro por id no respeta el orden pedido: se devuelve a propósito desordenada
+        return json.dumps({"status_code": 1, "results": [issues[3], issues[1], issues[2]],
+                           "number_of_total_results": 3}).encode()
 
     client = ComicVineClient("k", fetch)
-    client.character_issues(1234)
-    # «character» no es un campo real de /issues/ (el filtro se ignoraba sin avisar, viendo el listado entero
-    # sin filtrar): el campo real es «character_credits».
-    assert "character_credits%3A1234" in captured["url"]
-    assert "filter=character%3A1234" not in captured["url"]
+    found, total = client.character_issues(77, limit=2, offset=0)
+    assert total == 3   # el total son todas sus apariciones, no solo la página
+    assert [issue["id"] for issue in found] == [2, 1]   # recorta la página y respeta el orden de issue_credits
+    assert not any("/issues/" in url and "character" in url for url in captured)
 
 
 def test_comicvine_role_fields_ignores_unknown_roles():
