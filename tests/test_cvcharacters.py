@@ -98,7 +98,7 @@ def test_issues_are_paginated_and_cached(tmp_path):
     assert Client.calls == [("issues", 7, 100, 0)]   # la segunda vez, de la caché
     assert total == 1 and found[0].series == "Blood" and found[0].number == "9"
     assert found[0].url == "https://comicvine.gamespot.com/blood-9"
-    raw, _when = cache.get_page("character-issues:7:0:100")
+    raw, _when = cache.get_page("character-issues-v2:7:0:100")
     assert b"clave-secreta" not in raw
 
 
