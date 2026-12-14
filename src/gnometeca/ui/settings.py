@@ -101,8 +101,7 @@ class SettingsMixin:
                 ("assistant", _("Asistente"), (self._settings_templates, self._settings_persona, self._settings_background,
                                           self._settings_assistant,
                                           self._settings_translation)),
-                ("collection", _("Colección"), (self._settings_gcstar, self._settings_undo)),
-                ("backup", _("Copias de seguridad"), (self._settings_backup,)),
+                ("backup", _("Copias de seguridad"), (self._settings_undo, self._settings_backup)),
                 ("credits", _("Créditos"), (self._settings_credits,))):
             page = self._box(spacing=14)
             for part in parts:
@@ -832,29 +831,6 @@ class SettingsMixin:
         for widget in (self.metadata_undo_button, self.metadata_undo_info):
             metadata.append(widget)
 
-    def _settings_gcstar(self, page):
-        """Ruta de la colección de GCstar."""
-        page = self._block(page, _("GCstar"), _("Tu colección, para «Transferir a GCstar…»."),
-                           details=_("Transferir a GCstar (botón «Transferir a GCstar…»): añade el cómic a una colección de GCstar sin "
-            "tocar el resto de su archivo .gcs, con su portada y contraportada junto a él, con la misma "
-            "convención de nombres que ya uses. Necesita que la carpeta del cómic esté en «Mi colección», "
-            "arriba, para saber dónde ponerlas."))
-        self.gcstar_entry = Gtk.Entry(text=self.settings.gcstar_path, hexpand=True,
-                                      placeholder_text=_("Archivo .gcs de tu colección"))
-        choose_gcstar = icon_button(("document-open-symbolic", "folder-open-symbolic"), _("Elegir archivo .gcs…"))
-        choose_gcstar.connect("clicked", self._choose_gcstar)
-        gcstar_line = Gtk.Box(spacing=8)
-        gcstar_line.append(self.gcstar_entry)
-        gcstar_line.append(choose_gcstar)
-        save_gcstar = icon_button(("document-save-symbolic",), _("Guardar"), halign=Gtk.Align.START)
-        save_gcstar.connect("clicked", self._save_gcstar_path)
-        self.gcstar_undo_button = icon_button(("edit-undo-symbolic", "view-refresh-symbolic"),
-                                              _("Deshacer la última transferencia a GCstar"), halign=Gtk.Align.START)
-        self.gcstar_undo_button.connect("clicked", self._undo_gcstar)
-        self.gcstar_info = Gtk.Label(xalign=0, wrap=True)
-        for widget in (gcstar_line, save_gcstar, self.gcstar_undo_button, self.gcstar_info):
-            page.append(widget)
-
     def _settings_backup(self, page):
         """Copias de seguridad."""
         page = self._block(page, _("Copias de seguridad"), _("Tus índices, ajustes y registros de deshacer, en un .zip."),
@@ -925,7 +901,6 @@ class SettingsMixin:
         self.persona_view.get_buffer().set_text(self.settings.assistant_personality)
         self.persona_greeting.set_text(self.settings.assistant_greeting)
         self._show_personas()
-        self.gcstar_entry.set_text(self.settings.gcstar_path)
         self.backup_entry.set_text(self.settings.backup_dir)
         self.backup_keep.set_value(self.settings.backup_keep)
         self._show_translate_models()
@@ -1093,21 +1068,3 @@ class SettingsMixin:
         self.settings.save()
         self.key_info.set_text(_("Clave guardada."))
 
-    def _choose_gcstar(self, _button):
-        gcs_filter = Gtk.FileFilter(name=_("Colección de GCstar"))
-        gcs_filter.add_pattern("*.gcs")
-        Gtk.FileDialog(title=_("Archivo .gcs de GCstar"), default_filter=gcs_filter).open(self, None,
-                                                                                      self._gcstar_path_chosen)
-
-    def _gcstar_path_chosen(self, dialog, result):
-        try:
-            self.gcstar_entry.set_text(dialog.open_finish(result).get_path())
-        except GLib.Error:
-            pass  # Selección cancelada.
-
-    def _save_gcstar_path(self, _button):
-        self.settings.gcstar_path = self.gcstar_entry.get_text().strip()
-        self.settings.save()
-        self._refresh_gcstar_marks()
-        self.gcstar_info.set_text(_("Ruta guardada.") if self.settings.gcstar_path else
-                                  _("Ruta guardada (vacía): el botón «Transferir a GCstar…» queda desactivado."))

@@ -39,7 +39,7 @@ def data(tmp_path):
     folder = tmp_path / "datos"
     folder.mkdir()
     sources = {"config.json": folder / "config.json", "library.db": folder / "library.db",
-               "renames.log": folder / "renames.log", "gcstar.log": folder / "gcstar.log"}
+               "renames.log": folder / "renames.log", "extra.log": folder / "extra.log"}
     sources["config.json"].write_text('{"api_key": "secreta"}')
     _db(sources["library.db"], ["a", "b"])
     sources["renames.log"].write_text("uno\n")
@@ -51,7 +51,7 @@ def test_create_makes_a_verified_zip_with_a_manifest_and_skips_missing_files(dat
     archive = create(dest, MANUAL, sources, "1.2.3")
     assert archive.parent == dest and archive.name.endswith("-manual.zip")
     manifest = backup.read_manifest(archive)
-    assert set(manifest["files"]) == {"config.json", "library.db", "renames.log"}   # gcstar.log no existe
+    assert set(manifest["files"]) == {"config.json", "library.db", "renames.log"}   # extra.log no existe
     assert manifest["app_version"] == "1.2.3" and manifest["kind"] == MANUAL
     assert not list(dest.glob("*.part")) and not list(dest.glob(".copia-*"))       # sin restos temporales
     assert archive.stat().st_mode & 0o777 == 0o600                                   # lleva la clave de ComicVine
@@ -106,7 +106,7 @@ def test_unchanged_since_last_detects_any_change_and_new_or_missing_files(data):
     assert not unchanged_since_last(dest, sources)                  # cambió un archivo
     create(dest, AUTO, sources)
     assert unchanged_since_last(dest, sources)
-    sources["gcstar.log"].write_text("nuevo")
+    sources["extra.log"].write_text("nuevo")
     assert not unchanged_since_last(dest, sources)                  # apareció un archivo que la copia no tiene
 
 

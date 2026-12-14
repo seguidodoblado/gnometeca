@@ -156,8 +156,6 @@ class ResultsMixin:
             head.append(source_chip(candidate.source, css_class))
         else:
             head.append(Gtk.Label(label=candidate.source, valign=Gtk.Align.CENTER, css_classes=["dim-label"]))
-        if candidate.path:
-            head.append(self._gcstar_mark(candidate.path))
         if (mark := self._row_mark(candidate)) is not None:
             head.append(mark)
         text.append(head)

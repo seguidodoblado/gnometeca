@@ -4,16 +4,6 @@ from pathlib import Path
 
 from gnometeca import assistant
 
-GCS = """<?xml version="1.0" encoding="UTF-8"?>
-<collection type="GCcomics" items="0" version="1.8.0">
- <information>
-  <maxId>0</maxId>
-  <name>Comics</name>
- </information>
-
-</collection>
-"""
-
 
 def fake_opencode(tmp_path, monkeypatch) -> None:
     """Un «opencode» de mentira: el agente de las pruebas, en lugar del de la aplicación."""

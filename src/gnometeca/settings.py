@@ -18,7 +18,6 @@ UNIVERSOMARVEL_DB = _xdg("XDG_DATA_HOME", ".local/share") / "universomarvel.db"
 TEBEOSFERA_DB = _xdg("XDG_DATA_HOME", ".local/share") / "tebeosfera.db"
 RENAME_LOG = _xdg("XDG_DATA_HOME", ".local/share") / "renames.log"
 METADATA_LOG = _xdg("XDG_DATA_HOME", ".local/share") / "metadata.log"
-GCSTAR_LOG = _xdg("XDG_DATA_HOME", ".local/share") / "gcstar.log"
 HANDBOOK_INDEX = _xdg("XDG_DATA_HOME", ".local/share") / "handbook.json"   # índice de tu Official Handbook
 RPG_INDEX = _xdg("XDG_DATA_HOME", ".local/share") / "rpg.json"   # índice de tus libros del juego de rol (TSR)
 RPG_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "rpg-es.json"   # sus traducciones y tus correcciones
@@ -47,7 +46,6 @@ class Settings:
     folders: list[str] = field(default_factory=list)
     pattern: str = "{nombre} {volumen} {bandera} [{contenido}] ({edicion}) - {sello} - {editorial}"   # ver naming.py
     prompt: str = PROMPT   # primer mensaje al asistente; {image} es la portada
-    gcstar_path: str = ""   # archivo .gcs de GCstar al que transferir cómics ya catalogados
     backup_dir: str = ""    # carpeta de las copias de seguridad; vacía: sin copias automáticas ni manuales
     backup_keep: int = 5    # cuántas copias automáticas se conservan (las manuales no se borran solas)
     dark_mode: bool | None = None   # tema elegido (True oscuro, False claro); None: el que tenga el sistema
@@ -80,7 +78,7 @@ class Settings:
         widths = data.get("panel_widths")
         loaded = cls(str(data.get("api_key", "")), [str(f) for f in data.get("folders", [])],
                    str(data.get("pattern") or cls.pattern),
-                   str(data.get("prompt") or cls.prompt), str(data.get("gcstar_path", "")),
+                   str(data.get("prompt") or cls.prompt),
                    str(data.get("backup_dir", "")), _positive(data.get("backup_keep"), cls.backup_keep),
                    data["dark_mode"] if isinstance(data.get("dark_mode"), bool) else None,
                    data["language"] if data.get("language") in LANGUAGES else None,
@@ -111,7 +109,7 @@ class Settings:
             json.dump({"api_key": self.api_key, "folders": self.folders, "pattern": self.pattern,
                        "folder_pattern": self.folder_pattern,
                        "prompt": "" if self.prompt.strip() == PROMPT else self.prompt,   # el de serie no se congela
-                       "gcstar_path": self.gcstar_path, "backup_dir": self.backup_dir,
+                       "backup_dir": self.backup_dir,
                        "backup_keep": self.backup_keep, "dark_mode": self.dark_mode,
                        "language": self.language, "assistant_model": self.assistant_model,
                        "assistant_background": self.assistant_background,

@@ -45,7 +45,6 @@ from .constants import (
     COVER_WIDTH,
     GCD_HOST,
     GCD_SITE,
-    GCSTAR_ICONS,
     MAX_ALTERNATIVES,
     MIN_PANEL_WIDTH,
     PANEL_FRAME,
@@ -133,7 +132,6 @@ class PreviewMixin:
         self.ficha_used.append(self.ficha_metadata)
         self.preview.append(self.ficha_used)
         self.ficha_used.set_margin_start(PANEL_MARGIN)
-        self.preview.append(self._gcstar_strip())
         self.preview_stack.set_margin_start(PANEL_MARGIN)
         self.preview.append(self.preview_stack)
         return self.preview
@@ -147,38 +145,6 @@ class PreviewMixin:
         label.set_natural_wrap_mode(Gtk.NaturalWrapMode.NONE)
         label.set_justify(Gtk.Justification.CENTER)
 
-    def _gcstar_strip(self):
-        """Debajo de «Ficha en uso», en azul: si el cómic está ya en tu GCstar y el botón para transferirlo."""
-        self.ficha_gcstar = Gtk.Box(spacing=10, visible=False, css_classes=["ficha-gcstar"], margin_bottom=4,
-                                    margin_start=PANEL_MARGIN, margin_end=4)
-        self.ficha_gcstar.append(Gtk.Image(icon_name=pick_icon(*GCSTAR_ICONS), pixel_size=16, valign=Gtk.Align.CENTER,
-                                           css_classes=["ficha-gcstar-mark"]))
-        state = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
-        state.append(Gtk.Label(label="GCstar", xalign=0, wrap=True, css_classes=["heading"]))
-        self.ficha_gcstar_state = Gtk.Label(xalign=0, wrap=True, max_width_chars=22, css_classes=["ficha-used-hint"])
-        state.append(self.ficha_gcstar_state)
-        self.ficha_gcstar.append(state)
-        self.ficha_transfer = icon_button(GCSTAR_ICONS, _("Transferir a GCstar"), valign=Gtk.Align.CENTER,
-                                          css_classes=["suggested-action", "ficha-gcstar-send"])
-        self.ficha_transfer.connect("clicked", self._open_gcstar_transfer)
-        self._strip_button(self.ficha_transfer)
-        self.ficha_gcstar.append(self.ficha_transfer)
-        return self.ficha_gcstar
-
-    def _refresh_ficha_gcstar(self, target):
-        done = target is not None and target in self._gcstar_transferred()
-        collection = bool(self.settings.gcstar_path.strip())
-        if done:
-            state = _("Ya está en tu colección")
-        elif target is None:
-            state = _("Abre antes el cómic")
-        elif not collection:
-            state = _("Indica tu colección en Ajustes")
-        else:
-            state = _("Aún no está en tu colección")
-        self.ficha_gcstar_state.set_text(state)
-        self.ficha_transfer.set_sensitive(target is not None and collection and not done)
-
     def _set_shown_ficha(self, shown: tuple[str, str] | None):
         self._ficha_shown = shown
         self._refresh_ficha_actions()
@@ -188,11 +154,8 @@ class PreviewMixin:
         shown = self._ficha_shown
         chosen = shown is not None and self.selected is not None and ficha_key(self.selected) == shown
         self.ficha_used.set_visible(chosen)
-        self.ficha_gcstar.set_visible(chosen)
         self.use_ficha.set_visible(shown is not None and not chosen)
         target = self._normalize_target()
-        if chosen:
-            self._refresh_ficha_gcstar(target)
         ready = target is not None
         self.ficha_metadata.set_sensitive(ready)
         self.ficha_metadata.set_tooltip_text(

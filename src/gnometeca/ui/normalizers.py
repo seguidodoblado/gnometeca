@@ -36,7 +36,6 @@ from ..universomarvel import UniversoMarvelClient, UniversoMarvelError, Universo
 from .constants import (
     COMICVINE_HOST,
     DEFAULT_PATTERN,
-    GCSTAR_ICONS,
 )
 from .widgets import (
     GLib,
@@ -44,7 +43,6 @@ from .widgets import (
     Pango,
     icon_button,
     later,
-    set_icon_button,
 )
 
 
@@ -62,15 +60,9 @@ class NormalizersMixin:
         self.normalize_button.set_sensitive(target is not None)
         self.metadata_button.set_sensitive(target is not None)
         self.export_cover_button.set_sensitive(target is not None)
-        done = target is not None and target in self._gcstar_transferred()   # no hace falta ni intentarlo
-        self.gcstar_cover_mark.set_visible(done)
-        self.gcstar_button.set_sensitive(target is not None and not done and bool(self.settings.gcstar_path.strip()))
-        set_icon_button(self.gcstar_button, GCSTAR_ICONS,
-                        _("Ya está en GCstar") if done else _("Transferir a GCstar…"))
-        self.gcstar_button.get_child().set_halign(Gtk.Align.START)
         self._refresh_ficha_actions()
 
-    # ---- Extraer la portada como imagen (para catalogadores externos como GCstar) -----------
+    # ---- Extraer la portada como imagen (para catalogadores externos) -----------------------
     def _normalize(self, _button):
         target = self._normalize_target()
         if target is None:

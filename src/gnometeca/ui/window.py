@@ -27,7 +27,6 @@ from .constants import (
     WINDOW_WIDTH,
 )
 from .cvpanel import ComicVineCharactersMixin
-from .gcstar import GcstarMixin
 from .handbook import HandbookMixin
 from .icons import ensure_icons, icon_file
 from .identify import IdentifyMixin
@@ -58,7 +57,7 @@ from .workshop import WorkshopMixin
 ICONS = Path(__file__).resolve().parent.parent / "assets" / "icons"
 
 
-class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixin, ChatAppsMixin, ComicVineCharactersMixin, GcstarMixin, HandbookMixin, IdentifyMixin, LibraryMixin, LocalPanelMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, RpgMixin, VersionMixin, SettingsMixin, ViewerMixin, WorkshopMixin, Gtk.ApplicationWindow):
+class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixin, ChatAppsMixin, ComicVineCharactersMixin, HandbookMixin, IdentifyMixin, LibraryMixin, LocalPanelMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, RpgMixin, VersionMixin, SettingsMixin, ViewerMixin, WorkshopMixin, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Gnometeca")
         self.set_default_size(WINDOW_WIDTH, WINDOW_HEIGHT)
@@ -90,8 +89,6 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixi
         self.logo_dir = self.cache_dir / "logos"   # logotipos de editoriales (ver logos.py)
         self.source_file: Path | None = None   # CBR/CBZ abierto: el que se puede normalizar
         self.selected: Candidate | None = None
-        self._gcstar_cache: tuple = (False, None)   # (estado del .gcs, lo que ya contiene)
-        self._gcstar_marks: list = []               # (archivo, marca) de cada fila de «Mi colección»
         self._marvel_request = 0   # descarta la respuesta de una ficha si ya se eligió otra cosa
         self._cv_preview_request = 0   # igual, para la vista previa de un número del índice de ComicVine
         self._cv_previewed: Candidate | None = None   # esa ficha, vista pero aún no elegida: la confirma «Usar esta ficha»

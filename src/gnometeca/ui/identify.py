@@ -46,7 +46,6 @@ from .constants import (
     COMICVINE_HOST,
     COVER_WIDTH,
     FALLBACK_ICON,
-    GCSTAR_ICONS,
     LIVE_DELAY_MS,
     META_MAX_HEIGHT,
 )
@@ -138,17 +137,11 @@ class IdentifyMixin:
         return controls
 
     def _identify_catalog_menu(self, folder_button, meta_folder):
-        """Menú «Catalogar»: todo lo que escribe o exporta (nombres, metadatos y GCstar)."""
-        self.gcstar_button = icon_button(GCSTAR_ICONS, _("Transferir a GCstar…"),
-                                         sensitive=False, tooltip_text=(
-            _("Añade el cómic a tu colección de GCstar (créditos, editorial, año, páginas, portada y "
-            "contraportada) sin tocar el resto de su archivo .gcs; configúralo en Ajustes")))
-        self.gcstar_button.connect("clicked", self._open_gcstar_transfer)
+        """Menú «Catalogar»: todo lo que escribe o exporta (nombres y metadatos)."""
         popover = Gtk.Popover()
         entries = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6,
                           margin_start=6, margin_end=6)
-        for group in ((self.normalize_button, folder_button), (self.metadata_button, meta_folder),
-                      (self.gcstar_button,)):
+        for group in ((self.normalize_button, folder_button), (self.metadata_button, meta_folder)):
             if entries.get_first_child() is not None:
                 entries.append(Gtk.Separator(margin_top=2, margin_bottom=2))
             for button in group:
@@ -161,8 +154,7 @@ class IdentifyMixin:
         content.append(Gtk.Image(icon_name=pick_icon("document-edit-symbolic", FALLBACK_ICON)))
         content.append(Gtk.Label(label=_("Catalogar")))
         content.append(Gtk.Image(icon_name=pick_icon("pan-down-symbolic")))
-        return Gtk.MenuButton(child=content, popover=popover, tooltip_text=_(
-            "Normalizar nombres, escribir metadatos y transferir a GCstar"))
+        return Gtk.MenuButton(child=content, popover=popover, tooltip_text=_("Normalizar nombres y escribir metadatos"))
 
     def _identify_cover_column(self):
         """Columna izquierda: portada, sus acciones, navegación de páginas y panel del ComicInfo.xml."""
@@ -204,11 +196,8 @@ class IdentifyMixin:
             "de portada en GCstar); no la recodifica, así que conserva su calidad original")))
         self.export_cover_button.connect("notify::sensitive", lambda b, _p: b.set_visible(b.get_sensitive()))
         self.export_cover_button.connect("clicked", self._export_cover)
-        # a la vista nada más abrir el cómic, sin desplegar «Catalogar»
-        self.gcstar_cover_mark = self._gcstar_chip(visible=False)
-        # una sola línea fina bajo la portada, sin taparla: la marca, las páginas y la extracción
+        # una sola línea fina bajo la portada, sin taparla: las páginas y la extracción
         cover_actions = Gtk.CenterBox()
-        cover_actions.set_start_widget(self.gcstar_cover_mark)
         cover_actions.set_center_widget(self.page_nav)
         cover_actions.set_end_widget(self.export_cover_button)
         click = Gtk.GestureClick()   # doble clic: la página a la vista, en una ventana grande
@@ -779,7 +768,6 @@ class IdentifyMixin:
         self.results.unselect_all()
         while (row := self.results.get_first_child()) is not None:
             self.results.remove(row)
-        self._gcstar_marks = []
         # lo que ya tienes, siempre arriba: la ficha que elijas va detrás
         self.candidates = sorted(candidates, key=lambda found: found.source != "Mi colección")
         for candidate in self.candidates:
@@ -864,5 +852,3 @@ class IdentifyMixin:
 
     def _export_cover_failed(self, error):
         self.status.set_text(_("No se pudo extraer la portada: {error}").format(error=error))
-
-    # ---- Transferir a GCstar ---------------------------------------------------------------------
