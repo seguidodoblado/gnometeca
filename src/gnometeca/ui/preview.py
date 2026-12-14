@@ -509,7 +509,7 @@ class PreviewMixin:
         self._cv_previewed = candidate
         row = Gtk.Box(spacing=10)
         if candidate.cover and (picture := self._cat_picture(candidate.cover)) is not None:
-            picture.set_size_request(70, 100)
+            picture.set_size_request(170, 260)   # como el resto de portadas del catálogo (catalog.COVER_SIZE)
             row.append(picture)
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
         text.append(Gtk.Label(label=candidate.title, xalign=0, wrap=True, max_width_chars=40, css_classes=["heading"]))
