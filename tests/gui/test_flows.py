@@ -26,7 +26,7 @@ from conftest import (
     sheets,
 )
 from covers import jpeg, make_cover
-from fakes import GCS, fake_opencode
+from fakes import fake_opencode
 from PIL import Image
 
 from gnometeca import (
@@ -62,7 +62,7 @@ def test_window_starts_empty(open_window):
     window = open_window()
     assert window.notebook.get_n_pages() == 3
     assert window.status.get_text() == "" and not window.status.get_visible()
-    assert not window.metadata_button.get_sensitive() and not window.gcstar_button.get_sensitive()
+    assert not window.metadata_button.get_sensitive()
 
 
 def test_open_cbz_and_reset(open_window, comic):
@@ -71,8 +71,7 @@ def test_open_cbz_and_reset(open_window, comic):
     assert window.source_file == comic
     assert not window.cover_placeholder.get_visible()
     assert window.page_nav.get_visible()
-    assert window.metadata_button.get_sensitive() and window.export_cover_button.get_sensitive()
-    assert not window.gcstar_button.get_sensitive()   # sin archivo .gcs configurado
+    assert window.metadata_button.get_sensitive()
 
     window._reset()
     settle()
@@ -120,55 +119,13 @@ def test_invalid_metadata_cannot_be_applied(open_window, comic):
     dialog["window"].close()
 
 
-def open_gcstar_dialog(window, comic: Path):
-    load(window, comic)
-    assert window.gcstar_button.get_sensitive()
-    window.gcstar_button.emit("clicked")
-    pump(lambda: hasattr(window, "gcstar_dialog"), what="el diálogo de GCstar")
-    return window.gcstar_dialog
-
-
-def test_transfer_to_gcstar_and_undo(open_window, comic, collection, tmp_path):
-    window = open_window(gcstar_path=str(collection), folders=[str(tmp_path / "comics")])
-    dialog = open_gcstar_dialog(window, comic)
-    assert dialog["entries"]["type"].get_text() == "Americano"
-    dialog["apply"].emit("clicked")
-    pump(lambda: not dialog["window"].get_visible(), what="que termine la transferencia")
-    assert "<item " in collection.read_text(encoding="utf-8")
-    assert len(list((collection.parent / "comics").rglob("*.jpg"))) == 2
-    assert window.status.get_text().startswith("Transferido a GCstar")
-
-    window.gcstar_undo_button.emit("clicked")
-    pump(window.gcstar_undo_button.get_sensitive, what="que se deshaga la transferencia")
-    assert "<item " not in collection.read_text(encoding="utf-8")
-    assert not list((collection.parent / "comics").rglob("*.jpg"))
-
-
-def test_gcstar_file_error_is_shown_in_the_dialog(open_window, comic, collection, tmp_path):
-    """Regresión de la 0.45.0: si la portada ya existía, el diálogo se quedaba bloqueado sin mensaje."""
-    window = open_window(gcstar_path=str(collection), folders=[str(tmp_path / "comics")])
-    existing = collection.parent / "comics" / "USA" / "Serie" / "Serie 001 - Portada.jpg"
-    existing.parent.mkdir(parents=True)
-    existing.write_bytes(b"ya estaba")
-    dialog = open_gcstar_dialog(window, comic)
-    dialog["apply"].emit("clicked")
-    pump(lambda: bool(dialog["problem"].get_text()), what="el error en el diálogo")
-    assert dialog["window"].get_visible() and dialog["apply"].get_sensitive()
-    assert existing.read_bytes() == b"ya estaba"
-    assert collection.read_text(encoding="utf-8") == GCS
-    dialog["window"].close()
-
-
-def test_settings_are_saved(open_window, comic, collection):
+def test_settings_are_saved(open_window, comic):
     window = open_window()
     load(window, comic)
     window.key.set_text("  clave  ")
     window._save_key(None)
-    window.gcstar_entry.set_text(str(collection))
-    window._save_gcstar_path(None)
     saved = settings.Settings.load()
-    assert saved.api_key == "clave" and saved.gcstar_path == str(collection)
-    assert window.gcstar_button.get_sensitive()
+    assert saved.api_key == "clave"
 
 
 def test_backup_now(open_window, tmp_path):
@@ -505,13 +462,6 @@ def test_the_chosen_ficha_is_marked_and_can_be_used_again(open_window, comic, mo
     settle()
     assert window.ficha_used.get_visible()
 
-    # debajo, GCstar: sin tu colección indicada no se puede; con ella, sí; y si ya está, queda desactivado
-    assert window.ficha_gcstar.get_visible() and not window.ficha_transfer.get_sensitive()
-    assert window.ficha_gcstar_state.get_text() == "Indica tu colección en Ajustes"
-    window.settings.gcstar_path = "/no/existe/comics.gcs"
-    window._update_normalize()
-    assert window.ficha_transfer.get_sensitive()
-    assert window.ficha_gcstar_state.get_text() == "Aún no está en tu colección"
     gtk = window_module.Gtk.Settings.get_default()
     before = gtk.get_property("gtk-xft-dpi")
     for scale in (1.0, 1.25, 1.75):
@@ -520,11 +470,6 @@ def test_the_chosen_ficha_is_marked_and_can_be_used_again(open_window, comic, mo
         needed = window.preview.measure(window_module.Gtk.Orientation.HORIZONTAL, -1)[0]
         assert needed <= window.preview.get_size_request()[0], (scale, needed)
     gtk.set_property("gtk-xft-dpi", before)
-    sent = []
-    monkeypatch.setattr(window_module.Window, "_gcstar_transferred", lambda _self: {window.source_file})
-    window._update_normalize()
-    assert not window.ficha_transfer.get_sensitive()
-    assert window.ficha_gcstar_state.get_text() == "Ya está en tu colección" and not sent
 
     asked = []
     monkeypatch.setattr(window, "_start_metadata", lambda where, files: asked.append((where, window.selected)))
@@ -532,7 +477,6 @@ def test_the_chosen_ficha_is_marked_and_can_be_used_again(open_window, comic, mo
     assert asked == [(window.source_file, fresh)]
     window._close_preview(None)
     assert not window.ficha_used.get_visible() and not window.use_ficha.get_visible()
-    assert not window.ficha_gcstar.get_visible()
 
 
 def test_character_wikipedia_and_comicvine_data_are_drawn_as_tables(open_window):
@@ -575,6 +519,59 @@ def test_character_wikipedia_and_comicvine_data_are_drawn_as_tables(open_window)
 
     window._show_native(Candidate("Alf", "ComicVine", number="3", year="1988"))
     assert [window.native_values[key].get_text() for key in ("name", "year", "issue")] == ["Alf", "1988", "#3"]
+    assert window.native_facts.get_first_child() is None   # sin créditos ni resumen, no hay nada que enseñar
+
+    rich = Candidate("Alf", "ComicVine", number="3", year="1988", publisher="Acme",
+                     extra={"Writer": "Jane Writer", "Characters": "Thor, Loki", "Summary": "Un resumen."})
+    window._show_native(rich)
+    found = chat_texts(window.native_facts)
+    assert "Editorial" in found and "Acme" in found
+    assert "Guion" in found and "Jane Writer" in found
+    assert "Personajes" in found and "Thor, Loki" in found
+    assert "Un resumen." in found
+    window._close_preview(None)
+
+
+def test_comicvine_series_without_a_number_offers_its_index_in_natural_order(open_window, monkeypatch):
+    window = open_window()
+    window.settings.api_key = "clave"
+
+    numbers = ["9", "11", "2", "1", "10"]   # como lo daría la API, sin ordenar bien
+
+    def _issue_list(_self, limit, offset, _sort, **_filters):
+        results = [{"id": at, "issue_number": value, "volume": {"name": "Right Series"}}
+                   for at, value in enumerate(numbers)]
+        return results[offset:offset + limit], len(numbers)
+
+    def issues(_self, _volume_id, number):
+        return [{"id": 99, "issue_number": number, "name": "Elegido", "cover_date": "1999-01-01",
+                 "volume": {"name": "Right Series"}, "site_detail_url": "http://cv/x", "image": {}}]
+
+    def issue(_self, ident):
+        return {"id": ident, "issue_number": "2", "name": "Elegido", "cover_date": "1999-01-01",
+                "volume": {"name": "Right Series"}, "site_detail_url": "http://cv/x", "image": {},
+                "person_credits": [{"name": "Jane Writer", "role": "writer"}]}
+
+    monkeypatch.setattr(comicvine.ComicVineClient, "_issue_list", _issue_list)
+    monkeypatch.setattr(comicvine.ComicVineClient, "issues", issues)
+    monkeypatch.setattr(comicvine.ComicVineClient, "issue", issue)
+
+    series = Candidate("Right Series", "ComicVine", extra={"level": "series", "volume_id": "1"})
+    window._show_candidates([series])
+    window.results.select_row(window.results.get_row_at_index(0))
+    settle()
+
+    index_buttons = all_of(window.cat_scroll, window_module.Gtk.Button)
+    assert [b.get_label() for b in index_buttons] == ["1", "2", "9", "10", "11"]   # orden natural, no de texto
+
+    index_buttons[1].emit("clicked")   # el «2»: se enseña, pero no se elige todavía
+    settle()
+    assert window.selected is series and window.use_ficha.get_visible()
+    assert window._cv_previewed.extra["Writer"] == "Jane Writer"   # de la ficha completa por identificador
+
+    window.use_ficha.emit("clicked")   # «Usar esta ficha»: ahora sí se elige
+    settle()
+    assert window.selected.number == "2" and window.selected.title == "Right Series #2"
     window._close_preview(None)
 
 
@@ -848,10 +845,6 @@ def test_a_local_result_shows_your_series_and_that_file(open_window, tmp_path, s
         assert any("Faltan: 2, 4-39, 41-49" in text for text in shown)
         assert any(text.startswith("✓ Sí (faltan: Año") for text in shown)
         assert any(text.startswith("CBZ · 1 página") for text in shown)
-        for there, text in ((True, "✓ Ya está"), (False, "No está")):   # con su icono solo cuando está, y siempre el texto
-            cell = window._local_gcstar(there)
-            assert chat_texts(cell) == [text]
-            assert [image.get_icon_name() for image in images(cell)] == (["gnometeca-gcstar-symbolic"] if there else [])
         have = [number for number, button in window.local_numbers.items() if button.get_sensitive()]
         assert have == [1, 3, 40] and len(window.local_numbers) == 49
         assert window.local_numbers[3].has_css_class("suggested-action")
@@ -897,14 +890,13 @@ def test_the_character_bar_never_widens_the_panel(open_window, scale):
 def test_settings_are_split_in_sections_behind_a_sidebar(open_window):
     window = open_window()
     stack = window.settings_stack
-    pages = {name: stack.get_child_by_name(name) for name in ("general", "sources", "assistant", "collection",
-                                                             "backup", "credits")}
+    pages = {name: stack.get_child_by_name(name) for name in ("general", "sources", "assistant", "backup", "credits")}
     assert all(pages.values()) and stack.get_visible_child_name() == "general"
     for name, widgets in (("general", [window.theme_info, window.language_info]),
                           ("sources", [window.key, window.gcd_info, window.marvel_info, window.tebeosfera_info]),
                           ("assistant", [window.persona_name, window.uatu_background, window.prompt_view]),
-                          ("collection", [window.gcstar_entry, window.undo_info, window.metadata_undo_info]),
-                          ("backup", [window.backup_entry, window.backup_keep])):
+                          ("backup", [window.backup_entry, window.backup_keep, window.undo_info,
+                                      window.metadata_undo_info])):
         assert all(widget.is_ancestor(pages[name]) for widget in widgets), name
     assert {"Comic Vine", "Grand Comics Database (GCD)", "Universo Marvel", "Tebeosfera",
             "Wikipedia"} <= {label.get_text() for label in labels(pages["credits"])}
@@ -1515,7 +1507,7 @@ def test_the_large_window_stacks_the_pages_and_zooms_towards_the_mouse(open_wind
     shown.close()
 
 
-def test_the_level_of_each_corner_has_its_colour_and_a_done_transfer_looks_muted(open_window):
+def test_the_level_of_each_corner_has_its_colour(open_window):
     window = open_window()
     window._open_preview("Ficha de personaje", "", "catalog")
     window._cat_load += 1
@@ -1540,25 +1532,6 @@ def test_the_level_of_each_corner_has_its_colour_and_a_done_transfer_looks_muted
     for step, (x, y, _width, height) in enumerate(chart.badges[:6], 2):   # FE ya no es el nivel 1 (Nulo, issue #45 revisado)
         got = image.getpixel((round(x + 2 - bounds.get_x()), round(y + height / 2 - bounds.get_y())))
         assert all(abs(a - b * 255) <= 4 for a, b in zip(got, rpgchart.level_color(step), strict=True)), (step, got)
-
-    window.ficha_used.set_visible(False)
-    window.ficha_gcstar.set_visible(True)
-    window.cat_scroll.set_child(None)
-
-    def opacity() -> int:
-        """Cuánto cubre el fondo del botón junto a su borde izquierdo: 255, el azul macizo (apagado, transparente)."""
-        paintable = window_module.Gtk.WidgetPaintable.new(window.ficha_transfer)
-        snapshot = window_module.Gtk.Snapshot()
-        paintable.snapshot(snapshot, window.ficha_transfer.get_width(), window.ficha_transfer.get_height())
-        if (node := snapshot.to_node()) is None:
-            return -1
-        data = window.get_renderer().render_texture(node, None).save_to_png_bytes().get_data()
-        found = Image.open(io.BytesIO(data)).convert("RGBA")
-        return found.getpixel((6, found.height // 2))[3]
-    window.ficha_transfer.set_sensitive(True)
-    pump(lambda: window.ficha_transfer.get_width() > 0 and opacity() > 240, what="el botón activo")
-    window.ficha_transfer.set_sensitive(False)
-    pump(lambda: 0 <= opacity() < 90, what="que se apague el botón")
     window._close_preview(None)
 
 

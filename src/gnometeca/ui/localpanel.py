@@ -1,5 +1,5 @@
 """Panel de un resultado de «Mi colección»: tu serie (qué números tienes y cuáles faltan) y ese archivo. Solo lee: el
-índice local, el propio archivo y tu .gcs; nada de internet."""
+índice local y el propio archivo; nada de internet."""
 from pathlib import Path
 from threading import Thread
 
@@ -9,8 +9,7 @@ from ..covers import list_pages
 from ..i18n import _, ngettext
 from ..library import Library
 from ..settings import LIBRARY_DB
-from .constants import GCSTAR_ICONS
-from .widgets import Gio, Gtk, MetaTable, Pango, icon_button, later, meta_cell, pick_icon
+from .widgets import Gio, Gtk, MetaTable, Pango, icon_button, later, meta_cell
 
 SHELF_COLUMNS = 7
 SHELF_LIMIT = 200   # en las series larguísimas, los números que rodean al que se mira
@@ -56,18 +55,17 @@ class LocalPanelMixin:
         request = self._local_request
         self._local_clear()
         self.local_box.append(Gtk.Label(label=_("Leyendo…"), xalign=0, css_classes=["dim-label"]))
-        transferred = (path in self._gcstar_transferred()) if self.settings.gcstar_path.strip() else None
 
         def run():
             reports = build_series(Library(LIBRARY_DB).series_rows()) if LIBRARY_DB.exists() else []
-            later(self._local_loaded, request, path, series_of(reports, path), file_facts(path), transferred)
+            later(self._local_loaded, request, path, series_of(reports, path), file_facts(path))
         Thread(target=run, daemon=True).start()
 
     def _local_clear(self):
         while (child := self.local_box.get_first_child()) is not None:
             self.local_box.remove(child)
 
-    def _local_loaded(self, request: int, path: Path, report: SeriesReport | None, facts: list, transferred):
+    def _local_loaded(self, request: int, path: Path, report: SeriesReport | None, facts: list):
         if request != self._local_request:
             return   # ya se está mirando otro
         self._local_clear()
@@ -77,8 +75,6 @@ class LocalPanelMixin:
         table.head(meta_cell(_("Este archivo"), "meta-heading"))
         for label, value in facts:
             table.row(label, meta_cell(value, "meta-value", selectable=True, hexpand=True))
-        if transferred is not None:
-            table.row("GCstar", self._local_gcstar(transferred))
         self.local_box.append(table.grid)
         actions = Gtk.Box(spacing=8)
         if path != self.source_file and path.is_file():
@@ -90,18 +86,6 @@ class LocalPanelMixin:
             None, None, lambda *_args: None))
         actions.append(folder)
         self.local_box.append(actions)
-
-    @staticmethod
-    def _local_gcstar(transferred: bool):
-        """Si está en GCstar: dicho con texto y, cuando está, con su icono delante."""
-        text = meta_cell(_("✓ Ya está") if transferred else _("No está"), "meta-value", selectable=True, hexpand=True)
-        if not transferred:
-            return text
-        text.remove_css_class("meta-cell")   # el borde y el margen de la celda son los de la caja que los junta
-        cell = Gtk.Box(spacing=6, css_classes=["meta-cell"], hexpand=True)
-        cell.append(Gtk.Image(icon_name=pick_icon(*GCSTAR_ICONS), pixel_size=18, valign=Gtk.Align.CENTER))
-        cell.append(text)
-        return cell
 
     @staticmethod
     def _local_text(text: str, style: str = ""):

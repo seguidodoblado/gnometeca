@@ -121,7 +121,7 @@ class ResultsMixin:
             verdict = _("Coincidencia probable") if good else _("Poco parecida")
             how = _("{verdict} · {candidate_similarity:.0%} de parecido").format(
                 verdict=verdict, candidate_similarity=candidate.similarity)
-        elif candidate.source in CATALOG_SOURCES:
+        elif candidate.source in (*CATALOG_SOURCES, "ComicVine"):
             if candidate.extra.get("level") != "series":
                 return None
             if self._is_single_issue(candidate):
@@ -156,8 +156,6 @@ class ResultsMixin:
             head.append(source_chip(candidate.source, css_class))
         else:
             head.append(Gtk.Label(label=candidate.source, valign=Gtk.Align.CENTER, css_classes=["dim-label"]))
-        if candidate.path:
-            head.append(self._gcstar_mark(candidate.path))
         if (mark := self._row_mark(candidate)) is not None:
             head.append(mark)
         text.append(head)

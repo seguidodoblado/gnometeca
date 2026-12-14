@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import urllib.error
 
 import pytest
@@ -45,6 +46,25 @@ def test_names_and_issue_numbers_come_back_as_they_were():
     assert len(asked) == 1 and "Abomination" not in asked[0] and "#12" not in asked[0]
     lost = gtranslate.translate(sections, ["Abomination"], lambda text: "nada\nnada", 0)
     assert lost[0].fields[0][1] == "Abomination fought Hulk in #12."   # sin sus marcas, se queda en inglés
+
+
+def test_a_long_field_keeps_the_pieces_that_translate_and_loses_only_the_one_that_does_not():
+    # un campo largo, partido en dos trozos: el segundo trae un nombre cuya marca Google «pierde» al responder
+    long_field = "Odin rules Asgard. " * 95 + "Loki watches quietly."
+    sections = [Section("Ficha", [("p", long_field)])]
+
+    def ask(text):
+        out = text.replace("rules Asgard", "gobierna Asgard").replace("watches quietly", "observa en silencio")
+        if "observa en silencio" in out:   # simula la marca de Loki perdida en la respuesta de ese trozo
+            out = re.sub(r"XQ\d+X\s*observa en silencio", "observa en silencio", out)
+        return out
+    failed: set[str] = set()
+    found = gtranslate.translate(sections, ["Odin", "Loki"], ask, 0, failed=failed)
+    value = found[0].fields[0][1]
+    assert "gobierna Asgard" in value and "Odin" in value   # el primer trozo sí se tradujo
+    assert "Loki watches quietly." in value   # el segundo, al perder su marca, se queda en su inglés legible
+    assert "XQ" not in value   # nunca una marca sin resolver visible
+    assert failed == {long_field}
 
 
 def test_long_and_joined_answers_are_asked_piece_by_piece():

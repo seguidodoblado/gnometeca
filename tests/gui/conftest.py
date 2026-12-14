@@ -17,10 +17,9 @@ import gi
 gi.require_version("Gtk", "4.0")
 import pytest
 from covers import jpeg, make_cover
-from fakes import GCS
 from gi.repository import GLib, Gtk
 
-from gnometeca import gcstar, gtranslate, settings
+from gnometeca import gtranslate, settings
 from gnometeca.ui import confirm
 from gnometeca.ui import window as window_module
 
@@ -196,7 +195,6 @@ def isolation(monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", GuardedPopen)
     monkeypatch.setattr(Gtk.UriLauncher, "launch", refuse)
     monkeypatch.setattr(window_module, "ensure_icons", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(gcstar, "is_running", lambda *_args, **_kwargs: False)
 
 
 @pytest.fixture(autouse=True)
@@ -222,7 +220,7 @@ def app():
 
 @pytest.fixture
 def open_window(app, isolation):
-    for path in (settings.CONFIG_FILE, settings.LIBRARY_DB, settings.METADATA_LOG, settings.GCSTAR_LOG, settings.RPG_INDEX):
+    for path in (settings.CONFIG_FILE, settings.LIBRARY_DB, settings.METADATA_LOG, settings.RPG_INDEX):
         path.unlink(missing_ok=True)
     opened = []
 
@@ -249,14 +247,6 @@ def comic(tmp_path) -> Path:
     with zipfile.ZipFile(path, "w") as archive:
         for number in (1, 2):
             archive.writestr(f"{number:02d}.jpg", jpeg(make_cover(number)))
-    return path
-
-
-@pytest.fixture
-def collection(tmp_path) -> Path:
-    path = tmp_path / "gcstar" / "comics.gcs"
-    path.parent.mkdir()
-    path.write_text(GCS, encoding="utf-8")
     return path
 
 

@@ -45,7 +45,18 @@ class Hit:
 @dataclass
 class Section:
     title: str                      # vacío: lo que va antes del primer apartado
-    blocks: list[tuple[str, str]] = field(default_factory=list)   # («p», «li» o «h», texto)
+    blocks: list[tuple[str, str]] = field(default_factory=list)   # («p», «li», «h» o «img», texto o url)
+
+
+@dataclass
+class IssueHit:
+    ident: int
+    series: str
+    number: str = ""
+    name: str = ""
+    date: str = ""
+    url: str = ""
+    cover: str = ""
 
 
 @dataclass
@@ -75,6 +86,13 @@ class _Description(HTMLParser):
         self._kind, self._text = "", []
 
     def handle_starttag(self, tag, attrs):
+        if tag == "img":
+            # se cuela aunque esté en un <figure> (que sigue sin dejar pasar su <figcaption>): en su sitio exacto,
+            # como en la web
+            if src := dict(attrs).get("src"):
+                self._close()
+                self.sections[-1].blocks.append(("img", src))
+            return
         if tag in _SKIPPED:
             self._skip += 1
         elif not self._skip and (tag == "h2" or tag in _BLOCK_TAGS):
@@ -116,6 +134,14 @@ def parse_hit(data: dict) -> Hit:
                str(image.get("small_url") or image.get("thumb_url") or ""), str(data.get("site_detail_url") or ""),
                str(image.get("super_url") or image.get("screen_url") or image.get("medium_url")
                    or image.get("small_url") or ""))
+
+
+def parse_issue(data: dict) -> IssueHit:
+    volume = data.get("volume") or {}
+    cover = str((data.get("image") or {}).get("small_url") or "")
+    return IssueHit(int(data["id"]), str(volume.get("name") or "").strip(), str(data.get("issue_number") or ""),
+                    str(data.get("name") or "").strip(), str(data.get("cover_date") or ""),
+                    str(data.get("site_detail_url") or ""), cover)
 
 
 def parse_character(data: dict) -> Character:
@@ -211,6 +237,25 @@ class ComicVineCharacters:
 
     def character(self, api_key: str, ident: int) -> Character:
         return self._cached(f"character:{ident}", lambda: self._client(api_key).character(ident), parse_character)
+
+    def issues(self, api_key: str, character_id: int, offset: int = 0,
+              limit: int = 100) -> tuple[list[IssueHit], int]:
+        """Una página del listado de cómics en los que sale, con el total."""
+        # «v3»: fuerza a descartar lo que se cacheó filtrando /issues/ por personaje (ni «character» ni
+        # «character_credits» son campos admitidos ahí: el filtro se ignoraba sin avisar y daba el listado
+        # entero sin filtrar). Ahora se piden los números por su identificador, los que trae el propio personaje.
+        return self._cached(
+            f"character-issues-v3:{character_id}:{offset}:{limit}",
+            lambda: self._client(api_key).character_issues(character_id, limit, offset),
+            lambda raw: ([parse_issue(item) for item in raw[0]], raw[1]))
+
+    def volume_issues(self, api_key: str, volume_id: int, offset: int = 0,
+                      limit: int = 100) -> tuple[list[IssueHit], int]:
+        """Una página del índice de números de una serie, con el total."""
+        return self._cached(
+            f"volume-issues:{volume_id}:{offset}:{limit}",
+            lambda: self._client(api_key).volume_issues(volume_id, limit, offset),
+            lambda raw: ([parse_issue(item) for item in raw[0]], raw[1]))
 
     def image(self, api_key: str, url: str, side: int = IMAGE_SIDE) -> bytes | None:
         """Reducida y guardada. Solo de los servidores de ComicVine, y sin enviarles la clave."""

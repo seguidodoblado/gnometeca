@@ -114,10 +114,19 @@ class FakeComicVine:
             volumes = [{"id": 1, "name": "Right Series", "start_year": "1990",
                         "publisher": {"name": "Acme"}}, {"id": 2, "name": "Wrong Series"}]
             return json.dumps({"status_code": 1, "results": volumes}).encode()
-        image = "right" if "volume%3A1" in url else "wrong"
-        issue = {"issue_number": "7", "name": "The Return", "cover_date": "1991-07-01",
-                 "volume": {"name": image.title() + " Series"}, "site_detail_url": "http://cv/" + image,
+        image = "right" if "volume%3A1" in url or "/issue/4000-1" in url else "wrong"
+        issue = {"id": 1 if image == "right" else 2, "issue_number": "7", "name": "The Return",
+                 "cover_date": "1991-07-01", "volume": {"name": image.title() + " Series"},
+                 "site_detail_url": "http://cv/" + image,
                  "image": {"medium_url": f"http://img/{image}.jpg", "super_url": f"http://img/{image}_big.jpg"}}
+        if "/issue/4000-" in url:   # la ficha por identificador trae lo que la lista no da
+            return json.dumps({"status_code": 1, "results": {
+                **issue, "deck": "Un resumen corto.",
+                "person_credits": [{"name": "Jane Writer", "role": "writer"},
+                                   {"name": "Ann Artist", "role": "penciler, inker"}],
+                "character_credits": [{"name": "Thor"}, {"name": "Loki"}],
+                "team_credits": [{"name": "Avengers"}], "story_arc_credits": [{"name": "Ragnarok"}],
+                "location_credits": [{"name": "Asgard"}]}}).encode()
         return json.dumps({"status_code": 1, "results": [issue]}).encode()
 
 
@@ -187,6 +196,105 @@ def test_comicvine_candidate_carries_structured_fields(tmp_path, monkeypatch):
     candidate = pipeline.identify(photo, None, ComicVineClient("k", fake), "right series", "7").candidates[0]
     assert (candidate.series, candidate.number, candidate.year, candidate.issue_name) == \
         ("Right Series", "7", "1991", "The Return")
+
+
+def test_comicvine_candidate_carries_credits_characters_and_publisher(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "read_barcode", lambda _: None)
+    photo = tmp_path / "u.jpg"
+    photo.write_bytes(jpeg(make_cover(5)))
+    fake = FakeComicVine(jpeg(make_cover(5).resize((300, 450))), jpeg(make_cover(6)))
+    candidate = pipeline.identify(photo, None, ComicVineClient("k", fake), "right series", "7").candidates[0]
+    assert candidate.publisher == "Acme"
+    assert candidate.extra["Writer"] == "Jane Writer"
+    assert candidate.extra["Penciller"] == candidate.extra["Inker"] == "Ann Artist"
+    assert candidate.extra["Characters"] == "Thor, Loki"
+    assert candidate.extra["Teams"] == "Avengers"
+    assert candidate.extra["StoryArc"] == "Ragnarok"
+    assert candidate.extra["Locations"] == "Asgard"
+    assert candidate.extra["Summary"] == "Un resumen corto."
+    assert (candidate.extra["Year"], candidate.extra["Month"], candidate.extra["Day"]) == ("1991", "7", "1")
+
+
+def test_comicvine_without_exact_number_gives_a_browsable_series_candidate(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(pipeline, "read_barcode", lambda _: None)
+    photo = tmp_path / "u.jpg"
+    photo.write_bytes(jpeg(make_cover(5)))
+
+    def fetch(url: str) -> bytes:
+        if "/search/" in url:
+            volumes = [{"id": 1, "name": "Right Series", "start_year": "1990", "publisher": {"name": "Acme"},
+                        "site_detail_url": "http://cv/series", "count_of_issues": 4}]
+            return json.dumps({"status_code": 1, "results": volumes}).encode()
+        return json.dumps({"status_code": 1, "results": []}).encode()   # ese número no existe
+
+    client = ComicVineClient("k", fetch)
+    without_match = pipeline.identify(photo, None, client, "right series", "999").candidates
+    assert len(without_match) == 1
+    series = without_match[0]
+    assert series.source == "ComicVine" and series.extra["level"] == "series"
+    assert series.extra["volume_id"] == "1" and series.publisher == "Acme"
+    assert series.subtitle == "Acme · 1990 · 4 números"   # distingue series con el mismo nombre y año
+
+    without_number = pipeline.identify(photo, None, client, "right series").candidates
+    assert without_number[0].extra["level"] == "series"
+
+
+def test_comicvine_volume_issues_sorts_numbers_naturally():
+    import json
+
+    def fetch(_url: str) -> bytes:
+        numbers = ["9", "11", "2", "1", "10"]   # orden en que lo devolvería ComicVine (como texto)
+        results = [{"issue_number": number} for number in numbers]
+        return json.dumps({"status_code": 1, "results": results, "number_of_total_results": len(numbers)}).encode()
+
+    client = ComicVineClient("k", fetch)
+    found, total = client.volume_issues(1)
+    assert [issue["issue_number"] for issue in found] == ["1", "2", "9", "10", "11"]
+    assert total == 5
+
+
+def test_comicvine_character_issues_uses_the_characters_own_list_not_an_issues_filter():
+    import json
+
+    captured = []
+
+    def fetch(url: str) -> bytes:
+        captured.append(url)
+        if "/character/4005-77/" in url:
+            # el orden que da ComicVine (el más reciente primero): el 2 va antes que el 1 en la respuesta
+            return json.dumps({"status_code": 1, "results": {
+                "issue_credits": [{"id": 2}, {"id": 1}, {"id": 3}]}}).encode()
+        # /issues/ no admite filtrar por personaje (se probó con Sif: cualquier campo se ignora sin avisar y da
+        # el listado entero sin filtrar), así que el cliente pide los números de uno en uno por su identificador
+        issues = {1: {"id": 1, "issue_number": "1", "volume": {"name": "Blood"}},
+                 2: {"id": 2, "issue_number": "2", "volume": {"name": "Blood"}},
+                 3: {"id": 3, "issue_number": "3", "volume": {"name": "Blood"}}}
+        # la respuesta a un filtro por id no respeta el orden pedido: se devuelve a propósito desordenada
+        return json.dumps({"status_code": 1, "results": [issues[3], issues[1], issues[2]],
+                           "number_of_total_results": 3}).encode()
+
+    client = ComicVineClient("k", fetch)
+    found, total = client.character_issues(77, limit=2, offset=0)
+    assert total == 3   # el total son todas sus apariciones, no solo la página
+    assert [issue["id"] for issue in found] == [2, 1]   # recorta la página y respeta el orden de issue_credits
+    assert not any("/issues/" in url and "character" in url for url in captured)
+    assert any("field_list=" in url and "image" in url for url in captured if "/issues/" in url)   # la portada
+
+
+def test_comicvine_role_fields_ignores_unknown_roles():
+    assert pipeline._comicvine_role_fields("colorist, mystery role") == ("Colorist",)
+    assert pipeline._comicvine_role_fields("artist") == ("Penciller", "Inker")
+    assert pipeline._comicvine_role_fields("gremlin wrangler") == ()
+
+
+def test_comicvine_summary_falls_back_to_description_without_a_deck():
+    html = ("<p>An all-star lineup of creators brings you the origins.</p><h2>Creators</h2>"
+            "<table><tr><td>should not appear</td></tr></table>")
+    assert pipeline._issue_summary({"description": html}) == (
+        "An all-star lineup of creators brings you the origins.")
+    assert pipeline._issue_summary({"deck": "Short deck.", "description": html}) == "Short deck."
+    assert pipeline._issue_summary({}) == ""
 
 
 def test_comicvine_filters_by_publisher_and_year(tmp_path, monkeypatch):

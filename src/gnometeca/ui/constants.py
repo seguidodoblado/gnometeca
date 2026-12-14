@@ -176,14 +176,9 @@ row:hover .taller-rename, row:selected .taller-rename, .taller-rename:focus-visi
 .taller-block { border: 1px solid alpha(currentColor, 0.2); border-radius: 6px; padding: 6px; }
 button.media-card { padding: 5px; border: 1px solid alpha(currentColor, 0.22); border-radius: 8px; background: none; }
 button.media-card:hover { background: alpha(currentColor, 0.07); }
-.ficha-gcstar { background-color: alpha(#3584e4, 0.13); border: 1px solid alpha(#3584e4, 0.55); border-radius: 8px;
-                padding: 7px 8px 7px 12px; }
-.ficha-gcstar-mark { background-color: #1c6fd1; color: white; border-radius: 999px; min-width: 22px; min-height: 22px; }
-button.suggested-action.ficha-gcstar-send { background: #1c6fd1; color: white; }
-button.suggested-action.ficha-gcstar-send:hover { background: #2b7de0; }
-/* desactivado (ya transferido o sin donde): apagado, sin el azul que invita a pulsar */
-button.suggested-action.ficha-gcstar-send:disabled { background: alpha(#3584e4, 0.16); color: alpha(#808080, 0.9);
-    box-shadow: none; }
+.cv-issue-cover { transition: transform 150ms ease-out; }
+.cv-issue-cover:hover { transform: scale(1.08); }
+.cv-issue-link { padding: 0; margin: 0; min-width: 0; min-height: 0; }
 """
 # con las dos clases, para que no los tape el fondo de .meta-key
 CSS += "".join(f".meta-cell.rank-{level} {{ background-color: {color}; color: {'white' if light else 'black'}; }}\n"

@@ -77,13 +77,18 @@ def protect(text: str, names: Sequence[str]) -> tuple[str, list[str]]:
     return re.sub("|".join([*wanted, _ISSUE.pattern]), mark, text), kept
 
 
-def restore(text: str, kept: Sequence[str]) -> str | None:
-    """Cada marca, de vuelta. None si falta alguna."""
-    for number, original in enumerate(kept):
+def restore(text: str, kept: Sequence[tuple[int, str]]) -> str | None:
+    """Cada marca (su número y su original), de vuelta. None si falta alguna."""
+    for number, original in kept:
         text, found = re.subn(rf"XQ\s*{number}\s*X", lambda _m, word=original: word, text, flags=re.IGNORECASE)
         if not found:
             return None
     return text
+
+
+def _mark_numbers(piece: str) -> list[int]:
+    """Los números de las marcas «XQnX» que contiene un trozo, en el orden en que aparecen."""
+    return [int(number) for number in re.findall(r"XQ(\d+)X", piece)]
 
 
 def pieces(text: str, limit: int = LIMIT) -> list[str]:
@@ -118,8 +123,9 @@ def capitalized(english: str, spanish: str) -> str:
     return spanish[:mine] + spanish[mine].upper() + spanish[mine + 1:]
 
 
-def translate_texts(texts: Sequence[str], ask: Callable[[str], str] = request, pause: float = PAUSE) -> list[str]:
-    """Cada texto (de una línea), traducido. Van varios por petición; si no vuelven tantas líneas, de uno en uno."""
+def _translate_pieces(short: Sequence[str], ask: Callable[[str], str], pause: float) -> list[str]:
+    """Cada trozo (ya partido por `pieces`), tal cual vuelve de pedirlo: sin capitalizar ni reconstruir. Van varios
+    por petición; si no vuelven tantas líneas, de uno en uno."""
     asked = [0]
 
     def once(text: str) -> str:
@@ -127,14 +133,20 @@ def translate_texts(texts: Sequence[str], ask: Callable[[str], str] = request, p
             time.sleep(pause)
         asked[0] += 1
         return ask(text)
-    short = [piece for text in texts for piece in pieces(" ".join(text.split()))]
     done: list[str] = [""] * len(short)
     for batch in _batches(short):
         lines = [line.strip() for line in once("\n".join(short[n] for n in batch)).split("\n") if line.strip()]
         if len(lines) != len(batch):
             lines = [once(short[n]).strip() for n in batch]
         for number, line in zip(batch, lines, strict=True):
-            done[number] = capitalized(short[number], line)
+            done[number] = line
+    return done
+
+
+def translate_texts(texts: Sequence[str], ask: Callable[[str], str] = request, pause: float = PAUSE) -> list[str]:
+    """Cada texto (de una línea), traducido. Van varios por petición; si no vuelven tantas líneas, de uno en uno."""
+    short = [piece for text in texts for piece in pieces(" ".join(text.split()))]
+    done = [capitalized(piece, line) for piece, line in zip(short, _translate_pieces(short, ask, pause), strict=True)]
     found, at = [], 0
     for text in texts:
         count = len(pieces(" ".join(text.split())))
@@ -145,20 +157,29 @@ def translate_texts(texts: Sequence[str], ask: Callable[[str], str] = request, p
 
 def translate(sections: Sequence[Section], names: Sequence[str] = (), ask: Callable[[str], str] | None = None,
               pause: float = PAUSE, failed: set[str] | None = None) -> list[Section]:
-    """La ficha en español, como `translate.translate`. `names`: los nombres propios que no se traducen. Lo que vuelva
-    vacío o sin sus números de ejemplar se queda en inglés, y su inglés se apunta en `failed`."""
+    """La ficha en español, como `translate.translate`. `names`: los nombres propios que no se traducen. Si una frase
+    vuelve sin su marca, solo ella se queda en inglés (no todo el campo), y el campo entero se apunta en `failed`."""
     wanted = pending(list(sections))
     if not wanted:
         return localize(list(sections))
     names = [form for name in names for form in (name, name.title())]
     marked = [protect(value, names) for _label, value in wanted]
-    ask = ask or request
-    translated = translate_texts([text for text, _kept in marked], ask, pause)
-    values = []
-    for (_label, value), (_text, kept), answer in zip(wanted, marked, translated, strict=True):
-        found = restore(answer, kept)
-        good = found and sorted(_ISSUE.findall(found)) == sorted(_ISSUE.findall(value))
-        values.append(found if good else value)
-        if not good and failed is not None:
+    per_entry = [pieces(" ".join(text.split())) for text, _kept in marked]
+    short = [piece for entry_pieces in per_entry for piece in entry_pieces]
+    translated = _translate_pieces(short, ask or request, pause)
+    values, at = [], 0
+    for (_label, value), (_text, kept), entry_pieces in zip(wanted, marked, per_entry, strict=True):
+        restored, lost = [], False
+        for original, answer in zip(entry_pieces, translated[at:at + len(entry_pieces)], strict=True):
+            piece_kept = [(number, kept[number]) for number in _mark_numbers(original)]
+            found = restore(answer, piece_kept)
+            if found is None:
+                lost = True
+                restored.append(restore(original, piece_kept))   # su inglés legible, sin marcas
+            else:
+                restored.append(capitalized(original, found))
+        at += len(entry_pieces)
+        values.append(" ".join(restored))
+        if lost and failed is not None:
             failed.add(value)
     return localize(list(sections), values)

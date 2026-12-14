@@ -11,6 +11,7 @@ from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
 from ..settings import COMICVINE_CHOICES, COMICVINE_TRANSLATIONS
 from . import confirm, layoutbar
+from .pageviewer import zoom_button
 from .powerchips import Chips
 from .uatu import PREFERRED_MODEL
 from .widgets import GLib, Gtk, Pango, later, release_focus
@@ -95,19 +96,25 @@ class ComicVineCharactersMixin:
         line.append(words)
         return Gtk.Button(child=line, tooltip_text=hit.deck or hit.name), picture
 
-    def _cv_thumbnails(self, load: int, wanted: list):
+    def _cv_thumbnails(self, load: int, wanted: list, size: tuple[int, int] = (56, 72),
+                      content_fit=Gtk.ContentFit.CONTAIN):
         key = self.settings.api_key.strip()
+        # del tamaño de la ranura, sin más: GtkPicture pide para sí el tamaño de la propia imagen (no el de la
+        # ranura fijada), así que una imagen de origen mucho más grande desajusta el ancho de columna de una
+        # galería en rejilla; de pedirla más grande para pantallas de alta densidad, volvería a pasar.
+        side = max(size)
 
         def run():
             for holder, url in wanted:
                 if load != self._cat_load:
                     return
-                if (data := self._cv_image(key, url)) is not None:
+                if (data := self._cv_image(key, url, side)) is not None:
                     later(put, holder, data)
 
         def put(holder, data):
             if load == self._cat_load and (picture := self._cat_picture(data)) is not None:
-                picture.set_size_request(56, 72)
+                picture.set_size_request(*size)
+                picture.set_content_fit(content_fit)
                 holder.append(picture)
         if wanted:
             Thread(target=run, daemon=True).start()
@@ -122,6 +129,28 @@ class ComicVineCharactersMixin:
                 return self._cat_clients["ComicVine"].image(key, url, side) if url else None
         except ERRORS:
             return None
+
+    def _cv_section_images(self, load: int, wanted: list):
+        """Las imágenes de la historia de un personaje, en los huecos que ya ha dejado `_cat_blocks` en su sitio: se
+        piden al abrir el apartado (mismo hilo, misma clave y mismo ritmo que el resto de la ficha) y se amplían
+        igual que la de perfil."""
+        key = self.settings.api_key.strip()
+
+        def run():
+            for holder, url in wanted:
+                if load != self._cat_load:
+                    return
+                if (data := self._cv_image(key, url)) is not None:
+                    later(put, holder, url, data)
+
+        def put(holder, url, data):
+            if load != self._cat_load or (picture := self._cat_picture(data)) is None:
+                return
+            title = self.preview_title.get_text()
+            holder.append(zoom_button(picture, _("Ver la imagen en grande"), lambda: self._cat_enlarge(
+                data, title, lambda: self._cv_image(key, url, cvcharacters.LARGE_SIDE))))
+        if wanted:
+            Thread(target=run, daemon=True).start()
 
     def _cv_choose(self, name: str, ident: int):
         cvcharacters.Choices(COMICVINE_CHOICES).choose(name, ident)
@@ -178,6 +207,9 @@ class ComicVineCharactersMixin:
             box.append(self._cv_fold(ficha, section))
         self.cv_ficha = ficha
         self._cv_render(ficha)
+        if hit.appearances:
+            box.append(Gtk.Separator())
+            box.append(self._cv_issues_expander(hit))
         box.append(self._other_character(lambda: self._cv_search(name, name)))
         box.append(Gtk.LinkButton(uri=url, label=_("Ver la ficha original en ComicVine"), halign=Gtk.Align.START))
         self._cat_set_content(box)
@@ -200,13 +232,93 @@ class ComicVineCharactersMixin:
         expander.connect("notify::expanded", opened)
         return expander
 
+    # ---- Los cómics en los que sale: galería de portadas, plegada, paginada y sin traducir --
+    ISSUES_PAGE = 50
+    ISSUE_COVER = (130, 195)
+
+    def _cv_issues_expander(self, hit):
+        """«Cómics (N)»: puede haber miles, así que no se pide nada hasta que se abre, y entonces solo la primera
+        página."""
+        shown = ngettext("Cómic ({count})", "Cómics ({count})", hit.appearances).format(count=hit.appearances)
+        title = Gtk.Label(label=shown, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END, tooltip_text=shown,
+                          css_classes=["meta-title"], margin_top=2, margin_bottom=2)
+        expander = Gtk.Expander(label_widget=title)
+        state = {"box": None}
+
+        def opened(widget, _property):
+            if widget.get_expanded() and state["box"] is None:
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=8)
+                gallery = self._cat_flow()
+                box.append(gallery)
+                widget.set_child(box)
+                state["box"] = box
+                self._cv_issues_load(self._cat_load, hit.ident, box, gallery, 0)
+        expander.connect("notify::expanded", opened)
+        return expander
+
+    def _cv_issues_load(self, load: int, ident: int, box, gallery, offset: int):
+        from .catalog import ERRORS
+        spinner = self._cat_text(_("Consultando…"), "dim-label")
+        box.append(spinner)
+
+        def run():
+            try:
+                found, total = self._cv_issues_page(ident, offset)
+            except ERRORS as error:
+                later(self._cv_issues_failed, load, spinner, str(error))
+            else:
+                later(self._cv_issues_put, load, ident, box, gallery, spinner, found, total, offset)
+        Thread(target=run, daemon=True).start()
+
+    def _cv_issues_page(self, ident: int, offset: int):
+        from .catalog import new_client
+        key = self.settings.api_key.strip()
+        with self._cat_lock:
+            if "ComicVine" not in self._cat_clients:
+                self._cat_clients["ComicVine"] = new_client("ComicVine")
+            return self._cat_clients["ComicVine"].issues(key, ident, offset, self.ISSUES_PAGE)
+
+    def _cv_issues_put(self, load: int, ident: int, box, gallery, spinner, found: list, total: int, offset: int):
+        if load != self._cat_load or spinner.get_parent() is None:
+            return
+        box.remove(spinner)
+        wanted = []
+        for issue in found:
+            title = f"{issue.series} #{issue.number}" if issue.number else (issue.series or issue.name)
+            caption = f"{title} · {issue.date[:4]}" if issue.date[:4] else title
+            holder = Gtk.Box(width_request=self.ISSUE_COVER[0], height_request=self.ISSUE_COVER[1],
+                             valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, css_classes=["cv-issue-cover"])
+            card = (Gtk.LinkButton(uri=issue.url, child=holder, tooltip_text=caption, halign=Gtk.Align.CENTER,
+                                   css_classes=["flat", "cv-issue-link"])
+                   if issue.url else holder)
+            gallery.append(card)
+            if issue.cover:
+                wanted.append((holder, issue.cover))
+        self._cv_thumbnails(load, wanted, self.ISSUE_COVER, Gtk.ContentFit.COVER)
+        shown = offset + len(found)
+        if shown < total:
+            more = Gtk.Button(label=_("Cargar más ({shown} de {total})").format(shown=shown, total=total),
+                              halign=Gtk.Align.START)
+            more.connect("clicked", lambda _b: self._cv_issues_more(load, ident, box, gallery, more, shown))
+            box.append(more)
+
+    def _cv_issues_more(self, load: int, ident: int, box, gallery, button, offset: int):
+        box.remove(button)
+        self._cv_issues_load(load, ident, box, gallery, offset)
+
+    def _cv_issues_failed(self, load: int, spinner, problem: str):
+        if load == self._cat_load and spinner.get_parent() is not None:
+            spinner.set_text(_("No se pudo consultar: {problem}").format(problem=problem))
+
     # ---- La traducción: una orden para toda la ficha ---------------------------------------
     @staticmethod
     def _cv_shown(unit, saved) -> tuple[list, int]:
-        """Sus bloques con lo que ya esté traducido (lo que falte, en inglés) y cuántas de sus partes lo están."""
+        """Sus bloques con lo que ya esté traducido (lo que falte, en inglés) y cuántas de sus partes lo están. Las
+        imágenes no se traducen: se dejan tal cual, en su sitio."""
         found = [saved.get(part) for part in unit.parts]
-        shown = [(kind, value) for part, item in zip(unit.parts, found, strict=True)
-                 for (kind, _text), (_label, value) in zip(part[0].fields, (item or part)[0].fields, strict=True)]
+        stream = iter((kind, value) for part, item in zip(unit.parts, found, strict=True)
+                      for (kind, _text), (_label, value) in zip(part[0].fields, (item or part)[0].fields, strict=True))
+        shown = [(kind, text) if kind == "img" else next(stream) for kind, text in unit.blocks]
         return shown, sum(item is not None for item in found)
 
     def _cv_fill(self, ficha, unit):
@@ -225,11 +337,12 @@ class ComicVineCharactersMixin:
                        if unit.title is None and kind == "li" and text.startswith("Powers: ")), None)
         lookup = layoutbar.lookup(self, layoutbar.kept())
         if powers is None:
-            self._cat_blocks(unit.body, shown, lookup)
-            return
-        self._cat_blocks(unit.body, shown[:powers], lookup)
-        self._cv_powers(unit.body, shown[powers][1], unit.blocks[powers][1])
-        self._cat_blocks(unit.body, shown[powers + 1:], lookup)
+            pictures = self._cat_blocks(unit.body, shown, lookup)
+        else:
+            pictures = self._cat_blocks(unit.body, shown[:powers], lookup)
+            self._cv_powers(unit.body, shown[powers][1], unit.blocks[powers][1])
+            pictures += self._cat_blocks(unit.body, shown[powers + 1:], lookup)
+        self._cv_section_images(ficha.load, pictures)
 
     def _cv_blocks(self, ficha, unit) -> list:
         """Los bloques de un apartado en el idioma que se ve."""
@@ -433,7 +546,9 @@ class _Unit:
 
     def __init__(self, blocks: list, body, title):
         self.blocks, self.body, self.title = blocks, body, title   # body: None mientras el apartado no se abra
-        self.parts = [[Record("ComicVine", part)] for part in cvcharacters.chunks(blocks)]
+        # las imágenes nunca se traducen: no entran en las partes que se envían ni en la caché de lo traducido
+        self.parts = [[Record("ComicVine", part)] for part in
+                     cvcharacters.chunks([block for block in blocks if block[0] != "img"])]
 
 
 class _Ficha:
