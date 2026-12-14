@@ -254,6 +254,23 @@ def test_comicvine_volume_issues_sorts_numbers_naturally():
     assert total == 5
 
 
+def test_comicvine_character_issues_filters_by_character_credits_not_character():
+    import json
+
+    captured = {}
+
+    def fetch(url: str) -> bytes:
+        captured["url"] = url
+        return json.dumps({"status_code": 1, "results": [], "number_of_total_results": 0}).encode()
+
+    client = ComicVineClient("k", fetch)
+    client.character_issues(1234)
+    # «character» no es un campo real de /issues/ (el filtro se ignoraba sin avisar, viendo el listado entero
+    # sin filtrar): el campo real es «character_credits».
+    assert "character_credits%3A1234" in captured["url"]
+    assert "filter=character%3A1234" not in captured["url"]
+
+
 def test_comicvine_role_fields_ignores_unknown_roles():
     assert pipeline._comicvine_role_fields("colorist, mystery role") == ("Colorist",)
     assert pipeline._comicvine_role_fields("artist") == ("Penciller", "Inker")
