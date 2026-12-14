@@ -84,14 +84,14 @@ class ComicVineClient:
         return [int(item["id"]) for item in (data.get("issue_credits") or [])]
 
     def issues_by_ids(self, ids: list[int]) -> dict[int, dict]:
-        """Ficha resumida (serie, número, fecha, enlace) de unos números por su identificador. El filtro `id`
-        admite varios valores separados por «|» (a diferencia de la coma, que exige todos los campos a la vez),
-        pero el orden de la respuesta no es el de la petición: se reordena en `character_issues`."""
+        """Ficha resumida (serie, número, fecha, portada y enlace) de unos números por su identificador. El
+        filtro `id` admite varios valores separados por «|» (a diferencia de la coma, que exige todos los campos a
+        la vez), pero el orden de la respuesta no es el de la petición: se reordena en `character_issues`."""
         if not ids:
             return {}
         filter_text = "id:" + "|".join(str(ident) for ident in ids)
         results, _total = self._get_page("issues", filter=filter_text, limit=len(ids),
-                                         field_list="id,name,issue_number,cover_date,volume,site_detail_url")
+                                         field_list="id,name,issue_number,cover_date,volume,image,site_detail_url")
         return {int(item["id"]): item for item in results}
 
     def character_issues(self, character_id: int, limit: int = 100, offset: int = 0) -> tuple[list[dict], int]:

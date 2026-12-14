@@ -176,6 +176,8 @@ row:hover .taller-rename, row:selected .taller-rename, .taller-rename:focus-visi
 .taller-block { border: 1px solid alpha(currentColor, 0.2); border-radius: 6px; padding: 6px; }
 button.media-card { padding: 5px; border: 1px solid alpha(currentColor, 0.22); border-radius: 8px; background: none; }
 button.media-card:hover { background: alpha(currentColor, 0.07); }
+.cv-issue-cover { transition: transform 150ms ease-out; }
+.cv-issue-cover:hover { transform: scale(1.08); }
 """
 # con las dos clases, para que no los tape el fondo de .meta-key
 CSS += "".join(f".meta-cell.rank-{level} {{ background-color: {color}; color: {'white' if light else 'black'}; }}\n"

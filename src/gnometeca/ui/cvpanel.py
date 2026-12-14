@@ -96,7 +96,7 @@ class ComicVineCharactersMixin:
         line.append(words)
         return Gtk.Button(child=line, tooltip_text=hit.deck or hit.name), picture
 
-    def _cv_thumbnails(self, load: int, wanted: list):
+    def _cv_thumbnails(self, load: int, wanted: list, size: tuple[int, int] = (56, 72), css_class: str = ""):
         key = self.settings.api_key.strip()
 
         def run():
@@ -108,7 +108,9 @@ class ComicVineCharactersMixin:
 
         def put(holder, data):
             if load == self._cat_load and (picture := self._cat_picture(data)) is not None:
-                picture.set_size_request(56, 72)
+                picture.set_size_request(*size)
+                if css_class:
+                    picture.add_css_class(css_class)
                 holder.append(picture)
         if wanted:
             Thread(target=run, daemon=True).start()
@@ -226,7 +228,10 @@ class ComicVineCharactersMixin:
         expander.connect("notify::expanded", opened)
         return expander
 
-    # ---- Los cómics en los que sale: plegado, paginado y sin traducir ----------------------
+    # ---- Los cómics en los que sale: galería de portadas, plegada, paginada y sin traducir --
+    ISSUES_PAGE = 20
+    ISSUE_COVER = (130, 195)
+
     def _cv_issues_expander(self, hit):
         """«Cómics (N)»: puede haber miles, así que no se pide nada hasta que se abre, y entonces solo la primera
         página."""
@@ -239,13 +244,15 @@ class ComicVineCharactersMixin:
         def opened(widget, _property):
             if widget.get_expanded() and state["box"] is None:
                 box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=8)
+                gallery = self._cat_flow()
+                box.append(gallery)
                 widget.set_child(box)
                 state["box"] = box
-                self._cv_issues_load(self._cat_load, hit.ident, box, 0)
+                self._cv_issues_load(self._cat_load, hit.ident, box, gallery, 0)
         expander.connect("notify::expanded", opened)
         return expander
 
-    def _cv_issues_load(self, load: int, ident: int, box, offset: int):
+    def _cv_issues_load(self, load: int, ident: int, box, gallery, offset: int):
         from .catalog import ERRORS
         spinner = self._cat_text(_("Consultando…"), "dim-label")
         box.append(spinner)
@@ -256,7 +263,7 @@ class ComicVineCharactersMixin:
             except ERRORS as error:
                 later(self._cv_issues_failed, load, spinner, str(error))
             else:
-                later(self._cv_issues_put, load, ident, box, spinner, found, total, offset)
+                later(self._cv_issues_put, load, ident, box, gallery, spinner, found, total, offset)
         Thread(target=run, daemon=True).start()
 
     def _cv_issues_page(self, ident: int, offset: int):
@@ -265,29 +272,39 @@ class ComicVineCharactersMixin:
         with self._cat_lock:
             if "ComicVine" not in self._cat_clients:
                 self._cat_clients["ComicVine"] = new_client("ComicVine")
-            return self._cat_clients["ComicVine"].issues(key, ident, offset)
+            return self._cat_clients["ComicVine"].issues(key, ident, offset, self.ISSUES_PAGE)
 
-    def _cv_issues_put(self, load: int, ident: int, box, spinner, found: list, total: int, offset: int):
+    def _cv_issues_put(self, load: int, ident: int, box, gallery, spinner, found: list, total: int, offset: int):
         if load != self._cat_load or spinner.get_parent() is None:
             return
         box.remove(spinner)
+        wanted = []
         for issue in found:
             title = f"{issue.series} #{issue.number}" if issue.number else (issue.series or issue.name)
-            line = Gtk.Box(spacing=8)
-            line.append(Gtk.Label(label=title, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END))
-            if issue.date[:4]:
-                line.append(Gtk.Label(label=issue.date[:4], css_classes=["dim-label"]))
-            box.append(Gtk.LinkButton(uri=issue.url, child=line, tooltip_text=issue.url) if issue.url else line)
+            caption = f"{title} · {issue.date[:4]}" if issue.date[:4] else title
+            holder = Gtk.Box(width_request=self.ISSUE_COVER[0], height_request=self.ISSUE_COVER[1],
+                             valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
+            card_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, width_request=self.ISSUE_COVER[0])
+            card_box.append(holder)
+            card_box.append(Gtk.Label(label=caption, justify=Gtk.Justification.CENTER, wrap=True,
+                                      wrap_mode=Pango.WrapMode.WORD_CHAR, lines=2,
+                                      ellipsize=Pango.EllipsizeMode.END, max_width_chars=18,
+                                      css_classes=["dim-label"]))
+            card = Gtk.LinkButton(uri=issue.url, child=card_box, tooltip_text=caption) if issue.url else card_box
+            gallery.append(card)
+            if issue.cover:
+                wanted.append((holder, issue.cover))
+        self._cv_thumbnails(load, wanted, self.ISSUE_COVER, "cv-issue-cover")
         shown = offset + len(found)
         if shown < total:
             more = Gtk.Button(label=_("Cargar más ({shown} de {total})").format(shown=shown, total=total),
                               halign=Gtk.Align.START)
-            more.connect("clicked", lambda _b: self._cv_issues_more(load, ident, box, more, shown))
+            more.connect("clicked", lambda _b: self._cv_issues_more(load, ident, box, gallery, more, shown))
             box.append(more)
 
-    def _cv_issues_more(self, load: int, ident: int, box, button, offset: int):
+    def _cv_issues_more(self, load: int, ident: int, box, gallery, button, offset: int):
         box.remove(button)
-        self._cv_issues_load(load, ident, box, offset)
+        self._cv_issues_load(load, ident, box, gallery, offset)
 
     def _cv_issues_failed(self, load: int, spinner, problem: str):
         if load == self._cat_load and spinner.get_parent() is not None:

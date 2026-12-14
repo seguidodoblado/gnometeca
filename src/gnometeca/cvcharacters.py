@@ -56,6 +56,7 @@ class IssueHit:
     name: str = ""
     date: str = ""
     url: str = ""
+    cover: str = ""
 
 
 @dataclass
@@ -137,9 +138,10 @@ def parse_hit(data: dict) -> Hit:
 
 def parse_issue(data: dict) -> IssueHit:
     volume = data.get("volume") or {}
+    cover = str((data.get("image") or {}).get("small_url") or "")
     return IssueHit(int(data["id"]), str(volume.get("name") or "").strip(), str(data.get("issue_number") or ""),
                     str(data.get("name") or "").strip(), str(data.get("cover_date") or ""),
-                    str(data.get("site_detail_url") or ""))
+                    str(data.get("site_detail_url") or ""), cover)
 
 
 def parse_character(data: dict) -> Character:

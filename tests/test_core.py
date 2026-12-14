@@ -279,6 +279,7 @@ def test_comicvine_character_issues_uses_the_characters_own_list_not_an_issues_f
     assert total == 3   # el total son todas sus apariciones, no solo la página
     assert [issue["id"] for issue in found] == [2, 1]   # recorta la página y respeta el orden de issue_credits
     assert not any("/issues/" in url and "character" in url for url in captured)
+    assert any("field_list=" in url and "image" in url for url in captured if "/issues/" in url)   # la portada
 
 
 def test_comicvine_role_fields_ignores_unknown_roles():

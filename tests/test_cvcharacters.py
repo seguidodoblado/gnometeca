@@ -72,7 +72,8 @@ class Client:
     def character_issues(self, character_id, limit, offset):
         Client.calls.append(("issues", character_id, limit, offset))
         issue = {"id": 1, "volume": {"name": "Blood"}, "issue_number": "9", "name": "", "cover_date": "1999-01-01",
-                 "site_detail_url": "https://comicvine.gamespot.com/blood-9"}
+                 "site_detail_url": "https://comicvine.gamespot.com/blood-9",
+                 "image": {"small_url": "https://comicvine.gamespot.com/a.jpg"}}
         return ([issue] if offset == 0 else []), 1
 
 
@@ -98,6 +99,7 @@ def test_issues_are_paginated_and_cached(tmp_path):
     assert Client.calls == [("issues", 7, 100, 0)]   # la segunda vez, de la caché
     assert total == 1 and found[0].series == "Blood" and found[0].number == "9"
     assert found[0].url == "https://comicvine.gamespot.com/blood-9"
+    assert found[0].cover == "https://comicvine.gamespot.com/a.jpg"
     raw, _when = cache.get_page("character-issues-v3:7:0:100")
     assert b"clave-secreta" not in raw
 
