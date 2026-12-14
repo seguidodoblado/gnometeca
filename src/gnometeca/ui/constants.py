@@ -178,6 +178,7 @@ button.media-card { padding: 5px; border: 1px solid alpha(currentColor, 0.22); b
 button.media-card:hover { background: alpha(currentColor, 0.07); }
 .cv-issue-cover { transition: transform 150ms ease-out; }
 .cv-issue-cover:hover { transform: scale(1.08); }
+.cv-issue-link { padding: 0; margin: 0; min-width: 0; min-height: 0; }
 """
 # con las dos clases, para que no los tape el fondo de .meta-key
 CSS += "".join(f".meta-cell.rank-{level} {{ background-color: {color}; color: {'white' if light else 'black'}; }}\n"
