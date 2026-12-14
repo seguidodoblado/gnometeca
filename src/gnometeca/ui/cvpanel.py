@@ -96,7 +96,8 @@ class ComicVineCharactersMixin:
         line.append(words)
         return Gtk.Button(child=line, tooltip_text=hit.deck or hit.name), picture
 
-    def _cv_thumbnails(self, load: int, wanted: list, size: tuple[int, int] = (56, 72), css_class: str = ""):
+    def _cv_thumbnails(self, load: int, wanted: list, size: tuple[int, int] = (56, 72),
+                      content_fit=Gtk.ContentFit.CONTAIN):
         key = self.settings.api_key.strip()
 
         def run():
@@ -109,8 +110,7 @@ class ComicVineCharactersMixin:
         def put(holder, data):
             if load == self._cat_load and (picture := self._cat_picture(data)) is not None:
                 picture.set_size_request(*size)
-                if css_class:
-                    picture.add_css_class(css_class)
+                picture.set_content_fit(content_fit)
                 holder.append(picture)
         if wanted:
             Thread(target=run, daemon=True).start()
@@ -283,18 +283,20 @@ class ComicVineCharactersMixin:
             title = f"{issue.series} #{issue.number}" if issue.number else (issue.series or issue.name)
             caption = f"{title} · {issue.date[:4]}" if issue.date[:4] else title
             holder = Gtk.Box(width_request=self.ISSUE_COVER[0], height_request=self.ISSUE_COVER[1],
-                             valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
-            card_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, width_request=self.ISSUE_COVER[0])
+                             valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, css_classes=["cv-issue-cover"])
+            card_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, halign=Gtk.Align.CENTER,
+                              width_request=self.ISSUE_COVER[0])
             card_box.append(holder)
-            card_box.append(Gtk.Label(label=caption, justify=Gtk.Justification.CENTER, wrap=True,
-                                      wrap_mode=Pango.WrapMode.WORD_CHAR, lines=2,
-                                      ellipsize=Pango.EllipsizeMode.END, max_width_chars=18,
-                                      css_classes=["dim-label"]))
-            card = Gtk.LinkButton(uri=issue.url, child=card_box, tooltip_text=caption) if issue.url else card_box
+            card_box.append(Gtk.Label(label=caption, halign=Gtk.Align.CENTER, justify=Gtk.Justification.CENTER,
+                                      wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, lines=2,
+                                      width_request=self.ISSUE_COVER[0], ellipsize=Pango.EllipsizeMode.END,
+                                      max_width_chars=18, css_classes=["dim-label"]))
+            card = (Gtk.LinkButton(uri=issue.url, child=card_box, tooltip_text=caption, halign=Gtk.Align.CENTER)
+                   if issue.url else card_box)
             gallery.append(card)
             if issue.cover:
                 wanted.append((holder, issue.cover))
-        self._cv_thumbnails(load, wanted, self.ISSUE_COVER, "cv-issue-cover")
+        self._cv_thumbnails(load, wanted, self.ISSUE_COVER, Gtk.ContentFit.COVER)
         shown = offset + len(found)
         if shown < total:
             more = Gtk.Button(label=_("Cargar más ({shown} de {total})").format(shown=shown, total=total),
