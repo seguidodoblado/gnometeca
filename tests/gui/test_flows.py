@@ -71,7 +71,7 @@ def test_open_cbz_and_reset(open_window, comic):
     assert window.source_file == comic
     assert not window.cover_placeholder.get_visible()
     assert window.page_nav.get_visible()
-    assert window.metadata_button.get_sensitive() and window.export_cover_button.get_sensitive()
+    assert window.metadata_button.get_sensitive()
 
     window._reset()
     settle()

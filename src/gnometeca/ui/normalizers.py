@@ -59,10 +59,8 @@ class NormalizersMixin:
         target = self._normalize_target()
         self.normalize_button.set_sensitive(target is not None)
         self.metadata_button.set_sensitive(target is not None)
-        self.export_cover_button.set_sensitive(target is not None)
         self._refresh_ficha_actions()
 
-    # ---- Extraer la portada como imagen (para catalogadores externos) -----------------------
     def _normalize(self, _button):
         target = self._normalize_target()
         if target is None:

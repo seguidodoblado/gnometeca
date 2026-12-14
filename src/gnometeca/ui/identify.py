@@ -8,7 +8,6 @@ from ..covers import (
     COMIC_EXTENSIONS,
     IMAGE_EXTENSIONS,
     cover_to_png,
-    extract_cover,
     list_pages,
 )
 from ..gcd import GcdIndex
@@ -188,18 +187,9 @@ class IdentifyMixin:
         self.page_nav = Gtk.Box(spacing=2, visible=False)
         for widget in (self.page_buttons[0], self.page_label, self.page_buttons[1]):
             self.page_nav.append(widget)
-        # poco usado: un icono discreto, que solo sale cuando hay un archivo del que extraerla
-        self.export_cover_button = Gtk.Button(
-            icon_name=pick_icon("document-save-symbolic", "image-x-generic-symbolic"), has_frame=False,
-            sensitive=False, visible=False, css_classes=["dim-label"], tooltip_text=(
-            _("Extraer portada: la guarda como imagen junto al archivo, con su mismo nombre (para usarla, por ejemplo, "
-            "de portada en GCstar); no la recodifica, así que conserva su calidad original")))
-        self.export_cover_button.connect("notify::sensitive", lambda b, _p: b.set_visible(b.get_sensitive()))
-        self.export_cover_button.connect("clicked", self._export_cover)
-        # una sola línea fina bajo la portada, sin taparla: las páginas y la extracción
+        # una sola línea fina bajo la portada, sin taparla: las páginas
         cover_actions = Gtk.CenterBox()
         cover_actions.set_center_widget(self.page_nav)
-        cover_actions.set_end_widget(self.export_cover_button)
         click = Gtk.GestureClick()   # doble clic: la página a la vista, en una ventana grande
         click.connect("pressed", lambda _g, presses, _x, _y: presses == 2 and self._open_viewer())
         self.picture.add_controller(click)
@@ -830,25 +820,3 @@ class IdentifyMixin:
             else:   # sin resultados, qué hacer sigue a la vista
                 self._set_summary([_("Sin resultados para «{query}»").format(query=query), comicvine], [], quiet=False)
         return GLib.SOURCE_REMOVE
-
-    # ---- Normalizar el nombre del archivo ---------------------------------------------------
-    def _export_cover(self, _button):
-        target = self._normalize_target()
-        if target is None:
-            return
-        self.status.set_text(_("Extrayendo la portada de {target_name}…").format(target_name=target.name))
-
-        def work():
-            try:
-                saved = extract_cover(target, target.with_suffix(""))
-            except (OSError, ValueError) as error:
-                later(self._export_cover_failed, error)
-            else:
-                later(self._export_cover_done, saved)
-        Thread(target=work, daemon=True).start()
-
-    def _export_cover_done(self, saved: Path):
-        self.status.set_text(_("Portada guardada como «{saved_name}», junto al archivo.").format(saved_name=saved.name))
-
-    def _export_cover_failed(self, error):
-        self.status.set_text(_("No se pudo extraer la portada: {error}").format(error=error))
