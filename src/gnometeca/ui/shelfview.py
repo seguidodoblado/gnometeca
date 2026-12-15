@@ -1,4 +1,4 @@
-"""La estantería visual: navegación por portadas de «Mi colección» en niveles (issue #51).
+"""La estantería visual: navegación por portadas de «Colección» en niveles (issue #51).
 
 Tipo → (Franquicia si Americano / País si Europeo) → Categoría → Serie → números. Todo sale de lo ya indexado
 (`Library.shelf_rows`) y de `shelf.py` (la lógica sin interfaz); aquí solo se dibuja. Grid plano de portadas, sin

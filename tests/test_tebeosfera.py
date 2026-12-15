@@ -270,7 +270,7 @@ def test_sitemap_numbers_with_no_collection_are_ignored():
 def test_results_are_ordered_collection_then_tebeosfera_then_universo_marvel_then_gcd():
     from gnometeca.identify import Candidate
     mixed = [Candidate("g", "GCD"), Candidate("m", "Universo Marvel"), Candidate("t", "Tebeosfera"),
-             Candidate("c", "ComicVine"), Candidate("l", "Mi colección"), Candidate("t2", "Tebeosfera")]
+             Candidate("c", "ComicVine"), Candidate("l", "Colección"), Candidate("t2", "Tebeosfera")]
     assert [c.title for c in sorted(mixed, key=lambda c: c.rank)] == ["l", "t", "t2", "m", "g", "c"]   # ComicVine, tras los catálogos
     parecida = Candidate("g2", "GCD", similarity=0.95)
     exacta = Candidate("g3", "GCD", exact=True)

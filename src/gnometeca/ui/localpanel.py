@@ -1,4 +1,4 @@
-"""Panel de un resultado de «Mi colección»: tu serie (qué números tienes y cuáles faltan) y ese archivo. Solo lee: el
+"""Panel de un resultado de «Colección»: tu serie (qué números tienes y cuáles faltan) y ese archivo. Solo lee: el
 índice local y el propio archivo; nada de internet."""
 from pathlib import Path
 from threading import Thread
@@ -96,7 +96,7 @@ class LocalPanelMixin:
         self.local_numbers: dict[int, Gtk.Button] = {}
         if report is None:
             self.local_box.append(self._local_text(
-                _("No está en ninguna serie de tu índice. Se calcula con la última indexación de «Mi colección»."),
+                _("No está en ninguna serie de tu índice. Se calcula con la última indexación de «Colección»."),
                 "dim-label"))
             return
         if report.mixed:
@@ -134,5 +134,5 @@ class LocalPanelMixin:
             notes.append(_("fuera de la serie: ") + ranges(report.strays) + _(" (¿de otra serie?)"))
         if report.other:
             notes.append(_("{report_other} sin número entero").format(report_other=report.other))
-        notes.append(_("Según la última indexación de «Mi colección»."))
+        notes.append(_("Según la última indexación de «Colección»."))
         self.local_box.append(self._local_text("\n".join(notes), "dim-label"))

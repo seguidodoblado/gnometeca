@@ -184,7 +184,7 @@ def test_identify_shows_thumbnail_for_library_matches(tmp_path, monkeypatch):
     outcome = pipeline.identify(photo, library, None)
 
     match = outcome.candidates[0]
-    assert match.source == "Mi colección" and match.title == "Mi Cómic 001"
+    assert match.source == "Colección" and match.title == "Mi Cómic 001"
     assert match.cover and thumbnail_bytes(match.cover)   # miniatura JPEG válida
 
 

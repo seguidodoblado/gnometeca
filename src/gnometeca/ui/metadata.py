@@ -4,6 +4,7 @@ from pathlib import Path
 from threading import Thread
 from typing import ClassVar
 
+from .. import handbook
 from ..comicinfo import (
     CATEGORIES,
     COUNTRIES,
@@ -57,6 +58,7 @@ from ..settings import (
     METADATA_LOG,
     UNIVERSOMARVEL_DB,
 )
+from ..translate import TranslationError
 from ..umficha import GCD_CREDITS_HEADING, compose_notes
 from ..universomarvel import (
     UniversoMarvelClient,
@@ -65,6 +67,7 @@ from ..universomarvel import (
 from .constants import (
     STOP_ICON,
 )
+from .uatu import PREFERRED_MODEL
 from .widgets import (
     GLib,
     Gtk,
@@ -403,7 +406,10 @@ class MetadataMixin:
 
         story = form.grid()
         if single:
-            form.own(story, "Summary", _("Resumen"), rows[0]["summary"], 0, 0, 2)
+            summary_control = rows[0]["summary"]
+            if summary_control.get_text().strip():
+                summary_control = self._metadata_summary_box(summary_control)
+            form.own(story, "Summary", _("Resumen"), summary_control, 0, 0, 2)
         form.place(story, "Notes", 0, 1, 2)
         form.place(story, "Genre", 0, 2, 1)
         form.place(story, "Characters", 1, 2, 1)
@@ -413,7 +419,7 @@ class MetadataMixin:
                  ("content", _("Contenido"), story)]
         if not single:
             files_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-            files_page.append(self._metadata_bulk_role(rows))
+            files_page.append(self._metadata_bulk_actions(rows))
             files_page.append(self._metadata_row_header())
             files_page.append(listing)
             pages.append(("files", _("Archivos ({count})").format(count=len(files)), files_page))
@@ -581,16 +587,67 @@ class MetadataMixin:
                                      tooltip_text=_("Cómo se escriben los metadatos")))
         return header
 
+    def _metadata_summary_box(self, summary: NotesBox) -> Gtk.Box:
+        """El Resumen con un botón redondo para traducirlo (Google o el asistente, según Ajustes): sustituye el texto
+        en el sitio, igual que con los personajes de ComicVine."""
+        model = self.settings.translate_model or self.settings.assistant_model or PREFERRED_MODEL
+        tip = (_("Envía a Google el resumen para traducirlo") if self.settings.translator == "google" else
+              _("Envía al modelo «{model}» de tu asistente el resumen para traducirlo").format(model=model))
+        button = self._round_translate_button(tip)
+        job = self._translation_job(model)
+
+        def go(_button):
+            text = summary.get_text()
+            if not text.strip():
+                return
+            button.set_sensitive(False)
+            work = Path(GLib.get_user_cache_dir()) / "gnometeca" / "translate"
+
+            def run():
+                try:
+                    found = job(work, [handbook.Section(_("Resumen"), [(_("Resumen"), text)])])
+                except TranslationError as error:
+                    later(self._metadata_summary_translated, button, summary, None, str(error))
+                else:
+                    later(self._metadata_summary_translated, button, summary, found[0].fields[0][1], "")
+            Thread(target=run, daemon=True).start()
+        button.connect("clicked", go)
+        box = Gtk.Box(spacing=6, hexpand=True)
+        box.append(summary)
+        box.append(button)
+        return box
+
     @staticmethod
-    def _metadata_bulk_role(rows: list[dict]) -> Gtk.Box:
-        """Poner Regular (Formato vacío) en todos los archivos de golpe: con 144 a la vez, escribirlo uno a uno
-        no es plan. Annual/Extra son casos sueltos, se ponen a mano; esto es para el caso normal, todos de una vez."""
-        box = Gtk.Box(spacing=6, margin_start=6)
-        box.append(Gtk.Label(label=_("Formato de todos:"), css_classes=["dim-label"]))
-        regular = Gtk.Button(label=_("Regular"), css_classes=["flat"],
-                             tooltip_text=_("Deja vacía la casilla Formato de todos los archivos de la lista"))
-        regular.connect("clicked", lambda _b: [entry["role"].set_text("") for entry in rows])
-        box.append(regular)
+    def _metadata_summary_translated(button, summary: NotesBox, found: str | None, problem: str):
+        button.set_sensitive(True)
+        if found:
+            summary.set_text(found)
+        elif problem:
+            button.set_tooltip_text(problem)
+
+    @staticmethod
+    def _metadata_bulk_actions(rows: list[dict]) -> Gtk.Box:
+        """Poner de golpe, en todos los archivos de la carpeta, lo que normalmente se escribe a mano: con 144
+        ejemplares a la vez, uno a uno no es plan. Annual/Extra, y los títulos o resúmenes que sí tengas, se tocan a
+        mano; esto es para el caso normal, el de marcar los que de verdad no tienen.
+        «Sin título»/«Sin resumen»: no se deja vacío -una casilla vacía sigue contando como «falta» en la tabla de
+        «Metadatos que faltan» de «Colección»- se escribe esa frase para que cuente como dato y no como hueco."""
+        box = Gtk.Box(spacing=16, margin_start=6)
+        for caption, button_label, tooltip, key, value in (
+                (_("Formato de todos:"), _("Regular"),
+                 _("Deja vacía la casilla Formato de todos los archivos de la lista"), "role", ""),
+                (_("Título de todos:"), _("Sin título"),
+                 _("Escribe «Sin título» en la casilla Título de todos los archivos de la lista: así no sale como "
+                   "metadato que falta"), "title", _("Sin título")),
+                (_("Resumen de todos:"), _("Sin resumen"),
+                 _("Escribe «Sin resumen» en el Resumen de todos los archivos de la lista: así no sale como "
+                   "metadato que falta"), "summary", _("Sin resumen"))):
+            group = Gtk.Box(spacing=6)
+            group.append(Gtk.Label(label=caption, css_classes=["dim-label"]))
+            button = Gtk.Button(label=button_label, css_classes=["flat"], tooltip_text=tooltip)
+            button.connect("clicked", lambda _b, key=key, value=value: [entry[key].set_text(value) for entry in rows])
+            group.append(button)
+            box.append(group)
         return box
 
     @staticmethod

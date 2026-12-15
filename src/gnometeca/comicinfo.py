@@ -46,7 +46,7 @@ FRANCHISE_PREFIX = "Franquicia: "
 COUNTRIES = ("Francia", "Bélgica", "España", "Italia", "Reino Unido", "Alemania", "Otros países")
 COUNTRY_PREFIX = "País: "
 
-# Campos que se miran para avisar de que a un cómic le falta catalogar algo (lista «Lista» de «Mi colección»): no es
+# Campos que se miran para avisar de que a un cómic le falta catalogar algo (lista «Lista» de «Colección»): no es
 # todo ComicInfo, solo lo que de verdad ayuda a decidirlo. Un hueco legítimo (un OneShot sin guionista conocido) no
 # es un error, solo información para que el usuario decida si lo completa.
 CHECKED_FIELDS = ("Title", "Summary", "Writer", "Penciller", "Publisher", "Year")
@@ -153,7 +153,7 @@ def with_country(tags: str, country: str) -> str:
 
 
 def missing_fields(info: Mapping[str, str]) -> str:
-    """`CHECKED_FIELDS` vacíos en este archivo, como «Summary,Writer»: para avisar en la lista de «Mi colección»
+    """`CHECKED_FIELDS` vacíos en este archivo, como «Summary,Writer»: para avisar en la lista de «Colección»
     sin tener que releer el ComicInfo.xml cada vez (se guarda en el índice junto al resto de metadatos)."""
     return ",".join(key for key in CHECKED_FIELDS if not info.get(key, "").strip())
 

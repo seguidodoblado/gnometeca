@@ -11,7 +11,7 @@ def test_only_the_installed_chat_apps_are_offered():
 
 def test_the_message_carries_fields_and_a_few_candidates_but_no_paths(tmp_path):
     folder = tmp_path / "carpeta-privada"   # como en la búsqueda real: el subtítulo es la carpeta
-    candidates = [Candidate(f"Alf {i}", "Mi colección", subtitle=str(folder), path=folder / f"Alf {i}.cbz",
+    candidates = [Candidate(f"Alf {i}", "Colección", subtitle=str(folder), path=folder / f"Alf {i}.cbz",
                             year="1997") for i in range(9)]
     candidates[0] = Candidate("Speed Demon #1", "Universo Marvel", number="1")
     text = chatapps.message(("Alf", "1", "", ""), candidates)

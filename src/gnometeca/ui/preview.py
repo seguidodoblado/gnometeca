@@ -160,7 +160,7 @@ class PreviewMixin:
         self.ficha_metadata.set_sensitive(ready)
         self.ficha_metadata.set_tooltip_text(
             _("Abre la ventana de metadatos con los datos de esta ficha; no se escribe nada hasta que lo confirmes")
-            if ready else _("Abre antes un cómic CBR o CBZ, o elige uno de «Mi colección»"))
+            if ready else _("Abre antes un cómic CBR o CBZ, o elige uno de «Colección»"))
 
     def _row_activated(self, _box, row):
         """Volver a pulsar la fila ya elegida enseña otra vez su ficha: la selección no cambia y no avisaría."""

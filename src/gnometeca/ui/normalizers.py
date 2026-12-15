@@ -48,7 +48,7 @@ from .widgets import (
 
 class NormalizersMixin:
     def _normalize_target(self) -> Path | None:
-        """El CBR/CBZ abierto o, si no, el archivo de la coincidencia de «Mi colección» elegida."""
+        """El CBR/CBZ abierto o, si no, el archivo de la coincidencia de «Colección» elegida."""
         if self.source_file is not None and self.source_file.is_file():
             return self.source_file
         if self.selected is not None and self.selected.path is not None and self.selected.path.is_file():

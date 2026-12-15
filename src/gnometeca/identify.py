@@ -47,7 +47,7 @@ COMICVINE_ROLE_STEMS = (("writ", ("Writer",)), ("pencil", ("Penciller",)), ("ink
 COMICVINE_METADATA = ("Year", "Month", "Day", "Writer", "Penciller", "Inker", "Colorist", "Letterer", "CoverArtist",
                      "Editor", "Translator", "Characters", "Teams", "StoryArc", "Locations")
 
-SOURCE_ORDER = {"Mi colección": 0, "Tebeosfera": 1, "Universo Marvel": 2, "GCD": 3}   # a igual parecido, el primero gana
+SOURCE_ORDER = {"Colección": 0, "Tebeosfera": 1, "Universo Marvel": 2, "GCD": 3}   # a igual parecido, el primero gana
 
 Progress = Callable[[str], None]
 
@@ -55,7 +55,7 @@ Progress = Callable[[str], None]
 @dataclass
 class Candidate:
     title: str
-    source: str                     # "Mi colección" | "ComicVine" | "GCD" | "Universo Marvel" | "Tebeosfera"
+    source: str                     # "Colección" | "ComicVine" | "GCD" | "Universo Marvel" | "Tebeosfera"
     similarity: float | None = None
     subtitle: str = ""
     url: str = ""                   # ficha en ComicVine
@@ -82,7 +82,7 @@ class Candidate:
     def rank(self) -> tuple[int, float, int]:
         """Orden: tu colección y el código de barras exacto, portada parecida, texto de los catálogos y el resto; a
         igualdad, tu colección, Tebeosfera, Universo Marvel y GCD, por este orden."""
-        tier = 0 if self.exact or self.source == "Mi colección" else 1 if self.is_match else \
+        tier = 0 if self.exact or self.source == "Colección" else 1 if self.is_match else \
             2 if self.source in ("GCD", *CATALOG_SOURCES) else 3
         return tier, -(self.similarity or 0), SOURCE_ORDER.get(self.source, len(SOURCE_ORDER))
 
@@ -411,7 +411,7 @@ def identify(image: Path, library: Library | None, client: ComicVineClient | Non
             if score >= MATCH_THRESHOLD - 0.1:
                 data = read_cover(path)
                 outcome.candidates.append(
-                    Candidate(path.stem, "Mi colección", score, str(path.parent), path=path,
+                    Candidate(path.stem, "Colección", score, str(path.parent), path=path,
                               cover=thumbnail_bytes(data) if data else None))
 
     progress(_("Leyendo código de barras…"))

@@ -68,6 +68,10 @@ RANK_PALETTE = (("#cfd8dc", False),
                 ("#12071f", True))
 CSS = b"""
 label.dim-label { font-size: 0.85em; }
+/* GTK sin libadwaita (lo que usa esta app) no colorea success/warning de serie, solo error: hace falta decirlo
+   aqui; mismo verde/ambar que field-new/field-changed, mas abajo */
+label.success { color: #26a269; }
+label.warning { color: #e5a50a; }
 .source-chip { color: white; font-weight: bold; font-size: 0.85em; border-radius: 9px; padding: 1px 9px; }
 .source-gcd { background-color: #7e57c2; }
 .source-marvel { background-color: #d32f2f; }

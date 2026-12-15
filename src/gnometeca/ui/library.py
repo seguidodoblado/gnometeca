@@ -1,4 +1,4 @@
-"""Pestaña «Mi colección»."""
+"""Pestaña «Colección»."""
 from pathlib import Path
 from threading import Thread
 
@@ -48,7 +48,7 @@ class LibraryMixin:
         header = Gtk.Box(spacing=8)
         header.append(title)
         header.append(self.quick_index_button)
-        # se ve al indexar desde aquí mismo: antes solo había progreso en Ajustes → Cómics, y desde «Mi colección»
+        # se ve al indexar desde aquí mismo: antes solo había progreso en Ajustes → Cómics, y desde «Colección»
         # el botón no decía nada mientras tardaba
         self.quick_index_progress = Gtk.ProgressBar(show_text=True, hexpand=True, visible=False)
         self.quick_index_info = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], visible=False)
@@ -87,9 +87,9 @@ class LibraryMixin:
 
     # ---- Ajustes → Fuentes de datos → Locales ------------------------------------------
     def _settings_comics(self, page):
-        """Tus carpetas de cómics y el índice que alimenta «Mi colección» (lista y estantería visual)."""
+        """Tus carpetas de cómics y el índice que alimenta «Colección» (lista y estantería visual)."""
         page = self._block(page, _("Cómics"),
-                           _("Las carpetas de tu colección, para «Mi colección» y la estantería visual."),
+                           _("Las carpetas de tu colección, para «Colección» y la estantería visual."),
                            icons=("folder-documents-symbolic", "view-grid-symbolic"), details=_(
             "Se recorren con subcarpetas; los archivos ya indexados no se releen. El índice guarda los metadatos "
             "(ComicInfo.xml) y una huella de cada portada: de ahí salen las series, los huecos y los niveles de la "
@@ -187,7 +187,16 @@ class LibraryMixin:
         # todo el ancho de una sola línea sin partir; eso desborda la ficha e inclina el resto de su contenido
         # (y el de las fichas vecinas en la misma lista) según cuánto tenga cada serie que contar
         label = Gtk.Label(label=" · ".join(parts), xalign=0, wrap=True, hexpand=True, max_width_chars=60)
-        label.add_css_class({"complete": "success", "incomplete": "warning"}.get(report.status_key, "dim-label"))
+        # letra pequeña siempre («label.dim-label» en constants.py): «warning»/«success» solo tiñen, si se pusieran
+        # en vez de «dim-label» (en vez de además) la frase pasaba a letra normal en cuanto había algo que avisar
+        label.add_css_class("dim-label")
+        # «completa» (status_key) es solo la numeración: en verde además hace falta no tener ningún hueco de
+        # metadatos (si no, quedaría una frase en verde justo encima de la tabla de «Metadatos que faltan»)
+        complete = report.status_key == "complete" and not any(report.gaps.values())
+        if complete:
+            label.add_css_class("success")
+        elif report.status_key == "incomplete":
+            label.add_css_class("warning")
         return label
 
     @staticmethod
