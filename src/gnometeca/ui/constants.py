@@ -199,6 +199,7 @@ button.media-card:hover { background: alpha(currentColor, 0.07); }
 .cv-issue-link { padding: 0; margin: 0; min-width: 0; min-height: 0; }
 .shelf-flag { font-size: 2.2em; }
 .shelf-logo { border-radius: 999px; background-color: alpha(currentColor, 0.08); }
+.lens-circle { border-radius: 999px; box-shadow: 0 0 0 2px alpha(currentColor, 0.6); }
 .map-dark { filter: invert(1) hue-rotate(180deg); }
 .shelf-map-flag { background-color: alpha(currentColor, 0.08); border-radius: 999px; padding: 6px;
                   font-size: 5em; }

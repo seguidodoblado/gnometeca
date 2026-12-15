@@ -3,6 +3,7 @@ from pathlib import Path
 from threading import Thread
 
 from ..covers import (
+    list_pages,
     read_page,
     thumbnail_bytes,
 )
@@ -23,6 +24,18 @@ from .widgets import (
 
 
 class ViewerMixin:
+    def _open_comic_reader(self, comic: Path, first: int = 0):
+        """Abre un archivo desde cualquier pantalla: lista sus páginas en segundo plano y muestra el lector."""
+        Thread(target=lambda: later(self._comic_reader_pages, comic, first, list_pages(comic)), daemon=True).start()
+
+    def _comic_reader_pages(self, comic: Path, first: int, pages: list[str]):
+        if not pages:
+            self.status.set_text(_("No se encontraron páginas legibles en {name}.").format(name=comic.name))
+            return
+        from .comic_reader import ComicReader
+        self.comic_reader = ComicReader(self, comic, pages, first, self._screen_room())
+        self.comic_reader.present()
+
     def _screen_room(self) -> tuple[int, int]:
         """Lo más que puede medir una ventana que se ajusta a su contenido: casi toda la pantalla."""
         try:
@@ -43,6 +56,9 @@ class ViewerMixin:
     def _open_viewer(self):
         """La página que se está viendo, grande, con las mismas flechas y el teclado (←, →, Inicio, Fin, Esc)."""
         if self.image is None:
+            return
+        if self.source_file is not None and self.pages:
+            self._open_comic_reader(self.source_file, self.page_index)
             return
         comic, pages = self.source_file, list(self.pages)
         loose = comic is None or not pages    # imagen suelta, o un archivo cuyas páginas no se pudieron listar

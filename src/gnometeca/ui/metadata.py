@@ -39,6 +39,7 @@ from ..metaform import (
     initial_country,
     initial_form,
     initial_franchise,
+    initial_manga,
     initial_type,
     merge_values,
     series_changes,
@@ -378,6 +379,10 @@ class MetadataMixin:
         country_names = ("", *COUNTRIES)
         country = Gtk.DropDown.new_from_strings([name or _("(no cambiar)") for name in country_names])
         country.set_selected(country_names.index(initial_country(good)))
+        manga_names = ("", "No", "Yes", "YesAndRightToLeft")
+        manga_shown = {"No": _("No"), "Yes": _("Sí"), "YesAndRightToLeft": _("Sí (derecha a izquierda)")}
+        manga = Gtk.DropDown.new_from_strings([manga_shown.get(name, _("(no cambiar)")) for name in manga_names])
+        manga.set_selected(manga_names.index(initial_manga(good)))
 
         def _shelf_cell(caption: str, control) -> Gtk.Box:
             cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
@@ -388,9 +393,11 @@ class MetadataMixin:
         kind_cell = _shelf_cell(_("Tipo (estantería visual)"), kind)
         franchise_cell = _shelf_cell(_("Franquicia"), franchise)
         country_cell = _shelf_cell(_("País"), country)
+        manga_cell = _shelf_cell(_("Manga"), manga)
         general.attach(kind_cell, 0, 7, 2, 1)
         general.attach(franchise_cell, 2, 7, 2, 1)
         general.attach(country_cell, 4, 7, 2, 1)
+        general.attach(manga_cell, 0, 8, 2, 1)
 
         def _shown_subgroup(*_args):
             chosen = type_names[kind.get_selected()]
@@ -457,10 +464,15 @@ class MetadataMixin:
         def chosen_country() -> str:
             return country_names[country.get_selected()]
 
+        def chosen_manga() -> str:
+            return manga_names[manga.get_selected()]
+
         def refresh(*_args):
             if state["busy"]:
                 return
             series = series_changes({key: entry.get_text() for key, entry in entries.items()}, baseline)
+            if chosen := chosen_manga():
+                series["Manga"] = chosen
             blocking = ""
             try:
                 build_xml(None, series)   # valida números y fechas antes de tocar nada
@@ -540,14 +552,14 @@ class MetadataMixin:
                      *(r["title"] for r in rows), *(r["summary"] for r in rows)):
             entry.connect("changed", refresh)
         category.connect("notify::selected", refresh)
-        for dropdown in (kind, franchise, country):
+        for dropdown in (kind, franchise, country, manga):
             dropdown.connect("notify::selected", refresh)
         for r in rows:
             r["include"].connect("toggled", refresh)
         cancel.connect("clicked", lambda _b: window.close())
         apply.connect("clicked", do_apply)
         self.metadata_dialog = {"window": window, "entries": entries, "category": category, "kind": kind,
-                                "franchise": franchise, "country": country, "rows": rows,
+                                "franchise": franchise, "country": country, "manga": manga, "rows": rows,
                                 "summary": summary, "problem": problem, "apply": apply}   # para las pruebas
         refresh()
         window.present()

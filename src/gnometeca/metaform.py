@@ -120,6 +120,11 @@ def initial_category(infos: Sequence[Mapping[str, str]]) -> str:
     return found.pop() if len(found) == 1 else NO_CATEGORY
 
 
+def initial_manga(infos: Sequence[Mapping[str, str]]) -> str:
+    """El valor de «Manga» que ya tienen todos los archivos (si coinciden); si no, «no cambiar»."""
+    return common_value(infos, "Manga")[0]
+
+
 def _initial_tag(infos: Sequence[Mapping[str, str]], get) -> str:
     """Igual que `initial_category`, para cualquiera de los otros campos guardados en `Tags`."""
     found = {get(info.get("Tags", "")) for info in infos}

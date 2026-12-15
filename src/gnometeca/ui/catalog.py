@@ -118,7 +118,7 @@ class CatalogPanelMixin:
         self._cat_load = 0           # descarta la respuesta si el panel ya enseña otra cosa
         self._cat_clients: dict = {}
         self._cat_lock = Lock()      # de una en una: así se respetan las pausas entre peticiones
-        self._cv_issue_names = False   # título bajo cada portada en «Cómics» de un personaje (ver cvpanel.py)
+        self._cv_issue_names = True   # título bajo cada portada en «Cómics» de un personaje (ver cvpanel.py)
         view = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.cat_back = icon_button(("go-previous-symbolic",), _("Colección"), tooltip_text=_("Volver a los números"))
         self.cat_back.connect("clicked", lambda _b: self._cat_show_collection())

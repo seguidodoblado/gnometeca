@@ -26,7 +26,7 @@ from .constants import CATEGORY_ICONS, LABEL_ICONS
 from .handbook import _texture_from_bytes
 from .logos import publisher_slug, user_logo
 from .shelfmap import COUNTRY_FLAGS
-from .widgets import Gdk, Gtk, Pango, icon_button, later, pick_icon, theme_state
+from .widgets import Gdk, GLib, Gtk, Pango, icon_button, later, pick_icon, theme_state
 
 CACHE_COVER = (260, 390)   # se cachea y decodifica siempre a este tamaño (el doble del nivel de zoom de partida):
                            # cambiar de nivel solo reescala la misma textura ya en memoria, sin volver a leer nada
@@ -491,7 +491,7 @@ class ShelfMixin:
                 holder.append(Gtk.Label(label=str(number), hexpand=True, vexpand=True, xalign=0.5, yalign=0.5,
                                         css_classes=["dim-label"]))
         else:
-            button.connect("clicked", lambda _b, p=Path(path): self._load(p))
+            self._shelf_connect_comic_button(button, Path(path))
             self._shelf_load_cover(holder, path)
         if not self._shelf_names["numbers"] and not self._shelf_catalog:   # compacta, como en ComicVine
             return button
@@ -506,7 +506,7 @@ class ShelfMixin:
         return column
 
     def _shelf_number_tools(self, path: Path):
-        """Metadatos, normalizar nombre y (en preparación) leer: en fila bajo la portada, sin encogerla."""
+        """Metadatos, normalizar nombre y leer: en fila bajo la portada, sin encogerla."""
         tools = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4, halign=Gtk.Align.CENTER)
         edit = Gtk.Button(icon_name=pick_icon("applications-utilities-symbolic", "document-edit-symbolic"),
                           css_classes=["circular", "handbook-edit"], tooltip_text=_("Editar metadatos"))
@@ -515,10 +515,33 @@ class ShelfMixin:
                                css_classes=["circular", "handbook-edit"], tooltip_text=_("Normalizar nombre"))
         normalize.connect("clicked", lambda _b, p=path: self._shelf_normalize(p))
         read = Gtk.Button(icon_name=pick_icon("view-reveal-symbolic"), css_classes=["circular", "handbook-edit"],
-                          sensitive=False, tooltip_text=_("Leer (todavía no disponible desde aquí)"))
+                          tooltip_text=_("Leer este cómic"))
+        read.connect("clicked", lambda _b, p=path: self._open_comic_reader(p))
         for widget in (edit, normalize, read):
             tools.append(widget)
         return tools
+
+    def _shelf_connect_comic_button(self, button, path: Path):
+        """Un clic conserva «Identificar»; dos clics abren el lector desde la estantería."""
+        state = {"timer": 0}
+        settings = Gtk.Settings.get_default()
+        delay = settings.get_property("gtk-double-click-time") if settings is not None else 400
+
+        def clicked(_button):
+            if state["timer"]:
+                GLib.source_remove(state["timer"])
+                state["timer"] = 0
+                self._open_comic_reader(path)
+                return
+
+            def identify():
+                state["timer"] = 0
+                self._load(path)
+                return GLib.SOURCE_REMOVE
+
+            state["timer"] = GLib.timeout_add(delay, identify)
+
+        button.connect("clicked", clicked)
 
     def _shelf_normalize_folder(self, folder: Path):
         self.selected = None
