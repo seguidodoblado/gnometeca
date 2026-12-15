@@ -1433,7 +1433,7 @@ msgstr "no backup (there was no data)"
 
 #: src/gnometeca/ui/catalog.py:122
 msgid "Colección"
-msgstr "Series"
+msgstr "Collection"
 
 #: src/gnometeca/ui/catalog.py:122
 msgid "Volver a los números"
