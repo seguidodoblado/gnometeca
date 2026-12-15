@@ -5,8 +5,8 @@ from gnometeca.collection import SeriesReport, build_series, ranges, series_of, 
 FOLDER = "/c/Capitán Marvel 🇪🇸 [1999-2001] - Forum"
 
 
-def row(name, series="", volume="", number="", count=None, category="", tagged=0, folder=FOLDER):
-    return (f"{folder}/{name}", series, volume, number, count, category, tagged)
+def row(name, series="", volume="", number="", count=None, category="", tagged=0, folder=FOLDER, comic_format="", gaps=""):
+    return (f"{folder}/{name}", series, volume, number, count, category, tagged, comic_format, gaps)
 
 
 def test_ranges_groups_consecutive_numbers_and_truncates():
@@ -22,6 +22,13 @@ def test_untagged_files_in_a_normalized_folder_use_the_number_in_their_name():
     assert report.name == "Capitán Marvel 🇪🇸 [1999-2001] - Forum" and report.files == 4 and report.tagged == 0
     assert report.owned == [1, 2, 4, 7] and report.count is None
     assert report.missing == [3, 5, 6] and report.status == "incompleta"       # huecos entre los que hay
+
+
+def test_gaps_are_counted_per_field_across_the_whole_series():
+    rows = [row("a.cbz", "S", "", "1", 2, "", 1, gaps="Summary,Writer"),
+            row("b.cbz", "S", "", "2", 2, "", 1, gaps="Summary")]
+    (report,) = build_series(rows)
+    assert report.gaps == {"Summary": 2, "Writer": 1}
 
 
 def test_the_count_from_the_metadata_defines_the_expected_total():
@@ -47,6 +54,30 @@ def test_duplicates_and_non_integer_numbers_are_reported_separately():
             row("e.cbz", "S", "", "3", 3, "", 1)]
     (report,) = build_series(rows)
     assert report.duplicated == [1] and report.other == 1 and report.missing == [] and report.files == 5
+
+
+def test_annuals_have_their_own_numbering_and_do_not_collide_with_regular_issues():
+    rows = [row("a.cbz", "S", "", "1", 3, "", 1), row("b.cbz", "S", "", "2", 3, "", 1),
+            row("c.cbz", "S", "", "1", 3, "", 1, comic_format="Annual"),       # mismo número que a.cbz, pero Annual
+            row("e #018-1 Annual 02.cbz", "S", "", "", 3, "", 0)]             # sin Format ni Number: se adivina del nombre
+    (report,) = build_series(rows)
+    assert report.owned == [1, 2] and not report.duplicated           # el Annual no cuenta como repetido del nº 1
+    assert report.annual_owned == [1, 2]
+    assert report.annual_paths == {1: f"{FOLDER}/c.cbz", 2: f"{FOLDER}/e #018-1 Annual 02.cbz"}
+    assert f"{FOLDER}/e #018-1 Annual 02.cbz" not in report.paths.values()
+
+
+def test_extras_have_their_own_space_and_can_repeat_their_number():
+    # «#700-1»..«#700-5»: contenido extra del mismo ejemplar #700, marcado a mano con Rol=Extra. Aparte, como los
+    # Annual, pero sin deduplicar: las 5 partes se deben poder ver, no solo la primera
+    rows = [row(f"x{n}.cbz", "S", "", "700", 3, "", 1, comic_format="Extra") for n in range(1, 6)]
+    (report,) = build_series(rows)
+    assert not report.owned and not report.duplicated and not report.annual_owned
+    assert report.extras == [(700, f"{FOLDER}/x1.cbz"), (700, f"{FOLDER}/x2.cbz"), (700, f"{FOLDER}/x3.cbz"),
+                             (700, f"{FOLDER}/x4.cbz"), (700, f"{FOLDER}/x5.cbz")]
+    with_regular = build_series([*rows, row("regular.cbz", "S", "", "700", 3, "", 1)])[0]
+    assert with_regular.owned == [700] and not with_regular.duplicated   # tampoco choca con el ejemplar regular
+    assert len(with_regular.extras) == 5
 
 
 def test_untagged_files_in_a_loose_folder_do_not_form_a_series():
@@ -130,14 +161,14 @@ def test_tagging_a_series_does_not_shorten_its_name_when_it_owns_its_normalized_
 
 
 def test_a_file_knows_its_series_and_which_numbers_are_there():
-    rows = [(f"/c/Thor/Thor {n:03}.cbz", "Thor", "1", str(n), 6, "", 1) for n in (1, 2, 5)]
-    rows.append(("/c/Thor/Thor 002 bis.cbz", "Thor", "1", "2", 6, "", 1))
+    rows = [(f"/c/Thor/Thor {n:03}.cbz", "Thor", "1", str(n), 6, "", 1, "", "") for n in (1, 2, 5)]
+    rows.append(("/c/Thor/Thor 002 bis.cbz", "Thor", "1", "2", 6, "", 1, "", ""))
     report = series_of(build_series(rows), Path("/c/Thor/Thor 005.cbz"))
     assert report.number_of["/c/Thor/Thor 005.cbz"] == 5 and report.paths[5] == "/c/Thor/Thor 005.cbz"
     assert shelf(report, 5) == [1, 2, 3, 4, 5, 6] and report.missing == [3, 4, 6] and report.duplicated == [2]
     assert 3 not in report.paths
     assert series_of(build_series(rows), Path("/otra/x.cbz")) is None
-    long = build_series([(f"/c/L/L {n}.cbz", "L", "1", str(n), 500, "", 1) for n in range(1, 501)])[0]
+    long = build_series([(f"/c/L/L {n}.cbz", "L", "1", str(n), 500, "", 1, "", "") for n in range(1, 501)])[0]
     assert shelf(long, 300, 200) == list(range(200, 400)) and shelf(long, 500, 200)[-1] == 500
     assert shelf(long, None, 200)[0] == 1
 

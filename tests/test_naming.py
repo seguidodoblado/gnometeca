@@ -98,7 +98,7 @@ def test_suggestions_from_candidates():
 
     cv = Candidate("Right Series #7", "ComicVine", series="Right Series", number="7", year="1991")
     assert (suggest_values(cv).bandera, suggest_values(cv).contenido, suggest_values(cv).edicion) == ("🇺🇸", "1991", "1991")
-    assert suggest_values(Candidate("Mi Cómic 001", "Mi colección")).nombre == "Mi Cómic 001"
+    assert suggest_values(Candidate("Mi Cómic 001", "Colección")).nombre == "Mi Cómic 001"
 
 
 def test_missing_content_years_is_detected_only_when_the_pattern_needs_them():

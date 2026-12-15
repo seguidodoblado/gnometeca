@@ -120,12 +120,28 @@ def detect_number(stem: str) -> tuple[str, bool]:
     """
     if match := re.search(r"#\s*(\d+)\s*$", stem):   # « #05» al final: un archivo ya normalizado
         return match.group(1), False
+    # «#700-1»..«#700-5»: partes de un mismo ejemplar, el número es 700, no el de la parte. No se aplica si es
+    # un Annual («#018-1 Annual 01»): ahí el 018 es solo dónde se lee en la serie regular, y lo que cuenta como
+    # número es el propio del Annual (01), que detect_role() identifica aparte.
+    if not is_annual_name(stem) and (match := re.search(r"#\s*(\d+)-\d+\b", stem)):
+        return match.group(1), False
     outside = re.sub(r"[(\[][^)\]]*[)\]]", " ", stem)
     for text in (outside, stem):
         candidates = [n for n in re.findall(r"\d+", text) if not (len(n) == 4 and 1900 <= int(n) <= 2100)]
         if candidates:
             return candidates[-1], len(candidates) > 1
     return "", False
+
+
+def is_annual_name(stem: str) -> bool:
+    """Si el nombre del archivo indica que es un Annual (no un ejemplar regular)."""
+    return bool(re.search(r"\bannual\b", stem, re.IGNORECASE))
+
+
+def detect_role(stem: str) -> str:
+    """«Annual» si el nombre del archivo lo indica; «» si no (ejemplar regular o Extra, que no se adivina del
+    nombre: no deja ninguna pista distinta de un ejemplar normal con varias partes)."""
+    return "Annual" if is_annual_name(stem) else ""
 
 
 def parse_name(name: str) -> Values:

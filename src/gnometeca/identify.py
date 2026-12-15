@@ -30,13 +30,13 @@ from .universomarvel import (
 # Similitud del dHash a partir de la cual se considera la misma portada. Sin calibrar
 # con portadas reales todavía: ajustar tras probar con la colección.
 MATCH_THRESHOLD = 0.80
-MAX_VOLUMES = 3
+MAX_VOLUMES = 8
 MAX_GCD = 12
 MAX_MARVEL = 8
 MAX_TEBEOSFERA = 8
 CATALOG_SOURCES = ("Universo Marvel", "Tebeosfera")   # catálogos de ediciones españolas: series → ficha de un ejemplar
 # campos de ComicInfo que traen las fichas de un ejemplar (Tebeosfera da todos los créditos; Universo Marvel, los de la edición)
-MARVEL_METADATA = ("Volume", "Year", "Month", "Day", "Count", "Web", "Translator", "Letterer", "CoverArtist", "Format",
+MARVEL_METADATA = ("Volume", "Year", "Month", "Day", "Count", "Web", "Translator", "Letterer", "CoverArtist",
                    "Writer", "Penciller", "Inker", "Colorist", "Editor", "Genre", "Characters", "LanguageISO")
 MARVEL_PER_ISSUE = ("GTIN", "Title", "NotesBlock", "BlackAndWhite")   # de un solo ejemplar: solo al etiquetar un archivo suelto
 # ComicVine (inglés, por el principio de la palabra) -> campo(s) de ComicInfo; lo que no se reconoce se ignora
@@ -47,7 +47,7 @@ COMICVINE_ROLE_STEMS = (("writ", ("Writer",)), ("pencil", ("Penciller",)), ("ink
 COMICVINE_METADATA = ("Year", "Month", "Day", "Writer", "Penciller", "Inker", "Colorist", "Letterer", "CoverArtist",
                      "Editor", "Translator", "Characters", "Teams", "StoryArc", "Locations")
 
-SOURCE_ORDER = {"Mi colección": 0, "Tebeosfera": 1, "Universo Marvel": 2, "GCD": 3}   # a igual parecido, el primero gana
+SOURCE_ORDER = {"Colección": 0, "Tebeosfera": 1, "Universo Marvel": 2, "GCD": 3}   # a igual parecido, el primero gana
 
 Progress = Callable[[str], None]
 
@@ -55,7 +55,7 @@ Progress = Callable[[str], None]
 @dataclass
 class Candidate:
     title: str
-    source: str                     # "Mi colección" | "ComicVine" | "GCD" | "Universo Marvel" | "Tebeosfera"
+    source: str                     # "Colección" | "ComicVine" | "GCD" | "Universo Marvel" | "Tebeosfera"
     similarity: float | None = None
     subtitle: str = ""
     url: str = ""                   # ficha en ComicVine
@@ -82,7 +82,7 @@ class Candidate:
     def rank(self) -> tuple[int, float, int]:
         """Orden: tu colección y el código de barras exacto, portada parecida, texto de los catálogos y el resto; a
         igualdad, tu colección, Tebeosfera, Universo Marvel y GCD, por este orden."""
-        tier = 0 if self.exact or self.source == "Mi colección" else 1 if self.is_match else \
+        tier = 0 if self.exact or self.source == "Colección" else 1 if self.is_match else \
             2 if self.source in ("GCD", *CATALOG_SOURCES) else 3
         return tier, -(self.similarity or 0), SOURCE_ORDER.get(self.source, len(SOURCE_ORDER))
 
@@ -309,7 +309,7 @@ def marvel_issue_candidate(entry: Entry, issue: SeriesIssue, ficha: Ficha) -> Ca
                ficha.format, ficha.comic_title]
     extra = {"Volume": volume, "Year": str(ficha.year or ""), "Month": str(ficha.month or ""), "Web": BASE + issue.page,
              "Translator": ficha.credit("Traducción"), "Letterer": ficha.credit("Rotulación"),
-             "CoverArtist": ficha.cover_credits, "Format": ficha.format, "GTIN": ficha.isbn or ficha.barcode, "Title": ficha.comic_title,
+             "CoverArtist": ficha.cover_credits, "GTIN": ficha.isbn or ficha.barcode, "Title": ficha.comic_title,
              "BlackAndWhite": ficha.black_and_white, "ISBN": ficha.isbn, "Cost": ficha.price_euros, "NotesBlock": edition_notes(ficha, BASE),
              "NotesUsa": usa_section(ficha, BASE), "NotesComments": comments_section(ficha),
              "UsaRefs": json.dumps(usa_refs(ficha), ensure_ascii=False), "SpanishPage": issue.page, "level": "issue", "page": issue.page,
@@ -364,7 +364,7 @@ def tebeosfera_issue_candidate(entry: tb.Entry, issue: tb.Issue, ficha: TbFicha)
              "CoverArtist": credits.get("CoverArtist", ""), "Writer": credits.get("Writer", ""),
              "Penciller": credits.get("Penciller", ""), "Inker": credits.get("Inker", ""),
              "Colorist": credits.get("Colorist", ""), "Editor": credits.get("Editor", ""),
-             "Genre": ", ".join(ficha.genres), "Characters": ", ".join(ficha.sagas), "Format": ficha.format,
+             "Genre": ", ".join(ficha.genres), "Characters": ", ".join(ficha.sagas),
              "GTIN": ficha.isbn or ficha.gtin, "Title": ficha.issue_title, "BlackAndWhite": ficha.black_and_white,
              "ISBN": ficha.isbn, "Cost": ficha.price_euros, "NotesBlock": tb_edition_notes(ficha),
              "SpanishPage": issue.page, "level": "issue", "page": issue.page, "slug": ficha.slug}
@@ -411,7 +411,7 @@ def identify(image: Path, library: Library | None, client: ComicVineClient | Non
             if score >= MATCH_THRESHOLD - 0.1:
                 data = read_cover(path)
                 outcome.candidates.append(
-                    Candidate(path.stem, "Mi colección", score, str(path.parent), path=path,
+                    Candidate(path.stem, "Colección", score, str(path.parent), path=path,
                               cover=thumbnail_bytes(data) if data else None))
 
     progress(_("Leyendo código de barras…"))
@@ -458,7 +458,7 @@ def _add_comicvine(client, text: str, outcome: Outcome, variants, progress, publ
     progress(_("Consultando ComicVine: «{text}»…").format(text=text))
     wanted = int(year) if year.strip().isdigit() else None
     key = fold(publisher.strip())
-    volumes = _matching_volumes(client.search_volumes(text, limit=10), key, wanted)[:MAX_VOLUMES]
+    volumes = _matching_volumes(client.search_volumes(text, limit=20), key, wanted)[:MAX_VOLUMES]
     for index, volume in enumerate(volumes, 1):
         # cada serie supone una consulta más (y, si hay número, otra por cada portada a comparar): esto es lo que
         # tarda varios segundos, así que se informa serie a serie en vez de un único mensaje fijo todo el rato

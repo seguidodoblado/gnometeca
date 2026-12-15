@@ -4,7 +4,16 @@ from pathlib import Path
 from threading import Thread
 from typing import ClassVar
 
-from ..comicinfo import CATEGORIES, MetadataError, build_xml, read_info
+from .. import handbook
+from ..comicinfo import (
+    CATEGORIES,
+    COUNTRIES,
+    FRANCHISES,
+    TYPES,
+    MetadataError,
+    build_xml,
+    read_info,
+)
 from ..covers import (
     COMIC_EXTENSIONS,
     list_pages,
@@ -27,7 +36,10 @@ from ..metaform import (
     field_change,
     file_changes,
     initial_category,
+    initial_country,
     initial_form,
+    initial_franchise,
+    initial_type,
     merge_values,
     series_changes,
     suggest_fields,
@@ -35,6 +47,7 @@ from ..metaform import (
 from ..naming import (
     Values,
     detect_number,
+    detect_role,
     natural_key,
     parse_name,
     series_values,
@@ -45,6 +58,7 @@ from ..settings import (
     METADATA_LOG,
     UNIVERSOMARVEL_DB,
 )
+from ..translate import TranslationError
 from ..umficha import GCD_CREDITS_HEADING, compose_notes
 from ..universomarvel import (
     UniversoMarvelClient,
@@ -53,6 +67,7 @@ from ..universomarvel import (
 from .constants import (
     STOP_ICON,
 )
+from .uatu import PREFERRED_MODEL
 from .widgets import (
     GLib,
     Gtk,
@@ -70,14 +85,14 @@ class _MetadataForm:
     CAPTIONS: ClassVar[dict[str, str]] = {
         "Series": _("Serie"), "Volume": _("Volumen"), "Publisher": _("Editorial"), "Imprint": _("Sello"),
         "Year": _("Año"), "Month": _("Mes"), "Day": _("Día"), "Count": _("Total de números"),
-        "LanguageISO": _("Idioma"), "Format": _("Formato"), "Genre": _("Género"), "Characters": _("Personajes"),
+        "LanguageISO": _("Idioma"), "Genre": _("Género"), "Characters": _("Personajes"),
         "Web": "Web", "Notes": _("Notas"), "Writer": _("Guion"), "Penciller": _("Lápiz"), "Inker": _("Tinta"),
         "Colorist": _("Color"), "Letterer": _("Rotulación"), "CoverArtist": _("Portada"),
         "Translator": _("Traducción"), "Editor": _("Edición")}
     HINTS: ClassVar[dict[str, str]] = {"Series": _("nombre de la serie"), "Volume": "8", "Publisher": _("Panini, Planeta…"),
              "Imprint": _("el impreso en el ejemplar"), "Year": "2000", "Month": _("opcional, 01-12"),
              "Day": _("opcional, 01-31"), "Count": _("los que tiene la serie"), "LanguageISO": _("es, en…"),
-             "Format": _("Tomo tapa blanda, Grapa…"), "Genre": _("crimen, superhéroes…"),
+             "Genre": _("crimen, superhéroes…"),
              "Characters": _("Punisher, Micro…"), "Web": _("ficha de GCD u otra"),
              "Notes": _("años del contenido original…"), "Writer": _("quien escribe"), "Penciller": _("quien dibuja"),
              "Inker": _("quien entinta"), "Colorist": _("quien colorea"), "Letterer": _("quien rotula"),
@@ -146,6 +161,12 @@ class _MetadataForm:
 
 class MetadataMixin:
     def _choose_metadata_folder(self, _button):
+        # si ya hay un cómic abierto o elegido, su carpeta es casi siempre la que se quiere: no hace falta
+        # volver a buscarla a mano con un selector
+        target = self._normalize_target()
+        if target is not None:
+            self._metadata_folder_from(target.parent)
+            return
         Gtk.FileDialog(title=_("Carpeta con los cómics")).select_folder(self, None, self._metadata_folder_chosen)
 
     def _metadata_folder_chosen(self, dialog, result):
@@ -153,6 +174,9 @@ class MetadataMixin:
             folder = Path(dialog.select_folder_finish(result).get_path())
         except GLib.Error:
             return
+        self._metadata_folder_from(folder)
+
+    def _metadata_folder_from(self, folder: Path):
         files = sorted((p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in COMIC_EXTENSIONS),
                        key=lambda p: natural_key(p.name))
         if not files:
@@ -305,10 +329,13 @@ class MetadataMixin:
         rows = []
         for path, (info, error) in zip(files, infos, strict=True):
             number = detect_number(path.stem)[0] or (info or {}).get("Number", "")
+            role = (info or {}).get("Format", "") or detect_role(path.stem)
             include = Gtk.CheckButton(active=info is not None, sensitive=info is not None,
                                       tooltip_text=_("Escribir los metadatos de este archivo"))
             number_entry = Gtk.Entry(text=number, width_chars=5, placeholder_text=_("Nº"),
                                      tooltip_text=_("Número de ejemplar (se toma del nombre del archivo)"))
+            role_entry = Gtk.Entry(text=role, width_chars=8, placeholder_text=_("Formato"),
+                                   tooltip_text=_("Annual, Extra… (vacío = ejemplar regular)."))
             title_entry = Gtk.Entry(text=(info or {}).get("Title", "") or (per_issue or {}).get("Title", ""),
                                     width_chars=16, hexpand=True,
                                     placeholder_text=_("Título del ejemplar (opcional)"))
@@ -316,11 +343,11 @@ class MetadataMixin:
             summary_entry = NotesBox(summary_text, _("Resumen del ejemplar (opcional)"))
             state_label = Gtk.Label(xalign=0, width_chars=14, ellipsize=Pango.EllipsizeMode.END, tooltip_text=error)
             if not single:
-                listing.append(self._metadata_row(path, error, include, number_entry, title_entry, summary_entry,
-                                                  state_label))
+                listing.append(self._metadata_row(path, error, include, number_entry, role_entry, title_entry,
+                                                  summary_entry, state_label))
             rows.append({"path": path, "info": info, "error": error, "include": include, "number": number_entry,
-                         "title": title_entry, "summary": summary_entry, "state": state_label, "changes": None,
-                         "pages": (counts or {}).get(path, 0)})
+                         "role": role_entry, "title": title_entry, "summary": summary_entry, "state": state_label,
+                         "changes": None, "pages": (counts or {}).get(path, 0)})
 
         general = form.grid()
         form.place(general, "Series", 0, 0, 6 if not single else 4)
@@ -329,9 +356,10 @@ class MetadataMixin:
         form.place(general, "Volume", 0 if single else 6, 1 if single else 0, 3 if single else 2)
         if single:
             form.place(general, "Count", 3, 1, 3)
-            form.own(general, "Title", _("Título"), rows[0]["title"], 0, 2, 6)
+            form.own(general, "Title", _("Título"), rows[0]["title"], 0, 2, 4)
+            form.own(general, "Format", _("Formato"), rows[0]["role"], 4, 2, 2)
         for line, keys in enumerate((("Publisher", "Imprint"), ("Year", "Month", "Day") if single else
-                                     ("Year", "Month", "Day", "Count"), ("LanguageISO", "Format")), 3):
+                                     ("Year", "Month", "Day", "Count"), ("LanguageISO",)), 3):
             width = (8 if not single else 6) // len(keys)
             for index, key in enumerate(keys):
                 form.place(general, key, index * width, line, width)
@@ -341,6 +369,36 @@ class MetadataMixin:
         category.set_selected(names.index(wanted))
         form.own(general, "Tags", _("Categoría (se guarda en las etiquetas)"), category, 0, 6, 6)
 
+        type_names = ("", *TYPES)
+        kind = Gtk.DropDown.new_from_strings([name or _("(no cambiar)") for name in type_names])
+        kind.set_selected(type_names.index(initial_type(good)))
+        franchise_names = ("", *FRANCHISES)
+        franchise = Gtk.DropDown.new_from_strings([name or _("(no cambiar)") for name in franchise_names])
+        franchise.set_selected(franchise_names.index(initial_franchise(good)))
+        country_names = ("", *COUNTRIES)
+        country = Gtk.DropDown.new_from_strings([name or _("(no cambiar)") for name in country_names])
+        country.set_selected(country_names.index(initial_country(good)))
+
+        def _shelf_cell(caption: str, control) -> Gtk.Box:
+            cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
+            cell.append(Gtk.Label(label=caption, xalign=0, ellipsize=Pango.EllipsizeMode.END,
+                                  css_classes=["field-caption"]))
+            cell.append(control)
+            return cell
+        kind_cell = _shelf_cell(_("Tipo (estantería visual)"), kind)
+        franchise_cell = _shelf_cell(_("Franquicia"), franchise)
+        country_cell = _shelf_cell(_("País"), country)
+        general.attach(kind_cell, 0, 7, 2, 1)
+        general.attach(franchise_cell, 2, 7, 2, 1)
+        general.attach(country_cell, 4, 7, 2, 1)
+
+        def _shown_subgroup(*_args):
+            chosen = type_names[kind.get_selected()]
+            franchise_cell.set_visible(chosen == "Americano")
+            country_cell.set_visible(chosen == "Europeo")
+        kind.connect("notify::selected", _shown_subgroup)
+        _shown_subgroup()
+
         credit_grid = form.grid()
         for index, key in enumerate(("Writer", "Penciller", "Inker", "Colorist", "Letterer", "CoverArtist",
                                      "Translator", "Editor")):
@@ -348,7 +406,10 @@ class MetadataMixin:
 
         story = form.grid()
         if single:
-            form.own(story, "Summary", _("Resumen"), rows[0]["summary"], 0, 0, 2)
+            summary_control = rows[0]["summary"]
+            if summary_control.get_text().strip():
+                summary_control = self._metadata_summary_box(summary_control)
+            form.own(story, "Summary", _("Resumen"), summary_control, 0, 0, 2)
         form.place(story, "Notes", 0, 1, 2)
         form.place(story, "Genre", 0, 2, 1)
         form.place(story, "Characters", 1, 2, 1)
@@ -357,7 +418,11 @@ class MetadataMixin:
         pages = [("general", _("General"), general), ("credits", _("Créditos"), credit_grid),
                  ("content", _("Contenido"), story)]
         if not single:
-            pages.append(("files", _("Archivos ({count})").format(count=len(files)), listing))
+            files_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            files_page.append(self._metadata_bulk_actions(rows))
+            files_page.append(self._metadata_row_header())
+            files_page.append(listing)
+            pages.append(("files", _("Archivos ({count})").format(count=len(files)), files_page))
         stack = Gtk.Stack(vexpand=True)
         for name, title, widget in pages:
             scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -383,6 +448,15 @@ class MetadataMixin:
         def chosen_category() -> str:
             return names[category.get_selected()]
 
+        def chosen_kind() -> str:
+            return type_names[kind.get_selected()]
+
+        def chosen_franchise() -> str:
+            return franchise_names[franchise.get_selected()]
+
+        def chosen_country() -> str:
+            return country_names[country.get_selected()]
+
         def refresh(*_args):
             if state["busy"]:
                 return
@@ -405,7 +479,9 @@ class MetadataMixin:
                 else:
                     changes = file_changes(series, category, r["number"].get_text(), r["title"].get_text(),
                                            r["summary"].get_text(), r["info"], r["pages"],
-                                           {key: (per_issue or {}).get(key, "") for key in ("GTIN", "BlackAndWhite")})
+                                           {key: (per_issue or {}).get(key, "") for key in ("GTIN", "BlackAndWhite")},
+                                           chosen_kind(), chosen_franchise(), chosen_country(),
+                                           r["role"].get_text())
                     if differs(r["info"], changes):
                         r["changes"] = changes
                         r["state"].set_text(_("se modifica") if r["info"] else _("se crea"))
@@ -460,15 +536,18 @@ class MetadataMixin:
                 later(finished, write_batch(items, METADATA_LOG, library, progress))
             Thread(target=run, daemon=True).start()
 
-        for entry in (*entries.values(), *(r["number"] for r in rows), *(r["title"] for r in rows),
-                     *(r["summary"] for r in rows)):
+        for entry in (*entries.values(), *(r["number"] for r in rows), *(r["role"] for r in rows),
+                     *(r["title"] for r in rows), *(r["summary"] for r in rows)):
             entry.connect("changed", refresh)
         category.connect("notify::selected", refresh)
+        for dropdown in (kind, franchise, country):
+            dropdown.connect("notify::selected", refresh)
         for r in rows:
             r["include"].connect("toggled", refresh)
         cancel.connect("clicked", lambda _b: window.close())
         apply.connect("clicked", do_apply)
-        self.metadata_dialog = {"window": window, "entries": entries, "category": category, "rows": rows,
+        self.metadata_dialog = {"window": window, "entries": entries, "category": category, "kind": kind,
+                                "franchise": franchise, "country": country, "rows": rows,
                                 "summary": summary, "problem": problem, "apply": apply}   # para las pruebas
         refresh()
         window.present()
@@ -508,9 +587,84 @@ class MetadataMixin:
                                      tooltip_text=_("Cómo se escriben los metadatos")))
         return header
 
+    def _metadata_summary_box(self, summary: NotesBox) -> Gtk.Box:
+        """El Resumen con un botón redondo para traducirlo (Google o el asistente, según Ajustes): sustituye el texto
+        en el sitio, igual que con los personajes de ComicVine."""
+        model = self.settings.translate_model or self.settings.assistant_model or PREFERRED_MODEL
+        tip = (_("Envía a Google el resumen para traducirlo") if self.settings.translator == "google" else
+              _("Envía al modelo «{model}» de tu asistente el resumen para traducirlo").format(model=model))
+        button = self._round_translate_button(tip)
+        job = self._translation_job(model)
+
+        def go(_button):
+            text = summary.get_text()
+            if not text.strip():
+                return
+            button.set_sensitive(False)
+            work = Path(GLib.get_user_cache_dir()) / "gnometeca" / "translate"
+
+            def run():
+                try:
+                    found = job(work, [handbook.Section(_("Resumen"), [(_("Resumen"), text)])])
+                except TranslationError as error:
+                    later(self._metadata_summary_translated, button, summary, None, str(error))
+                else:
+                    later(self._metadata_summary_translated, button, summary, found[0].fields[0][1], "")
+            Thread(target=run, daemon=True).start()
+        button.connect("clicked", go)
+        box = Gtk.Box(spacing=6, hexpand=True)
+        box.append(summary)
+        box.append(button)
+        return box
+
     @staticmethod
-    def _metadata_row(path: Path, error: str, include, number, title, summary, state_label) -> Gtk.Box:
-        """Un archivo de la carpeta: incluirlo, su número, título y estado; el resumen, al desplegarlo."""
+    def _metadata_summary_translated(button, summary: NotesBox, found: str | None, problem: str):
+        button.set_sensitive(True)
+        if found:
+            summary.set_text(found)
+        elif problem:
+            button.set_tooltip_text(problem)
+
+    @staticmethod
+    def _metadata_bulk_actions(rows: list[dict]) -> Gtk.Box:
+        """Poner de golpe, en todos los archivos de la carpeta, lo que normalmente se escribe a mano: con 144
+        ejemplares a la vez, uno a uno no es plan. Annual/Extra, y los títulos o resúmenes que sí tengas, se tocan a
+        mano; esto es para el caso normal, el de marcar los que de verdad no tienen.
+        «Sin título»/«Sin resumen»: no se deja vacío -una casilla vacía sigue contando como «falta» en la tabla de
+        «Metadatos que faltan» de «Colección»- se escribe esa frase para que cuente como dato y no como hueco."""
+        box = Gtk.Box(spacing=16, margin_start=6)
+        for caption, button_label, tooltip, key, value in (
+                (_("Formato de todos:"), _("Regular"),
+                 _("Deja vacía la casilla Formato de todos los archivos de la lista"), "role", ""),
+                (_("Título de todos:"), _("Sin título"),
+                 _("Escribe «Sin título» en la casilla Título de todos los archivos de la lista: así no sale como "
+                   "metadato que falta"), "title", _("Sin título")),
+                (_("Resumen de todos:"), _("Sin resumen"),
+                 _("Escribe «Sin resumen» en el Resumen de todos los archivos de la lista: así no sale como "
+                   "metadato que falta"), "summary", _("Sin resumen"))):
+            group = Gtk.Box(spacing=6)
+            group.append(Gtk.Label(label=caption, css_classes=["dim-label"]))
+            button = Gtk.Button(label=button_label, css_classes=["flat"], tooltip_text=tooltip)
+            button.connect("clicked", lambda _b, key=key, value=value: [entry[key].set_text(value) for entry in rows])
+            group.append(button)
+            box.append(group)
+        return box
+
+    @staticmethod
+    def _metadata_row_header() -> Gtk.Box:
+        """Cabecera de la lista de archivos: sin ella, la casilla de Formato (estrecha y sin más que un
+        placeholder gris) pasa fácilmente desapercibida junto al número y el título."""
+        header = Gtk.Box(spacing=8, margin_start=6, margin_end=6, css_classes=["dim-label"])
+        blank = Gtk.Label(label="")   # alinea con la casilla «incluir» de cada fila, que no lleva rótulo
+        labels = ((_("Archivo"), 18), (_("Nº"), 5), (_("Formato"), 8), (_("Título"), 16), (_("Estado"), 14))
+        header.append(blank)
+        for text, width in labels:
+            header.append(Gtk.Label(label=text, xalign=0, width_chars=width, hexpand=text == _("Título")))
+        return header
+
+    @staticmethod
+    def _metadata_row(path: Path, error: str, include, number, role, title, summary, state_label) -> Gtk.Box:
+        """Un archivo de la carpeta: incluirlo, su número, formato, título y estado; el resumen, al desplegarlo."""
         row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=4, margin_bottom=4,
                       margin_start=6, margin_end=6)
         line = Gtk.Box(spacing=8)
@@ -518,7 +672,7 @@ class MetadataMixin:
                          max_width_chars=26, tooltip_text=error or str(path))
         unfold = Gtk.ToggleButton(icon_name=pick_icon("pan-down-symbolic"), has_frame=False,
                                   tooltip_text=_("Resumen del ejemplar"))
-        for widget in (include, name, number, title, state_label, unfold):
+        for widget in (include, name, number, role, title, state_label, unfold):
             line.append(widget)
         revealer = Gtk.Revealer(child=summary)
         unfold.bind_property("active", revealer, "reveal-child")

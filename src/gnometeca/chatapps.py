@@ -34,7 +34,7 @@ def installed(desktop_ids: Iterable[str]) -> list[ChatApp]:
 
 def message(fields: tuple[str, str, str, str], candidates: Iterable) -> str:
     """El texto para el chat: como el de Uatu, pero sin la orden local (un chat no puede ejecutarla), con lo que haya en
-    los campos y los primeros candidatos. No lleva rutas; de «Mi colección» va el nombre del archivo, sin extensión,
+    los campos y los primeros candidatos. No lleva rutas; de «Colección» va el nombre del archivo, sin extensión,
     que es su título."""
     parts = [_("Identifica el cómic de la portada que te adjunto y dame título, número, editorial, año, edición (país e "
                "idioma) y autores si los conoces. Si puedes, búscalo en la web. Para ediciones españolas son útiles "
@@ -49,7 +49,7 @@ def message(fields: tuple[str, str, str, str], candidates: Iterable) -> str:
 
 
 def _candidate_line(candidate) -> str:
-    # en «Mi colección» el subtítulo es la carpeta del archivo: no sale de tu equipo
+    # en «Colección» el subtítulo es la carpeta del archivo: no sale de tu equipo
     subtitle = "" if candidate.path else candidate.subtitle
     details = " · ".join(part for part in (subtitle, candidate.publisher, candidate.year) if part)
     number = f" #{candidate.number}" if candidate.number else ""

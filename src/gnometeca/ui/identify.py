@@ -110,7 +110,7 @@ class IdentifyMixin:
         self.normalize_button = icon_button(("document-edit-symbolic",), _("Normalizar nombre…"), sensitive=False,
                                             tooltip_text=(
             _("Renombra el CBR/CBZ con el patrón de Estructura.md (abre un cómic o elige una coincidencia de "
-            "«Mi colección» para activarlo). Actúa sobre el archivo original, no sobre una copia.")))
+            "«Colección» para activarlo). Actúa sobre el archivo original, no sobre una copia.")))
         self.normalize_button.connect("clicked", self._normalize)
         folder_button = icon_button(("folder-symbolic", "folder-open-symbolic"), _("Normalizar carpeta…"),
                                     tooltip_text=(_("Renombra una carpeta-serie y numera los archivos de dentro "
@@ -122,7 +122,7 @@ class IdentifyMixin:
         meta_folder.connect("clicked", self._choose_metadata_folder)
         self.metadata_button = icon_button(("document-properties-symbolic", "document-edit-symbolic"),
                                            _("Metadatos archivo…"), sensitive=False, tooltip_text=(
-            _("Escribe el ComicInfo.xml del cómic abierto o de la coincidencia de «Mi colección» elegida, en el archivo "
+            _("Escribe el ComicInfo.xml del cómic abierto o de la coincidencia de «Colección» elegida, en el archivo "
             "original")))
         self.metadata_button.connect("clicked", self._metadata_file)
         clear = icon_button(("edit-clear-all-symbolic", "edit-clear-symbolic"), _("Limpiar"),
@@ -737,7 +737,7 @@ class IdentifyMixin:
         self._stop_search_progress("comicvine")
         if outcome.issue_number and not self.number.get_text():   # p. ej. del código de barras
             self._set_fields(number=outcome.issue_number)
-        self.library_matches = [c for c in outcome.candidates if c.source == "Mi colección"]
+        self.library_matches = [c for c in outcome.candidates if c.source == "Colección"]
         self._show_candidates(outcome.candidates)
         summary = [_("Código de barras: {outcome_barcode}").format(outcome_barcode=outcome.barcode)] if outcome.barcode else []
         summary += outcome.notes
@@ -759,7 +759,7 @@ class IdentifyMixin:
         while (row := self.results.get_first_child()) is not None:
             self.results.remove(row)
         # lo que ya tienes, siempre arriba: la ficha que elijas va detrás
-        self.candidates = sorted(candidates, key=lambda found: found.source != "Mi colección")
+        self.candidates = sorted(candidates, key=lambda found: found.source != "Colección")
         for candidate in self.candidates:
             self.results.append(self._row(candidate))
 

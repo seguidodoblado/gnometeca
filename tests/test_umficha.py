@@ -263,7 +263,8 @@ def test_issue_candidate_carries_the_edition_data_and_feeds_normalization_and_me
     assert candidate.extra["Month"] == "6" and candidate.extra["Year"] == "2020" and candidate.extra["Volume"] == "2"
     assert candidate.extra["Translator"] == "Ra\xfal Sastre" and candidate.extra["Letterer"] == "Norma Cuadrat, Marina Ariza"
     assert candidate.extra["CoverArtist"] == "Patrick Gleason, Morry Hollowell"
-    assert candidate.extra["Format"] == "Tomo tapa blanda"                       # el formato de la ficha (si lo dice)
+    assert "Tomo tapa blanda" in candidate.subtitle   # el formato de la ficha se ve, pero no se escribe en Format
+    assert "Format" not in candidate.extra            # Format es el rol (Annual, Extra…) de la colección, no esto
     assert candidate.extra["Web"] == candidate.url == "https://fichas.universomarvel.com/esp/alertap.html"   # la ficha del ejemplar
     assert candidate.extra["GTIN"] == "977000559000400001" and candidate.extra["Title"] == "\xa1El futuro comienza aqu\xed!"
     values = suggest_values(candidate)

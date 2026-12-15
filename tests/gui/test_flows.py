@@ -51,7 +51,7 @@ from gnometeca.personajes import Character, CharacterRef
 from gnometeca.ui import cvpanel, rpgchart, rpgrecordview, taller
 from gnometeca.ui import settings as settings_ui
 from gnometeca.ui import window as window_module
-from gnometeca.ui.constants import ASSISTANT_WIDTH
+from gnometeca.ui.constants import ASSISTANT_WIDTH, MAX_SERIES_AUTOLOAD
 from gnometeca.ui.pageviewer import FixedImage
 from gnometeca.umficha import Ficha, Story, UsaRef
 from gnometeca.wikiarticle import WikiPage
@@ -116,6 +116,65 @@ def test_invalid_metadata_cannot_be_applied(open_window, comic):
     dialog = window.metadata_dialog
     dialog["entries"]["Year"].set_text("no es un año")
     assert dialog["problem"].get_text() and not dialog["apply"].get_sensitive()
+    dialog["window"].close()
+
+
+def test_bulk_metadata_can_mark_format_title_and_summary_as_absent_at_once(open_window, tmp_path):
+    """Como «Formato de todos: Regular», para no tener que marcar Título y Resumen archivo a archivo en una
+    carpeta con muchos ejemplares. A diferencia de Formato, Título y Resumen no se dejan vacíos: una casilla
+    vacía seguiría contando como «falta» en «Metadatos que faltan» de «Colección» (comicinfo.missing_fields)."""
+    folder = tmp_path / "Serie"
+    folder.mkdir()
+    for number in (1, 2):
+        path = folder / f"{number:02d}.cbz"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(number)))
+            archive.writestr("ComicInfo.xml", f"<ComicInfo><Title>T{number}</Title><Summary>S{number}</Summary>"
+                                              f"<Format>Annual</Format></ComicInfo>")
+    window = open_window()
+    window._metadata_folder_from(folder)
+    pump(lambda: hasattr(window, "metadata_dialog"), what="el diálogo de metadatos")
+    dialog = window.metadata_dialog
+    rows = dialog["rows"]
+    assert [r["role"].get_text() for r in rows] == ["Annual", "Annual"]
+    assert [r["title"].get_text() for r in rows] == ["T1", "T2"]
+    assert [r["summary"].get_text() for r in rows] == ["S1", "S2"]
+    buttons(dialog["window"], "Regular")[0].emit("clicked")
+    assert [r["role"].get_text() for r in rows] == ["", ""]
+    buttons(dialog["window"], "Sin título")[0].emit("clicked")
+    assert [r["title"].get_text() for r in rows] == ["Sin título", "Sin título"]
+    buttons(dialog["window"], "Sin resumen")[0].emit("clicked")
+    assert [r["summary"].get_text() for r in rows] == ["Sin resumen", "Sin resumen"]
+    dialog["window"].close()
+
+
+def test_the_metadata_dialog_can_translate_the_summary(open_window, tmp_path, monkeypatch):
+    """Botón redondo junto al Resumen (ventana de edición): traduce con lo que esté elegido en Ajustes, igual que
+    con los personajes de ComicVine, y sustituye el texto en el sitio."""
+    path = tmp_path / "comics" / "USA" / "Serie" / "Serie 001.cbz"
+    path.parent.mkdir(parents=True)
+    with zipfile.ZipFile(path, "w") as archive:
+        for number in (1, 2):
+            archive.writestr(f"{number:02d}.jpg", jpeg(make_cover(number)))
+        archive.writestr("ComicInfo.xml", "<ComicInfo><Summary>A wrestler fights.</Summary></ComicInfo>")
+    sent = []
+
+    def fake_translate(_command, _work, sections, _model):
+        sent.append([value for _label, value in sections[0].fields])
+        return [handbook.Section("Resumen", [(label, "ES " + value) for label, value in sections[0].fields])]
+    monkeypatch.setattr(translate, "translate", fake_translate)
+    window = open_window()
+    window.settings.translator = "assistant"
+    load(window, path)
+    window.metadata_button.emit("clicked")
+    pump(lambda: hasattr(window, "metadata_dialog"), what="el diálogo de metadatos")
+    dialog = window.metadata_dialog
+    summary = dialog["rows"][0]["summary"]
+    assert summary.get_text() == "A wrestler fights."
+    button = buttons(dialog["window"], "Traducir con Uatu")[0]
+    button.emit("clicked")
+    pump(lambda: summary.get_text() == "ES A wrestler fights.", what="la traducción del resumen")
+    assert sent == [["A wrestler fights."]]
     dialog["window"].close()
 
 
@@ -448,7 +507,7 @@ def test_the_chosen_ficha_is_marked_and_can_be_used_again(open_window, comic, mo
     assert [c is fresh or c is other for c in window.candidates] == [True, True]
 
     # con un resultado de tu colección, la ficha que sigue a la vista no ofrece nada; otra que se abra, sí
-    mine = Candidate("Alf 001", "Mi colección", path=Path("/no/existe/Alf 001.cbz"))
+    mine = Candidate("Alf 001", "Colección", path=Path("/no/existe/Alf 001.cbz"))
     window._show_candidates([fresh, mine])   # lo tuyo sube a la primera fila
     window.results.select_row(window.results.get_row_at_index(1))
     window.results.select_row(window.results.get_row_at_index(0))
@@ -572,6 +631,75 @@ def test_comicvine_series_without_a_number_offers_its_index_in_natural_order(ope
     window.use_ficha.emit("clicked")   # «Usar esta ficha»: ahora sí se elige
     settle()
     assert window.selected.number == "2" and window.selected.title == "Right Series #2"
+    window._close_preview(None)
+
+
+def test_comicvine_series_index_stays_in_order_across_pages(open_window, monkeypatch):
+    """issue reportada: con una serie larga (más de una página), el bloque de la segunda página se pintaba
+    ordenado por su cuenta pero por debajo del primero sin fundirse con él -ComicVine solo pagina ordenando el
+    número como texto, así que cada página, por su cuenta, no trae ni «lo primero que hay» ni «lo siguiente a lo
+    último»- y el resultado visible quedaba descuadrado (1, 10, 11…18, 100, 101…, en vez de 1, 2, 3…). Además, con
+    esa paginación un número bajo («2») puede no llegar hasta pasar todas las páginas de los que empiezan por «1»:
+    las páginas que faltan se piden solas, sin que haga falta pulsar «Cargar más» (MAX_SERIES_AUTOLOAD)."""
+    window = open_window()
+    window.settings.api_key = "clave"
+
+    # como lo daría ComicVine de verdad: ordenado como texto, no numéricamente; con 120 números la primera
+    # «página» (límite 100) alfabético trae el 1, el 10-19, el 100-109... y dejaba fuera el 2-9 y el 20-99
+    numbers = [str(n) for n in range(1, 121)]
+    numbers.sort()
+
+    def _issue_list(_self, limit, offset, _sort, **_filters):
+        results = [{"id": at, "issue_number": value, "volume": {"name": "Right Series"}}
+                   for at, value in enumerate(numbers)]
+        return results[offset:offset + limit], len(numbers)
+
+    monkeypatch.setattr(comicvine.ComicVineClient, "_issue_list", _issue_list)
+
+    # volume_id propio: «1» lo usa también test_comicvine_series_without_a_number_offers_its_index_in_natural_order,
+    # y las páginas se consultan y guardan en caché por (volumen, offset, límite) en settings.COMICVINE_DB,
+    # compartida entre pruebas de este fichero
+    series = Candidate("Right Series", "ComicVine", extra={"level": "series", "volume_id": "2"})
+    window._show_candidates([series])
+    window.results.select_row(window.results.get_row_at_index(0))
+
+    def all_numbers() -> list:
+        index_buttons = all_of(window.cat_scroll, window_module.Gtk.Button)
+        return [b.get_label() for b in index_buttons if b.get_label() and b.get_label().isdigit()]
+    # encadenado solo, sin pulsar nada: threading.active_count() puede pasar por 1 un instante entre que acaba un
+    # hilo y empieza el siguiente (settle() lo daría por terminado antes de tiempo), así que se espera al resultado
+    # final de verdad, no a que no haya hilos
+    pump(lambda: len(all_numbers()) == 120, timeout=10, what="que se autocarguen las páginas que faltan")
+    settle()
+    assert all_numbers() == [str(n) for n in range(1, 121)]   # fundido en un único orden, no en bloques por página
+    window._close_preview(None)
+
+
+def test_comicvine_series_keeps_cargar_mas_past_the_autoload_cap(open_window, monkeypatch):
+    """Con una serie que supera MAX_SERIES_AUTOLOAD no se piden las páginas solas: sigue haciendo falta pulsar
+    «Cargar más», para no lanzar cientos de peticiones seguidas por una franquicia mal elegida."""
+    window = open_window()
+    window.settings.api_key = "clave"
+    total = MAX_SERIES_AUTOLOAD + 50
+    numbers = [str(n) for n in range(1, total + 1)]
+
+    def _issue_list(_self, limit, offset, _sort, **_filters):
+        results = [{"id": at, "issue_number": value, "volume": {"name": "Huge Series"}}
+                   for at, value in enumerate(numbers)]
+        return results[offset:offset + limit], len(numbers)
+
+    monkeypatch.setattr(comicvine.ComicVineClient, "_issue_list", _issue_list)
+    series = Candidate("Huge Series", "ComicVine", extra={"level": "series", "volume_id": "3"})
+    window._show_candidates([series])
+    window.results.select_row(window.results.get_row_at_index(0))
+
+    def more_button():
+        return [b for b in all_of(window.cat_scroll, window_module.Gtk.Button)
+                if (b.get_label() or "").startswith("Cargar más")]
+    # el rótulo lleva la cuenta («Cargar más (100 de 1050)»): no es exacto, por eso no se usa buttons()
+    pump(more_button, timeout=10, what="el botón «Cargar más»")
+    settle()
+    assert more_button()   # no se autocarga: sigue esperando el clic
     window._close_preview(None)
 
 
@@ -835,7 +963,7 @@ def test_a_local_result_shows_your_series_and_that_file(open_window, tmp_path, s
     gtk.set_property("gtk-xft-dpi", int(96 * 1024 * scale))
     try:
         window = open_window()
-        window._show_candidates([Candidate("Thor 003", "Mi colección", path=files[1])])
+        window._show_candidates([Candidate("Thor 003", "Colección", path=files[1])])
         window.results.select_row(window.results.get_row_at_index(0))
         pump(lambda: bool(getattr(window, "local_numbers", {})), what="la serie")
         settle()
@@ -861,6 +989,67 @@ def test_a_local_result_shows_your_series_and_that_file(open_window, tmp_path, s
         settle()
     finally:
         gtk.set_property("gtk-xft-dpi", before)
+
+
+def test_series_summary_turns_green_only_when_numbering_and_metadata_are_both_complete(open_window, tmp_path):
+    """«Colección» → Lista: el resumen de una ficha se pone en verde si de verdad no le falta nada -no basta
+    con tener todos los números (`status_key == "complete"`): si encima le falta algún metadato (gaps), seguiría
+    enseñando su tabla de «Metadatos que faltan» justo debajo de una frase en verde, que contradiría esa tabla."""
+    full = ("<Title>t</Title><Summary>s</Summary><Writer>w</Writer><Penciller>p</Penciller>"
+            "<Publisher>e</Publisher><Year>2000</Year>")
+    for n in range(1, 4):
+        folder = tmp_path / "Completa" / f"{n:02d}.cbz"
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(folder, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(n)))
+            archive.writestr("ComicInfo.xml", f"<ComicInfo><Series>Completa</Series><Number>{n}</Number>"
+                                              f"<Count>3</Count>{full}</ComicInfo>")
+    for n in range(1, 4):
+        folder = tmp_path / "ConHueco" / f"{n:02d}.cbz"
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(folder, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(n)))
+            archive.writestr("ComicInfo.xml", f"<ComicInfo><Series>ConHueco</Series><Number>{n}</Number>"
+                                              "<Count>3</Count></ComicInfo>")
+    for n in (1, 3):
+        folder = tmp_path / "ConFaltan" / f"{n:02d}.cbz"
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(folder, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(n)))
+            archive.writestr("ComicInfo.xml", f"<ComicInfo><Series>ConFaltan</Series><Number>{n}</Number>"
+                                              f"<Count>3</Count>{full}</ComicInfo>")
+    Library(settings.LIBRARY_DB).index([tmp_path], lambda *_args: None, threading.Event())
+
+    window = open_window()
+    window._refresh_series()
+    settle()
+
+    summaries = {}
+    card = window.series_list.get_first_child()
+    while card is not None:
+        holder = card.get_first_child()
+        body = holder.get_next_sibling()
+        header = body.get_first_child()
+        name = header.get_first_child()
+        summaries[name.get_text()] = header.get_next_sibling()
+        card = card.get_next_sibling()
+
+    assert summaries["Completa"].has_css_class("success")
+    assert not summaries["ConHueco"].has_css_class("success")
+    # «dim-label» pone la letra pequeña («label.dim-label» en constants.py); si «warning»/«success» la sustituyen
+    # en vez de sumarse, la frase deja de tener letra pequeña justo cuando hay algo que avisar (p. ej. «faltan…»)
+    assert summaries["Completa"].has_css_class("dim-label")
+    assert summaries["ConHueco"].has_css_class("dim-label")
+    assert summaries["ConFaltan"].has_css_class("dim-label") and summaries["ConFaltan"].has_css_class("warning")
+    # la clase sola no basta: GTK sin libadwaita no colorea «success»/«warning» de serie (solo «error»), hace falta
+    # la regla de constants.py -sin ella esto seguía dando el mismo gris que «ConHueco», aunque la clase sí estuviera-
+    complete_color = summaries["Completa"].get_color()
+    plain_color = summaries["ConHueco"].get_color()
+    warning_color = summaries["ConFaltan"].get_color()
+    assert (complete_color.red, complete_color.green, complete_color.blue) != (
+        plain_color.red, plain_color.green, plain_color.blue)
+    assert (warning_color.red, warning_color.green, warning_color.blue) != (
+        plain_color.red, plain_color.green, plain_color.blue)
 
 
 @pytest.mark.parametrize("scale", [1.0, 1.25, 1.5])
@@ -4406,7 +4595,7 @@ def test_form_tabs_can_be_dragged_to_reorder_them(open_window, tmp_path, monkeyp
 def test_my_collection_stays_first_when_a_ficha_is_used(open_window, tmp_path):
     from gnometeca.identify import Candidate
     window = open_window()
-    mine = Candidate("JLA", "Mi colección", 1.0, str(tmp_path), path=tmp_path / "jla.cbz")
+    mine = Candidate("JLA", "Colección", 1.0, str(tmp_path), path=tmp_path / "jla.cbz")
     window._show_candidates([Candidate("Otra", "GCD", url="u1"), mine])
     assert window.candidates[0] is mine
     chosen = Candidate("JLA #1", "GCD", url="u2", extra={"issue_id": "7"})

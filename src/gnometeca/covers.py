@@ -132,6 +132,20 @@ def read_page(path: Path, name: str) -> bytes | None:
     return None
 
 
+def cover_image(path: str, _page: int = 0) -> Image.Image | None:
+    """La portada ya decodificada como imagen; para usar con `thumbs.get` como `render` (ignora `_page`: siempre es
+    la primera). La estantería visual la llama una sola vez por archivo: luego queda en la caché de miniaturas."""
+    data = read_cover(Path(path))
+    if data is None:
+        return None
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image.load()
+            return image
+    except (OSError, Image.DecompressionBombError):
+        return None
+
+
 def cover_to_png(comic: Path, target: Path) -> None:
     """Guarda la portada de un CBR/CBZ como PNG. Lanza ValueError si no tiene imágenes."""
     data = read_cover(comic)

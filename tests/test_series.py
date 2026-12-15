@@ -8,6 +8,7 @@ from gnometeca.gcd import SeriesInfo
 from gnometeca.library import Library
 from gnometeca.naming import (
     detect_number,
+    detect_role,
     number_width,
     pad_number,
     render,
@@ -40,6 +41,13 @@ def test_detect_number_from_file_names():
     assert detect_number("Vol 2 Nº 05") == ("05", True)                         # dos candidatos: el último, dudoso
     assert detect_number("Especial sin número") == ("", False)
     assert detect_number("Titulo [Extra 3]") == ("3", False)                    # si solo hay dentro, se usa
+    # «#018-1 Annual 01»: el 018 es solo dónde se lee en la serie regular; el número que vale es el propio
+    # del Annual (01), que es un espacio de numeración aparte (detect_role lo marca como «Annual»)
+    assert detect_number("Amazing Spiderman #018-1 Annual 01") == ("01", True)
+    assert detect_role("Amazing Spiderman #018-1 Annual 01") == "Annual"
+    # «#700-1»..«#700-5»: partes de un mismo ejemplar regular, no un Annual: el número es 700, no el de la parte
+    assert detect_number("Amazing Spiderman #700-5") == ("700", False)
+    assert detect_role("Amazing Spiderman #700-5") == ""
 
 
 def test_number_width_is_at_least_two_digits_and_grows_with_the_highest_number():

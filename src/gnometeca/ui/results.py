@@ -114,11 +114,9 @@ class ResultsMixin:
     def _row_mark(self, candidate: Candidate):
         """Lo que va a la derecha del título: el parecido de la portada o, si no se ha comparado, una marca corta con la
         explicación al pasar el ratón. None si no hay nada que destacar."""
-        good = False
         if candidate.similarity is not None:
-            good = candidate.is_match
             short = f"{candidate.similarity:.0%}"
-            verdict = _("Coincidencia probable") if good else _("Poco parecida")
+            verdict = _("Coincidencia probable") if candidate.is_match else _("Poco parecida")
             how = _("{verdict} · {candidate_similarity:.0%} de parecido").format(
                 verdict=verdict, candidate_similarity=candidate.similarity)
         elif candidate.source in (*CATALOG_SOURCES, "ComicVine"):
@@ -129,11 +127,12 @@ class ResultsMixin:
             else:
                 short, how = _("Serie"), _("Serie del catálogo: escribe el número y elígela para consultar su ficha")
         elif candidate.source == "GCD" and candidate.exact:
-            good, short, how = True, _("Código de barras"), _("Coincide el código de barras")
+            short, how = _("Código de barras"), _("Coincide el código de barras")
         else:
             return None
-        return Gtk.Label(label=short, hexpand=True, halign=Gtk.Align.END, tooltip_text=how,
-                         css_classes=["success" if good else "dim-label"])
+        # igual que siempre, sin distinguir color: «success»/«warning» ya colorean de verdad desde hoy (antes no
+        # se veían), pero aquí se prefiere seguir viéndolo como antes
+        return Gtk.Label(label=short, hexpand=True, halign=Gtk.Align.END, tooltip_text=how, css_classes=["dim-label"])
 
     def _row(self, candidate: Candidate):
         row = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
@@ -161,7 +160,7 @@ class ResultsMixin:
         text.append(head)
         if candidate.source == "GCD" and candidate.similarity is None and not candidate.exact:
             text.set_tooltip_text(_("Por título; portada sin comparar"))
-        if candidate.path:   # de «Mi colección»: solo la carpeta; la ruta entera, al pasar el ratón
+        if candidate.path:   # de «Colección»: solo la carpeta; la ruta entera, al pasar el ratón
             self._second_line(text, candidate.path.parent.name, str(candidate.path))
         elif candidate.subtitle:
             self._second_line(text, candidate.subtitle, candidate.subtitle)
@@ -177,4 +176,4 @@ class ResultsMixin:
             row.append(open_folder)
         return row
 
-    # ---- Mi colección ------------------------------------------------------------------
+    # ---- Colección ------------------------------------------------------------------

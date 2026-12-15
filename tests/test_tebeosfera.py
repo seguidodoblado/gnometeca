@@ -231,7 +231,8 @@ def test_candidates_carry_the_series_then_the_issue_with_every_metadata_field(in
     assert (extra["Year"], extra["Month"], extra["Day"], extra["Count"], extra["LanguageISO"]) == ("2025", "8", "14", "74", "es")
     assert (extra["Writer"], extra["Penciller"], extra["Translator"], extra["CoverArtist"]) == (
         "Saladin Ahmed", "Chris Giarrusso, Todd Nauck", "Gonzalo Quesada", "John Romita Jr., Scott Hanna")
-    assert (extra["Genre"], extra["Characters"], extra["Format"], extra["BlackAndWhite"]) == ("Acción, Superhéroes", "Daredevil", "Cuaderno, Grapa", "No")
+    assert (extra["Genre"], extra["Characters"], extra["BlackAndWhite"]) == ("Acción, Superhéroes", "Daredevil", "No")
+    assert "Format" not in extra   # Format es el rol (Annual, Extra…) de la colección, no el formato físico de la ficha
     assert (extra["GTIN"], extra["ISBN"], extra["Cost"], extra["level"], extra["SpanishPage"]) == (
         "977293854800800020", "", "3.30", "issue", "numeros/daredevil_2019_panini_67.html")
     assert extra["Web"] == BASE + "numeros/daredevil_2019_panini_67.html" and "Datos de la edición (Tebeosfera):" in extra["NotesBlock"]
@@ -269,7 +270,7 @@ def test_sitemap_numbers_with_no_collection_are_ignored():
 def test_results_are_ordered_collection_then_tebeosfera_then_universo_marvel_then_gcd():
     from gnometeca.identify import Candidate
     mixed = [Candidate("g", "GCD"), Candidate("m", "Universo Marvel"), Candidate("t", "Tebeosfera"),
-             Candidate("c", "ComicVine"), Candidate("l", "Mi colección"), Candidate("t2", "Tebeosfera")]
+             Candidate("c", "ComicVine"), Candidate("l", "Colección"), Candidate("t2", "Tebeosfera")]
     assert [c.title for c in sorted(mixed, key=lambda c: c.rank)] == ["l", "t", "t2", "m", "g", "c"]   # ComicVine, tras los catálogos
     parecida = Candidate("g2", "GCD", similarity=0.95)
     exacta = Candidate("g3", "GCD", exact=True)

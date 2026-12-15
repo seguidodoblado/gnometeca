@@ -36,7 +36,7 @@ Section: graphics
 Priority: optional
 Architecture: all
 Depends: python3, python3-gi, python3-gi-cairo, python3-cairo, gir1.2-gtk-4.0, python3-pil, python3-numpy, zbar-tools
-Recommends: unrar | p7zip-full, gir1.2-webkit-6.0, tesseract-ocr, poppler-utils
+Recommends: unrar | p7zip-full, gir1.2-webkit-6.0, tesseract-ocr, poppler-utils, gir1.2-shumate-1.0
 Suggests: rar, p7zip-full
 Replaces: comic-identify
 Conflicts: comic-identify

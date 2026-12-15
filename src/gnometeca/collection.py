@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .i18n import _
-from .naming import detect_number, looks_normalized, natural_key, parse_name
+from .naming import detect_number, is_annual_name, looks_normalized, natural_key, parse_name
 
 STRAY_GAP = 20        # un número a más de esta distancia del resto de la serie es «aislado»
 MIN_RUN = 5           # números que hacen falta para fiarse de la serie y detectar aislados
@@ -39,6 +39,13 @@ class SeriesReport:
     members: set[str] = field(default_factory=set)           # las rutas de sus archivos
     paths: dict[int, str] = field(default_factory=dict)      # el archivo de cada número (el primero, si se repite)
     number_of: dict[str, int] = field(default_factory=dict)  # y el número de cada archivo
+    cover: str | None = None                                 # portada de la serie: el primer archivo, tenga número o no
+    annual_owned: list[int] = field(default_factory=list)    # números de Annual que hay: numeración propia, aparte
+    annual_paths: dict[int, str] = field(default_factory=dict)  # el archivo de cada Annual
+    extras: list[tuple[int, str]] = field(default_factory=list)  # (número, archivo) de cada Extra; puede repetirse
+                                                                  # número (p.ej. un mismo ejemplar en 5 partes)
+    gaps: Counter = field(default_factory=Counter)            # campo de comicinfo.CHECKED_FIELDS -> nº de archivos
+                                                               # a los que les falta (ver comicinfo.missing_fields)
 
     @property
     def total(self) -> int:
@@ -140,19 +147,37 @@ def build_series(rows: Iterable[tuple]) -> list[SeriesReport]:
             title = f"{name} Volumen {volume}" if volume.isdigit() else name
         report = SeriesReport(folder, title)
         seen: dict[int, int] = defaultdict(int)
-        for path, _series, _volume, number, count, category, tagged in sorted(members, key=lambda m: natural_key(m[0])):
+        annual_seen: dict[int, int] = defaultdict(int)
+        for path, _series, _volume, number, count, category, tagged, role, gaps in sorted(
+                members, key=lambda m: natural_key(m[0])):
             report.files += 1
             report.members.add(path)
+            report.cover = report.cover or path
             report.tagged += 1 if tagged else 0
             report.category = report.category or category
             report.count = max(report.count or 0, count or 0) or None
-            text = number if number.isdigit() else ("" if number else detect_number(Path(path).stem)[0])
-            if text.isdigit():
+            for gap in filter(None, gaps.split(",")):
+                report.gaps[gap] += 1
+            stem = Path(path).stem
+            role = role.lower()
+            is_annual = role == "annual" if role else is_annual_name(stem)
+            # con Rol=Annual explícito manda ese; sin él (archivos antiguos sin re-etiquetar), se adivina
+            # del nombre, igual que number cuando number viene vacío de los metadatos
+            is_extra = role == "extra"   # contenido extra del mismo ejemplar: no tiene nombre que lo delate,
+                                         # así que solo cuenta si está puesto a mano
+            text = number if number.isdigit() else ("" if number else detect_number(stem)[0])
+            if not text.isdigit():
+                report.other += 1
+            elif is_annual:
+                annual_seen[int(text)] += 1
+                report.annual_paths.setdefault(int(text), path)
+            elif is_extra:   # aparte, como los Annual: varios Extra pueden compartir número (p.ej. un mismo
+                report.extras.append((int(text), path))   # ejemplar en varias partes) sin ser duplicados entre sí
+            else:
                 seen[int(text)] += 1
                 report.paths.setdefault(int(text), path)
                 report.number_of[path] = int(text)
-            else:
-                report.other += 1
+        report.annual_owned = sorted(annual_seen)
         report.owned = sorted(seen)
         report.duplicated = [n for n in report.owned if seen[n] > 1]
         if key in from_folder and report.duplicated:
@@ -165,12 +190,17 @@ def build_series(rows: Iterable[tuple]) -> list[SeriesReport]:
             real = [n for n in report.owned if n not in report.strays]
             first = real[0] if real else 1
             report.starts_at = first if first > 1 else None
-            if report.count:
-                start = 0 if 0 in seen else 1
-            else:                      # sin total, solo los huecos entre los que hay
-                start = first
+            start = 0 if 0 in seen else 1
+            if not report.count:   # sin total: solo se fían los huecos si la serie, desde el primero que hay, es densa
                 span = report.total - first + 1 if real else 0
                 report.sparse = bool(real) and len(real) / span < MIN_DENSITY
+                if not report.sparse and real:
+                    # ¿compensa fiarse también del hueco antes del primero que hay (p.ej. del 1 al 7 si empieza
+                    # en el 8)? Solo si no diluye demasiado la densidad ya contrastada arriba; si no, se queda
+                    # como estaba (sin extender hacia atrás), como en una numeración histórica con huecos reales
+                    full_span = report.total - start + 1
+                    if len(real) / full_span < MIN_DENSITY:
+                        start = first
             if not report.sparse:
                 report.missing = [n for n in range(start, report.total + 1) if n not in seen]
         reports.append(report)

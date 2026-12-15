@@ -48,7 +48,7 @@ from .widgets import (
 
 class NormalizersMixin:
     def _normalize_target(self) -> Path | None:
-        """El CBR/CBZ abierto o, si no, el archivo de la coincidencia de «Mi colección» elegida."""
+        """El CBR/CBZ abierto o, si no, el archivo de la coincidencia de «Colección» elegida."""
         if self.source_file is not None and self.source_file.is_file():
             return self.source_file
         if self.selected is not None and self.selected.path is not None and self.selected.path.is_file():
@@ -475,6 +475,12 @@ class NormalizersMixin:
 
     # ---- Normalizar una carpeta-serie y renumerar su contenido --------------------------------
     def _choose_series_folder(self, _button):
+        # si ya hay un cómic abierto o elegido, su carpeta es casi siempre la que se quiere: no hace falta
+        # volver a buscarla a mano con un selector
+        target = self._normalize_target()
+        if target is not None:
+            self._start_series_normalizer(target.parent)
+            return
         Gtk.FileDialog(title=_("Carpeta de la serie")).select_folder(self, None, self._series_folder_chosen)
 
     def _series_folder_chosen(self, dialog, result):

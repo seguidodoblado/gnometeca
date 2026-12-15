@@ -16,7 +16,7 @@ class ComicVineError(RuntimeError):
     pass
 
 
-def _issue_number_key(number: str) -> tuple:
+def issue_number_key(number: str) -> tuple:
     """Orden natural de un número de cómic: «2» antes que «10», letras al final si no hay dígitos."""
     digits = re.match(r"\s*(\d+)", number)
     return (0, int(digits.group(1)), number) if digits else (1, 0, number)
@@ -103,7 +103,7 @@ class ComicVineClient:
     def volume_issues(self, volume_id: int, limit: int = 100, offset: int = 0) -> tuple[list[dict], int]:
         # ComicVine ordena issue_number como texto («10» antes que «2»): se reordena aquí.
         results, total = self._issue_list(limit, offset, "issue_number:asc", volume=volume_id)
-        results.sort(key=lambda item: _issue_number_key(str(item.get("issue_number") or "")))
+        results.sort(key=lambda item: issue_number_key(str(item.get("issue_number") or "")))
         return results, total
 
     def search_characters(self, text: str, limit: int = 10) -> list[dict]:

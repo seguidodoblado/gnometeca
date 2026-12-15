@@ -33,7 +33,6 @@ from .constants import (
     GCD_DOWNLOAD_URL,
     GCD_HOST,
     GCD_SITE,
-    GCSTAR_ICONS,
     HANDBOOK_ICONS,
     OPENCODE_SITE,
     REPO_URL,
@@ -41,6 +40,8 @@ from .constants import (
     RPG_ICONS,
     TRANSLATE_ICONS,
 )
+from .shelfmap import LICENSE_URI as OSM_URL
+from .shelfmap import OSM_HOST
 from .uatu import PREFERRED_MODEL, Backdrop
 from .widgets import (
     Gio,
@@ -96,7 +97,9 @@ class SettingsMixin:
                 ("general", _("General"), (self._settings_theme, self._settings_language)),
                 ("sources", _("Fuentes de datos"), (self._settings_comicvine, self._settings_gcd,
                                                     self._settings_marvel, self._settings_tebeosfera,
-                                                    self._settings_wikipedia, self._settings_handbook,
+                                                    self._settings_wikipedia,
+                                                    lambda page: self._settings_group(page, _("Locales")),
+                                                    self._settings_comics, self._settings_handbook,
                                                     self._settings_rpg)),
                 ("assistant", _("Asistente"), (self._settings_templates, self._settings_persona, self._settings_background,
                                           self._settings_assistant,
@@ -113,6 +116,15 @@ class SettingsMixin:
         box.append(Gtk.StackSidebar(stack=self.settings_stack))
         box.append(self.settings_stack)
         return box
+
+    @staticmethod
+    def _settings_group(page, title: str):
+        """Separa visualmente un grupo de bloques dentro de una misma sección (p. ej. «Locales» en Fuentes de
+        datos: lo que no sale de internet, frente a las webs de arriba)."""
+        page.append(Gtk.Separator(margin_top=6, margin_bottom=2))
+        label = Gtk.Label(xalign=0, css_classes=["dim-label"])
+        label.set_markup(f"<b>{GLib.markup_escape_text(title)}</b>")
+        page.append(label)
 
     def _block(self, page, title: str, hint: str = "", host: str = "", details: str = "", icons: tuple = ()):
         """Un recuadro con su título (y el icono de la fuente, si es de una), una línea que dice para qué es y, tras el
@@ -147,7 +159,7 @@ class SettingsMixin:
         about.connect("clicked", self._about)
         page.append(about)
         page.append(Gtk.Label(xalign=0, wrap=True, label=(
-            _("Esta aplicación se apoya en el trabajo de cinco comunidades de colaboradores, que son las que "
+            _("Esta aplicación se apoya en el trabajo de seis comunidades de colaboradores, que son las que "
             "han hecho el trabajo duro:"))))
         page.append(self._credit(COMICVINE_HOST, "Comic Vine", (
             _("Enciclopedia colaborativa de cómics con una API gratuita. Aporta series, números y portadas, "
@@ -172,6 +184,10 @@ class SettingsMixin:
             _("La enciclopedia libre, escrita por voluntarios. De su edición en español salen las fichas de "
               "personajes: datos, historia e imagen. Sus textos tienen licencia CC BY-SA 4.0 y cada imagen, la "
               "de su autor.")), WIKIPEDIA_SITE))
+        page.append(self._credit(OSM_HOST, "OpenStreetMap", (
+            _("Mapa libre del mundo, hecho por voluntarios. De él salen los mapas del nivel Tipo de la estantería "
+              "visual (son solo orientativos: las coordenadas de cada zona, franquicia o país son fijas, no una "
+              "ubicación real de nada). © OpenStreetMap contributors, datos con licencia ODbL.")), OSM_URL))
         book = Gtk.Box(spacing=12)
         book.append(Gtk.Image(icon_name=pick_icon(*HANDBOOK_ICONS), pixel_size=32, valign=Gtk.Align.START))
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
@@ -183,17 +199,6 @@ class SettingsMixin:
             "contenido es © Marvel; el icono es un dibujo de esta aplicación.")))
         book.append(column)
         page.append(book)
-        program = Gtk.Box(spacing=12)
-        program.append(Gtk.Image(icon_name=pick_icon(*GCSTAR_ICONS), pixel_size=32, valign=Gtk.Align.START))
-        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
-        heading = Gtk.Label(xalign=0, wrap=True)
-        heading.set_markup("<b>GCstar</b>")
-        column.append(heading)
-        column.append(Gtk.Label(xalign=0, wrap=True, label=_(
-            "El gestor de colecciones de Tian, al que puedes transferir tus cómics. Su icono, aquí en un solo color, "
-            "tiene licencia GPL 2.0 o posterior.")))
-        program.append(column)
-        page.append(program)
         game = Gtk.Box(spacing=12)
         game.append(Gtk.Image(icon_name=pick_icon(*RPG_ICONS), pixel_size=32, valign=Gtk.Align.START))
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)

@@ -120,6 +120,31 @@ def test_category_lives_in_tags_and_keeps_other_tags():
     assert "Series" in comicinfo.CATEGORIES and len(comicinfo.CATEGORIES) == 7
 
 
+def test_type_franchise_and_country_coexist_in_tags_like_category():
+    tags = comicinfo.with_type("", "Americano")
+    tags = comicinfo.with_franchise(tags, "Marvel")
+    tags = comicinfo.with_category(tags, "Series")
+    assert tags == "Tipo: Americano, Franquicia: Marvel, Categoría: Series"
+    assert comicinfo.type_of(tags) == "Americano"
+    assert comicinfo.franchise_of(tags) == "Marvel"
+    assert comicinfo.category_of(tags) == "Series"
+    assert comicinfo.country_of(tags) == ""   # no puesto: no confundir con otro campo
+    # cambiar de Tipo y poner País no toca la Franquicia que ya no aplica si no se borra a mano
+    tags = comicinfo.with_type(tags, "Europeo")
+    tags = comicinfo.with_country(tags, "Francia")
+    assert comicinfo.country_of(tags) == "Francia"
+    assert comicinfo.franchise_of(tags) == "Marvel"   # con_tag no decide solo: eso es cosa de quien la llama
+    assert comicinfo.with_franchise(tags, "") == "Categoría: Series, Tipo: Europeo, País: Francia"
+
+
+def test_missing_fields_lists_the_checked_ones_that_are_empty():
+    assert comicinfo.missing_fields({}) == ",".join(comicinfo.CHECKED_FIELDS)
+    full = {key: "x" for key in comicinfo.CHECKED_FIELDS}
+    assert comicinfo.missing_fields(full) == ""
+    assert comicinfo.missing_fields({"Title": "Algo", "Summary": "  ", "Writer": "Fulano"}) == \
+        "Summary,Penciller,Publisher,Year"   # Summary en blanco cuenta como vacío; Title y Writer sí están
+
+
 # ---- ZIP ------------------------------------------------------------------------------------------------------
 
 def test_kind_is_decided_by_content_not_extension(tmp_path):

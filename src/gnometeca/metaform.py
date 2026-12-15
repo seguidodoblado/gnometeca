@@ -9,17 +9,31 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from .comicinfo import CATEGORY_PREFIX as CATEGORY_LABEL
-from .comicinfo import FIELD_ORDER, category_of, with_category
+from .comicinfo import (
+    COUNTRY_PREFIX,
+    FIELD_ORDER,
+    FRANCHISE_PREFIX,
+    TYPE_PREFIX,
+    category_of,
+    country_of,
+    franchise_of,
+    type_of,
+    with_category,
+    with_country,
+    with_franchise,
+    with_type,
+)
 from .i18n import _
 from .naming import Values, looks_normalized
 from .umficha import NOTE_HEADINGS
 
 SERIES_FIELDS = ("Series", "Volume", "Year", "Month", "Day", "Count", "Publisher", "Imprint", "LanguageISO", "Web",
-                 "Notes", "Writer", "Penciller", "Inker", "Colorist", "Letterer", "CoverArtist", "Translator", "Format", "Editor",
+                 "Notes", "Writer", "Penciller", "Inker", "Colorist", "Letterer", "CoverArtist", "Translator", "Editor",
                  "Genre", "Characters")   # créditos: por lote, no por número
 LANGUAGES = {"🇪🇸": "es", "🇺🇸": "en"}
 GCD_SERIES_URL = "https://www.comics.org/series/{}/"
 NO_CATEGORY = ""        # «no cambiar»
+NO_TYPE = ""            # ídem, para Tipo/Franquicia/País
 
 
 def merge_values(parsed: Values, gcd: Values | None = None, title: str = "") -> Values:
@@ -106,6 +120,24 @@ def initial_category(infos: Sequence[Mapping[str, str]]) -> str:
     return found.pop() if len(found) == 1 else NO_CATEGORY
 
 
+def _initial_tag(infos: Sequence[Mapping[str, str]], get) -> str:
+    """Igual que `initial_category`, para cualquiera de los otros campos guardados en `Tags`."""
+    found = {get(info.get("Tags", "")) for info in infos}
+    return found.pop() if len(found) == 1 else NO_TYPE
+
+
+def initial_type(infos: Sequence[Mapping[str, str]]) -> str:
+    return _initial_tag(infos, type_of)
+
+
+def initial_franchise(infos: Sequence[Mapping[str, str]]) -> str:
+    return _initial_tag(infos, franchise_of)
+
+
+def initial_country(infos: Sequence[Mapping[str, str]]) -> str:
+    return _initial_tag(infos, country_of)
+
+
 @dataclass
 class FieldChange:
     """Qué le pasaría a un campo en los archivos que se van a escribir."""
@@ -134,17 +166,39 @@ def field_change(key: str, files: Sequence[tuple[Mapping[str, str], Mapping[str,
 
 
 def file_changes(series: Mapping[str, str], category: str, number: str, title: str, summary: str,
-                 current: Mapping[str, str], pages: int = 0, extra: Mapping[str, str] | None = None) -> dict[str, str]:
-    """Todo lo que hay que dejar en un archivo: campos de serie + Nº + título + resumen + (si se eligió) categoría
-    en `Tags` + `PageCount` (las páginas contadas en el propio archivo, que es la fuente fiable) + `extra` (datos de
-    un solo ejemplar, como el código de barras, que no pisan lo demás)."""
+                 current: Mapping[str, str], pages: int = 0, extra: Mapping[str, str] | None = None,
+                 kind: str = NO_TYPE, franchise: str = NO_TYPE, country: str = NO_TYPE,
+                 role: str = "") -> dict[str, str]:
+    """Todo lo que hay que dejar en un archivo: campos de serie + Nº + título + resumen + (si se eligieron) categoría,
+    Tipo, Franquicia y País, todos en `Tags` + `PageCount` (las páginas contadas en el propio archivo, que es la
+    fuente fiable) + `extra` (datos de un solo ejemplar, como el código de barras, que no pisan lo demás).
+
+    Franquicia solo se escribe si Tipo es «Americano», y País solo si es «Europeo» (Japonés no lleva nivel propio);
+    si Tipo cambia a otra cosa, la que ya no aplica se borra para no dejar un dato huérfano. `role` (Annual, Extra…
+    de este archivo en concreto, no del lote) va en `Format`: la colección es digital y ese campo ya no hace falta
+    para el formato físico. Si se vacía un rol que el archivo ya tenía, se borra, igual que con el Nº."""
     changes = dict(series)
-    if number.strip():
-        changes["Number"] = str(int(number)) if number.strip().isdigit() else number.strip()
+    number = number.strip()
+    if number:
+        changes["Number"] = str(int(number)) if number.isdigit() else number
+    elif current.get("Number"):   # el usuario ha vaciado un Nº que el archivo ya tenía: se borra
+        changes["Number"] = ""
     changes["Title"] = title.strip()
     changes["Summary"] = summary.strip()
+    tags = current.get("Tags", "")
     if category != NO_CATEGORY:
-        changes["Tags"] = with_category(current.get("Tags", ""), category)
+        tags = with_category(tags, category)
+    if kind != NO_TYPE:
+        tags = with_type(tags, kind)
+        tags = with_franchise(tags, franchise if kind == "Americano" else "")
+        tags = with_country(tags, country if kind == "Europeo" else "")
+    if tags != current.get("Tags", ""):
+        changes["Tags"] = tags
+    role = role.strip()
+    if role:
+        changes["Format"] = role
+    elif current.get("Format"):   # el usuario ha vaciado un rol que el archivo ya tenía: se borra
+        changes["Format"] = ""
     if pages > 0:
         changes["PageCount"] = str(pages)
     for key, value in (extra or {}).items():
@@ -234,10 +288,18 @@ def describe_info(info: Mapping[str, str]) -> list[tuple[str, str]]:
             if key == "Year" and date:
                 rows.append((_("Fecha"), date))
         elif key == "Tags":
-            category = category_of(value)
-            rest = ", ".join(t for t in (t.strip() for t in value.split(",")) if t and not t.startswith(CATEGORY_LABEL))
+            category, kind, franchise, country = category_of(value), type_of(value), franchise_of(value), country_of(value)
+            shelf_prefixes = (CATEGORY_LABEL, TYPE_PREFIX, FRANCHISE_PREFIX, COUNTRY_PREFIX)
+            rest = ", ".join(t for t in (t.strip() for t in value.split(","))
+                             if t and not t.startswith(shelf_prefixes))
             if category:
                 rows.append((_("Categoría"), category))
+            if kind:
+                rows.append((_("Tipo"), kind))
+            if franchise:
+                rows.append((_("Franquicia"), franchise))
+            if country:
+                rows.append((_("País"), country))
             if rest:
                 rows.append((_("Etiquetas"), rest))
         elif value:
