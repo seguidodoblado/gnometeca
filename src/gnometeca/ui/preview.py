@@ -46,6 +46,7 @@ from .constants import (
     GCD_HOST,
     GCD_SITE,
     MAX_ALTERNATIVES,
+    MAX_SERIES_AUTOLOAD,
     MIN_PANEL_WIDTH,
     PANEL_FRAME,
     PANEL_MARGIN,
@@ -429,11 +430,16 @@ class PreviewMixin:
         box.append(flow)
         shown = offset + len(found)
         if shown < total:
-            more = Gtk.Button(label=_("Cargar más ({shown} de {total})").format(shown=shown, total=total),
-                              halign=Gtk.Align.START)
-            more.connect("clicked", lambda _b: self._cv_series_more(load, series, box, preview, more, shown,
-                                                                     accumulated))
-            box.append(more)
+            if total <= MAX_SERIES_AUTOLOAD:
+                # los números bajos pueden tardar varias páginas en llegar (ver el comentario de MAX_SERIES_AUTOLOAD
+                # en constants.py): se piden seguidas, sin esperar a que pulses nada
+                self._cv_series_load(load, series, box, preview, shown, accumulated)
+            else:
+                more = Gtk.Button(label=_("Cargar más ({shown} de {total})").format(shown=shown, total=total),
+                                  halign=Gtk.Align.START)
+                more.connect("clicked", lambda _b: self._cv_series_more(load, series, box, preview, more, shown,
+                                                                         accumulated))
+                box.append(more)
 
     def _cv_series_more(self, load: int, series: Candidate, box, preview, button, offset: int, accumulated: list):
         box.remove(button)

@@ -51,7 +51,7 @@ from gnometeca.personajes import Character, CharacterRef
 from gnometeca.ui import cvpanel, rpgchart, rpgrecordview, taller
 from gnometeca.ui import settings as settings_ui
 from gnometeca.ui import window as window_module
-from gnometeca.ui.constants import ASSISTANT_WIDTH
+from gnometeca.ui.constants import ASSISTANT_WIDTH, MAX_SERIES_AUTOLOAD
 from gnometeca.ui.pageviewer import FixedImage
 from gnometeca.umficha import Ficha, Story, UsaRef
 from gnometeca.wikiarticle import WikiPage
@@ -634,11 +634,13 @@ def test_comicvine_series_without_a_number_offers_its_index_in_natural_order(ope
     window._close_preview(None)
 
 
-def test_comicvine_series_index_stays_in_order_across_cargar_mas(open_window, monkeypatch):
-    """issue reportada: con una serie larga (más de una página), el bloque cargado con «Cargar más» se pintaba
+def test_comicvine_series_index_stays_in_order_across_pages(open_window, monkeypatch):
+    """issue reportada: con una serie larga (más de una página), el bloque de la segunda página se pintaba
     ordenado por su cuenta pero por debajo del primero sin fundirse con él -ComicVine solo pagina ordenando el
     número como texto, así que cada página, por su cuenta, no trae ni «lo primero que hay» ni «lo siguiente a lo
-    último»- y el resultado visible quedaba descuadrado (1, 10, 11…18, 100, 101…, en vez de 1, 2, 3…)."""
+    último»- y el resultado visible quedaba descuadrado (1, 10, 11…18, 100, 101…, en vez de 1, 2, 3…). Además, con
+    esa paginación un número bajo («2») puede no llegar hasta pasar todas las páginas de los que empiezan por «1»:
+    las páginas que faltan se piden solas, sin que haga falta pulsar «Cargar más» (MAX_SERIES_AUTOLOAD)."""
     window = open_window()
     window.settings.api_key = "clave"
 
@@ -655,24 +657,49 @@ def test_comicvine_series_index_stays_in_order_across_cargar_mas(open_window, mo
     monkeypatch.setattr(comicvine.ComicVineClient, "_issue_list", _issue_list)
 
     # volume_id propio: «1» lo usa también test_comicvine_series_without_a_number_offers_its_index_in_natural_order,
-    # y «Cargar más» se consulta y guarda en caché por (volumen, offset, límite) en settings.COMICVINE_DB, compartida
-    # entre pruebas de este fichero
+    # y las páginas se consultan y guardan en caché por (volumen, offset, límite) en settings.COMICVINE_DB,
+    # compartida entre pruebas de este fichero
     series = Candidate("Right Series", "ComicVine", extra={"level": "series", "volume_id": "2"})
     window._show_candidates([series])
     window.results.select_row(window.results.get_row_at_index(0))
+
+    def all_numbers() -> list:
+        index_buttons = all_of(window.cat_scroll, window_module.Gtk.Button)
+        return [b.get_label() for b in index_buttons if b.get_label() and b.get_label().isdigit()]
+    # encadenado solo, sin pulsar nada: threading.active_count() puede pasar por 1 un instante entre que acaba un
+    # hilo y empieza el siguiente (settle() lo daría por terminado antes de tiempo), así que se espera al resultado
+    # final de verdad, no a que no haya hilos
+    pump(lambda: len(all_numbers()) == 120, timeout=10, what="que se autocarguen las páginas que faltan")
     settle()
+    assert all_numbers() == [str(n) for n in range(1, 121)]   # fundido en un único orden, no en bloques por página
+    window._close_preview(None)
 
-    index_buttons = all_of(window.cat_scroll, window_module.Gtk.Button)
-    shown = [b.get_label() for b in index_buttons if b.get_label() and b.get_label().isdigit()]
-    assert shown == sorted(shown, key=comicvine.issue_number_key)   # ya en orden numérico, aunque no sea 1..100
 
-    more = next(b for b in index_buttons if b.get_label().startswith("Cargar más"))
-    more.emit("clicked")
+def test_comicvine_series_keeps_cargar_mas_past_the_autoload_cap(open_window, monkeypatch):
+    """Con una serie que supera MAX_SERIES_AUTOLOAD no se piden las páginas solas: sigue haciendo falta pulsar
+    «Cargar más», para no lanzar cientos de peticiones seguidas por una franquicia mal elegida."""
+    window = open_window()
+    window.settings.api_key = "clave"
+    total = MAX_SERIES_AUTOLOAD + 50
+    numbers = [str(n) for n in range(1, total + 1)]
+
+    def _issue_list(_self, limit, offset, _sort, **_filters):
+        results = [{"id": at, "issue_number": value, "volume": {"name": "Huge Series"}}
+                   for at, value in enumerate(numbers)]
+        return results[offset:offset + limit], len(numbers)
+
+    monkeypatch.setattr(comicvine.ComicVineClient, "_issue_list", _issue_list)
+    series = Candidate("Huge Series", "ComicVine", extra={"level": "series", "volume_id": "3"})
+    window._show_candidates([series])
+    window.results.select_row(window.results.get_row_at_index(0))
+
+    def more_button():
+        return [b for b in all_of(window.cat_scroll, window_module.Gtk.Button)
+                if (b.get_label() or "").startswith("Cargar más")]
+    # el rótulo lleva la cuenta («Cargar más (100 de 1050)»): no es exacto, por eso no se usa buttons()
+    pump(more_button, timeout=10, what="el botón «Cargar más»")
     settle()
-
-    index_buttons = all_of(window.cat_scroll, window_module.Gtk.Button)
-    all_numbers = [b.get_label() for b in index_buttons if b.get_label() and b.get_label().isdigit()]
-    assert all_numbers == [str(n) for n in range(1, 121)]   # fundido en un único orden, no en bloques por página
+    assert more_button()   # no se autocarga: sigue esperando el clic
     window._close_preview(None)
 
 
