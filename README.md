@@ -36,6 +36,8 @@ todo vive en tu equipo.
 - **Identifica** un cómic a partir de su portada o de su título, con Grand Comics Database (GCD), el catálogo de
   ediciones españolas de Marvel de [Universo Marvel](https://fichas.universomarvel.com/), el de toda la historieta
   editada en España de [Tebeosfera](https://www.tebeosfera.com/), ComicVine y tu propia colección.
+- **Lee** tus cómics con su propio lector (carrusel, ajustes de imagen, lupa, modo manga) y navega la colección por
+  portadas en una estantería visual, por tipo, franquicia o país y serie.
 - **Normaliza** los nombres de archivos y carpetas según un patrón configurable, con deshacer, y ayuda para averiguar
   los años del material original (Universo Marvel o ComicVine).
 - **Escribe metadatos** `ComicInfo.xml` (el formato que entienden Kavita, Komga y ComicTagger), con deshacer y con
@@ -112,6 +114,8 @@ everything lives on your own machine.
 - **Identifies** a comic from its cover or its title, with Grand Comics Database (GCD), the catalog of
   Spanish-language Marvel editions from [Universo Marvel](https://fichas.universomarvel.com/), the catalog of every
   comic published in Spain from [Tebeosfera](https://www.tebeosfera.com/), ComicVine and your own collection.
+- **Reads** your comics with its own reader (carousel, image fit, magnifier, manga mode) and browses the collection
+  by covers in a visual shelf, by type, franchise or country, and series.
 - **Normalizes** file and folder names following a configurable pattern, with undo, and helps find the years of the
   original material (Universo Marvel or ComicVine).
 - **Writes** `ComicInfo.xml` metadata (the format read by Kavita, Komga and ComicTagger), with undo and data from
