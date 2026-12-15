@@ -16,6 +16,7 @@ from .comicinfo import (
     category_of,
     country_of,
     franchise_of,
+    missing_fields,
     read_info,
     type_of,
 )
@@ -72,7 +73,7 @@ def orphans(known: Iterable[str], seen: set[str], available: list[Path], configu
 META_COLUMNS = (("series", "TEXT"), ("volume", "TEXT"), ("number", "TEXT"), ("count", "INTEGER"),
                 ("category", "TEXT"), ("tagged", "INTEGER"), ("meta_state", "TEXT"),
                 ("kind", "TEXT"), ("franchise", "TEXT"), ("country", "TEXT"),
-                ("role", "TEXT"))   # resumen del ComicInfo.xml
+                ("role", "TEXT"), ("gaps", "TEXT"))   # resumen del ComicInfo.xml ("gaps": ver comicinfo.missing_fields)
 
 
 def _state(info: os.stat_result) -> str:
@@ -81,14 +82,14 @@ def _state(info: os.stat_result) -> str:
 
 
 def _meta_values(info: Mapping[str, str]) -> tuple:
-    """(serie, volumen, número, total, categoría, ¿tiene ComicInfo?, tipo, franquicia, país, rol) de un
+    """(serie, volumen, número, total, categoría, ¿tiene ComicInfo?, tipo, franquicia, país, rol, huecos) de un
     ComicInfo.xml. El rol (Annual, Extra…) es de `Format`: la colección es digital, así que ese campo ya
-    no hace falta para el formato físico (Grapa, Tomo…)."""
+    no hace falta para el formato físico (Grapa, Tomo…). Los huecos son de `comicinfo.missing_fields`."""
     count = info.get("Count", "")
     tags = info.get("Tags", "")
     return (info.get("Series", ""), info.get("Volume", ""), info.get("Number", ""),
             int(count) if count.isdigit() else None, category_of(tags), 1 if info else 0,
-            type_of(tags), franchise_of(tags), country_of(tags), info.get("Format", ""))
+            type_of(tags), franchise_of(tags), country_of(tags), info.get("Format", ""), missing_fields(info))
 
 
 def read_meta(path: Path) -> dict[str, str]:
@@ -110,6 +111,11 @@ class Library:
             for name, kind in META_COLUMNS:   # un índice anterior se amplía; sus metadatos se leen en el siguiente índice
                 if name not in present:
                     db.execute(f"ALTER TABLE covers ADD COLUMN {name} {kind}")
+            # «gaps» solo queda NULL en un archivo que nunca se ha releído desde que existe esta columna (una
+            # recién añadida la deja NULL en todo lo ya indexado); forzar aquí, siempre, a que el próximo índice
+            # lo relea es lo que de verdad lo arregla: una sola vez al abrir no basta si ya se abrió antes sin
+            # este aviso (la columna ya estaría ahí, «añadida» no detectaría nada la próxima vez)
+            db.execute("UPDATE covers SET meta_state = NULL WHERE gaps IS NULL")
 
     def _connect(self) -> sqlite3.Connection:
         return sqlite3.connect(self.db_path)
@@ -163,8 +169,8 @@ class Library:
                         break
                     if not entry[3]:   # sin cambios en el archivo: la huella ya está, solo se anotan los metadatos
                         db.execute("UPDATE covers SET series = ?, volume = ?, number = ?, count = ?, category = ?, "
-                                   "tagged = ?, kind = ?, franchise = ?, country = ?, role = ?, meta_state = ? "
-                                   "WHERE path = ?",
+                                   "tagged = ?, kind = ?, franchise = ?, country = ?, role = ?, gaps = ?, "
+                                   "meta_state = ? WHERE path = ?",
                                    (*_meta_values(meta), entry[4], str(entry[0])))
                         stats.refreshed += 1
                     elif digest is None:
@@ -174,8 +180,8 @@ class Library:
                             stats.failed_files.append((str(entry[0]), reason))
                     else:
                         db.execute("INSERT OR REPLACE INTO covers (path, mtime, size, hash, series, volume, number, "
-                                   "count, category, tagged, kind, franchise, country, role, meta_state) "
-                                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                   "count, category, tagged, kind, franchise, country, role, gaps, meta_state) "
+                                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                    (str(entry[0]), entry[1], entry[2], digest, *_meta_values(meta), entry[4]))
                         stats.indexed += 1
                     if done % 50 == 0:
@@ -205,27 +211,30 @@ class Library:
             return
         with closing(self._connect()) as db, db:
             db.execute("UPDATE covers SET mtime = ?, size = ?, series = ?, volume = ?, number = ?, count = ?, "
-                       "category = ?, tagged = ?, kind = ?, franchise = ?, country = ?, role = ?, meta_state = ? "
-                       "WHERE path = ?",
+                       "category = ?, tagged = ?, kind = ?, franchise = ?, country = ?, role = ?, gaps = ?, "
+                       "meta_state = ? WHERE path = ?",
                        (info.st_mtime, info.st_size, *_meta_values(meta), _state(info), str(path)))
 
     def series_rows(self) -> list[tuple]:
-        """(ruta, serie, volumen, número, total, categoría, ¿con metadatos?, rol) de todos los archivos indexados.
+        """(ruta, serie, volumen, número, total, categoría, ¿con metadatos?, rol, huecos) de todos los archivos
+        indexados.
 
-        El rol («Annual», «Extra»…) viene de `Format`: distingue un Annual o un Extra de
-        un ejemplar regular, que tienen su propia numeración aunque compartan carpeta y serie.
+        El rol («Annual», «Extra»…) viene de `Format`: distingue un Annual o un Extra de un ejemplar regular, que
+        tienen su propia numeración aunque compartan carpeta y serie. Los huecos son de `comicinfo.missing_fields`:
+        qué le falta catalogar a ese archivo en concreto (vacío si no le falta nada de lo comprobado).
         """
         with closing(self._connect()) as db:
             return db.execute("SELECT path, COALESCE(series, ''), COALESCE(volume, ''), COALESCE(number, ''), count, "
-                              "COALESCE(category, ''), COALESCE(tagged, 0), COALESCE(role, '') FROM covers").fetchall()
+                              "COALESCE(category, ''), COALESCE(tagged, 0), COALESCE(role, ''), COALESCE(gaps, '') "
+                              "FROM covers").fetchall()
 
     def shelf_rows(self) -> list[tuple]:
         """Como `series_rows`, con además (tipo, franquicia, país): lo que necesita la estantería visual."""
         with closing(self._connect()) as db:
             return db.execute(
                 "SELECT path, COALESCE(series, ''), COALESCE(volume, ''), COALESCE(number, ''), count, "
-                "COALESCE(category, ''), COALESCE(tagged, 0), COALESCE(role, ''), COALESCE(kind, ''), "
-                "COALESCE(franchise, ''), COALESCE(country, '') FROM covers").fetchall()
+                "COALESCE(category, ''), COALESCE(tagged, 0), COALESCE(role, ''), COALESCE(gaps, ''), "
+                "COALESCE(kind, ''), COALESCE(franchise, ''), COALESCE(country, '') FROM covers").fetchall()
 
     def rename_folder(self, old: Path, new: Path) -> None:
         """Cambia el prefijo de todas las rutas indexadas de una carpeta que se ha renombrado."""

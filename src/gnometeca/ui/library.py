@@ -3,26 +3,36 @@ from pathlib import Path
 from threading import Thread
 
 from ..collection import build_series, ranges
+from ..comicinfo import CHECKED_FIELDS, CHECKED_LABELS
+from ..covers import cover_image
 from ..i18n import _
 from ..library import Library
 from ..settings import (
+    COMIC_THUMBS,
     LIBRARY_DB,
 )
+from ..thumbs import get as cached_thumbnail
 from .constants import (
     INDEX_ICON,
     SERIES_FILTERS,
     SERIES_SHOWN,
     STOP_ICON,
 )
+from .handbook import _texture_from_bytes
+from .shelfview import CACHE_COVER, _cover_bytes
 from .widgets import (
     Gio,
     GLib,
     Gtk,
+    MetaTable,
     icon_button,
     later,
+    meta_cell,
     pick_icon,
     set_icon_button,
 )
+
+SERIES_COVER = (64, 96)   # tamaño fijo de la miniatura en la ficha de cada serie (lista, no estantería): sin zoom
 
 
 class LibraryMixin:
@@ -38,7 +48,12 @@ class LibraryMixin:
         header = Gtk.Box(spacing=8)
         header.append(title)
         header.append(self.quick_index_button)
+        # se ve al indexar desde aquí mismo: antes solo había progreso en Ajustes → Cómics, y desde «Mi colección»
+        # el botón no decía nada mientras tardaba
+        self.quick_index_progress = Gtk.ProgressBar(show_text=True, hexpand=True, visible=False)
+        self.quick_index_info = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], visible=False)
         self.series_filter = Gtk.DropDown.new_from_strings(SERIES_FILTERS)
+        self.series_filter.set_selected(SERIES_FILTERS.index(_("Todas")))   # por defecto se ve todo, no solo lo incompleto
         self.series_filter.connect("notify::selected", self._show_series)
         self.series_search = Gtk.SearchEntry(placeholder_text=_("Buscar una serie…"), hexpand=True)
         self.series_search.connect("search-changed", self._show_series)
@@ -48,11 +63,16 @@ class LibraryMixin:
         filters = Gtk.Box(spacing=8)
         for widget in (self.series_filter, self.series_search, refresh):
             filters.append(widget)
-        self.series_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
-        series_scroll = Gtk.ScrolledWindow(vexpand=True)
+        # Gtk.Box, no Gtk.ListBox: no hace falta selección ni activación de fila, y con ListBox las filas de
+        # altura muy distinta (la tabla de «Metadatos que faltan» puede tener 1 fila o 6) se reparten mal el
+        # ancho entre sí -el texto de una ficha larga aparecía descuadrado hacia la derecha, pero solo estando
+        # junto a otras: sola en la lista (filtrada) se alineaba bien, lo que delató que era cosa de ListBox-
+        self.series_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        series_scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         series_scroll.set_child(self.series_list)
         self.series_info = Gtk.Label(xalign=0, wrap=True)
         self.series_reports = []
+        self._series_gen = 0   # para descartar portadas que llegan de una lista ya reemplazada
         list_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         for widget in (filters, series_scroll, self.series_info):
             list_page.append(widget)
@@ -60,7 +80,8 @@ class LibraryMixin:
         views.add_titled(list_page, "list", _("Lista"))
         # el rótulo empieza en «Mapa» (se ve el mapa de Tipo al entrar) y pasa a «Estantería» al bajar de nivel
         self.shelf_stack_page = views.add_titled(self._shelf_page(), "shelf", _("Mapa"))
-        for widget in (header, Gtk.StackSwitcher(stack=views, halign=Gtk.Align.START), views):
+        for widget in (header, self.quick_index_progress, self.quick_index_info,
+                      Gtk.StackSwitcher(stack=views, halign=Gtk.Align.START), views):
             page.append(widget)
         return page
 
@@ -95,6 +116,7 @@ class LibraryMixin:
         self._shelf_reload()
 
     def _show_series(self, *_args):
+        self._series_gen += 1
         while (row := self.series_list.get_first_child()) is not None:
             self.series_list.remove(row)
         needle = self.series_search.get_text().strip().lower()
@@ -103,39 +125,7 @@ class LibraryMixin:
                 lambda r: r.count is None)[self.series_filter.get_selected()]
         shown = [r for r in self.series_reports if keep(r) and needle in r.name.lower()]
         for report in shown[:SERIES_SHOWN]:
-            parts = [_("{owned} de {total}").format(owned=len(report.owned), total=report.count) if report.count else
-                     _("{report_owned_count} números (total sin indicar)").format(report_owned_count=len(report.owned))]
-            if report.mixed:
-                parts.append(_("varias series en la carpeta (números repetidos): sin comprobar"))
-            if report.starts_at:
-                parts.append(_("empieza en el {report_starts_at}").format(report_starts_at=report.starts_at))
-            if report.missing:
-                parts.append(_("faltan ") + ranges(report.missing))
-            if report.sparse:
-                parts.append(_("números sueltos: no se buscan huecos sin el total"))
-            if report.strays:
-                parts.append(_("fuera de la serie: ") + ranges(report.strays) + _(" (¿de otra serie?)"))
-            if report.duplicated and not report.mixed:
-                parts.append(_("repetidos: ") + ranges(report.duplicated))
-            if report.other:
-                parts.append(_("{report_other} sin número entero").format(report_other=report.other))
-            parts.append(_("metadatos {report_tagged}/{report_files}").format(report_tagged=report.tagged, report_files=report.files))
-            if report.category:
-                parts.append(report.category)
-            line = Gtk.Box(spacing=8, margin_top=4, margin_bottom=4, margin_start=6, margin_end=6)
-            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
-            name = Gtk.Label(xalign=0, wrap=True, tooltip_text=report.folder)
-            name.set_markup(f"<b>{GLib.markup_escape_text(report.name)}</b>")
-            detail = Gtk.Label(label=" · ".join(parts), xalign=0, wrap=True)
-            detail.add_css_class({"complete": "success", "incomplete": "warning"}.get(report.status_key, "dim-label"))
-            text.append(name)
-            text.append(detail)
-            open_folder = icon_button(("folder-open-symbolic",), _("Abrir carpeta"), valign=Gtk.Align.CENTER)
-            open_folder.connect("clicked", lambda _b, f=report.folder: Gtk.FileLauncher.new(
-                Gio.File.new_for_path(f)).launch(None, None, lambda *_args: None))
-            line.append(text)
-            line.append(open_folder)
-            self.series_list.append(line)
+            self.series_list.append(self._series_card(report))
         incomplete = sum(1 for r in self.series_reports if r.missing)
         self.series_info.set_text(
             _("{series_reports_count} serie(s) reconocidas, {incomplete} con huecos").format(series_reports_count=len(self.series_reports), incomplete=incomplete)
@@ -144,6 +134,96 @@ class LibraryMixin:
             + _(". Una carpeta suelta sin metadatos ni nombre normalizado no cuenta como serie.")
             if self.series_reports else
             _("Todavía no hay series: indexa la colección y escribe metadatos o normaliza los nombres de las carpetas."))
+
+    def _series_card(self, report):
+        """Una ficha por serie (portada + resumen + qué le falta catalogar), no una línea suelta: con el
+        desglose de metadatos no cabría legible en una sola frase."""
+        card = Gtk.Box(spacing=12, margin_top=4, margin_bottom=4, margin_start=4, margin_end=4,
+                       css_classes=["series-card"])
+        holder = Gtk.Box(width_request=SERIES_COVER[0], height_request=SERIES_COVER[1],
+                         valign=Gtk.Align.START, css_classes=["cv-issue-cover"])
+        card.append(holder)
+        if report.cover:
+            self._series_load_cover(holder, report.cover)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
+        header = Gtk.Box(spacing=8)
+        name = Gtk.Label(xalign=0, wrap=True, hexpand=True, max_width_chars=60, tooltip_text=report.folder)
+        name.set_markup(f"<b>{GLib.markup_escape_text(report.name)}</b>")
+        header.append(name)
+        open_folder = icon_button(("folder-open-symbolic",), _("Abrir carpeta"), valign=Gtk.Align.CENTER)
+        open_folder.connect("clicked", lambda _b, f=report.folder: Gtk.FileLauncher.new(
+            Gio.File.new_for_path(f)).launch(None, None, lambda *_args: None))
+        header.append(open_folder)
+        body.append(header)
+        body.append(self._series_summary(report))
+        gaps = self._series_gaps_table(report)
+        if gaps is not None:
+            body.append(gaps)
+        card.append(body)
+        return card
+
+    @staticmethod
+    def _series_summary(report) -> Gtk.Label:
+        parts = [_("{owned} de {total}").format(owned=len(report.owned), total=report.count) if report.count else
+                 _("{report_owned_count} números (total sin indicar)").format(report_owned_count=len(report.owned))]
+        if report.mixed:
+            parts.append(_("varias series en la carpeta (números repetidos): sin comprobar"))
+        if report.starts_at:
+            parts.append(_("empieza en el {report_starts_at}").format(report_starts_at=report.starts_at))
+        if report.missing:
+            parts.append(_("faltan ") + ranges(report.missing))
+        if report.sparse:
+            parts.append(_("números sueltos: no se buscan huecos sin el total"))
+        if report.strays:
+            parts.append(_("fuera de la serie: ") + ranges(report.strays) + _(" (¿de otra serie?)"))
+        if report.duplicated and not report.mixed:
+            parts.append(_("repetidos: ") + ranges(report.duplicated))
+        if report.other:
+            parts.append(_("{report_other} sin número entero").format(report_other=report.other))
+        parts.append(_("metadatos {report_tagged}/{report_files}").format(report_tagged=report.tagged, report_files=report.files))
+        if report.category:
+            parts.append(report.category)
+        # max_width_chars: sin él, con wrap=True, un resumen largo (huecos, repetidos, sueltos...) pide para sí
+        # todo el ancho de una sola línea sin partir; eso desborda la ficha e inclina el resto de su contenido
+        # (y el de las fichas vecinas en la misma lista) según cuánto tenga cada serie que contar
+        label = Gtk.Label(label=" · ".join(parts), xalign=0, wrap=True, hexpand=True, max_width_chars=60)
+        label.add_css_class({"complete": "success", "incomplete": "warning"}.get(report.status_key, "dim-label"))
+        return label
+
+    @staticmethod
+    def _series_gaps_table(report):
+        """Qué metadatos (de `CHECKED_FIELDS`) le faltan y a cuántos de sus archivos, uno por fila: desglosado de
+        verdad, no apretado en la misma frase que el resto (issue de «solo veo una lista, no el desglose»)."""
+        fields = [field for field in CHECKED_FIELDS if report.gaps[field]]
+        if not fields:
+            return None
+        table = MetaTable(Gtk.Grid(valign=Gtk.Align.START, halign=Gtk.Align.START, css_classes=["meta-table"]))
+        table.head(meta_cell(_("Metadatos que faltan"), "meta-heading"))
+        for field in fields:
+            table.full_row(meta_cell(CHECKED_LABELS[field], "meta-key"),
+                           meta_cell(_("{count}/{total}").format(count=report.gaps[field], total=report.files),
+                                    "meta-value"))
+        return table.grid
+
+    def _series_load_cover(self, holder, path: str):
+        """Portada fija (sin zoom, a diferencia de la estantería visual): se cachea a `CACHE_COVER` (la misma
+        caché que usa la estantería) y aquí solo se recorta al tamaño pequeño de la ficha."""
+        gen = self._series_gen
+
+        def run():
+            image = cached_thumbnail(COMIC_THUMBS, path, 0, CACHE_COVER, cover_image)
+            data = _cover_bytes(image, SERIES_COVER) if image is not None else None
+            later(self._series_put_cover, gen, holder, data)
+        Thread(target=run, daemon=True).start()
+
+    def _series_put_cover(self, gen: int, holder, data: bytes | None):
+        if gen != self._series_gen or holder.get_parent() is None or data is None:
+            return
+        picture = Gtk.Picture(paintable=_texture_from_bytes(data), content_fit=Gtk.ContentFit.COVER,
+                             can_shrink=True, width_request=SERIES_COVER[0], height_request=SERIES_COVER[1])
+        fixed = Gtk.Fixed()
+        fixed.put(picture, 0, 0)
+        holder.append(fixed)
 
     def _refresh_library(self):
         while (row := self.folders.get_first_child()) is not None:
@@ -194,12 +274,18 @@ class LibraryMixin:
         set_icon_button(self.index_button, STOP_ICON, _("Cancelar"))
         self.quick_index_button.set_icon_name(pick_icon(*STOP_ICON))
         self.quick_index_button.set_tooltip_text(_("Cancelar"))
+        self.quick_index_info.set_visible(False)
+        self.quick_index_progress.set_fraction(0)
+        self.quick_index_progress.set_text("")
+        self.quick_index_progress.set_visible(True)
         Thread(target=self._index, args=([Path(f) for f in self.settings.folders],), daemon=True).start()
 
     def _index(self, folders):
         def progress(done, total):
             later(self.index_progress.set_fraction, done / total)
             later(self.index_progress.set_text, f"{done}/{total}")
+            later(self.quick_index_progress.set_fraction, done / total)
+            later(self.quick_index_progress.set_text, f"{done}/{total}")
         try:
             stats = Library(LIBRARY_DB).index(folders, progress, self.cancel)
             message = (_("Nuevas: {stats_indexed} · sin cambios: {stats_unchanged} · ilegibles: {stats_failed} · eliminadas: {stats_removed} · metadatos leídos en archivos ya indexados: {stats_refreshed}").format(stats_indexed=stats.indexed, stats_unchanged=stats.unchanged, stats_failed=stats.failed, stats_removed=stats.removed, stats_refreshed=stats.refreshed))
@@ -222,6 +308,9 @@ class LibraryMixin:
         set_icon_button(self.index_button, INDEX_ICON, _("Indexar / actualizar"))
         self.quick_index_button.set_icon_name(pick_icon(*INDEX_ICON))
         self.quick_index_button.set_tooltip_text(_("Indexar / actualizar"))
+        self.quick_index_progress.set_visible(False)
+        self.quick_index_info.set_text(message)
+        self.quick_index_info.set_visible(True)
         self._refresh_library()
         self.index_info.set_text(self.index_info.get_text() + "\n" + message)
 

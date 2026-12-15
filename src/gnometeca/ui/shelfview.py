@@ -472,17 +472,27 @@ class ShelfMixin:
 
     def _shelf_number_card(self, number: int | None, path: str | None):
         width, height = self._shelf_cover_size()
+        missing = path is None
+        # «shelf-missing» (borde a rayas, ver constants.py) es el marcador del hueco: sin él, un número que
+        # falta era un botón sin portada ni etiqueta, invisible en la rejilla aunque `report.missing` lo trajera
+        classes = ["cv-issue-cover", "shelf-missing"] if missing else ["cv-issue-cover"]
         holder = Gtk.Box(width_request=width, height_request=height, halign=Gtk.Align.CENTER,
-                         valign=Gtk.Align.CENTER, css_classes=["cv-issue-cover"])
+                         valign=Gtk.Align.CENTER, css_classes=classes)
         tooltip = Path(path).name if path else _("No lo tienes")
         # "cv-issue-link" (igual que en cvpanel) quita el relleno propio del botón: si no, cada tarjeta añade
         # unos 16px de ancho y 10px de alto de sobra, y se nota en cuántas caben por fila.
         button = Gtk.Button(child=holder, css_classes=["flat", "cv-issue-link"], halign=Gtk.Align.CENTER,
-                            sensitive=path is not None, tooltip_text=tooltip)
-        if not path:
-            return button
-        button.connect("clicked", lambda _b, p=Path(path): self._load(p))
-        self._shelf_load_cover(holder, path)
+                            sensitive=not missing, tooltip_text=tooltip)
+        if missing:
+            if number is not None:   # el número en el propio hueco, visible aunque la rejilla sea compacta
+                # «holder» es una Gtk.Box horizontal: en GTK4 ignora el halign de sus hijos en el eje principal
+                # (solo lo respeta en el transversal), así que `halign=CENTER` no centraba nada. Haciendo que la
+                # etiqueta ocupe toda la caja y centrando el texto por dentro (xalign/yalign) sí funciona.
+                holder.append(Gtk.Label(label=str(number), hexpand=True, vexpand=True, xalign=0.5, yalign=0.5,
+                                        css_classes=["dim-label"]))
+        else:
+            button.connect("clicked", lambda _b, p=Path(path): self._load(p))
+            self._shelf_load_cover(holder, path)
         if not self._shelf_names["numbers"] and not self._shelf_catalog:   # compacta, como en ComicVine
             return button
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, halign=Gtk.Align.CENTER)
@@ -491,7 +501,7 @@ class ShelfMixin:
             label_text = _("#{number}").format(number=number) if number is not None else Path(path).stem
             column.append(Gtk.Label(label=label_text, wrap=True, max_width_chars=16,
                                     justify=Gtk.Justification.CENTER, css_classes=["caption"]))
-        if self._shelf_catalog:
+        if self._shelf_catalog and path:
             column.append(self._shelf_number_tools(Path(path)))
         return column
 

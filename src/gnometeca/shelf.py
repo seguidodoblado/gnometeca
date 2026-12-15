@@ -26,6 +26,7 @@ class ShelfRow:
     category: str
     tagged: bool
     role: str
+    gaps: str
     kind: str
     franchise: str
     country: str
@@ -34,7 +35,7 @@ class ShelfRow:
     def legacy(self) -> tuple:
         """Las columnas de `Library.series_rows()`, para reutilizar `build_series` tal cual."""
         return (self.path, self.series, self.volume, self.number, self.count, self.category, int(self.tagged),
-                self.role)
+                self.role, self.gaps)
 
 
 def rows_from(raw: Iterable[tuple]) -> list[ShelfRow]:

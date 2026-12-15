@@ -44,6 +44,8 @@ class SeriesReport:
     annual_paths: dict[int, str] = field(default_factory=dict)  # el archivo de cada Annual
     extras: list[tuple[int, str]] = field(default_factory=list)  # (número, archivo) de cada Extra; puede repetirse
                                                                   # número (p.ej. un mismo ejemplar en 5 partes)
+    gaps: Counter = field(default_factory=Counter)            # campo de comicinfo.CHECKED_FIELDS -> nº de archivos
+                                                               # a los que les falta (ver comicinfo.missing_fields)
 
     @property
     def total(self) -> int:
@@ -146,7 +148,7 @@ def build_series(rows: Iterable[tuple]) -> list[SeriesReport]:
         report = SeriesReport(folder, title)
         seen: dict[int, int] = defaultdict(int)
         annual_seen: dict[int, int] = defaultdict(int)
-        for path, _series, _volume, number, count, category, tagged, role in sorted(
+        for path, _series, _volume, number, count, category, tagged, role, gaps in sorted(
                 members, key=lambda m: natural_key(m[0])):
             report.files += 1
             report.members.add(path)
@@ -154,6 +156,8 @@ def build_series(rows: Iterable[tuple]) -> list[SeriesReport]:
             report.tagged += 1 if tagged else 0
             report.category = report.category or category
             report.count = max(report.count or 0, count or 0) or None
+            for gap in filter(None, gaps.split(",")):
+                report.gaps[gap] += 1
             stem = Path(path).stem
             role = role.lower()
             is_annual = role == "annual" if role else is_annual_name(stem)
@@ -186,12 +190,17 @@ def build_series(rows: Iterable[tuple]) -> list[SeriesReport]:
             real = [n for n in report.owned if n not in report.strays]
             first = real[0] if real else 1
             report.starts_at = first if first > 1 else None
-            if report.count:
-                start = 0 if 0 in seen else 1
-            else:                      # sin total, solo los huecos entre los que hay
-                start = first
+            start = 0 if 0 in seen else 1
+            if not report.count:   # sin total: solo se fían los huecos si la serie, desde el primero que hay, es densa
                 span = report.total - first + 1 if real else 0
                 report.sparse = bool(real) and len(real) / span < MIN_DENSITY
+                if not report.sparse and real:
+                    # ¿compensa fiarse también del hueco antes del primero que hay (p.ej. del 1 al 7 si empieza
+                    # en el 8)? Solo si no diluye demasiado la densidad ya contrastada arriba; si no, se queda
+                    # como estaba (sin extender hacia atrás), como en una numeración histórica con huecos reales
+                    full_span = report.total - start + 1
+                    if len(real) / full_span < MIN_DENSITY:
+                        start = first
             if not report.sparse:
                 report.missing = [n for n in range(start, report.total + 1) if n not in seen]
         reports.append(report)

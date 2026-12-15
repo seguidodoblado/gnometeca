@@ -137,6 +137,14 @@ def test_type_franchise_and_country_coexist_in_tags_like_category():
     assert comicinfo.with_franchise(tags, "") == "Categoría: Series, Tipo: Europeo, País: Francia"
 
 
+def test_missing_fields_lists_the_checked_ones_that_are_empty():
+    assert comicinfo.missing_fields({}) == ",".join(comicinfo.CHECKED_FIELDS)
+    full = {key: "x" for key in comicinfo.CHECKED_FIELDS}
+    assert comicinfo.missing_fields(full) == ""
+    assert comicinfo.missing_fields({"Title": "Algo", "Summary": "  ", "Writer": "Fulano"}) == \
+        "Summary,Penciller,Publisher,Year"   # Summary en blanco cuenta como vacío; Title y Writer sí están
+
+
 # ---- ZIP ------------------------------------------------------------------------------------------------------
 
 def test_kind_is_decided_by_content_not_extension(tmp_path):

@@ -9,14 +9,14 @@ from gnometeca.shelf import (
     type_counts,
 )
 
-# (ruta, serie, volumen, número, total, categoría, ¿con metadatos?, formato, tipo, franquicia, país)
+# (ruta, serie, volumen, número, total, categoría, ¿con metadatos?, formato, huecos, tipo, franquicia, país)
 RAW = [
-    ("/c/Marvel/Thor 1.cbz", "Thor", "", "1", 2, "Series", 1, "", "Americano", "Marvel", ""),
-    ("/c/Marvel/Thor 2.cbz", "Thor", "", "2", 2, "Series", 1, "", "Americano", "Marvel", ""),
-    ("/c/DC/Batman 1.cbz", "Batman", "", "1", 1, "Series", 1, "", "Americano", "DC", ""),
-    ("/c/FR/Asterix 1.cbz", "Astérix", "", "1", None, "Series", 1, "", "Europeo", "", "Francia"),
-    ("/c/Japon/Naruto 1.cbz", "Naruto", "", "1", None, "Series", 1, "", "Japonés", "", ""),
-    ("/c/sueltos/suelto.cbz", "", "", "", None, "", 0, "", "", "", ""),   # sin Tipo: Por colocar
+    ("/c/Marvel/Thor 1.cbz", "Thor", "", "1", 2, "Series", 1, "", "", "Americano", "Marvel", ""),
+    ("/c/Marvel/Thor 2.cbz", "Thor", "", "2", 2, "Series", 1, "", "", "Americano", "Marvel", ""),
+    ("/c/DC/Batman 1.cbz", "Batman", "", "1", 1, "Series", 1, "", "", "Americano", "DC", ""),
+    ("/c/FR/Asterix 1.cbz", "Astérix", "", "1", None, "Series", 1, "", "", "Europeo", "", "Francia"),
+    ("/c/Japon/Naruto 1.cbz", "Naruto", "", "1", None, "Series", 1, "", "", "Japonés", "", ""),
+    ("/c/sueltos/suelto.cbz", "", "", "", None, "", 0, "", "", "", "", ""),   # sin Tipo: Por colocar
 ]
 
 
@@ -58,9 +58,9 @@ def test_category_counts_orders_like_the_numbered_folders_not_alphabetically():
     # carpeta numerada (04 frente a 01). Lo que no sea del vocabulario fijo (aquí no hay, pero por si acaso) iría
     # al final, también alfabético entre sí.
     rows = rows_from([
-        ("/c/Marvel/Crossover 1.cbz", "Crossover", "", "1", None, "Eventos y crossovers", 1, "", "Americano",
+        ("/c/Marvel/Crossover 1.cbz", "Crossover", "", "1", None, "Eventos y crossovers", 1, "", "", "Americano",
          "Marvel", ""),
-        ("/c/Marvel/Thor 1.cbz", "Thor", "", "1", None, "Series", 1, "", "Americano", "Marvel", ""),
+        ("/c/Marvel/Thor 1.cbz", "Thor", "", "1", None, "Series", 1, "", "", "Americano", "Marvel", ""),
     ])
     assert category_counts(rows, "Americano", "Marvel") == [GroupCount("Series", 1),
                                                             GroupCount("Eventos y crossovers", 1)]

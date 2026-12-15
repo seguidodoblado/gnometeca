@@ -198,6 +198,12 @@ button.media-card:hover { background: alpha(currentColor, 0.07); }
 .shelf-map-flag-compact { background-color: alpha(currentColor, 0.08); border-radius: 999px; padding: 4px;
                           font-size: 2.2em; }
 .shelf-map-pin-undo { filter: invert(1) hue-rotate(180deg); }
+/* la ficha de una serie en la pestana Lista: con su propio marco, para que el desglose de que metadatos
+   faltan quepa legible y no en la misma frase apretada que el resto */
+.series-card { border: 1px solid alpha(currentColor, 0.22); border-radius: 8px; padding: 10px; }
+/* el hueco de un numero que falta en la estanteria (nivel de numeros): a rayas, como .sources-web, para que
+   se note a simple vista que es un marcador y no una portada */
+.shelf-missing { border: 2px dashed alpha(currentColor, 0.35); border-radius: 6px; }
 """
 # con las dos clases, para que no los tape el fondo de .meta-key
 CSS += "".join(f".meta-cell.rank-{level} {{ background-color: {color}; color: {'white' if light else 'black'}; }}\n"

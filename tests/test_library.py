@@ -132,8 +132,9 @@ def test_index_records_the_comicinfo_summary_and_does_not_reread_unchanged_files
     stats = library.index([tmp_path])
     assert stats.indexed == 2 and stats.refreshed == 0
     rows = {Path(r[0]).name: r[1:] for r in library.series_rows()}
-    assert rows["tagged.cbz"] == ("Capitán Marvel", "2", "5", 36, "Series", 1, "")
-    assert rows["plain.cbz"] == ("", "", "", None, "", 0, "")
+    gaps = "Title,Summary,Writer,Penciller,Publisher,Year"   # ninguno de los dos trae nada de eso
+    assert rows["tagged.cbz"] == ("Capitán Marvel", "2", "5", 36, "Series", 1, "", gaps)
+    assert rows["plain.cbz"] == ("", "", "", None, "", 0, "", gaps)
     again = library.index([tmp_path])
     assert again.unchanged == 2 and again.indexed == 0 and again.refreshed == 0
     assert plain.exists()
@@ -147,13 +148,53 @@ def test_a_legacy_index_is_extended_and_only_the_metadata_is_read(tmp_path):
         db.execute("CREATE TABLE covers (path TEXT PRIMARY KEY, mtime REAL, size INTEGER, hash BLOB)")
         db.execute("INSERT INTO covers VALUES (?, ?, ?, ?)", (str(a), stat.st_mtime, stat.st_size, b"\x07" * 32))
     library = Library(tmp_path / "lib.db")                # abrirlo lo amplía
-    assert library.series_rows()[0][1:] == ("", "", "", None, "", 0, "")      # aún sin leer: sin NULL que rompan al agrupar
+    assert library.series_rows()[0][1:] == ("", "", "", None, "", 0, "", "")      # aún sin leer: sin NULL que rompan al agrupar
     stats = library.index([tmp_path])
     assert stats.refreshed == 1 and stats.indexed == 0 and stats.unchanged == 0
-    assert library.series_rows()[0][1:] == ("Vieja", "", "1", None, "", 1, "")
+    assert library.series_rows()[0][1:] == ("Vieja", "", "1", None, "", 1, "",
+                                            "Title,Summary,Writer,Penciller,Publisher,Year")
     with sqlite3.connect(tmp_path / "lib.db") as db:
         assert db.execute("SELECT hash FROM covers").fetchone() == (b"\x07" * 32,)      # la huella no se tocó
     assert library.index([tmp_path]).unchanged == 1
+
+
+def test_adding_a_new_meta_column_to_an_already_populated_index_forces_a_reread(tmp_path):
+    # issue visto en real: 241 series ya indexadas antes de que existiera «gaps» se quedaban todas en 0/0,
+    # sin desglose, porque el archivo no había cambiado y el índice las daba por «sin cambios»
+    a = _cbz(tmp_path / "a.cbz", 1)
+    _tag(a, Series="Vieja", Number="1")
+    stat = a.stat()
+    state = f"{stat.st_mtime}:{stat.st_size}"
+    with sqlite3.connect(tmp_path / "lib.db") as db:   # índice de una versión anterior a «gaps», ya con sus metadatos
+        db.execute("CREATE TABLE covers (path TEXT PRIMARY KEY, mtime REAL, size INTEGER, hash BLOB, series TEXT, "
+                   "volume TEXT, number TEXT, count INTEGER, category TEXT, tagged INTEGER, meta_state TEXT, "
+                   "kind TEXT, franchise TEXT, country TEXT, role TEXT)")
+        db.execute("INSERT INTO covers VALUES (?, ?, ?, ?, 'Vieja', '', '1', NULL, '', 1, ?, '', '', '', '')",
+                   (str(a), stat.st_mtime, stat.st_size, b"\x07" * 32, state))
+    library = Library(tmp_path / "lib.db")             # abrirlo añade «gaps» y debe forzar a releer los metadatos
+    assert library.index([tmp_path]).refreshed == 1    # no «unchanged»: si no, «gaps» se quedaría vacío para siempre
+    assert library.series_rows()[0][-1] == "Title,Summary,Writer,Penciller,Publisher,Year"
+    with sqlite3.connect(tmp_path / "lib.db") as db:
+        assert db.execute("SELECT hash FROM covers").fetchone() == (b"\x07" * 32,)   # la huella no se tocó
+
+
+def test_gaps_already_present_but_still_null_gets_reread_even_on_a_later_open(tmp_path):
+    # el caso real que se escapó al primer arreglo: la columna «gaps» ya se había añadido en una apertura anterior
+    # (antes de que el arreglo existiera), así que «ya está la columna» no detectaba nada que releer; ahora se
+    # mira si «gaps» sigue NULL, columna recién añadida o no, y eso sí se corrige solo
+    a = _cbz(tmp_path / "a.cbz", 1)
+    _tag(a, Series="Vieja", Number="1")
+    stat = a.stat()
+    state = f"{stat.st_mtime}:{stat.st_size}"
+    with sqlite3.connect(tmp_path / "lib.db") as db:   # «gaps» ya existe (otra apertura anterior la añadió) pero sigue NULL
+        db.execute("CREATE TABLE covers (path TEXT PRIMARY KEY, mtime REAL, size INTEGER, hash BLOB, series TEXT, "
+                   "volume TEXT, number TEXT, count INTEGER, category TEXT, tagged INTEGER, meta_state TEXT, "
+                   "kind TEXT, franchise TEXT, country TEXT, role TEXT, gaps TEXT)")
+        db.execute("INSERT INTO covers VALUES (?, ?, ?, ?, 'Vieja', '', '1', NULL, '', 1, ?, '', '', '', '', NULL)",
+                   (str(a), stat.st_mtime, stat.st_size, b"\x07" * 32, state))
+    library = Library(tmp_path / "lib.db")   # la columna ya estaba: «añadida» no detectaría nada, pero sigue NULL
+    assert library.index([tmp_path]).refreshed == 1
+    assert library.series_rows()[0][-1] == "Title,Summary,Writer,Penciller,Publisher,Year"
 
 
 def test_files_with_unreadable_metadata_are_indexed_as_untagged(tmp_path):
@@ -163,4 +204,5 @@ def test_files_with_unreadable_metadata_are_indexed_as_untagged(tmp_path):
         archive.writestr("ComicInfo.xml", b"<no es xml")
     library = Library(tmp_path / "lib.db")
     assert library.index([tmp_path]).indexed == 1
-    assert library.series_rows()[0][1:] == ("", "", "", None, "", 0, "")
+    assert library.series_rows()[0][1:] == ("", "", "", None, "", 0, "",
+                                            "Title,Summary,Writer,Penciller,Publisher,Year")
