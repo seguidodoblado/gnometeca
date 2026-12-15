@@ -30,7 +30,7 @@ from .universomarvel import (
 # Similitud del dHash a partir de la cual se considera la misma portada. Sin calibrar
 # con portadas reales todavía: ajustar tras probar con la colección.
 MATCH_THRESHOLD = 0.80
-MAX_VOLUMES = 3
+MAX_VOLUMES = 8
 MAX_GCD = 12
 MAX_MARVEL = 8
 MAX_TEBEOSFERA = 8
@@ -458,7 +458,7 @@ def _add_comicvine(client, text: str, outcome: Outcome, variants, progress, publ
     progress(_("Consultando ComicVine: «{text}»…").format(text=text))
     wanted = int(year) if year.strip().isdigit() else None
     key = fold(publisher.strip())
-    volumes = _matching_volumes(client.search_volumes(text, limit=10), key, wanted)[:MAX_VOLUMES]
+    volumes = _matching_volumes(client.search_volumes(text, limit=20), key, wanted)[:MAX_VOLUMES]
     for index, volume in enumerate(volumes, 1):
         # cada serie supone una consulta más (y, si hay número, otra por cada portada a comparar): esto es lo que
         # tarda varios segundos, así que se informa serie a serie en vez de un único mensaje fijo todo el rato

@@ -5,7 +5,7 @@ from pathlib import Path
 from threading import Thread
 
 from .. import tebeosfera as tebeosfera_site
-from ..comicvine import ComicVineClient, ComicVineError
+from ..comicvine import ComicVineClient, ComicVineError, issue_number_key
 from ..gcd import issue_id_from_url
 from ..gcd_api import GcdApiClient, GcdApiError
 from ..i18n import _
@@ -377,9 +377,16 @@ class PreviewMixin:
         preview = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         box.append(preview)
         self._cat_set_content(box)
-        self._cv_series_load(self._cat_load, series, box, preview, 0)
+        # ComicVine solo pagina ordenando el número como texto («10» antes que «2»): cada página, por su cuenta,
+        # no trae los números en orden siguiendo -ni «lo primero que hay» ni «lo siguiente a lo último»-. Por eso
+        # se acumula aquí todo lo que se va cargando y se reordena y se vuelve a pintar entero cada vez, en vez de
+        # solo reordenar y añadir la página nueva al final (eso dejaba bloques internamente ordenados, pero fuera
+        # de orden entre sí: 1-18, luego 100-188 de la página siguiente, por ejemplo).
+        self._cv_series_flow = None
+        accumulated: list = []
+        self._cv_series_load(self._cat_load, series, box, preview, 0, accumulated)
 
-    def _cv_series_load(self, load: int, series: Candidate, box, preview, offset: int):
+    def _cv_series_load(self, load: int, series: Candidate, box, preview, offset: int, accumulated: list):
         from .catalog import ERRORS, new_client
         spinner = self._cat_text(_("Consultando…"), "dim-label")
         box.append(spinner)
@@ -395,11 +402,11 @@ class PreviewMixin:
             except ERRORS as error:
                 later(self._cv_series_failed, load, spinner, str(error))
             else:
-                later(self._cv_series_put, load, series, box, preview, spinner, found, total, offset)
+                later(self._cv_series_put, load, series, box, preview, spinner, found, total, offset, accumulated)
         Thread(target=run, daemon=True).start()
 
     def _cv_series_put(self, load: int, series: Candidate, box, preview, spinner, found: list, total: int,
-                       offset: int):
+                       offset: int, accumulated: list):
         if load != self._cat_load or spinner.get_parent() is None:
             return
         box.remove(spinner)
@@ -407,9 +414,14 @@ class PreviewMixin:
             box.append(Gtk.Label(label=_("ComicVine no tiene números catalogados de esta serie."), xalign=0,
                                  wrap=True, max_width_chars=40, css_classes=["dim-label"]))
             return
+        accumulated.extend(found)
+        accumulated.sort(key=lambda issue: issue_number_key(issue.number or ""))
+        if self._cv_series_flow is not None:
+            box.remove(self._cv_series_flow)
         flow = self._cat_flow()
+        self._cv_series_flow = flow
         buttons = {}
-        for issue in found:
+        for issue in accumulated:
             button = Gtk.Button(label=issue.number or issue.name or "?", tooltip_text=issue.name or None)
             button.connect("clicked", lambda _b, i=issue: self._cv_series_pick(series, i, preview, buttons))
             flow.append(button)
@@ -419,12 +431,13 @@ class PreviewMixin:
         if shown < total:
             more = Gtk.Button(label=_("Cargar más ({shown} de {total})").format(shown=shown, total=total),
                               halign=Gtk.Align.START)
-            more.connect("clicked", lambda _b: self._cv_series_more(load, series, box, preview, more, shown))
+            more.connect("clicked", lambda _b: self._cv_series_more(load, series, box, preview, more, shown,
+                                                                     accumulated))
             box.append(more)
 
-    def _cv_series_more(self, load: int, series: Candidate, box, preview, button, offset: int):
+    def _cv_series_more(self, load: int, series: Candidate, box, preview, button, offset: int, accumulated: list):
         box.remove(button)
-        self._cv_series_load(load, series, box, preview, offset)
+        self._cv_series_load(load, series, box, preview, offset, accumulated)
 
     def _cv_series_failed(self, load: int, spinner, problem: str):
         if load == self._cat_load and spinner.get_parent() is not None:

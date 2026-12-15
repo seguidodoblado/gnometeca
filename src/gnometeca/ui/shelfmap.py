@@ -22,7 +22,7 @@ except (ValueError, ImportError):
     Shumate = None
 
 from .. import shelf as shelfmod
-from ..i18n import ngettext
+from ..i18n import _, ngettext
 
 TILES = ("openstreetmap", "OpenStreetMap", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")   # sin clave
 LICENSE = "© OpenStreetMap contributors"
@@ -62,6 +62,7 @@ class ShelfMap(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, vexpand=True, hexpand=True)
         self._on_pick, self.dark, self._franchise_icon = on_pick, dark, franchise_icon
         self._pins: list[Gtk.Widget] = []
+        self._rows: list = []
         identifier, name, url = TILES
         source = Shumate.RasterRenderer.new_full_from_url(identifier, name, LICENSE, LICENSE_URI, 0, 19, 256,
                                                            Shumate.MapProjection.MERCATOR, url)
@@ -71,13 +72,24 @@ class ShelfMap(Gtk.Box):
             self.map.get_map().add_css_class("map-dark")
         self._layer = Shumate.MarkerLayer.new(self.map.get_viewport())
         self.map.add_overlay_layer(self._layer)
-        self.append(self.map)
+        overlay = Gtk.Overlay()
+        overlay.set_child(self.map)
+        # para volver de los pines de Franquicia/País al mapa de Tipo: no hay otra forma de salir de una zona
+        # (el zoom del mapa es continuo, no da pie a saber «hasta dónde» alejarse cuenta como volver)
+        self._back_button = Gtk.Button(label=_("← Volver al mapa"), css_classes=["osd"], visible=False,
+                                       halign=Gtk.Align.START, valign=Gtk.Align.START,
+                                       margin_start=8, margin_top=8)
+        self._back_button.connect("clicked", lambda _b: self.show_zones(self._rows))
+        overlay.add_overlay(self._back_button)
+        self.append(overlay)
         note = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], label=(
             "© OpenStreetMap contributors · " + LICENSE_URI))
         self.append(note)
 
     def show_zones(self, rows: list) -> None:
         """El mapa en su estado de partida: una zona por Tipo que tenga cómics."""
+        self._rows = rows
+        self._back_button.set_visible(False)
         counts = {group.name: group.count for group in shelfmod.type_counts(rows) if group.name}
         self._set_pins({kind: coords for kind, coords in ZONES.items() if kind in counts}, ZONE_FLAGS,
                        lambda kind: self._enter_zone(rows, kind), counts)
@@ -85,6 +97,8 @@ class ShelfMap(Gtk.Box):
         self.map.get_map().go_to_full(lat, lon, zoom)
 
     def _enter_zone(self, rows: list, kind: str) -> None:
+        if kind != "Japonés":   # Japonés no se queda en los pines: pasa de largo a Categoría, no hace falta volver
+            self._back_button.set_visible(True)
         lat, lon = ZONES[kind]
         self.map.get_map().go_to_full_with_duration(lat, lon, ZONE_ZOOM, ZONE_MS)
         GLib.timeout_add(ZONE_MS, lambda: self._zone_entered(rows, kind) or False)

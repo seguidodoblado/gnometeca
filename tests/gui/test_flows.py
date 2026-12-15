@@ -575,6 +575,45 @@ def test_comicvine_series_without_a_number_offers_its_index_in_natural_order(ope
     window._close_preview(None)
 
 
+def test_comicvine_series_index_stays_in_order_across_cargar_mas(open_window, monkeypatch):
+    """issue reportada: con una serie larga (más de una página), el bloque cargado con «Cargar más» se pintaba
+    ordenado por su cuenta pero por debajo del primero sin fundirse con él -ComicVine solo pagina ordenando el
+    número como texto, así que cada página, por su cuenta, no trae ni «lo primero que hay» ni «lo siguiente a lo
+    último»- y el resultado visible quedaba descuadrado (1, 10, 11…18, 100, 101…, en vez de 1, 2, 3…)."""
+    window = open_window()
+    window.settings.api_key = "clave"
+
+    # como lo daría ComicVine de verdad: ordenado como texto, no numéricamente; con 120 números la primera
+    # «página» (límite 100) alfabético trae el 1, el 10-19, el 100-109... y dejaba fuera el 2-9 y el 20-99
+    numbers = [str(n) for n in range(1, 121)]
+    numbers.sort()
+
+    def _issue_list(_self, limit, offset, _sort, **_filters):
+        results = [{"id": at, "issue_number": value, "volume": {"name": "Right Series"}}
+                   for at, value in enumerate(numbers)]
+        return results[offset:offset + limit], len(numbers)
+
+    monkeypatch.setattr(comicvine.ComicVineClient, "_issue_list", _issue_list)
+
+    series = Candidate("Right Series", "ComicVine", extra={"level": "series", "volume_id": "1"})
+    window._show_candidates([series])
+    window.results.select_row(window.results.get_row_at_index(0))
+    settle()
+
+    index_buttons = all_of(window.cat_scroll, window_module.Gtk.Button)
+    shown = [b.get_label() for b in index_buttons if b.get_label() and b.get_label().isdigit()]
+    assert shown == sorted(shown, key=comicvine.issue_number_key)   # ya en orden numérico, aunque no sea 1..100
+
+    more = next(b for b in index_buttons if b.get_label().startswith("Cargar más"))
+    more.emit("clicked")
+    settle()
+
+    index_buttons = all_of(window.cat_scroll, window_module.Gtk.Button)
+    all_numbers = [b.get_label() for b in index_buttons if b.get_label() and b.get_label().isdigit()]
+    assert all_numbers == [str(n) for n in range(1, 121)]   # fundido en un único orden, no en bloques por página
+    window._close_preview(None)
+
+
 @pytest.mark.parametrize("scale", [1.0, 1.25, 1.5, 1.75])
 def test_any_character_you_have_can_be_found_without_a_comic(open_window, tmp_path, monkeypatch, scale):
     book = tmp_path / "MU4.pdf"
