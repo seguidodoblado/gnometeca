@@ -38,6 +38,8 @@ from .preview import PreviewMixin
 from .results import ResultsMixin
 from .rpgpanel import RpgMixin
 from .settings import SettingsMixin
+from .shelfmap import OSM_HOST
+from .shelfview import ShelfMixin
 from .theming import is_dark_theme, theme_variant
 from .versionrow import VersionMixin
 from .viewer import ViewerMixin
@@ -57,7 +59,7 @@ from .workshop import WorkshopMixin
 ICONS = Path(__file__).resolve().parent.parent / "assets" / "icons"
 
 
-class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixin, ChatAppsMixin, ComicVineCharactersMixin, HandbookMixin, IdentifyMixin, LibraryMixin, LocalPanelMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, RpgMixin, VersionMixin, SettingsMixin, ViewerMixin, WorkshopMixin, Gtk.ApplicationWindow):
+class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixin, ChatAppsMixin, ComicVineCharactersMixin, HandbookMixin, IdentifyMixin, LibraryMixin, LocalPanelMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, RpgMixin, VersionMixin, SettingsMixin, ShelfMixin, ViewerMixin, WorkshopMixin, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Gnometeca")
         self.set_default_size(WINDOW_WIDTH, WINDOW_HEIGHT)
@@ -118,7 +120,7 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixi
         notebook = self.notebook = Gtk.Notebook()
         for page, icons, title in ((self._identify_page(), ("edit-find", "system-search"), _("Identificar")),
                                    (self._library_page(), ("folder-documents", "view-grid", "emblem-documents"),
-                                    _("Mi colección")),
+                                    _("Colección")),
                                    (self._settings_page(), ("preferences-system",), _("Ajustes"))):
             tab = Gtk.Box(spacing=6)
             tab.append(Gtk.Image(icon_name=pick_icon(*icons)))
@@ -156,7 +158,7 @@ class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixi
     def _load_icons(self):
         """Descarga (una sola vez, luego caché) los iconos de las webs; en segundo plano."""
         wanted = ([(source.host, False) for source in (*SOURCES, *SHOPS)]
-                  + [(COMICVINE_HOST, True), (GCD_HOST, True), (WIKIPEDIA_HOST, False)])
+                  + [(COMICVINE_HOST, True), (GCD_HOST, True), (WIKIPEDIA_HOST, False), (OSM_HOST, True)])
         ensure_icons(wanted, self.icon_dir, lambda host, path: later(self._icon_ready, host, path))
 
     # ---- Identificar -------------------------------------------------------------------

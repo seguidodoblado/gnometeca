@@ -1,4 +1,5 @@
 """Constantes de la interfaz."""
+from ..comicinfo import CATEGORIES
 from ..i18n import _
 from ..settings import Settings
 
@@ -27,13 +28,22 @@ WINDOW_WIDTH = 1500   # ancho por defecto: los siete botones de arriba caben en 
 PREVIEW_WIDTH = 520
 ASSISTANT_ICONS = ("gnometeca-uatu-symbolic", "dialog-question-symbolic")
 HANDBOOK_ICONS = ("gnometeca-handbook-symbolic", "accessories-dictionary-symbolic")   # dibujo propio, no arte de Marvel
-# el de GCstar en un solo color (de su autor, ver debian/copyright)
-GCSTAR_ICONS = ("gnometeca-gcstar-symbolic", "emblem-ok-symbolic")
 CHARACTER_ICONS = ("system-users-symbolic", "avatar-default-symbolic")
 RPG_ICONS = ("gnometeca-rpg-symbolic", "applications-games-symbolic")   # un dado de diez caras, dibujo propio
 WORKSHOP_ICONS = ("gnometeca-workshop-symbolic", "applications-engineering-symbolic")   # una llave, dibujo propio
 LABEL_ICONS = ("gnometeca-label-symbolic", "tag-symbolic")   # una etiqueta, dibujo propio: el rótulo de un libro, no «editar»
 TRANSLATE_ICONS = ("gnometeca-translate-symbolic", "preferences-desktop-locale-symbolic")   # «文A», dibujo propio
+# Un icono simbólico propio por Categoría (estantería visual), en el orden de `CATEGORIES`; el usuario puede
+# sustituirlo con su propio logotipo en CATEGORY_LOGOS (ver ui/shelfview.py)
+CATEGORY_ICONS = dict(zip(CATEGORIES, (
+    ("gnometeca-category-series-symbolic", "view-list-symbolic"),
+    ("gnometeca-category-creators-symbolic", "text-editor-symbolic"),
+    ("gnometeca-category-omnibus-symbolic", "starred-symbolic"),
+    ("gnometeca-category-crossover-symbolic", "emblem-shared-symbolic"),
+    ("gnometeca-category-oneshot-symbolic", "text-x-generic-symbolic"),
+    ("gnometeca-category-multiverse-symbolic", "network-wireless-symbolic"),
+    ("gnometeca-category-extras-symbolic", "folder-documents-symbolic"),
+), strict=True))
 OPENCODE_SITE = "https://opencode.ai"
 ASSISTANT_WIDTH = 760   # caben las tablas de las respuestas
 MIN_PANEL_WIDTH = 420   # lo mínimo que se le deja al panel derecho si la pantalla no da para más
@@ -179,6 +189,15 @@ button.media-card:hover { background: alpha(currentColor, 0.07); }
 .cv-issue-cover { transition: transform 150ms ease-out; }
 .cv-issue-cover:hover { transform: scale(1.08); }
 .cv-issue-link { padding: 0; margin: 0; min-width: 0; min-height: 0; }
+.shelf-flag { font-size: 2.2em; }
+.shelf-logo { border-radius: 999px; background-color: alpha(currentColor, 0.08); }
+.map-dark { filter: invert(1) hue-rotate(180deg); }
+.shelf-map-flag { background-color: alpha(currentColor, 0.08); border-radius: 999px; padding: 6px;
+                  font-size: 5em; }
+/* los paises de Europa van muy juntos en el mapa: con el tamano grande de arriba se taparian entre si */
+.shelf-map-flag-compact { background-color: alpha(currentColor, 0.08); border-radius: 999px; padding: 4px;
+                          font-size: 2.2em; }
+.shelf-map-pin-undo { filter: invert(1) hue-rotate(180deg); }
 """
 # con las dos clases, para que no los tape el fondo de .meta-key
 CSS += "".join(f".meta-cell.rank-{level} {{ background-color: {color}; color: {'white' if light else 'black'}; }}\n"

@@ -231,7 +231,8 @@ def test_candidates_carry_the_series_then_the_issue_with_every_metadata_field(in
     assert (extra["Year"], extra["Month"], extra["Day"], extra["Count"], extra["LanguageISO"]) == ("2025", "8", "14", "74", "es")
     assert (extra["Writer"], extra["Penciller"], extra["Translator"], extra["CoverArtist"]) == (
         "Saladin Ahmed", "Chris Giarrusso, Todd Nauck", "Gonzalo Quesada", "John Romita Jr., Scott Hanna")
-    assert (extra["Genre"], extra["Characters"], extra["Format"], extra["BlackAndWhite"]) == ("Acción, Superhéroes", "Daredevil", "Cuaderno, Grapa", "No")
+    assert (extra["Genre"], extra["Characters"], extra["BlackAndWhite"]) == ("Acción, Superhéroes", "Daredevil", "No")
+    assert "Format" not in extra   # Format es el rol (Annual, Extra…) de la colección, no el formato físico de la ficha
     assert (extra["GTIN"], extra["ISBN"], extra["Cost"], extra["level"], extra["SpanishPage"]) == (
         "977293854800800020", "", "3.30", "issue", "numeros/daredevil_2019_panini_67.html")
     assert extra["Web"] == BASE + "numeros/daredevil_2019_panini_67.html" and "Datos de la edición (Tebeosfera):" in extra["NotesBlock"]

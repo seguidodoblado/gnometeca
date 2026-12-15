@@ -20,28 +20,24 @@ from .widgets import (
     Gtk,
     icon_button,
     later,
+    pick_icon,
     set_icon_button,
 )
 
 
 class LibraryMixin:
     def _library_page(self):
+        """La colección en sí: lista de series o estantería visual. Las carpetas y el índice están en Ajustes
+        → Fuentes de datos → Locales (`_settings_comics`), junto al Handbook y los libros de rol."""
         page = self._box()
-        controls = Gtk.Box(spacing=8)
-        add = icon_button(("folder-new-symbolic", "list-add-symbolic"), _("Añadir carpeta…"))
-        add.connect("clicked", self._add_folder)
-        self.index_button = icon_button(INDEX_ICON, _("Indexar / actualizar"))
-        self.index_button.connect("clicked", self._toggle_index)
-        controls.append(add)
-        controls.append(self.index_button)
-        self.folders = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
-        scroll = Gtk.ScrolledWindow(min_content_height=60, max_content_height=130, propagate_natural_height=True)
-        scroll.set_child(self.folders)
-        self.index_progress = Gtk.ProgressBar(show_text=True)
-        self.index_info = Gtk.Label(xalign=0, wrap=True)
-
-        title = Gtk.Label(xalign=0, label=_("Series de la colección (por carpeta y metadatos):"))
+        title = Gtk.Label(xalign=0, label=_("Series de la colección (por carpeta y metadatos):"), hexpand=True)
         title.add_css_class("heading")
+        self.quick_index_button = Gtk.Button(icon_name=pick_icon(*INDEX_ICON), css_classes=["circular", "handbook-edit"],
+                                             valign=Gtk.Align.CENTER, tooltip_text=_("Indexar / actualizar"))
+        self.quick_index_button.connect("clicked", self._toggle_index)
+        header = Gtk.Box(spacing=8)
+        header.append(title)
+        header.append(self.quick_index_button)
         self.series_filter = Gtk.DropDown.new_from_strings(SERIES_FILTERS)
         self.series_filter.connect("notify::selected", self._show_series)
         self.series_search = Gtk.SearchEntry(placeholder_text=_("Buscar una serie…"), hexpand=True)
@@ -57,15 +53,46 @@ class LibraryMixin:
         series_scroll.set_child(self.series_list)
         self.series_info = Gtk.Label(xalign=0, wrap=True)
         self.series_reports = []
-        for widget in (controls, scroll, self.index_progress, self.index_info, title, filters, series_scroll,
-                       self.series_info):
+        list_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        for widget in (filters, series_scroll, self.series_info):
+            list_page.append(widget)
+        views = Gtk.Stack(vexpand=True)
+        views.add_titled(list_page, "list", _("Lista"))
+        # el rótulo empieza en «Mapa» (se ve el mapa de Tipo al entrar) y pasa a «Estantería» al bajar de nivel
+        self.shelf_stack_page = views.add_titled(self._shelf_page(), "shelf", _("Mapa"))
+        for widget in (header, Gtk.StackSwitcher(stack=views, halign=Gtk.Align.START), views):
             page.append(widget)
         return page
 
+    # ---- Ajustes → Fuentes de datos → Locales ------------------------------------------
+    def _settings_comics(self, page):
+        """Tus carpetas de cómics y el índice que alimenta «Mi colección» (lista y estantería visual)."""
+        page = self._block(page, _("Cómics"),
+                           _("Las carpetas de tu colección, para «Mi colección» y la estantería visual."),
+                           icons=("folder-documents-symbolic", "view-grid-symbolic"), details=_(
+            "Se recorren con subcarpetas; los archivos ya indexados no se releen. El índice guarda los metadatos "
+            "(ComicInfo.xml) y una huella de cada portada: de ahí salen las series, los huecos y los niveles de la "
+            "estantería (Tipo, Franquicia o País, Categoría, Serie)."))
+        controls = Gtk.Box(spacing=8)
+        add = icon_button(("folder-new-symbolic", "list-add-symbolic"), _("Añadir carpeta…"))
+        add.connect("clicked", self._add_folder)
+        self.index_button = icon_button(INDEX_ICON, _("Indexar / actualizar"))
+        self.index_button.connect("clicked", self._toggle_index)
+        controls.append(add)
+        controls.append(self.index_button)
+        self.folders = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        scroll = Gtk.ScrolledWindow(min_content_height=60, max_content_height=130, propagate_natural_height=True)
+        scroll.set_child(self.folders)
+        self.index_progress = Gtk.ProgressBar(show_text=True)
+        self.index_info = Gtk.Label(xalign=0, wrap=True)
+        for widget in (controls, scroll, self.index_progress, self.index_info):
+            page.append(widget)
+
     def _refresh_series(self):
-        """Recalcula las series con lo que hay en el índice y las muestra."""
+        """Recalcula las series con lo que hay en el índice y las muestra, en las dos vistas."""
         self.series_reports = build_series(Library(LIBRARY_DB).series_rows()) if LIBRARY_DB.exists() else []
         self._show_series()
+        self._shelf_reload()
 
     def _show_series(self, *_args):
         while (row := self.series_list.get_first_child()) is not None:
@@ -165,6 +192,8 @@ class LibraryMixin:
         self.cancel.clear()
         self.indexing = True
         set_icon_button(self.index_button, STOP_ICON, _("Cancelar"))
+        self.quick_index_button.set_icon_name(pick_icon(*STOP_ICON))
+        self.quick_index_button.set_tooltip_text(_("Cancelar"))
         Thread(target=self._index, args=([Path(f) for f in self.settings.folders],), daemon=True).start()
 
     def _index(self, folders):
@@ -191,6 +220,8 @@ class LibraryMixin:
     def _index_done(self, message):
         self.indexing = False
         set_icon_button(self.index_button, INDEX_ICON, _("Indexar / actualizar"))
+        self.quick_index_button.set_icon_name(pick_icon(*INDEX_ICON))
+        self.quick_index_button.set_tooltip_text(_("Indexar / actualizar"))
         self._refresh_library()
         self.index_info.set_text(self.index_info.get_text() + "\n" + message)
 

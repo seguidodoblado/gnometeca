@@ -475,6 +475,12 @@ class NormalizersMixin:
 
     # ---- Normalizar una carpeta-serie y renumerar su contenido --------------------------------
     def _choose_series_folder(self, _button):
+        # si ya hay un cómic abierto o elegido, su carpeta es casi siempre la que se quiere: no hace falta
+        # volver a buscarla a mano con un selector
+        target = self._normalize_target()
+        if target is not None:
+            self._start_series_normalizer(target.parent)
+            return
         Gtk.FileDialog(title=_("Carpeta de la serie")).select_folder(self, None, self._series_folder_chosen)
 
     def _series_folder_chosen(self, dialog, result):

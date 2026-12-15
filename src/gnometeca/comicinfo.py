@@ -37,6 +37,16 @@ CATEGORIES = ("Series", "Etapas y autores", "Recopilatorios y clásicos", "Event
               "Universos alternativos", "Extras y Documentación")
 CATEGORY_PREFIX = "Categoría: "
 
+# Los tres campos de la estantería visual: de qué tipo es la edición y, según el tipo, su franquicia o su país.
+# Ninguno se infiere de Publisher/Imprint (la editorial y el sello reales) ni de la carpeta: se eligen al catalogar.
+TYPES = ("Americano", "Europeo", "Japonés")
+TYPE_PREFIX = "Tipo: "
+FRANCHISES = ("Marvel", "DC", "Crossovers", "Otras USA")
+FRANCHISE_PREFIX = "Franquicia: "
+COUNTRIES = ("Francia", "Bélgica", "España", "Italia", "Reino Unido", "Alemania", "Otros países")
+COUNTRY_PREFIX = "País: "
+
+
 
 class MetadataError(Exception):
     """No se pudieron leer o escribir los metadatos; el archivo original queda como estaba."""
@@ -90,18 +100,50 @@ def build_xml(existing: bytes | None, changes: Mapping[str, str | None]) -> byte
     return b'<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root, encoding="utf-8") + b"\n"
 
 
-def category_of(tags: str) -> str:
-    """La categoría guardada en `Tags` («Categoría: Series»), o «» si no hay."""
+def _tag_value(tags: str, prefix: str) -> str:
+    """El valor guardado en `Tags` con ese prefijo («Categoría: Series»), o «» si no hay."""
     for tag in (t.strip() for t in tags.split(",")):
-        if tag.startswith(CATEGORY_PREFIX):
-            return tag[len(CATEGORY_PREFIX):].strip()
+        if tag.startswith(prefix):
+            return tag[len(prefix):].strip()
     return ""
 
 
+def _with_tag(tags: str, prefix: str, value: str) -> str:
+    """`Tags` con ese valor puesto (o quitado si `value` está vacío); el resto de etiquetas se conserva."""
+    kept = [t.strip() for t in tags.split(",") if t.strip() and not t.strip().startswith(prefix)]
+    return ", ".join([*kept, prefix + value] if value else kept)
+
+
+def category_of(tags: str) -> str:
+    return _tag_value(tags, CATEGORY_PREFIX)
+
+
 def with_category(tags: str, category: str) -> str:
-    """`Tags` con la categoría puesta (o quitada si `category` está vacía); el resto de etiquetas se conserva."""
-    kept = [t.strip() for t in tags.split(",") if t.strip() and not t.strip().startswith(CATEGORY_PREFIX)]
-    return ", ".join([*kept, CATEGORY_PREFIX + category] if category else kept)
+    return _with_tag(tags, CATEGORY_PREFIX, category)
+
+
+def type_of(tags: str) -> str:
+    return _tag_value(tags, TYPE_PREFIX)
+
+
+def with_type(tags: str, kind: str) -> str:
+    return _with_tag(tags, TYPE_PREFIX, kind)
+
+
+def franchise_of(tags: str) -> str:
+    return _tag_value(tags, FRANCHISE_PREFIX)
+
+
+def with_franchise(tags: str, franchise: str) -> str:
+    return _with_tag(tags, FRANCHISE_PREFIX, franchise)
+
+
+def country_of(tags: str) -> str:
+    return _tag_value(tags, COUNTRY_PREFIX)
+
+
+def with_country(tags: str, country: str) -> str:
+    return _with_tag(tags, COUNTRY_PREFIX, country)
 
 
 # ---- Tipo de archivo y herramientas externas ------------------------------------------------------------------

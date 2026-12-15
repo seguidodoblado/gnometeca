@@ -7,7 +7,10 @@ from gnometeca.metaform import (
     field_change,
     file_changes,
     initial_category,
+    initial_country,
     initial_form,
+    initial_franchise,
+    initial_type,
     is_long_value,
     link_segments,
     merge_values,
@@ -83,6 +86,38 @@ def test_category_is_only_written_when_chosen_and_keeps_other_tags():
     assert changes == {"Series": "X", "Number": "5", "Title": "Título", "Summary": "Resumen",
                        "Tags": "Superhéroes, Categoría: Recopilatorios y clásicos"}
     assert "Number" not in file_changes({}, "", "  ", "", "", {})      # sin número: no se toca el existente
+    # vaciar un Nº que el archivo ya tenía lo borra (no se queda como estaba)
+    assert file_changes({}, "", "", "", "", {"Number": "3"})["Number"] == ""
+
+
+def test_a_role_goes_directly_in_format_not_in_the_batch_fields():
+    # el rol (Annual, Extra…) es por archivo, va directo a Format, no a Tags ni al lote
+    changes = file_changes({"Series": "X"}, "", "1", "", "", {}, role="Annual")
+    assert changes["Format"] == "Annual"
+    assert "Format" not in file_changes({"Series": "X"}, "", "1", "", "", {})   # sin rol: no se toca
+    # vaciar un rol que el archivo ya tenía lo borra (no se queda como estaba), igual que con el Nº
+    assert file_changes({}, "", "1", "", "", {"Format": "Annual"})["Format"] == ""
+
+
+def test_type_franchise_and_country_are_written_only_when_chosen_and_the_other_level_is_cleared():
+    assert initial_type([{"Tags": "Tipo: Americano"}, {"Tags": "Tipo: Americano"}]) == "Americano"
+    assert initial_type([{"Tags": "Tipo: Americano"}, {"Tags": ""}]) == ""
+    assert initial_franchise([{"Tags": "Tipo: Americano, Franquicia: Marvel"}]) == "Marvel"
+    assert initial_country([{"Tags": "Tipo: Europeo, País: Francia"}]) == "Francia"
+    # sin elegir Tipo (NO_TYPE): no se toca Tags aunque haya Franquicia o País de sobra
+    assert "Tags" not in file_changes({"Series": "X"}, "", "3", "", "", {"Tags": "Superhéroes"})
+    # Americano: se escribe la franquicia elegida y se borra cualquier país que hubiera (ya no aplica)
+    changes = file_changes({"Series": "X"}, "", "3", "", "", {"Tags": "País: Francia"},
+                           kind="Americano", franchise="Marvel", country="")
+    assert changes["Tags"] == "Tipo: Americano, Franquicia: Marvel"
+    # Europeo: al revés, se borra la franquicia y se escribe el país
+    changes = file_changes({"Series": "X"}, "", "3", "", "", {"Tags": "Franquicia: DC"},
+                           kind="Europeo", franchise="", country="Francia")
+    assert changes["Tags"] == "Tipo: Europeo, País: Francia"
+    # Japonés: no tiene nivel propio, así que ni franquicia ni país se escriben
+    changes = file_changes({"Series": "X"}, "", "3", "", "", {"Tags": "Franquicia: Marvel, País: Francia"},
+                           kind="Japonés", franchise="Marvel", country="Francia")
+    assert changes["Tags"] == "Tipo: Japonés"
 
 
 def test_merge_values_prefers_the_normalized_name_and_falls_back_to_gcd_then_typed_title():
@@ -133,14 +168,9 @@ def test_append_block_goes_below_existing_notes_once():
     assert append_block("Mi nota\n" + block + "\nY otra cosa mía", block).count("Contenido USA:") == 1
 
 
-def test_format_is_a_series_field_and_is_kept_or_cleared_like_the_others():
-    from gnometeca.metaform import SERIES_FIELDS, initial_form, series_changes
-    assert "Format" in SERIES_FIELDS
-    texts, baseline = initial_form([{"Format": "Grapa"}], {"Format": "Tomo tapa blanda"})
-    assert texts["Format"] == "Grapa"                                    # lo que el archivo ya tiene manda
-    texts["Format"] = ""
-    assert series_changes(texts, baseline)["Format"] == ""               # vaciarlo lo borra
-    assert initial_form([{}], {"Format": "Tomo tapa blanda"})[0]["Format"] == "Tomo tapa blanda"
+def test_format_is_not_a_batch_field_its_the_per_file_role():
+    from gnometeca.metaform import SERIES_FIELDS
+    assert "Format" not in SERIES_FIELDS
 
 
 def test_link_segments_shorten_urls_keeping_the_text():

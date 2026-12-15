@@ -132,8 +132,8 @@ def test_index_records_the_comicinfo_summary_and_does_not_reread_unchanged_files
     stats = library.index([tmp_path])
     assert stats.indexed == 2 and stats.refreshed == 0
     rows = {Path(r[0]).name: r[1:] for r in library.series_rows()}
-    assert rows["tagged.cbz"] == ("Capitán Marvel", "2", "5", 36, "Series", 1)
-    assert rows["plain.cbz"] == ("", "", "", None, "", 0)
+    assert rows["tagged.cbz"] == ("Capitán Marvel", "2", "5", 36, "Series", 1, "")
+    assert rows["plain.cbz"] == ("", "", "", None, "", 0, "")
     again = library.index([tmp_path])
     assert again.unchanged == 2 and again.indexed == 0 and again.refreshed == 0
     assert plain.exists()
@@ -147,10 +147,10 @@ def test_a_legacy_index_is_extended_and_only_the_metadata_is_read(tmp_path):
         db.execute("CREATE TABLE covers (path TEXT PRIMARY KEY, mtime REAL, size INTEGER, hash BLOB)")
         db.execute("INSERT INTO covers VALUES (?, ?, ?, ?)", (str(a), stat.st_mtime, stat.st_size, b"\x07" * 32))
     library = Library(tmp_path / "lib.db")                # abrirlo lo amplía
-    assert library.series_rows()[0][1:] == ("", "", "", None, "", 0)      # aún sin leer: sin NULL que rompan al agrupar
+    assert library.series_rows()[0][1:] == ("", "", "", None, "", 0, "")      # aún sin leer: sin NULL que rompan al agrupar
     stats = library.index([tmp_path])
     assert stats.refreshed == 1 and stats.indexed == 0 and stats.unchanged == 0
-    assert library.series_rows()[0][1:] == ("Vieja", "", "1", None, "", 1)
+    assert library.series_rows()[0][1:] == ("Vieja", "", "1", None, "", 1, "")
     with sqlite3.connect(tmp_path / "lib.db") as db:
         assert db.execute("SELECT hash FROM covers").fetchone() == (b"\x07" * 32,)      # la huella no se tocó
     assert library.index([tmp_path]).unchanged == 1
@@ -163,4 +163,4 @@ def test_files_with_unreadable_metadata_are_indexed_as_untagged(tmp_path):
         archive.writestr("ComicInfo.xml", b"<no es xml")
     library = Library(tmp_path / "lib.db")
     assert library.index([tmp_path]).indexed == 1
-    assert library.series_rows()[0][1:] == ("", "", "", None, "", 0)
+    assert library.series_rows()[0][1:] == ("", "", "", None, "", 0, "")

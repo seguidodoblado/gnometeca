@@ -36,7 +36,7 @@ MAX_MARVEL = 8
 MAX_TEBEOSFERA = 8
 CATALOG_SOURCES = ("Universo Marvel", "Tebeosfera")   # catálogos de ediciones españolas: series → ficha de un ejemplar
 # campos de ComicInfo que traen las fichas de un ejemplar (Tebeosfera da todos los créditos; Universo Marvel, los de la edición)
-MARVEL_METADATA = ("Volume", "Year", "Month", "Day", "Count", "Web", "Translator", "Letterer", "CoverArtist", "Format",
+MARVEL_METADATA = ("Volume", "Year", "Month", "Day", "Count", "Web", "Translator", "Letterer", "CoverArtist",
                    "Writer", "Penciller", "Inker", "Colorist", "Editor", "Genre", "Characters", "LanguageISO")
 MARVEL_PER_ISSUE = ("GTIN", "Title", "NotesBlock", "BlackAndWhite")   # de un solo ejemplar: solo al etiquetar un archivo suelto
 # ComicVine (inglés, por el principio de la palabra) -> campo(s) de ComicInfo; lo que no se reconoce se ignora
@@ -309,7 +309,7 @@ def marvel_issue_candidate(entry: Entry, issue: SeriesIssue, ficha: Ficha) -> Ca
                ficha.format, ficha.comic_title]
     extra = {"Volume": volume, "Year": str(ficha.year or ""), "Month": str(ficha.month or ""), "Web": BASE + issue.page,
              "Translator": ficha.credit("Traducción"), "Letterer": ficha.credit("Rotulación"),
-             "CoverArtist": ficha.cover_credits, "Format": ficha.format, "GTIN": ficha.isbn or ficha.barcode, "Title": ficha.comic_title,
+             "CoverArtist": ficha.cover_credits, "GTIN": ficha.isbn or ficha.barcode, "Title": ficha.comic_title,
              "BlackAndWhite": ficha.black_and_white, "ISBN": ficha.isbn, "Cost": ficha.price_euros, "NotesBlock": edition_notes(ficha, BASE),
              "NotesUsa": usa_section(ficha, BASE), "NotesComments": comments_section(ficha),
              "UsaRefs": json.dumps(usa_refs(ficha), ensure_ascii=False), "SpanishPage": issue.page, "level": "issue", "page": issue.page,
@@ -364,7 +364,7 @@ def tebeosfera_issue_candidate(entry: tb.Entry, issue: tb.Issue, ficha: TbFicha)
              "CoverArtist": credits.get("CoverArtist", ""), "Writer": credits.get("Writer", ""),
              "Penciller": credits.get("Penciller", ""), "Inker": credits.get("Inker", ""),
              "Colorist": credits.get("Colorist", ""), "Editor": credits.get("Editor", ""),
-             "Genre": ", ".join(ficha.genres), "Characters": ", ".join(ficha.sagas), "Format": ficha.format,
+             "Genre": ", ".join(ficha.genres), "Characters": ", ".join(ficha.sagas),
              "GTIN": ficha.isbn or ficha.gtin, "Title": ficha.issue_title, "BlackAndWhite": ficha.black_and_white,
              "ISBN": ficha.isbn, "Cost": ficha.price_euros, "NotesBlock": tb_edition_notes(ficha),
              "SpanishPage": issue.page, "level": "issue", "page": issue.page, "slug": ficha.slug}

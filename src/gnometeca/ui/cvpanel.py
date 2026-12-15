@@ -11,10 +11,11 @@ from ..i18n import _, ngettext, spanish_interface
 from ..naming import FLAGS
 from ..settings import COMICVINE_CHOICES, COMICVINE_TRANSLATIONS
 from . import confirm, layoutbar
+from .constants import LABEL_ICONS
 from .pageviewer import zoom_button
 from .powerchips import Chips
 from .uatu import PREFERRED_MODEL
-from .widgets import GLib, Gtk, Pango, later, release_focus
+from .widgets import GLib, Gtk, Pango, later, pick_icon, release_focus
 
 ALIASES = 12   # algunos tienen decenas
 
@@ -242,43 +243,64 @@ class ComicVineCharactersMixin:
         shown = ngettext("Cómic ({count})", "Cómics ({count})", hit.appearances).format(count=hit.appearances)
         title = Gtk.Label(label=shown, xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END, tooltip_text=shown,
                           css_classes=["meta-title"], margin_top=2, margin_bottom=2)
-        expander = Gtk.Expander(label_widget=title)
-        state = {"box": None}
+        names_toggle = Gtk.ToggleButton(icon_name=pick_icon(*LABEL_ICONS), active=self._cv_issue_names,
+                                        css_classes=["flat", "handbook-edit"],
+                                        tooltip_text=_("Mostrar el título bajo cada portada"))
+        state = {"box": None, "gallery": None}
+
+        def names_toggled(widget):
+            self._cv_issue_names = widget.get_active()
+            gallery = state["gallery"]
+            if gallery is not None:
+                for caption_label in gallery.caption_labels:
+                    caption_label.set_visible(self._cv_issue_names)
+        names_toggle.connect("toggled", names_toggled)
+        label = Gtk.Box(spacing=4)
+        label.append(title)
+        label.append(names_toggle)
+        expander = Gtk.Expander(label_widget=label)
 
         def opened(widget, _property):
             if widget.get_expanded() and state["box"] is None:
                 box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=8)
                 gallery = self._cat_flow()
+                gallery.caption_labels = []   # para (des)activar los títulos de golpe al darle al interruptor
                 box.append(gallery)
                 widget.set_child(box)
                 state["box"] = box
-                self._cv_issues_load(self._cat_load, hit.ident, box, gallery, 0)
+                state["gallery"] = gallery
+                self._cv_issues_load(self._cat_load, hit.ident, box, gallery, 0, self.ISSUES_PAGE)
         expander.connect("notify::expanded", opened)
         return expander
 
-    def _cv_issues_load(self, load: int, ident: int, box, gallery, offset: int):
+    def _cv_issues_load(self, load: int, ident: int, box, gallery, offset: int, want: int):
+        """Pide hasta `self.ISSUES_PAGE` (el máximo seguro en una sola petición a ComicVine) y, si `want` pide
+        más, encadena solo la siguiente página automáticamente (sin botón de por medio) hasta completarlo o
+        agotar el total."""
         from .catalog import ERRORS
         spinner = self._cat_text(_("Consultando…"), "dim-label")
         box.append(spinner)
+        step = min(self.ISSUES_PAGE, want)
 
         def run():
             try:
-                found, total = self._cv_issues_page(ident, offset)
+                found, total = self._cv_issues_page(ident, offset, step)
             except ERRORS as error:
                 later(self._cv_issues_failed, load, spinner, str(error))
             else:
-                later(self._cv_issues_put, load, ident, box, gallery, spinner, found, total, offset)
+                later(self._cv_issues_put, load, ident, box, gallery, spinner, found, total, offset, want - step)
         Thread(target=run, daemon=True).start()
 
-    def _cv_issues_page(self, ident: int, offset: int):
+    def _cv_issues_page(self, ident: int, offset: int, limit: int):
         from .catalog import new_client
         key = self.settings.api_key.strip()
         with self._cat_lock:
             if "ComicVine" not in self._cat_clients:
                 self._cat_clients["ComicVine"] = new_client("ComicVine")
-            return self._cat_clients["ComicVine"].issues(key, ident, offset, self.ISSUES_PAGE)
+            return self._cat_clients["ComicVine"].issues(key, ident, offset, limit)
 
-    def _cv_issues_put(self, load: int, ident: int, box, gallery, spinner, found: list, total: int, offset: int):
+    def _cv_issues_put(self, load: int, ident: int, box, gallery, spinner, found: list, total: int, offset: int,
+                       want_more: int):
         if load != self._cat_load or spinner.get_parent() is None:
             return
         box.remove(spinner)
@@ -288,23 +310,54 @@ class ComicVineCharactersMixin:
             caption = f"{title} · {issue.date[:4]}" if issue.date[:4] else title
             holder = Gtk.Box(width_request=self.ISSUE_COVER[0], height_request=self.ISSUE_COVER[1],
                              valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, css_classes=["cv-issue-cover"])
-            card = (Gtk.LinkButton(uri=issue.url, child=holder, tooltip_text=caption, halign=Gtk.Align.CENTER,
+            # título centrado bajo la portada (como en la estantería): wrap=True + max_width_chars, no hexpand,
+            # en una columna propia -- un Label suelto junto al holder, sin esto, no llega a centrarse de verdad
+            caption_label = Gtk.Label(label=caption, wrap=True, max_width_chars=16,
+                                      justify=Gtk.Justification.CENTER, css_classes=["caption"],
+                                      visible=self._cv_issue_names)
+            gallery.caption_labels.append(caption_label)
+            item = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, halign=Gtk.Align.CENTER)
+            item.append(holder)
+            item.append(caption_label)
+            card = (Gtk.LinkButton(uri=issue.url, child=item, tooltip_text=caption, halign=Gtk.Align.CENTER,
                                    css_classes=["flat", "cv-issue-link"])
-                   if issue.url else holder)
+                   if issue.url else item)
             gallery.append(card)
             if issue.cover:
                 wanted.append((holder, issue.cover))
         self._cv_thumbnails(load, wanted, self.ISSUE_COVER, Gtk.ContentFit.COVER)
         shown = offset + len(found)
-        if shown < total:
-            more = Gtk.Button(label=_("Cargar más ({shown} de {total})").format(shown=shown, total=total),
-                              halign=Gtk.Align.START)
-            more.connect("clicked", lambda _b: self._cv_issues_more(load, ident, box, gallery, more, shown))
-            box.append(more)
+        if shown >= total:
+            return
+        if want_more > 0 and found:   # sigue solo: pidió más de una página y la anterior no vino vacía
+            self._cv_issues_load(load, ident, box, gallery, shown, want_more)
+            return
+        box.append(self._cv_issues_more_button(load, ident, box, gallery, shown, total))
 
-    def _cv_issues_more(self, load: int, ident: int, box, gallery, button, offset: int):
-        box.remove(button)
-        self._cv_issues_load(load, ident, box, gallery, offset)
+    MORE_COUNTS = (50, 100, 500, 1000)
+
+    def _cv_issues_more_button(self, load: int, ident: int, box, gallery, shown: int, total: int):
+        """«Cargar más», con un menú de cuántos a la vez: antes era un solo tamaño fijo (ISSUES_PAGE) y, con
+        personajes de cientos de apariciones (Sif, 996), tocaba pulsarlo una y otra vez."""
+        remaining = total - shown
+        menu_button = Gtk.MenuButton(label=_("Cargar más ({shown} de {total})").format(shown=shown, total=total),
+                                     halign=Gtk.Align.START)
+
+        def pick(count: int):
+            menu_button.popdown()
+            box.remove(menu_button)
+            self._cv_issues_load(load, ident, box, gallery, shown, count)
+
+        menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6,
+                       margin_start=6, margin_end=6)
+        for count in (*filter(lambda n: n < remaining, self.MORE_COUNTS), remaining):
+            label = _("Cargar todo ({remaining})").format(remaining=remaining) if count == remaining else (
+                _("Cargar {count}").format(count=count))
+            option = Gtk.Button(label=label, css_classes=["flat"])
+            option.connect("clicked", lambda _b, c=count: pick(c))
+            menu.append(option)
+        menu_button.set_popover(Gtk.Popover(child=menu))
+        return menu_button
 
     def _cv_issues_failed(self, load: int, spinner, problem: str):
         if load == self._cat_load and spinner.get_parent() is not None:

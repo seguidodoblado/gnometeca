@@ -29,8 +29,11 @@ COMICVINE_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "comicvine-es.j
 ASSISTANTS_INDEX = _xdg("XDG_DATA_HOME", ".local/share") / "assistants.json"   # tus plantillas de asistente
 RECORDS_DB = _xdg("XDG_DATA_HOME", ".local/share") / "records.db"   # fichas ya leídas de tus libros
 RPG_THUMBS = _xdg("XDG_CACHE_HOME", ".cache") / "miniaturas"   # de las páginas de tus fichas; se rehacen solas
+COMIC_THUMBS = _xdg("XDG_CACHE_HOME", ".cache") / "portadas"   # de la estantería visual; se rehacen solas
 HANDBOOK_TRANSLATIONS = _xdg("XDG_DATA_HOME", ".local/share") / "handbook-es.json"   # fichas ya traducidas
 LOGO_DIR = _xdg("XDG_DATA_HOME", ".local/share") / "logos"   # logotipos que pone el propio usuario (ver logos.py)
+FRANCHISE_LOGOS = LOGO_DIR / "franquicias"   # un logotipo por franquicia (Marvel, DC…) de la estantería visual
+CATEGORY_LOGOS = LOGO_DIR / "categorias"     # y uno por categoría (Series, OGN y OneShots…); no hay automáticos
 
 
 LANGUAGES = ("es", "en")   # idiomas que se pueden elegir en Ajustes (None: el del sistema)
