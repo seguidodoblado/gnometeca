@@ -5,6 +5,33 @@ en este archivo.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-19
+
+### Añadido
+
+- Estantería visual (issue #51): la colección se recorre por portadas (Tipo, Franquicia o País, Categoría, Serie y
+  números), con mapa en el primer nivel (paquete opcional `gir1.2-shumate-1.0`), zoom, nombres bajo cada portada y un
+  interruptor «Catalogar» con metadatos, normalizar y leer.
+- Lector de cómics propio (sustituye a Comix): páginas sueltas o dobles, scroll continuo, cuatro modos de ajuste, lupa,
+  pantalla completa, modo manga y progreso por archivo; las páginas se cargan bajo demanda.
+- Colección → Lista: cada serie indica qué metadatos le faltan y a cuántos archivos; el hueco de un número que falta se
+  ve en la estantería.
+- Ventana de Metadatos: campo «Manga», botón para traducir el Resumen y acciones masivas «Sin título», «Sin resumen» y
+  «Formato: Regular».
+
+### Cambiado
+
+- «Mi colección» pasa a llamarse «Colección».
+- ComicVine: el índice de números de una serie queda ordenado de verdad y se carga entero sin clics; Identificar
+  enseña más series candidatas.
+- Depende de `gir1.2-adw-1`; recomienda `gir1.2-shumate-1.0`.
+
+### Corregido
+
+- La frase en verde del resumen y el aviso ámbar de cada serie se ven de verdad.
+- La pestaña Colección en inglés decía «Series».
+- Se puede volver al mapa desde los pines de Franquicia o País.
+
 ## [1.8.0] - 2026-12-14
 
 ### Añadido

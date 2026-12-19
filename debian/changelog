@@ -1,3 +1,16 @@
+gnometeca (2.0.0-1) noble; urgency=medium
+
+  * Visual shelf: browse the collection by covers (type, franchise or
+    country, category, series) with a map level.
+  * Own comic reader (carousel, image fit, magnifier, manga mode)
+    replacing Comix.
+  * ComicVine: series index fully numeric and loaded to the end, more
+    candidate series; per-file missing-metadata report; bulk No title /
+    No summary / Format actions; summary translation button.
+  * Recommends gir1.2-shumate-1.0 for the map; Depends gir1.2-adw-1.
+
+ -- José Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>  Sat, 19 Dec 2026 03:27:06 +0100
+
 gnometeca (1.8.0-1) noble; urgency=medium
 
   * ComicVine: full credits, navigable series index, pictures in
