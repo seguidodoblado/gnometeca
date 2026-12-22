@@ -79,10 +79,11 @@ class ComicReader(Gtk.Window):
         self.carousel.connect("page-changed", self._page_changed)
         self.scroll_area = PagesArea()
         self.scroll_loaded = False
+        self._scroll_indices: list[int] = []   # a qué página de `self.pages` corresponde cada una de `scroll_area.pages`
         self.scroll_area.get_vadjustment().connect("value-changed", self._scroll_changed)
         self.mode_stack = Gtk.Stack(hexpand=True, vexpand=True)
         self.mode_stack.add_named(self.carousel, "pages")
-        self.mode_stack.add_named(self.scroll_area, "scroll")
+        self.mode_stack.add_named(self._build_scroll_lens(), "scroll")
         self.thumb_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE, width_request=132)
         self.thumb_list.connect("row-activated", lambda _list, row: self.go(row.index))
         thumb_scroll = Gtk.ScrolledWindow(child=self.thumb_list, vexpand=True, width_request=144)
@@ -149,6 +150,26 @@ class ComicReader(Gtk.Window):
         self._build_thumbnails()
         self._show_page(self.index)
         self._save_progress()
+
+    def _build_scroll_lens(self) -> Gtk.Overlay:
+        """El scroll continuo también necesita su propia lupa: a diferencia del carrusel, aquí todas las páginas
+        están en una sola área que se desplaza, así que basta con un overlay en vez de uno por pliego."""
+        picture = Gtk.Picture(can_shrink=True, content_fit=Gtk.ContentFit.CONTAIN)
+        self.scroll_lens = Gtk.Box(width_request=LENS_SIDE, height_request=LENS_SIDE, css_classes=["lens-circle"],
+                                   visible=False)
+        self.scroll_lens.set_overflow(Gtk.Overflow.HIDDEN)
+        self.scroll_lens.append(picture)
+        fixed = Gtk.Fixed()
+        fixed.set_can_target(False)
+        self.scroll_lens.set_can_target(False)
+        fixed.put(self.scroll_lens, 0, 0)
+        overlay = Gtk.Overlay(child=self.scroll_area)
+        overlay.add_overlay(fixed)
+        motion = Gtk.EventControllerMotion()
+        motion.connect("motion", self._scroll_lens_move, overlay, fixed, self.scroll_lens, picture)
+        motion.connect("leave", lambda _c: self.scroll_lens.set_visible(False))
+        overlay.add_controller(motion)
+        return overlay
 
     def _read_info(self):
         try:
@@ -366,19 +387,38 @@ class ComicReader(Gtk.Window):
         active = button.get_active()
         # con la lupa, el puntero real estorba: se esconde y la lupa hace de cursor
         self.carousel.set_cursor_from_name("none" if active else None)
+        self.scroll_area.set_cursor_from_name("none" if active else "grab")
         if not active:
             for lens in self._lenses:
                 lens.set_visible(False)
+            self.scroll_lens.set_visible(False)
+
+    def _scroll_source(self, index):
+        """Los datos sin reducir de una página del scroll continuo, leídos solo la primera vez que la lupa pasa
+        por ella: guardar los de todo el cómic de golpe sería demasiada memoria con cómics largos."""
+        if index not in self._source_images:
+            data = read_page(self.comic, self.pages[index])
+            if data:
+                self._source_images[index] = data
+        return self._source_images.get(index)
 
     def _lens_move(self, _controller, x, y, group_pages, overlay, fixed, lens, lens_picture):
         if not self.lens_button.get_active():
             return
-        for index in group_pages:
-            picture = self._pictures.get(index)
-            if picture is None:
-                continue
-            found, bounds = picture.compute_bounds(overlay)
-            data = self._source_images.get(index)
+        pairs = ((index, self._pictures[index]) for index in group_pages if index in self._pictures)
+        self._apply_lens(x, y, pairs, overlay, fixed, lens, lens_picture, self._source_images.get)
+
+    def _scroll_lens_move(self, _controller, x, y, overlay, fixed, lens, lens_picture):
+        if not self.lens_button.get_active():
+            return
+        pairs = zip(self._scroll_indices, self.scroll_area.pages)
+        # el scroll continuo no aplica la rotación a lo que se ve (issue aparte): la lupa tampoco la aplica
+        self._apply_lens(x, y, pairs, overlay, fixed, lens, lens_picture, self._scroll_source, rotate=False)
+
+    def _apply_lens(self, x, y, pairs, overlay, fixed, lens, lens_picture, source, rotate=True):
+        for index, widget in pairs:
+            found, bounds = widget.compute_bounds(overlay)
+            data = source(index)
             if not found or bounds is None or data is None:
                 continue
             left, top = bounds.get_x(), bounds.get_y()
@@ -386,10 +426,11 @@ class ComicReader(Gtk.Window):
             if not (left <= x <= left + width and top <= y <= top + height):
                 continue
             try:
-                with Image.open(io.BytesIO(data)) as source:
-                    source.load()
-                    source = source.rotate(-90 * (self.rotations.get(index, 0) % 4), expand=True)
-                    image_w, image_h = source.size
+                with Image.open(io.BytesIO(data)) as source_image:
+                    source_image.load()
+                    if rotate:
+                        source_image = source_image.rotate(-90 * (self.rotations.get(index, 0) % 4), expand=True)
+                    image_w, image_h = source_image.size
                     scale = min(width / image_w, height / image_h)
                     shown_w, shown_h = image_w * scale, image_h * scale
                     image_x, image_y = left + (width - shown_w) / 2, top + (height - shown_h) / 2
@@ -399,7 +440,7 @@ class ComicReader(Gtk.Window):
                     cx, cy = int(px * image_w), int(py * image_h)
                     x0 = max(0, min(image_w - side, cx - side // 2))
                     y0 = max(0, min(image_h - side, cy - side // 2))
-                    crop = source.crop((x0, y0, x0 + side, y0 + side))
+                    crop = source_image.crop((x0, y0, x0 + side, y0 + side))
                     target = io.BytesIO()
                     crop.save(target, "JPEG", quality=88)
                 lens_picture.set_paintable(Gdk.Texture.new_from_bytes(GLib.Bytes.new(target.getvalue())))
@@ -461,6 +502,7 @@ class ComicReader(Gtk.Window):
     def _toggle_mode(self, button):
         for lens in self._lenses:
             lens.set_visible(False)
+        self.scroll_lens.set_visible(False)
         if button.get_active():
             self.mode_stack.set_visible_child_name("scroll")
             self.double_button.set_sensitive(False)
@@ -471,24 +513,27 @@ class ComicReader(Gtk.Window):
             self.double_button.set_sensitive(True)
 
     def _read_scroll_pages(self):
-        textures = []
-        for name in self.pages:
+        thumbs, indices = [], []
+        for index, name in enumerate(self.pages):
             data = read_page(self.comic, name)
             if not data:
                 continue
-            data = thumbnail_bytes(data, MAX_IMAGE_SIDE)
-            if data:
-                textures.append(data)
-        later(self._scroll_pages_ready, textures)
+            thumb = thumbnail_bytes(data, MAX_IMAGE_SIDE)
+            if thumb:
+                thumbs.append(thumb)
+                indices.append(index)
+        later(self._scroll_pages_ready, thumbs, indices)
 
-    def _scroll_pages_ready(self, images):
-        textures = []
-        for data in images:
+    def _scroll_pages_ready(self, images, indices):
+        textures, kept = [], []
+        for data, index in zip(images, indices, strict=True):
             try:
                 textures.append(Gdk.Texture.new_from_bytes(GLib.Bytes.new(data)))
+                kept.append(index)
             except GLib.Error:
                 pass
         self.scroll_area.show_pages(textures)
+        self._scroll_indices = kept
         self.scroll_loaded = True
         if textures:
             self.scroll_area.add_tick_callback(self._scroll_open_fitted)
