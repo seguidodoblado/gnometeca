@@ -5,6 +5,12 @@ en este archivo.
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-22
+
+### Corregido
+
+- La lupa del lector de cómics funciona también en el modo de scroll vertical.
+
 ## [2.0.0] - 2026-12-19
 
 ### Añadido

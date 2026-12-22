@@ -1,3 +1,10 @@
+gnometeca (2.0.1-1) noble; urgency=medium
+
+  * Fix: the magnifier of the comic reader also works in vertical scroll
+    mode.
+
+ -- José Antonio Seguido Doblado <jose.antonio.seguido@gmail.com>  Tue, 22 Dec 2026 03:32:33 +0100
+
 gnometeca (2.0.0-1) noble; urgency=medium
 
   * Visual shelf: browse the collection by covers (type, franchise or
