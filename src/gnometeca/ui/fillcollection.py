@@ -110,7 +110,8 @@ class FillCollectionMixin:
         total = len(resolved) + len(unmatched)
         self.status.set_text(_("{matched} de {total} archivo(s) de «{folder_name}» emparejados por número.").format(
             matched=len(resolved), total=total, folder_name=folder.name))
-        window = Gtk.Window(title=_("Metadatos colección"), transient_for=self, modal=True, default_width=860,
+        # sin `modal`: igual que en «Normalizar nombre/carpeta» y «Metadatos», para que se pueda maximizar (issue #63)
+        window = Gtk.Window(title=_("Metadatos colección"), transient_for=self, default_width=860,
                             default_height=640)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=12, margin_bottom=12,
                         margin_start=14, margin_end=14)
@@ -142,7 +143,12 @@ class FillCollectionMixin:
         if resolve is not None:
             buttons.append(resolve)
 
+        write_progress = Gtk.ProgressBar(show_text=False, visible=False)   # avance de la escritura, no de la
+        write_status = Gtk.Label(xalign=0, visible=False, css_classes=["dim-label"])   # búsqueda (ya tiene la suya)
+
         def finished(result):
+            write_progress.set_visible(False)
+            write_status.set_visible(False)
             self._refresh_series()
             self.status.set_text(
                 _("Metadatos de colección escritos en {written} archivo(s)").format(written=len(result.written))
@@ -159,16 +165,26 @@ class FillCollectionMixin:
             for widget in (cancel, accept):
                 widget.set_sensitive(False)
             library = Library(LIBRARY_DB) if LIBRARY_DB.exists() else None
+            write_progress.set_fraction(0)
+            write_progress.set_visible(True)
+            write_status.set_text(_("Escribiendo… 0/{total}").format(total=len(chosen)))
+            write_status.set_visible(True)
+
+            def progress(done, total):
+                later(write_progress.set_fraction, done / total if total else 1)
+                later(write_status.set_text, _("Escribiendo… {done}/{total}").format(done=done, total=total))
 
             def run():
-                later(finished, write_pairings(chosen, METADATA_LOG, library))
+                later(finished, write_pairings(chosen, METADATA_LOG, library, progress=progress))
             Thread(target=run, daemon=True).start()
         accept.connect("clicked", do_accept)
         buttons.append(cancel)
         buttons.append(accept)
+        outer.append(write_status)
+        outer.append(write_progress)
         outer.append(buttons)
         self.fill_collection_dialog = {"window": window, "checks": checks, "accept": accept,
-                                       "cancel": cancel}   # para las pruebas
+                                       "cancel": cancel, "write_progress": write_progress}   # para las pruebas
         window.present()
 
     @staticmethod
@@ -194,10 +210,11 @@ class FillCollectionMixin:
         return box, check
 
     def _resolve_pending(self, series: Candidate, issues: list[IssueRef], pending: list[Path], grid_window: Gtk.Window):
-        """Ventana modal que va pasando, uno a uno, los archivos que no se pudieron emparejar solos: para cada uno se
+        """Ventana que va pasando, uno a uno, los archivos que no se pudieron emparejar solos: para cada uno se
         teclea o corrige el número, se busca su ficha y se confirma o se salta, exactamente como si se revisara ese
         archivo suelto en «Identificar»."""
-        window = Gtk.Window(title=_("Metadatos colección: pendientes"), transient_for=grid_window, modal=True,
+        # sin `modal`: mismo motivo que la ventana anterior (issue #63)
+        window = Gtk.Window(title=_("Metadatos colección: pendientes"), transient_for=grid_window,
                             default_width=640, default_height=520)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=12, margin_bottom=12,
                         margin_start=14, margin_end=14)

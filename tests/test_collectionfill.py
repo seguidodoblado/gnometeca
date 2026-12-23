@@ -63,10 +63,12 @@ class FakeTebeosfera:
 class FakeComicVine:
     def __init__(self, items):
         self._items = items
+        self.calls = []
 
-    def volume_issues(self, volume_id, limit=500):
+    def volume_issues(self, volume_id, limit=100, offset=0):
         assert volume_id == 7
-        return self._items, len(self._items)
+        self.calls.append(offset)
+        return self._items[offset:offset + limit], len(self._items)
 
 
 def test_series_issues_from_gcd_uses_numbers_of_and_normalizes_leading_zeros():
@@ -97,6 +99,20 @@ def test_series_issues_from_comicvine_normalizes_the_issue_number():
     item = {"issue_number": "07"}
     series = Candidate("Alf", "ComicVine", extra={"volume_id": "7"})
     assert series_issues(series, comicvine=FakeComicVine([item])) == [IssueRef("7", item)]
+
+
+def test_series_issues_from_comicvine_recorre_todas_las_paginas():
+    """ComicVine limita cada consulta a 100 (ignora un `limit` mayor) y ordena el número como texto, no
+    numéricamente: con una serie larga (p. ej. 145 números), un número cualquiera puede quedar fuera de la
+    primera página si no se recorren todas (issue #63: «Nightwing» #6 no aparecía ni emparejado ni buscando a
+    mano, mientras que #1 sí, por quedar antes en ese orden alfabético)."""
+    items = [{"issue_number": str(number)} for number in range(1, 146)]
+    series = Candidate("Nightwing", "ComicVine", extra={"volume_id": "7"})
+    comicvine = FakeComicVine(items)
+    found = series_issues(series, comicvine=comicvine)
+    assert len(found) == 145
+    assert IssueRef("6", items[5]) in found
+    assert comicvine.calls == [0, 100]
 
 
 def test_series_issues_from_a_resolved_comicvine_issue_candidate():

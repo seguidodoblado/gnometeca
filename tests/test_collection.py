@@ -41,6 +41,18 @@ def test_gap_numbers_say_which_issues_are_missing_each_field():
     assert report.gap_numbers == {"Summary": [1, 3], "Writer": [1]}
 
 
+def test_gap_numbers_keep_annual_and_extra_apart_from_the_regular_issue():
+    """Un Annual o un Extra pueden compartir número con la grapa regular: si al Annual le falta un campo, no debe
+    parecer que es la grapa (ya completa) la que tiene el hueco (issue #63)."""
+    rows = [row("a.cbz", "S", "", "1", 2, "", 1),                                   # grapa #1, completa
+            row("a Annual.cbz", "S", "", "1", 2, "", 1, comic_format="Annual", gaps="Summary"),
+            row("b.cbz", "S", "", "2", 2, "", 1, comic_format="Extra", gaps="Summary")]
+    (report,) = build_series(rows)
+    assert report.gap_numbers == {}
+    assert report.annual_gap_numbers == {"Summary": [1]}
+    assert report.extra_gap_numbers == {"Summary": [2]}
+
+
 def test_the_count_from_the_metadata_defines_the_expected_total():
     rows = [row(f"x{n}.cbz", "Capitán Marvel", "", str(n), 6, "Series", 1) for n in (1, 2, 3)]
     (report,) = build_series(rows)

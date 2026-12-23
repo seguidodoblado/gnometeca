@@ -47,6 +47,8 @@ class SeriesReport:
     gaps: Counter = field(default_factory=Counter)            # campo de comicinfo.CHECKED_FIELDS -> nº de archivos
                                                                # a los que les falta (ver comicinfo.missing_fields)
     gap_numbers: dict[str, list[int]] = field(default_factory=lambda: defaultdict(list))   # y en qué números
+    annual_gap_numbers: dict[str, list[int]] = field(default_factory=lambda: defaultdict(list))   # de sus Annual
+    extra_gap_numbers: dict[str, list[int]] = field(default_factory=lambda: defaultdict(list))     # y de sus Extra
 
     @property
     def total(self) -> int:
@@ -165,10 +167,14 @@ def build_series(rows: Iterable[tuple]) -> list[SeriesReport]:
             is_extra = role == "extra"   # contenido extra del mismo ejemplar: no tiene nombre que lo delate,
                                          # así que solo cuenta si está puesto a mano
             text = number if number.isdigit() else ("" if number else detect_number(stem)[0])
+            # un Annual o Extra puede compartir número con la grapa regular: se anotan aparte (`annual_gap_numbers`,
+            # `extra_gap_numbers`), para no dar a entender que es la grapa la que tiene el hueco (issue #63)
             for gap in filter(None, gaps.split(",")):
                 report.gaps[gap] += 1
                 if text.isdigit():
-                    report.gap_numbers[gap].append(int(text))
+                    bucket = (report.annual_gap_numbers if is_annual else
+                             report.extra_gap_numbers if is_extra else report.gap_numbers)
+                    bucket[gap].append(int(text))
             if not text.isdigit():
                 report.other += 1
             elif is_annual:

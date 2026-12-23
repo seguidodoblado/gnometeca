@@ -66,7 +66,17 @@ def series_issues(series: Candidate, gcd: GcdIndex | None = None,
         return [IssueRef(normalize_number(issue.label), issue) for issue in tebeosfera.issues(tebeosfera_entry(series))]
     if series.source == "ComicVine":
         volume_id = int(series.extra.get("volume_id") or 0)
-        found, _total = comicvine.volume_issues(volume_id, limit=500)
+        # ComicVine limita cada consulta a 100 (ignora un `limit` mayor) y ordena el número como texto, no
+        # numéricamente: con series largas, un número cualquiera («6» entre «59» y «60») puede quedar fuera de la
+        # primera página si no se recorren todas (issue #63: antes no aparecía ni emparejado ni buscando a mano)
+        found: list = []
+        offset = 0
+        while True:
+            page, total = comicvine.volume_issues(volume_id, limit=100, offset=offset)
+            found.extend(page)
+            offset += len(page)
+            if not page or offset >= total:
+                break
         return [IssueRef(normalize_number(item.get("issue_number") or ""), item) for item in found]
     return []
 
@@ -164,8 +174,9 @@ def changes_for(pairing: Pairing, candidate: Candidate, gcd: GcdIndex | None = N
 
 
 def write_pairings(resolved: list[tuple[Pairing, Candidate]], log: Path, library=None, gcd: GcdIndex | None = None,
-                   usa=None) -> BatchResult:
+                   usa=None, progress=None) -> BatchResult:
     """Escribe de una sola vez los metadatos de cada pareja ya resuelta y aceptada, como un único lote (un
-    «Deshacer» lo cubre entero, igual que cualquier otra escritura por carpeta)."""
+    «Deshacer» lo cubre entero, igual que cualquier otra escritura por carpeta). `progress(hechos, total)` se
+    llama tras cada archivo escrito (issue #63: antes no había forma de ver el avance de la escritura)."""
     items = [(pairing.path, changes_for(pairing, candidate, gcd, usa)) for pairing, candidate in resolved]
-    return write_batch(items, log, library)
+    return write_batch(items, log, library, progress)

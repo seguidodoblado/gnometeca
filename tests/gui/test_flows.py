@@ -234,6 +234,16 @@ def test_index_the_collection(open_window, comic, tmp_path):
     assert "Nuevas: 1" in window.index_info.get_text()
 
 
+def test_the_collection_tab_shows_the_index_result_as_a_table(open_window, comic, tmp_path):
+    """Una tabla, no un párrafo seguido: de un vistazo (issue #63)."""
+    window = open_window(folders=[str(tmp_path / "comics")])
+    window.quick_index_button.emit("clicked")
+    pump(lambda: not window.indexing, what="que termine la indexación")
+    assert window.quick_index_info.get_visible()
+    texts = [label.get_text() for label in all_of(window.quick_index_info, window_module.Gtk.Label)]
+    assert "Nuevas" in texts and "1" in texts
+
+
 def test_about_dialog(open_window, app):
     window = open_window()
     before = set(window_module.Gtk.Window.list_toplevels())
@@ -315,6 +325,36 @@ def test_the_folder_dialog_writes_each_file_with_its_own_number(open_window, com
     assert [(read_info(path)["Publisher"], read_info(path)["Number"]) for path in (comic, second)] == [
         ("Forum", "1"), ("Forum", "2")]
     assert read_info(second)["Summary"] == "Del segundo" and "Summary" not in read_info(comic)
+
+
+def test_the_folder_dialog_shows_a_progress_bar_while_writing(open_window, comic, monkeypatch):
+    """Con muchos archivos puede tardar: una barra visual, no solo el texto, para notar que sigue trabajando
+    (issue #63, igual que ya pasa al emparejar en «Metadatos colección»)."""
+    from gnometeca.metadata import BatchResult
+    from gnometeca.ui import metadata as metadata_ui
+
+    second = comic.with_name("Serie 002.cbz")
+    second.write_bytes(comic.read_bytes())
+    go = threading.Event()
+
+    def fake_write_batch(items, _log, _library, progress=None):
+        progress(0, len(items))
+        go.wait(5)
+        progress(len(items), len(items))
+        return BatchResult(batch="x", written=[path for path, _changes in items])
+    monkeypatch.setattr(metadata_ui, "write_batch", fake_write_batch)
+
+    window = open_window()
+    window._start_metadata(comic.parent, [comic, second])
+    pump(lambda: hasattr(window, "metadata_dialog"), what="el diálogo de la carpeta")
+    dialog = window.metadata_dialog
+    assert not dialog["write_progress"].get_visible()
+    dialog["apply"].emit("clicked")
+    pump(lambda: dialog["write_progress"].get_visible(), what="que aparezca la barra de progreso")
+    assert dialog["write_progress"].get_fraction() == 0
+    go.set()
+    pump(lambda: not dialog["window"].get_visible(), what="que termine de escribir")
+    settle()
 
 
 def test_the_uatu_panel_sends_the_cover_with_the_chosen_model_and_asks_every_permission(open_window, comic, tmp_path, monkeypatch):
@@ -1170,6 +1210,45 @@ def test_the_collection_metadata_grid_preselects_high_similarity_pairs_and_write
     settle()
 
     assert read_info(comic1)["Number"] == "1" and "Number" not in read_info(comic2)
+
+
+def test_the_collection_metadata_grid_shows_a_progress_bar_while_writing(open_window, tmp_path, monkeypatch):
+    """Escribir el lote entero puede tardar: una barra con contador, igual que ya pasa al emparejar (issue #63)."""
+    from gnometeca import collectionfill
+    from gnometeca.collectionfill import Pairing
+    from gnometeca.metadata import BatchResult
+    from gnometeca.ui import fillcollection
+
+    window = open_window()
+    folder = tmp_path / "Alf"
+    folder.mkdir()
+    comic1 = folder / "Alf 01.cbz"
+    with zipfile.ZipFile(comic1, "w") as archive:
+        archive.writestr("01.jpg", jpeg(make_cover(1)))
+    sure = Candidate("Alf nº 1", "GCD", number="1", year="1970", similarity=0.95, cover=jpeg(make_cover(1)))
+    series = Candidate("Alf", "GCD", extra={"level": "series"}, series_id=1)
+    resolved = [(Pairing(comic1, "1"), sure)]
+
+    go = threading.Event()
+
+    def fake_write_pairings(chosen, _log, _library, progress=None):
+        progress(0, len(chosen))
+        go.wait(5)
+        progress(len(chosen), len(chosen))
+        return BatchResult(batch="x", written=[pairing.path for pairing, _candidate in chosen])
+    monkeypatch.setattr(collectionfill, "write_pairings", fake_write_pairings)
+    monkeypatch.setattr(fillcollection, "write_pairings", fake_write_pairings)
+
+    window._fill_collection_loaded(folder, series, [], resolved, [])
+    settle()
+    dialog = window.fill_collection_dialog
+    assert not dialog["write_progress"].get_visible()
+    dialog["accept"].emit("clicked")
+    pump(lambda: dialog["write_progress"].get_visible(), what="que aparezca la barra de progreso")
+    assert dialog["write_progress"].get_fraction() == 0
+    go.set()
+    pump(lambda: not dialog["window"].get_visible(), what="que termine de escribir")
+    settle()
 
 
 def test_a_catalog_error_while_searching_the_series_is_reported_instead_of_crashing_the_thread(

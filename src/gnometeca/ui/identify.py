@@ -107,26 +107,26 @@ class IdentifyMixin:
             _("Pregunta a tu asistente de IA (necesita OpenCode) para que identifique la portada")))
         self.ask_button.connect("clicked", self._ask_ai)
         self._show_assistant_icon(self.ask_button.icon_widget)
-        self.normalize_button = icon_button(("document-edit-symbolic",), _("Normalizar nombre…"), sensitive=False,
+        self.normalize_button = icon_button(("document-edit-symbolic",), _("Normalizar nombre"), sensitive=False,
                                             tooltip_text=(
             _("Renombra el CBR/CBZ con el patrón de Estructura.md (abre un cómic o elige una coincidencia de "
             "«Colección» para activarlo). Actúa sobre el archivo original, no sobre una copia.")))
         self.normalize_button.connect("clicked", self._normalize)
-        folder_button = icon_button(("folder-symbolic", "folder-open-symbolic"), _("Normalizar carpeta…"),
+        folder_button = icon_button(("folder-symbolic", "folder-open-symbolic"), _("Normalizar carpeta"),
                                     tooltip_text=(_("Renombra una carpeta-serie y numera los archivos de dentro "
                                                   "(elige antes una serie de GCD para rellenar sus datos)")))
         folder_button.connect("clicked", self._choose_series_folder)
-        meta_folder = icon_button(("document-properties-symbolic", "document-edit-symbolic"), _("Metadatos carpeta…"),
+        meta_folder = icon_button(("document-properties-symbolic", "document-edit-symbolic"), _("Metadatos carpeta"),
                                   tooltip_text=_("Escribe el ComicInfo.xml (serie, editorial, categoría…) en todos los "
                                                "cómics de una carpeta"))
         meta_folder.connect("clicked", self._choose_metadata_folder)
         self.metadata_button = icon_button(("document-properties-symbolic", "document-edit-symbolic"),
-                                           _("Metadatos archivo…"), sensitive=False, tooltip_text=(
+                                           _("Metadatos archivo"), sensitive=False, tooltip_text=(
             _("Escribe el ComicInfo.xml del cómic abierto o de la coincidencia de «Colección» elegida, en el archivo "
             "original")))
         self.metadata_button.connect("clicked", self._metadata_file)
         self.collection_button = icon_button(("view-grid-symbolic", "document-properties-symbolic"),
-                                             _("Metadatos colección…"), sensitive=False, tooltip_text=(
+                                             _("Metadatos colección"), sensitive=False, tooltip_text=(
             _("A partir de esta ficha, busca el resto de números de la serie y empareja con ellos los demás "
               "archivos de la carpeta, comparando portadas")))
         self.collection_button.connect("clicked", self._choose_collection_metadata)

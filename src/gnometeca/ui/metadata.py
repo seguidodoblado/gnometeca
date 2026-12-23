@@ -242,7 +242,8 @@ class MetadataMixin:
         if (per_issue or {}).get("NotesBlock"):   # ejemplares USA y comentarios de la ficha, bajo lo que ya haya
             texts["Notes"] = append_block(texts.get("Notes", ""), per_issue["NotesBlock"])
         single = len(files) == 1 and not where.is_dir()   # un archivo: sus datos van en el formulario, no en una lista
-        window = Gtk.Window(title=_("Metadatos"), transient_for=self, modal=True, default_width=820, default_height=760)
+        # sin `modal`: igual que en «Normalizar nombre/carpeta», para que se pueda maximizar (issue #63)
+        window = Gtk.Window(title=_("Metadatos"), transient_for=self, default_width=820, default_height=760)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=12, margin_bottom=12,
                         margin_start=14, margin_end=14)
         window.set_child(outer)
@@ -379,13 +380,14 @@ class MetadataMixin:
         also = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], visible=False)
         problem = Gtk.Label(xalign=0, wrap=True)
         problem.add_css_class("error")
+        write_progress = Gtk.ProgressBar(show_text=False, visible=False)   # avance al escribir (issue #63)
         buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
         cancel = icon_button(STOP_ICON, _("Cancelar"))
         apply = icon_button(("emblem-ok-symbolic", "object-select-symbolic"), _("Escribir metadatos"))
         apply.add_css_class("suggested-action")
         for widget in (cancel, apply):
             buttons.append(widget)
-        for widget in (Gtk.Separator(), summary, also, problem, buttons):
+        for widget in (Gtk.Separator(), summary, also, problem, write_progress, buttons):
             outer.append(widget)
         state = {"busy": False}
 
@@ -461,6 +463,7 @@ class MetadataMixin:
 
         def finished(result):
             state["busy"] = False
+            write_progress.set_visible(False)
             self._refresh_series()
             if self.source_file in result.written:
                 self._refresh_meta()
@@ -482,9 +485,12 @@ class MetadataMixin:
             for widget in (cancel, apply):
                 widget.set_sensitive(False)
             library = Library(LIBRARY_DB) if LIBRARY_DB.exists() else None
+            write_progress.set_fraction(0)
+            write_progress.set_visible(True)
 
             def progress(done, total):
                 later(summary.set_text, _("Escribiendo… {done}/{total}").format(done=done, total=total))
+                later(write_progress.set_fraction, done / total if total else 1)
 
             def run():
                 later(finished, write_batch(items, METADATA_LOG, library, progress))
@@ -502,7 +508,8 @@ class MetadataMixin:
         apply.connect("clicked", do_apply)
         self.metadata_dialog = {"window": window, "entries": entries, "category": category, "kind": kind,
                                 "franchise": franchise, "country": country, "manga": manga, "rows": rows,
-                                "summary": summary, "problem": problem, "apply": apply}   # para las pruebas
+                                "summary": summary, "problem": problem, "apply": apply,
+                                "write_progress": write_progress}   # para las pruebas
         refresh()
         window.present()
         entries["Series"].grab_focus()
