@@ -21,7 +21,7 @@ from ..covers import (
 from ..i18n import _, ngettext
 from ..identify import CATALOG_SOURCES
 from ..library import Library
-from ..metadata import differs, write_batch
+from ..metadata import delete_batch, differs, write_batch
 from ..metadata import undo_last as undo_metadata
 from ..metaform import (
     LABELS,
@@ -184,6 +184,72 @@ class MetadataMixin:
         if target is not None:
             self._start_metadata(target, [target])
 
+    def _choose_delete_metadata_folder(self, _button):
+        """Borra el ComicInfo.xml entero de todos los cómics de una carpeta, de una sola vez: para empezar de cero
+        una colección entera, en vez de archivo a archivo (issue #63)."""
+        target = self._normalize_target()
+        if target is not None:
+            self._confirm_delete_folder_metadata(target.parent)
+            return
+        Gtk.FileDialog(title=_("Carpeta con los cómics")).select_folder(self, None, self._delete_metadata_folder_chosen)
+
+    def _delete_metadata_folder_chosen(self, dialog, result):
+        try:
+            folder = Path(dialog.select_folder_finish(result).get_path())
+        except GLib.Error:
+            return
+        self._confirm_delete_folder_metadata(folder)
+
+    def _confirm_delete_folder_metadata(self, folder: Path):
+        files = sorted((p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in COMIC_EXTENSIONS),
+                       key=lambda p: natural_key(p.name))
+        if not files:
+            self.status.set_text(_("No hay archivos de cómic directamente en {folder_name}.").format(folder_name=folder.name))
+            return
+        dialog = Gtk.AlertDialog(
+            message=ngettext("¿Borrar el ComicInfo.xml del archivo de «{folder_name}»?",
+                             "¿Borrar el ComicInfo.xml de los {count} archivos de «{folder_name}»?",
+                             len(files)).format(count=len(files), folder_name=folder.name),
+            detail=_("Se quita entero de cada uno; los cómics no se tocan. Se puede recuperar con «Deshacer» en "
+                    "Ajustes, como cualquier otra escritura de metadatos."),
+            buttons=[_("Cancelar"), _("Borrar")], cancel_button=0, default_button=0, modal=True)
+
+        def chosen(source, result):
+            try:
+                answer = source.choose_finish(result)
+            except GLib.Error:
+                return   # se cerró sin elegir
+            if answer == 1:
+                self._delete_folder_metadata(folder, files)
+        dialog.choose(self, None, chosen)
+
+    def _delete_folder_metadata(self, folder: Path, files: list[Path]):
+        self.status.set_text(_("Borrando metadatos de {count} archivo(s)…").format(count=len(files)))
+
+        def progress(done, total):
+            later(self.status.set_text, _("Borrando metadatos… {done}/{total}").format(done=done, total=total))
+
+        def run():
+            library = Library(LIBRARY_DB) if LIBRARY_DB.exists() else None
+            result = delete_batch(files, METADATA_LOG, library, progress)
+            later(self._folder_metadata_deleted, folder, result)
+        Thread(target=run, daemon=True).start()
+
+    def _folder_metadata_deleted(self, folder: Path, result):
+        self._refresh_series()
+        if self.source_file is not None and self.source_file in result.written:
+            self._refresh_meta()
+        message = _("ComicInfo.xml borrado de {count} archivo(s) de «{folder_name}».").format(
+            count=len(result.written), folder_name=folder.name)
+        if result.written:
+            message += " " + _("«Deshacer» en Ajustes lo recupera.")
+        if result.unchanged:
+            message += " " + _("{count} ya no tenían.").format(count=len(result.unchanged))
+        if result.failed:
+            message += " " + _("{count} fallaron: ").format(count=len(result.failed)) + "; ".join(
+                f"{p.name}: {e}" for p, e in result.failed[:3])
+        self.status.set_text(message)
+
     def _start_metadata(self, where: Path, files: list[Path]):
         self.status.set_text(_("Leyendo los metadatos de {files_count} archivo(s)…").format(files_count=len(files)))
         chosen = self.selected   # con una ficha de Universo Marvel y un solo archivo, también las fichas USA
@@ -242,8 +308,10 @@ class MetadataMixin:
         if (per_issue or {}).get("NotesBlock"):   # ejemplares USA y comentarios de la ficha, bajo lo que ya haya
             texts["Notes"] = append_block(texts.get("Notes", ""), per_issue["NotesBlock"])
         single = len(files) == 1 and not where.is_dir()   # un archivo: sus datos van en el formulario, no en una lista
-        # sin `modal`: igual que en «Normalizar nombre/carpeta», para que se pueda maximizar (issue #63)
-        window = Gtk.Window(title=_("Metadatos"), transient_for=self, default_width=820, default_height=760)
+        # ni `modal` ni `transient_for`: igual que en «Normalizar nombre/carpeta», para que se pueda maximizar
+        # (issue #63)
+        window = Gtk.Window(title=_("Metadatos"), application=self.get_application(), default_width=820,
+                            default_height=760)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=12, margin_bottom=12,
                         margin_start=14, margin_end=14)
         window.set_child(outer)

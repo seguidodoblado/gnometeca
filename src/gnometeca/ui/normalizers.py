@@ -80,9 +80,9 @@ class NormalizersMixin:
         self._open_normalizer(target, values, from_gcd)
 
     def _open_normalizer(self, target: Path, values: Values, from_gcd: bool):
-        # sin `modal`: con él, GNOME trata la ventana como un diálogo adjunto sin controles propios (no se puede
-        # maximizar); aquí hace falta, porque el contenido ha crecido mucho (issue #63)
-        window = Gtk.Window(title=_("Normalizar nombre"), transient_for=self, default_width=720)
+        # ni `modal` ni `transient_for`: a una ventana dependiente el escritorio no le deja maximizarse (como el
+        # Taller de fichas, ver su constructor); aquí hace falta, porque el contenido ha crecido mucho (issue #63)
+        window = Gtk.Window(title=_("Normalizar nombre"), application=self.get_application(), default_width=720)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=14, margin_bottom=14,
                       margin_start=16, margin_end=16)
         window.set_child(box)
@@ -236,8 +236,8 @@ class NormalizersMixin:
         self._open_series_normalizer(folder, files, values, from_gcd)
 
     def _open_series_normalizer(self, folder: Path, files: list[Path], values: Values, from_gcd: bool):
-        # sin `modal`: igual que en «Normalizar nombre», para que se pueda maximizar (issue #63)
-        window = Gtk.Window(title=_("Normalizar carpeta"), transient_for=self, default_width=900,
+        # ni `modal` ni `transient_for`: igual que en «Normalizar nombre», para que se pueda maximizar (issue #63)
+        window = Gtk.Window(title=_("Normalizar carpeta"), application=self.get_application(), default_width=900,
                             default_height=760)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=12, margin_bottom=12,
                       margin_start=14, margin_end=14)

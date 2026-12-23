@@ -8,7 +8,7 @@ from test_comicinfo import needs_rar, rar_fixture
 from gnometeca import metadata
 from gnometeca.comicinfo import MetadataError, build_xml, read_info, read_xml, write_xml
 from gnometeca.library import Library
-from gnometeca.metadata import delete_info, undo_last, write_batch
+from gnometeca.metadata import delete_batch, delete_info, undo_last, write_batch
 
 
 def make_zip(path: Path, info: dict[str, str] | None = None) -> Path:
@@ -86,6 +86,23 @@ def test_delete_info_on_a_file_with_no_comicinfo_does_nothing_and_is_not_logged(
     fresh = make_zip(tmp_path / "fresh.cbz")
     assert delete_info(fresh, log) is False
     assert not log.exists()
+
+
+def test_delete_batch_removes_a_whole_collection_as_one_undoable_batch(tmp_path):
+    log = tmp_path / "metadata.log"
+    a = make_zip(tmp_path / "a.cbz", {"Series": "Antes", "Number": "1"})
+    b = make_zip(tmp_path / "b.cbz", {"Series": "Antes", "Number": "2"})
+    fresh = make_zip(tmp_path / "fresh.cbz")   # sin ComicInfo.xml: no cuenta como escrito
+    seen = []
+    result = delete_batch([a, b, fresh], log, progress=lambda done, total: seen.append((done, total)))
+    assert sorted(result.written) == sorted([a, b]) and result.unchanged == [fresh] and not result.failed
+    assert read_xml(a) is None and read_xml(b) is None
+    entries = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    assert {e["batch"] for e in entries} == {result.batch} and len(entries) == 2   # un único lote
+    assert seen[0] == (0, 3) and seen[-1] == (3, 3)
+    undone = undo_last(log)
+    assert sorted(undone.restored) == sorted([a, b])
+    assert read_info(a) == {"Series": "Antes", "Number": "1"} and read_info(b) == {"Series": "Antes", "Number": "2"}
 
 
 def test_delete_info_updates_the_library_index(tmp_path):

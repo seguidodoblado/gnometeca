@@ -110,8 +110,9 @@ class FillCollectionMixin:
         total = len(resolved) + len(unmatched)
         self.status.set_text(_("{matched} de {total} archivo(s) de «{folder_name}» emparejados por número.").format(
             matched=len(resolved), total=total, folder_name=folder.name))
-        # sin `modal`: igual que en «Normalizar nombre/carpeta» y «Metadatos», para que se pueda maximizar (issue #63)
-        window = Gtk.Window(title=_("Metadatos colección"), transient_for=self, default_width=860,
+        # ni `modal` ni `transient_for`: igual que en «Normalizar nombre/carpeta» y «Metadatos», para que se
+        # pueda maximizar (issue #63)
+        window = Gtk.Window(title=_("Metadatos colección"), application=self.get_application(), default_width=860,
                             default_height=640)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=12, margin_bottom=12,
                         margin_start=14, margin_end=14)
@@ -134,7 +135,7 @@ class FillCollectionMixin:
                 count=len(unmatched), names=shown, more="…" if len(unmatched) > 6 else ""),
                 xalign=0, wrap=True, css_classes=["dim-label"]))
             resolve = Gtk.Button(label=_("Resolver los que faltan…"))
-            resolve.connect("clicked", lambda _b: self._resolve_pending(series, issues, unmatched, window))
+            resolve.connect("clicked", lambda _b: self._resolve_pending(series, issues, unmatched))
         buttons = Gtk.Box(spacing=6, halign=Gtk.Align.END)
         cancel = Gtk.Button(label=_("Cancelar"))
         cancel.connect("clicked", lambda _b: window.close())
@@ -209,12 +210,12 @@ class FillCollectionMixin:
                                  css_classes=["dim-label"]))
         return box, check
 
-    def _resolve_pending(self, series: Candidate, issues: list[IssueRef], pending: list[Path], grid_window: Gtk.Window):
+    def _resolve_pending(self, series: Candidate, issues: list[IssueRef], pending: list[Path]):
         """Ventana que va pasando, uno a uno, los archivos que no se pudieron emparejar solos: para cada uno se
         teclea o corrige el número, se busca su ficha y se confirma o se salta, exactamente como si se revisara ese
         archivo suelto en «Identificar»."""
-        # sin `modal`: mismo motivo que la ventana anterior (issue #63)
-        window = Gtk.Window(title=_("Metadatos colección: pendientes"), transient_for=grid_window,
+        # ni `modal` ni `transient_for`: mismo motivo que la ventana anterior (issue #63)
+        window = Gtk.Window(title=_("Metadatos colección: pendientes"), application=self.get_application(),
                             default_width=640, default_height=520)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=12, margin_bottom=12,
                         margin_start=14, margin_end=14)

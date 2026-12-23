@@ -108,6 +108,50 @@ def test_write_and_undo_metadata(open_window, comic):
     assert not read_info(comic).get("Series")
 
 
+def test_delete_folder_metadata_asks_confirmation_and_can_be_undone(open_window, tmp_path, monkeypatch):
+    """«Borrar metadatos carpeta» del menú Catalogar: para empezar de cero una colección entera de una vez, no
+    archivo a archivo (issue #63)."""
+    from gnometeca.comicinfo import build_xml, read_xml
+
+    folder = tmp_path / "Serie"
+    folder.mkdir()
+    a, b = folder / "01.cbz", folder / "02.cbz"
+    for path, number in ((a, "1"), (b, "2")):
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(1)))
+            archive.writestr("ComicInfo.xml", build_xml(None, {"Series": "Serie", "Number": number}))
+    window = open_window()
+
+    def fake_choose(button):
+        def choose(dialog, parent, _cancellable, callback, *_args):
+            callback(dialog, button)
+        return choose
+    monkeypatch.setattr(window_module.Gtk.AlertDialog, "choose_finish", lambda _dialog, result: result)
+    monkeypatch.setattr(window_module.Gtk.AlertDialog, "choose", fake_choose(0))   # «Cancelar»
+    window._confirm_delete_folder_metadata(folder)
+    settle()
+    assert read_info(a).get("Series") == "Serie" and read_info(b).get("Series") == "Serie"
+
+    monkeypatch.setattr(window_module.Gtk.AlertDialog, "choose", fake_choose(1))   # «Borrar»
+    window._confirm_delete_folder_metadata(folder)
+    pump(lambda: read_xml(a) is None and read_xml(b) is None, what="que se borren los metadatos")
+    settle()
+    assert "ComicInfo.xml borrado de 2 archivo(s)" in window.status.get_text()
+
+    window.metadata_undo_button.emit("clicked")
+    pump(window.metadata_undo_button.get_sensitive, what="que se deshaga el borrado")
+    settle()
+    assert read_info(a)["Series"] == "Serie" and read_info(b)["Series"] == "Serie"
+
+
+def test_delete_folder_metadata_reports_a_folder_with_no_comics(open_window, tmp_path):
+    folder = tmp_path / "Vacia"
+    folder.mkdir()
+    window = open_window()
+    window._confirm_delete_folder_metadata(folder)
+    assert "No hay archivos de cómic" in window.status.get_text()
+
+
 def test_invalid_metadata_cannot_be_applied(open_window, comic):
     window = open_window()
     load(window, comic)
@@ -1324,7 +1368,7 @@ def test_the_pending_wizard_searches_confirms_writes_and_advances_to_the_next_fi
     found = Candidate("Alf nº 3", "GCD", number="3", year="1970")
     monkeypatch.setattr(fillcollection, "resolve_pairing", lambda *_a, **_k: found)
 
-    window._resolve_pending(series, issues, [comic1, comic2], window)
+    window._resolve_pending(series, issues, [comic1, comic2])
     settle()
     dialog = window.resolve_dialog
     assert dialog["number_entry"].get_text() == "3"   # detectado del propio nombre del archivo
