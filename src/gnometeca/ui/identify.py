@@ -125,6 +125,11 @@ class IdentifyMixin:
             _("Escribe el ComicInfo.xml del cómic abierto o de la coincidencia de «Colección» elegida, en el archivo "
             "original")))
         self.metadata_button.connect("clicked", self._metadata_file)
+        self.collection_button = icon_button(("view-grid-symbolic", "document-properties-symbolic"),
+                                             _("Metadatos colección…"), sensitive=False, tooltip_text=(
+            _("A partir de esta ficha, busca el resto de números de la serie y empareja con ellos los demás "
+              "archivos de la carpeta, comparando portadas")))
+        self.collection_button.connect("clicked", self._choose_collection_metadata)
         clear = icon_button(("edit-clear-all-symbolic", "edit-clear-symbolic"), _("Limpiar"),
                             tooltip_text=_("Quita todos los datos: campos, resultados, portada y panel"))
         clear.connect("clicked", self._reset)
@@ -140,7 +145,8 @@ class IdentifyMixin:
         popover = Gtk.Popover()
         entries = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6,
                           margin_start=6, margin_end=6)
-        for group in ((self.normalize_button, folder_button), (self.metadata_button, meta_folder)):
+        for group in ((self.normalize_button, folder_button), (self.metadata_button, meta_folder),
+                     (self.collection_button,)):
             if entries.get_first_child() is not None:
                 entries.append(Gtk.Separator(margin_top=2, margin_bottom=2))
             for button in group:

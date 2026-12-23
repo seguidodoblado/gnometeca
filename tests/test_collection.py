@@ -31,6 +31,16 @@ def test_gaps_are_counted_per_field_across_the_whole_series():
     assert report.gaps == {"Summary": 2, "Writer": 1}
 
 
+def test_gap_numbers_say_which_issues_are_missing_each_field():
+    """No basta con el recuento («Resumen 1/33»): hace falta saber cuál de los números es, sin abrirlos uno a uno
+    (issue #63)."""
+    rows = [row("a.cbz", "S", "", "1", 3, "", 1, gaps="Summary,Writer"),
+            row("b.cbz", "S", "", "2", 3, "", 1),
+            row("c.cbz", "S", "", "3", 3, "", 1, gaps="Summary")]
+    (report,) = build_series(rows)
+    assert report.gap_numbers == {"Summary": [1, 3], "Writer": [1]}
+
+
 def test_the_count_from_the_metadata_defines_the_expected_total():
     rows = [row(f"x{n}.cbz", "Capitán Marvel", "", str(n), 6, "Series", 1) for n in (1, 2, 3)]
     (report,) = build_series(rows)

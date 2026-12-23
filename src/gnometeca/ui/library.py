@@ -120,9 +120,10 @@ class LibraryMixin:
         while (row := self.series_list.get_first_child()) is not None:
             self.series_list.remove(row)
         needle = self.series_search.get_text().strip().lower()
-        # en el orden de SERIES_FILTERS: incompletas, todas, sin todos sus metadatos y sin total indicado
-        keep = (lambda r: bool(r.missing), lambda r: True, lambda r: r.tagged < r.files,
-                lambda r: r.count is None)[self.series_filter.get_selected()]
+        # en el orden de SERIES_FILTERS: todas, completas, incompletas, sin total indicado y sin todos sus metadatos
+        keep = (lambda r: True, lambda r: r.status_key == "complete" and not any(r.gaps.values()),
+                lambda r: bool(r.missing), lambda r: r.count is None,
+                lambda r: r.tagged < r.files)[self.series_filter.get_selected()]
         shown = [r for r in self.series_reports if keep(r) and needle in r.name.lower()]
         for report in shown[:SERIES_SHOWN]:
             self.series_list.append(self._series_card(report))
@@ -202,16 +203,18 @@ class LibraryMixin:
     @staticmethod
     def _series_gaps_table(report):
         """Qué metadatos (de `CHECKED_FIELDS`) le faltan y a cuántos de sus archivos, uno por fila: desglosado de
-        verdad, no apretado en la misma frase que el resto (issue de «solo veo una lista, no el desglose»)."""
+        verdad, no apretado en la misma frase que el resto (issue de «solo veo una lista, no el desglose»). Con los
+        números de serie que sean, para no tener que abrir archivo a archivo cuál es (issue #63)."""
         fields = [field for field in CHECKED_FIELDS if report.gaps[field]]
         if not fields:
             return None
         table = MetaTable(Gtk.Grid(valign=Gtk.Align.START, halign=Gtk.Align.START, css_classes=["meta-table"]))
         table.head(meta_cell(_("Metadatos que faltan"), "meta-heading"))
         for field in fields:
-            table.full_row(meta_cell(CHECKED_LABELS[field], "meta-key"),
-                           meta_cell(_("{count}/{total}").format(count=report.gaps[field], total=report.files),
-                                    "meta-value"))
+            value = _("{count}/{total}").format(count=report.gaps[field], total=report.files)
+            if numbers := sorted(report.gap_numbers.get(field, [])):
+                value += _(" (nº {numbers})").format(numbers=ranges(numbers))
+            table.full_row(meta_cell(CHECKED_LABELS[field], "meta-key"), meta_cell(value, "meta-value"))
         return table.grid
 
     def _series_load_cover(self, holder, path: str):

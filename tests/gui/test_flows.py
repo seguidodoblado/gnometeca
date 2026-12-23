@@ -51,7 +51,7 @@ from gnometeca.personajes import Character, CharacterRef
 from gnometeca.ui import cvpanel, rpgchart, rpgrecordview, taller
 from gnometeca.ui import settings as settings_ui
 from gnometeca.ui import window as window_module
-from gnometeca.ui.constants import ASSISTANT_WIDTH, MAX_SERIES_AUTOLOAD
+from gnometeca.ui.constants import ASSISTANT_WIDTH, MAX_SERIES_AUTOLOAD, SERIES_FILTERS
 from gnometeca.ui.pageviewer import FixedImage
 from gnometeca.umficha import Ficha, Story, UsaRef
 from gnometeca.wikiarticle import WikiPage
@@ -114,8 +114,31 @@ def test_invalid_metadata_cannot_be_applied(open_window, comic):
     window.metadata_button.emit("clicked")
     pump(lambda: hasattr(window, "metadata_dialog"), what="el diálogo de metadatos")
     dialog = window.metadata_dialog
-    dialog["entries"]["Year"].set_text("no es un año")
+    dialog["entries"]["Volume"].set_text("no es un volumen")
     assert dialog["problem"].get_text() and not dialog["apply"].get_sensitive()
+    dialog["window"].close()
+
+
+def test_an_invalid_year_only_blocks_its_own_file_not_the_whole_batch(open_window, tmp_path):
+    """El año es un dato de cada archivo (como el Nº), no del lote: un año inválido en un ejemplar no debe impedir
+    escribir los demás."""
+    folder = tmp_path / "Serie"
+    folder.mkdir()
+    for number in (1, 2):
+        path = folder / f"{number:02d}.cbz"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(number)))
+    window = open_window()
+    window._metadata_folder_from(folder)
+    pump(lambda: hasattr(window, "metadata_dialog"), what="el diálogo de metadatos")
+    dialog = window.metadata_dialog
+    rows = dialog["rows"]
+    assert [r["year"].get_text() for r in rows] == ["", ""]
+    rows[0]["year"].set_text("no es un año")
+    rows[1]["year"].set_text("1975")
+    assert "Year" in rows[0]["state"].get_text()
+    assert rows[1]["state"].get_text() == "se crea"
+    assert dialog["apply"].get_sensitive()   # el archivo válido sí se puede escribir
     dialog["window"].close()
 
 
@@ -130,7 +153,7 @@ def test_bulk_metadata_can_mark_format_title_and_summary_as_absent_at_once(open_
         with zipfile.ZipFile(path, "w") as archive:
             archive.writestr("01.jpg", jpeg(make_cover(number)))
             archive.writestr("ComicInfo.xml", f"<ComicInfo><Title>T{number}</Title><Summary>S{number}</Summary>"
-                                              f"<Format>Annual</Format></ComicInfo>")
+                                              f"<Format>Annual</Format><Year>{1969 + number}</Year></ComicInfo>")
     window = open_window()
     window._metadata_folder_from(folder)
     pump(lambda: hasattr(window, "metadata_dialog"), what="el diálogo de metadatos")
@@ -139,6 +162,8 @@ def test_bulk_metadata_can_mark_format_title_and_summary_as_absent_at_once(open_
     assert [r["role"].get_text() for r in rows] == ["Annual", "Annual"]
     assert [r["title"].get_text() for r in rows] == ["T1", "T2"]
     assert [r["summary"].get_text() for r in rows] == ["S1", "S2"]
+    # el año ya es de cada archivo (como el Nº): cada uno trae el suyo, no uno solo compartido por el lote
+    assert [r["year"].get_text() for r in rows] == ["1970", "1971"]
     buttons(dialog["window"], "Regular")[0].emit("clicked")
     assert [r["role"].get_text() for r in rows] == ["", ""]
     buttons(dialog["window"], "Sin título")[0].emit("clicked")
@@ -242,7 +267,7 @@ def test_the_dialog_sends_exactly_the_edited_fields_and_keeps_the_rest(open_wind
     row = dialog["rows"][0]
     assert row["changes"] is None or set(row["changes"]) == {
         "Title", "Series", "Number", "Summary", "Year", "Writer", "PageCount"}
-    dialog["entries"]["Year"].set_text("1991")
+    row["year"].set_text("1991")
     dialog["entries"]["Writer"].set_text("")
     dialog["entries"]["Publisher"].set_text("Forum")
     row["title"].set_text("Nuevo")
@@ -261,14 +286,15 @@ def test_the_dialog_marks_new_and_replaced_values(open_window, comic):
     tag(comic, Series="Serie", Year="1990")
     window = open_window()
     dialog = open_metadata_dialog(window, comic)
-    year, publisher = dialog["entries"]["Year"], dialog["entries"]["Publisher"]
+    year, publisher = dialog["rows"][0]["year"], dialog["entries"]["Publisher"]
     assert not year.has_css_class("field-changed") and not publisher.has_css_class("field-new")
     year.set_text("1991")
     publisher.set_text("Forum")
     assert year.has_css_class("field-changed") and year.get_tooltip_text() == "Ahora en el archivo: 1990"
     assert publisher.has_css_class("field-new") and publisher.get_tooltip_text() == "El archivo no lo tenía."
     year.set_text("1990")   # vuelve a lo que había: deja de estar marcado
-    assert not year.has_css_class("field-changed") and year.get_tooltip_text() is None
+    assert not year.has_css_class("field-changed") and year.get_tooltip_text() == (
+        "Año de este ejemplar (se toma de su propio ComicInfo.xml, si ya lo tiene).")
     dialog["window"].close()
 
 
@@ -1050,6 +1076,195 @@ def test_series_summary_turns_green_only_when_numbering_and_metadata_are_both_co
         plain_color.red, plain_color.green, plain_color.blue)
     assert (warning_color.red, warning_color.green, warning_color.blue) != (
         plain_color.red, plain_color.green, plain_color.blue)
+
+
+def test_the_complete_collections_filter_keeps_only_series_without_gaps_or_missing_metadata(open_window, tmp_path):
+    """Filtro «Completas» de Colección → Lista: la misma condición que pinta en verde (sin huecos de
+    numeración y sin ningún metadato por rellenar), pero como filtro, no solo como color."""
+    full = ("<Title>t</Title><Summary>s</Summary><Writer>w</Writer><Penciller>p</Penciller>"
+            "<Publisher>e</Publisher><Year>2000</Year>")
+    for n in range(1, 4):
+        folder = tmp_path / "Completa" / f"{n:02d}.cbz"
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(folder, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(n)))
+            archive.writestr("ComicInfo.xml", f"<ComicInfo><Series>Completa</Series><Number>{n}</Number>"
+                                              f"<Count>3</Count>{full}</ComicInfo>")
+    for n in range(1, 4):
+        folder = tmp_path / "ConHueco" / f"{n:02d}.cbz"
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(folder, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(n)))
+            archive.writestr("ComicInfo.xml", f"<ComicInfo><Series>ConHueco</Series><Number>{n}</Number>"
+                                              "<Count>3</Count></ComicInfo>")
+    for n in (1, 3):
+        folder = tmp_path / "ConFaltan" / f"{n:02d}.cbz"
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(folder, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(n)))
+            archive.writestr("ComicInfo.xml", f"<ComicInfo><Series>ConFaltan</Series><Number>{n}</Number>"
+                                              f"<Count>3</Count>{full}</ComicInfo>")
+    Library(settings.LIBRARY_DB).index([tmp_path], lambda *_args: None, threading.Event())
+
+    window = open_window()
+    window._refresh_series()
+    settle()
+
+    def shown_names():
+        names = []
+        card = window.series_list.get_first_child()
+        while card is not None:
+            holder = card.get_first_child()
+            body = holder.get_next_sibling()
+            header = body.get_first_child()
+            names.append(header.get_first_child().get_text())
+            card = card.get_next_sibling()
+        return set(names)
+
+    assert shown_names() == {"Completa", "ConHueco", "ConFaltan"}   # «Todas», el filtro por defecto
+    window.series_filter.set_selected(SERIES_FILTERS.index("Completas"))
+    settle()
+    assert shown_names() == {"Completa"}
+
+
+def test_the_collection_metadata_button_is_enabled_only_for_a_resolved_issue_level_candidate(open_window, comic):
+    window = open_window()
+    load(window, comic)
+    assert not window.collection_button.get_sensitive()   # nada elegido todavía
+
+    window._show_candidates([Candidate("Alf", "ComicVine", extra={"level": "series", "volume_id": "1"})])
+    window.results.select_row(window.results.get_row_at_index(0))
+    settle()
+    assert not window.collection_button.get_sensitive()   # de serie, sin número: no sirve para emparejar
+
+    window._show_candidates([Candidate("Alf", "ComicVine", number="3", year="1988", extra={"volume_id": "1"})])
+    window.results.select_row(window.results.get_row_at_index(0))
+    settle()
+    assert window.collection_button.get_sensitive()
+
+
+def test_the_collection_metadata_grid_preselects_high_similarity_pairs_and_writes_only_those_on_accept(
+        open_window, tmp_path):
+    from gnometeca.collectionfill import Pairing
+
+    window = open_window()
+    folder = tmp_path / "Alf"
+    folder.mkdir()
+    comic1, comic2 = folder / "Alf 01.cbz", folder / "Alf 02.cbz"
+    for path in (comic1, comic2):
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(1)))
+    sure = Candidate("Alf nº 1", "GCD", number="1", year="1970", similarity=0.95, cover=jpeg(make_cover(1)))
+    unsure = Candidate("Alf nº 2", "GCD", number="2", year="1970", similarity=0.2, cover=jpeg(make_cover(99)))
+    series = Candidate("Alf", "GCD", extra={"level": "series"}, series_id=1)
+    resolved = [(Pairing(comic1, "1"), sure), (Pairing(comic2, "2"), unsure)]
+
+    window._fill_collection_loaded(folder, series, [], resolved, [folder / "Alf 03.cbz"])
+    settle()
+    dialog = window.fill_collection_dialog
+    actives = {pairing.number: check.get_active() for pairing, _candidate, check in dialog["checks"]}
+    assert actives == {"1": True, "2": False}   # alta similitud ya marcada; baja, a revisar a mano
+
+    dialog["accept"].emit("clicked")
+    pump(lambda: not dialog["window"].get_visible(), what="que se escriban los metadatos")
+    settle()
+
+    assert read_info(comic1)["Number"] == "1" and "Number" not in read_info(comic2)
+
+
+def test_a_catalog_error_while_searching_the_series_is_reported_instead_of_crashing_the_thread(
+        open_window, tmp_path, monkeypatch):
+    from gnometeca.ui import fillcollection
+    from gnometeca.universomarvel import UniversoMarvelError
+
+    window = open_window()
+    folder = tmp_path / "Alf"
+    folder.mkdir()
+    for name in ("Alf 01.cbz", "Alf 02.cbz"):
+        with zipfile.ZipFile(folder / name, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(1)))
+    series = Candidate("Alf", "Universo Marvel", extra={"level": "series"})
+
+    def broken_series_issues(*_a, **_k):
+        raise UniversoMarvelError("la web ha cambiado")
+    monkeypatch.setattr(fillcollection, "series_issues", broken_series_issues)
+
+    window._start_fill_collection(folder, sorted(folder.iterdir()), series)
+    pump(lambda: "la web ha cambiado" in window.status.get_text(), what="que se avise del error sin colgar el hilo")
+    settle()
+    assert "Alf" in window.status.get_text()
+
+
+def test_fill_collection_shows_progress_while_checking_each_number(open_window, tmp_path, monkeypatch):
+    """Mientras se empareja cada archivo (puede tardar, uno a uno), el estado dice qué número toca y cuántos
+    quedan: así se nota que sigue trabajando y no que se ha quedado colgado (no solo la barra pulsante)."""
+    from gnometeca import collectionfill
+    from gnometeca.ui import fillcollection
+
+    window = open_window()
+    folder = tmp_path / "Alf"
+    folder.mkdir()
+    comic1, comic2 = folder / "Alf 01.cbz", folder / "Alf 02.cbz"
+    for path in (comic1, comic2):
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(1)))
+    series = Candidate("Alf", "GCD", extra={"level": "series"}, series_id=1)
+    monkeypatch.setattr(fillcollection, "series_issues",
+                       lambda *_a, **_k: [collectionfill.IssueRef("1", 1), collectionfill.IssueRef("2", 2)])
+    go = threading.Event()
+
+    def fake_resolve(_series, pairing, *_clients):
+        if pairing.number == "1":
+            go.wait(5)
+        return Candidate(f"Alf nº {pairing.number}", "GCD", number=pairing.number, year="1970")
+    monkeypatch.setattr(fillcollection, "resolve_pairing", fake_resolve)
+
+    window._start_fill_collection(folder, sorted(folder.iterdir()), series)
+    pump(lambda: "1 de 2" in window.status.get_text(), what="que avise de qué número está comprobando")
+    assert "1" in window.status.get_text()
+    go.set()
+    pump(lambda: getattr(window, "fill_collection_dialog", None) is not None,
+        what="que termine de comprobar los dos números")
+    settle()
+
+
+def test_the_pending_wizard_searches_confirms_writes_and_advances_to_the_next_file(open_window, tmp_path,
+                                                                                    monkeypatch):
+    from gnometeca import collectionfill
+    from gnometeca.ui import fillcollection
+
+    window = open_window()
+    folder = tmp_path / "Alf"
+    folder.mkdir()
+    comic1, comic2 = folder / "Alf 03.cbz", folder / "Alf 04.cbz"
+    for path in (comic1, comic2):
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(1)))
+    series = Candidate("Alf", "GCD", extra={"level": "series"}, series_id=1)
+    issues = [collectionfill.IssueRef("3", 103), collectionfill.IssueRef("4", 104)]
+    found = Candidate("Alf nº 3", "GCD", number="3", year="1970")
+    monkeypatch.setattr(fillcollection, "resolve_pairing", lambda *_a, **_k: found)
+
+    window._resolve_pending(series, issues, [comic1, comic2], window)
+    settle()
+    dialog = window.resolve_dialog
+    assert dialog["number_entry"].get_text() == "3"   # detectado del propio nombre del archivo
+
+    dialog["search"].emit("clicked")
+    pump(lambda: dialog["confirm"].get_sensitive(), what="que se resuelva el número buscado")
+    settle()
+
+    dialog["confirm"].emit("clicked")
+    pump(lambda: dialog["number_entry"].get_text() == "4", what="que avance al siguiente pendiente")
+    settle()
+    assert read_info(comic1)["Number"] == "3"
+    assert dialog["previous"].get_sensitive()   # ya en el segundo pendiente: se puede volver atrás
+    assert dialog["skip"].get_sensitive()   # «Confirmar» la deja sin sensibilidad mientras escribe: no se queda así
+
+    dialog["skip"].emit("clicked")   # el segundo se salta: no se escribe nada en él
+    pump(lambda: not dialog["window"].get_visible(), what="que se cierre el asistente al terminar los pendientes")
+    settle()
+    assert "Number" not in read_info(comic2)
 
 
 @pytest.mark.parametrize("scale", [1.0, 1.25, 1.5])
@@ -5277,6 +5492,35 @@ def test_a_series_folder_has_its_own_pattern_and_the_files_carry_the_number(open
     dialog["window"].close()
 
 
+def test_series_folder_normalizer_fills_each_files_own_year_and_suggests_the_folder_range(open_window, tmp_path):
+    """El año es de cada ejemplar (como el Nº): se lee de su propio ComicInfo.xml y entra en su propio nombre; la
+    edición de la carpeta, sin teclearla, se propone sola con el rango del primero y el último."""
+    folder = tmp_path / "serie"
+    folder.mkdir()
+    files = [folder / "alf 1.cbz", folder / "alf 2.cbz"]
+    for path, year in zip(files, (1970, 1972), strict=True):
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("01.jpg", jpeg(make_cover(1)))
+            archive.writestr("ComicInfo.xml", f"<ComicInfo><Year>{year}</Year></ComicInfo>")
+    window = open_window(pattern="{nombre} #{numero} ({edicion})")
+    window._open_series_normalizer(folder, files, Values(nombre="Alf"), False)   # sin edición: se propone sola
+    dialog = window.series_normalizer
+    assert [row["year"].get_text() for row in dialog["rows"]] == ["1970", "1972"]
+    assert dialog["entries"]["edicion"].get_text() == "1970-1972"
+    assert [row["name"] for row in dialog["rows"]] == ["Alf #01 (1970).cbz", "Alf #02 (1972).cbz"]
+    dialog["window"].close()
+
+
+def test_normalizing_a_file_without_a_chosen_match_takes_the_volume_from_its_own_comicinfo(open_window, comic):
+    tag(comic, Volume="3")   # el archivo ya trae su propio ComicInfo.xml, de antes de normalizarlo
+    window = open_window()
+    load(window, comic)
+    window._normalize(None)
+    dialog = window.normalizer
+    assert dialog["entries"]["volumen"].get_text() == "3"
+    dialog["window"].close()
+
+
 def test_workshop_books_fold_and_opening_a_record_brings_the_list_to_it(open_window, tmp_path, monkeypatch):
     monkeypatch.setattr(rpgrecord, "read", lambda _path, pages, **_more: rpgrecord.Record([rpgrecord.Member("A")]))
     monkeypatch.setattr(rpg, "large_page", lambda _path, page, _upright=False: make_cover(page, (90, 130)))
@@ -5472,38 +5716,3 @@ def test_a_long_workshop_list_stays_on_the_opened_record(open_window, tmp_path, 
             time.sleep(0.15)
         assert in_view()
     window.workshop.destroy()
-
-
-def test_the_content_years_can_come_from_a_universo_marvel_series(open_window, tmp_path, monkeypatch):
-    from gnometeca import universomarvel
-    from gnometeca.ui import normalizers
-    entry = universomarvel.Entry("Forum", "Series", "Thor vol.1", "thor.html")
-    from gnometeca.umficha import Ficha
-    issues = [universomarvel.SeriesIssue("THOR", label, f"esp/{label}") for label in ("1", "2", "Anual")]
-    monkeypatch.setattr(normalizers, "series_numbers", lambda _client, _entry: issues)
-    monkeypatch.setattr(universomarvel.UniversoMarvelIndex, "get_ficha",
-                        lambda _self, page: Ficha(year=1983, month=5) if page == "esp/1" else None)
-    asked = []
-    monkeypatch.setattr(normalizers, "marvel_years",
-                        lambda _client, _title, ends: asked.extend(ends) or ("1976-1986", "1983-1987"))
-    folder = tmp_path / "Thor"
-    folder.mkdir()
-    (folder / "Thor 01.cbz").write_bytes(b"x")
-    window = open_window()
-    monkeypatch.setattr(universomarvel.UniversoMarvelIndex, "is_ready", lambda _self: True)
-    monkeypatch.setattr(universomarvel.UniversoMarvelIndex, "search", lambda _self, _text, **_more: [entry])
-    window._open_series_normalizer(folder, [folder / "Thor 01.cbz"], Values(nombre="Thor"), False)
-    window.series_marvel.emit("clicked")
-    dialog = window.marvel_lookup
-    dialog["listing"].select_row(dialog["listing"].get_row_at_index(0))
-    dialog["see"].emit("clicked")
-    pump(lambda: dialog["use"].get_sensitive(), what="los números")
-    shown = chat_texts(dialog["window"])
-    assert "05/1983" in shown and "Anual" in shown
-    assert dialog["picked"]["first"][0].get_active() and dialog["picked"]["last"][1].get_active()
-    dialog["picked"]["last"][2].set_active(True)   # la serie acaba en el anual
-    dialog["use"].emit("clicked")
-    pump(lambda: "1976-1986" in window.series_normalizer["result"].get_text(), what="los años")
-    assert "1983-1987" in window.series_normalizer["result"].get_text()
-    assert [issue.label for issue in asked] == ["1", "Anual"]
-    window.series_normalizer["window"].close()
