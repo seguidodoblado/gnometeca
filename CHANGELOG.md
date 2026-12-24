@@ -5,6 +5,35 @@ en este archivo.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-24
+
+### Añadido
+
+- «Metadatos colección»: a partir de una ficha ya elegida (Universo Marvel, Tebeosfera o ComicVine), busca el resto de
+  números de la serie, empareja los archivos de la carpeta por su número y portada y escribe los metadatos de todo el
+  lote, con un asistente aparte para resolver a mano los que no se emparejan solos.
+- «Borrar metadatos carpeta»: quita el `ComicInfo.xml` de todos los cómics de una carpeta en un único lote que se
+  deshace desde Ajustes.
+- Progreso al escribir metadatos y al indexar, y un resumen de indexar en forma de tabla.
+- Colección indica qué números concretos les falta a cada campo, y separa los huecos de un Annual o Extra de los de la
+  grapa regular.
+
+### Cambiado
+
+- El patrón de nombrado ya no lleva los años del contenido: solo el año de la edición.
+- Las ventanas de Catalogar se pueden maximizar de verdad en Cinnamon.
+
+### Corregido
+
+- Paginación de ComicVine; la ficha de un número lleva el volumen y el título de la historia.
+- El equipo creativo de Universo Marvel también sale de cada original USA.
+- El lote escribe editorial y serie en la cabecera del `ComicInfo.xml`, y el botón «Saltar» del asistente ya no queda
+  desactivado.
+
+### Eliminado
+
+- La búsqueda de los años del material original.
+
 ## [2.0.1] - 2026-12-22
 
 ### Corregido

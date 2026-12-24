@@ -40,7 +40,7 @@ todo vive en tu equipo.
   portadas en una estantería visual, por tipo, franquicia o país y serie.
 - **Normaliza** los nombres de archivos y carpetas según un patrón configurable, con deshacer.
 - **Escribe metadatos** `ComicInfo.xml` (el formato que entienden Kavita, Komga y ComicTagger), con deshacer y con
-  datos de las fichas de Universo Marvel y de Tebeosfera.
+  datos de las fichas de Universo Marvel, Tebeosfera y ComicVine, también para una serie entera de una vez.
 - **Copias de seguridad** verificadas de sus índices y ajustes, con restauración.
 - **Busca dónde comprar** el ejemplar y abre otras webs de cómic.
 - **Consulta personajes**: sus fichas de Universo Marvel y Wikipedia y, si los añades, las de tus *Official Handbook*
@@ -117,7 +117,7 @@ everything lives on your own machine.
   by covers in a visual shelf, by type, franchise or country, and series.
 - **Normalizes** file and folder names following a configurable pattern, with undo.
 - **Writes** `ComicInfo.xml` metadata (the format read by Kavita, Komga and ComicTagger), with undo and data from
-  Universo Marvel and Tebeosfera records.
+  Universo Marvel, Tebeosfera and ComicVine records, also for a whole series at once.
 - **Verified backups** of its indexes and settings, with restore.
 - **Finds where to buy** the issue and opens other comic websites.
 - **Looks up characters**: their Universo Marvel and Wikipedia pages and, if you add them, those in your *Official
