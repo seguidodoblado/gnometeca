@@ -116,7 +116,7 @@ class FakeComicVine:
             return json.dumps({"status_code": 1, "results": volumes}).encode()
         image = "right" if "volume%3A1" in url or "/issue/4000-1" in url else "wrong"
         issue = {"id": 1 if image == "right" else 2, "issue_number": "7", "name": "The Return",
-                 "cover_date": "1991-07-01", "volume": {"name": image.title() + " Series"},
+                 "cover_date": "1991-07-01", "volume": {"id": 1, "name": image.title() + " Series"},
                  "site_detail_url": "http://cv/" + image,
                  "image": {"medium_url": f"http://img/{image}.jpg", "super_url": f"http://img/{image}_big.jpg"}}
         if "/issue/4000-" in url:   # la ficha por identificador trae lo que la lista no da
@@ -196,6 +196,9 @@ def test_comicvine_candidate_carries_structured_fields(tmp_path, monkeypatch):
     candidate = pipeline.identify(photo, None, ComicVineClient("k", fake), "right series", "7").candidates[0]
     assert (candidate.series, candidate.number, candidate.year, candidate.issue_name) == \
         ("Right Series", "7", "1991", "The Return")
+    # para «Metadatos colección»: sin esto no se puede volver a listar el resto de números de la serie a partir
+    # de un número ya resuelto (issue #63: antes solo lo llevaba el candidato de serie sin resolver)
+    assert candidate.extra["volume_id"] == "1"
 
 
 def test_comicvine_candidate_carries_credits_characters_and_publisher(tmp_path, monkeypatch):

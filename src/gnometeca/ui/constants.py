@@ -9,12 +9,12 @@ GCD_SITE = "https://www.comics.org/"
 GCD_LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/deed.es"
 COMICVINE_HOST, GCD_HOST = "comicvine.gamespot.com", "www.comics.org"
 FALLBACK_ICON = "applications-internet-symbolic"
-MAX_ALTERNATIVES = 30   # fichas que se ofrecen de una serie cuyo número no se encuentra
 # ComicVine solo pagina el índice de una serie ordenando el número como texto: los bajos («2», «3»…) no llegan
 # hasta pasar todos los que empiezan por «1». Por eso se piden las páginas seguidas sin esperar a que pulses
 # «Cargar más», con este tope por si una serie (o una franquicia mal elegida) tuviera un número desorbitado
 MAX_SERIES_AUTOLOAD = 1000
-SERIES_FILTERS = [_("Incompletas"), _("Todas"), _("Sin todos sus metadatos"), _("Sin total indicado")]
+SERIES_FILTERS = [_("Todas"), _("Completas"), _("Incompletas"), _("Sin total indicado"),
+                  _("Sin todos sus metadatos")]
 SERIES_SHOWN = 300
 PAGE_MAX_SIDE = 1600   # las páginas se reducen a esto para mostrarlas: un escaneo enorme no bloquea la ventana
 PAGES_CACHED = 8

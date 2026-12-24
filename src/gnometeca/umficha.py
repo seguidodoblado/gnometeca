@@ -10,7 +10,10 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from urllib.parse import urljoin
 
-PARSER_VERSION = 5   # 5: «Protagonista» en singular, nombres unidos por «y» y los enlaces de los personajes; 4: personajes por historia y nombre de las ediciones españolas; 3: precio con dos monedas («395 ptas. - 2,37 €»); 2: fecha también en las fichas USA (fechas/), «Ediciones Españolas» y sinopsis por historia
+PARSER_VERSION = 6   # 6: la página de la serie, del logotipo de cabecera (issue #63: «Metadatos colección» desde una
+# ficha ya resuelta en vez de buscada por serie); 5: «Protagonista» en singular, nombres unidos por «y» y los enlaces
+# de los personajes; 4: personajes por historia y nombre de las ediciones españolas; 3: precio con dos monedas («395
+# ptas. - 2,37 €»); 2: fecha también en las fichas USA (fechas/), «Ediciones Españolas» y sinopsis por historia
 PESETAS_PER_EURO = 166.386   # cambio oficial fijado en 1999
 _VOID = {"img", "br", "hr", "meta", "link", "input", "area", "base", "col", "param", "wbr"}
 _TRANSPARENT = {"font", "small", "b", "i", "u", "big", "center", "span", "strong", "em", "a", "p"}
@@ -169,6 +172,7 @@ class Story:
 class Ficha:
     title: str = ""                 # «Alpha Flight vol.1 nº 1»
     publisher: str = ""             # la de la web («Forum»)
+    series_page: str = ""           # la de la serie (el logotipo de cabecera enlaza a «../<serie>.html»)
     cover_image: str = ""           # ruta relativa a la web
     cover_credits: str = ""
     year: int | None = None
@@ -290,6 +294,11 @@ def parse_ficha(html: str, page_url: str) -> Ficha:
         if match := _EDITORIAL.search(text):
             ficha.publisher, text = match.group(1).strip(), text[:match.start()]
         ficha.title = re.sub(r"\s+", " ", text).strip()
+    # el logotipo de cabecera (uno por editorial: «logoforum.jpg», «logover.jpg»…) enlaza siempre a la página de la
+    # serie, aunque esta ficha se abriera suelta y no se supiera de antemano cuál es (issue #63)
+    logo = next((n for n in tree.find_all("img") if "imagen/logo" in n.attrs.get("src", "").lower()), None)
+    if logo is not None and logo.parent is not None and logo.parent.tag == "a":
+        ficha.series_page = _site_path(logo.parent.attrs.get("href", ""), page_url)
     cover = next((n for n in tree.find_all("img") if "portadas/" in n.attrs.get("src", "")), None)
     if cover is not None:
         ficha.cover_image = _site_path(cover.attrs["src"], page_url)

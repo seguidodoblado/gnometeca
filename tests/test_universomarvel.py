@@ -200,6 +200,35 @@ def test_series_and_issue_candidates_are_told_apart_so_selecting_an_issue_never_
     assert issue.extra["level"] == "issue" and issue.number == ""     # un especial suelto: mismo aspecto, otro nivel
 
 
+def test_marvel_entry_from_an_issue_level_candidate_rebuilds_the_series_page_not_the_issue_one():
+    """«Metadatos colección» parte de un candidato de nivel «issue» (el único con número para emparejar), no de uno
+    de nivel «serie»: `marvel_entry` tiene que reconstruir la página de la serie (`series_page`), no la de la propia
+    ficha del número (issue #63: antes se confundían y la serie no listaba ningún número)."""
+    from gnometeca.identify import marvel_entry, marvel_issue_candidate
+    from gnometeca.umficha import Ficha, SeriesIssue
+    entry = Entry("Forum/Planeta", "Series Regulares y Limitadas", "Los 4 Fant\xe1sticos vol.3", "4fantf_v3.html")
+    issue = marvel_issue_candidate(entry, SeriesIssue("g", "1", "esp/4fantf0301.html"),
+                                   Ficha(title="Los 4 Fant\xe1sticos vol.3 n\xba 1", publisher="Forum",
+                                        series_page="4fantf_v3.html"))
+    rebuilt = marvel_entry(issue)
+    assert rebuilt.page == "4fantf_v3.html"   # no "esp/4fantf0301.html": esa es la propia ficha del número
+
+
+def test_marvel_entry_trusts_the_fichas_own_series_page_over_a_single_issue_stub_entry():
+    """Al llegar a una ficha suelta navegando (sin haberla buscado antes por serie, como `page_candidate`), `entry`
+    es la propia ficha del número, no la serie: `marvel_entry` tiene que fiarse del logotipo de cabecera que la
+    propia ficha trae (`ficha.series_page`), no de `entry.page` (issue #63, caso real reportado con «Los 4
+    Fantásticos»: la ficha se abrió navegando, no buscando la serie primero)."""
+    from gnometeca.identify import marvel_entry, marvel_issue_candidate
+    from gnometeca.umficha import Ficha, SeriesIssue
+    stub_entry = Entry("", "", "Los 4 Fant\xe1sticos #1", "esp/4fv301.html")   # entry = la propia ficha, no la serie
+    issue = marvel_issue_candidate(stub_entry, SeriesIssue("", "1", "esp/4fv301.html"),
+                                   Ficha(title="Los 4 Fant\xe1sticos vol.3 n\xba 1", publisher="V\xe9rtice",
+                                        series_page="4fv_v3.html"))
+    rebuilt = marvel_entry(issue)
+    assert rebuilt.page == "4fv_v3.html"   # no "esp/4fv301.html", que es la propia ficha del número
+
+
 def test_ficha_page_recognises_only_spanish_issue_pages_of_the_site():
     assert um.ficha_page("https://fichas.universomarvel.com/esp/amalgambwagshif11.html") == "esp/amalgambwagshif11.html"
     for url in ("https://fichas.universomarvel.com/amalgamf_v1.html", "https://fichas.universomarvel.com/usa/aphf1001.html",

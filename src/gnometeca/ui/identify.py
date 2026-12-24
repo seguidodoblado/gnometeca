@@ -107,40 +107,51 @@ class IdentifyMixin:
             _("Pregunta a tu asistente de IA (necesita OpenCode) para que identifique la portada")))
         self.ask_button.connect("clicked", self._ask_ai)
         self._show_assistant_icon(self.ask_button.icon_widget)
-        self.normalize_button = icon_button(("document-edit-symbolic",), _("Normalizar nombre…"), sensitive=False,
+        self.normalize_button = icon_button(("document-edit-symbolic",), _("Normalizar nombre"), sensitive=False,
                                             tooltip_text=(
             _("Renombra el CBR/CBZ con el patrón de Estructura.md (abre un cómic o elige una coincidencia de "
             "«Colección» para activarlo). Actúa sobre el archivo original, no sobre una copia.")))
         self.normalize_button.connect("clicked", self._normalize)
-        folder_button = icon_button(("folder-symbolic", "folder-open-symbolic"), _("Normalizar carpeta…"),
+        folder_button = icon_button(("folder-symbolic", "folder-open-symbolic"), _("Normalizar carpeta"),
                                     tooltip_text=(_("Renombra una carpeta-serie y numera los archivos de dentro "
                                                   "(elige antes una serie de GCD para rellenar sus datos)")))
         folder_button.connect("clicked", self._choose_series_folder)
-        meta_folder = icon_button(("document-properties-symbolic", "document-edit-symbolic"), _("Metadatos carpeta…"),
+        meta_folder = icon_button(("document-properties-symbolic", "document-edit-symbolic"), _("Metadatos carpeta"),
                                   tooltip_text=_("Escribe el ComicInfo.xml (serie, editorial, categoría…) en todos los "
                                                "cómics de una carpeta"))
         meta_folder.connect("clicked", self._choose_metadata_folder)
+        delete_folder_meta = icon_button(("edit-delete-symbolic", "user-trash-symbolic"),
+                                         _("Borrar metadatos carpeta"), tooltip_text=_(
+            "Quita el ComicInfo.xml entero de todos los cómics de una carpeta, para empezar de cero (se puede "
+            "deshacer desde Ajustes)"))
+        delete_folder_meta.connect("clicked", self._choose_delete_metadata_folder)
         self.metadata_button = icon_button(("document-properties-symbolic", "document-edit-symbolic"),
-                                           _("Metadatos archivo…"), sensitive=False, tooltip_text=(
+                                           _("Metadatos archivo"), sensitive=False, tooltip_text=(
             _("Escribe el ComicInfo.xml del cómic abierto o de la coincidencia de «Colección» elegida, en el archivo "
             "original")))
         self.metadata_button.connect("clicked", self._metadata_file)
+        self.collection_button = icon_button(("view-grid-symbolic", "document-properties-symbolic"),
+                                             _("Metadatos colección"), sensitive=False, tooltip_text=(
+            _("A partir de esta ficha, busca el resto de números de la serie y empareja con ellos los demás "
+              "archivos de la carpeta, comparando portadas")))
+        self.collection_button.connect("clicked", self._choose_collection_metadata)
         clear = icon_button(("edit-clear-all-symbolic", "edit-clear-symbolic"), _("Limpiar"),
                             tooltip_text=_("Quita todos los datos: campos, resultados, portada y panel"))
         clear.connect("clicked", self._reset)
-        catalog = self._identify_catalog_menu(folder_button, meta_folder)
+        catalog = self._identify_catalog_menu(folder_button, meta_folder, delete_folder_meta)
         catalog.set_hexpand(True)
         catalog.set_halign(Gtk.Align.END)
         for widget in (open_button, paste_button, clear, catalog, self._ask_controls()):
             controls.append(widget)
         return controls
 
-    def _identify_catalog_menu(self, folder_button, meta_folder):
+    def _identify_catalog_menu(self, folder_button, meta_folder, delete_folder_meta):
         """Menú «Catalogar»: todo lo que escribe o exporta (nombres y metadatos)."""
         popover = Gtk.Popover()
         entries = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6,
                           margin_start=6, margin_end=6)
-        for group in ((self.normalize_button, folder_button), (self.metadata_button, meta_folder)):
+        for group in ((self.normalize_button, folder_button), (self.metadata_button, meta_folder, delete_folder_meta),
+                     (self.collection_button,)):
             if entries.get_first_child() is not None:
                 entries.append(Gtk.Separator(margin_top=2, margin_bottom=2))
             for button in group:

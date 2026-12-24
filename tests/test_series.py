@@ -65,7 +65,7 @@ def test_years_pad_and_series_values():
     assert pad_number(7, 2) == "07" and pad_number(7, 3) == "007" and pad_number(301, 2) == "301"
     info = SeriesInfo(1, "Capitán Marvel", "Planeta DeAgostini", "es", 2000, 2002, 26, "Forum; Marvel Comics")
     values = series_values(info)
-    assert render("{nombre} {volumen} {bandera} [{contenido}] ({edicion}) - {sello}", values) == \
+    assert render("{nombre} {volumen} {bandera} ({edicion}) - {sello}", values) == \
         "Capitán Marvel 🇪🇸 (2000-2002) - Forum"
     assert values.editorial == "Planeta DeAgostini"
     ongoing = series_values(SeriesInfo(2, "Los Vengadores", "Panini España", "es", 2011, None, 137))

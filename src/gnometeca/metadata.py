@@ -86,17 +86,42 @@ def write_batch(items: Iterable[tuple[Path, Mapping[str, str | None]]], log: Pat
     return result
 
 
+def delete_batch(paths: Iterable[Path], log: Path, library: Library | None = None,
+                 progress: Callable[[int, int], None] | None = None) -> BatchResult:
+    """Quita el ComicInfo.xml entero de cada archivo (no campo a campo): para empezar de cero una colección entera
+    de una vez, no uno a uno. Un único lote, como `write_batch`: un «Deshacer» en Ajustes lo recupera entero.
+    `progress(hechos, total)` se llama tras cada archivo."""
+    result = BatchResult(batch=uuid.uuid4().hex[:12])
+    items = list(paths)
+    for done, path in enumerate(items, 1):
+        if progress is not None:
+            progress(done - 1, len(items))
+        try:
+            existing = read_xml(path)
+        except MetadataError as error:
+            result.failed.append((path, str(error)))
+            continue
+        if existing is None:
+            result.unchanged.append(path)
+            continue
+        try:
+            write_xml(path, None)
+        except MetadataError as error:
+            result.failed.append((path, str(error)))
+            continue
+        _append(log, {"batch": result.batch, "path": str(path), "before": _encode(existing), "after": None})
+        if library is not None:
+            library.refresh_stat(path, {})
+        result.written.append(path)
+    if progress is not None:
+        progress(len(items), len(items))
+    return result
+
+
 def delete_info(path: Path, log: Path, library: Library | None = None) -> bool:
     """Quita el ComicInfo.xml entero del archivo (no campo a campo, para empezar de cero); False si no tenía ninguno.
     Se anota en el mismo registro que escribir metadatos, así que se deshace igual (el botón «Deshacer» de Ajustes)."""
-    existing = read_xml(path)
-    if existing is None:
-        return False
-    write_xml(path, None)
-    _append(log, {"batch": uuid.uuid4().hex[:12], "path": str(path), "before": _encode(existing), "after": None})
-    if library is not None:
-        library.refresh_stat(path, {})
-    return True
+    return bool(delete_batch([path], log, library).written)
 
 
 def undo_last(log: Path, library: Library | None = None) -> UndoResult:

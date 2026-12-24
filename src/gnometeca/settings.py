@@ -47,7 +47,7 @@ def _positive(value, default: int) -> int:
 class Settings:
     api_key: str = ""
     folders: list[str] = field(default_factory=list)
-    pattern: str = "{nombre} {volumen} {bandera} [{contenido}] ({edicion}) - {sello} - {editorial}"   # ver naming.py
+    pattern: str = "{nombre} {volumen} {bandera} ({edicion}) - {sello} - {editorial}"   # ver naming.py
     prompt: str = PROMPT   # primer mensaje al asistente; {image} es la portada
     backup_dir: str = ""    # carpeta de las copias de seguridad; vacía: sin copias automáticas ni manuales
     backup_keep: int = 5    # cuántas copias automáticas se conservan (las manuales no se borran solas)

@@ -14,6 +14,7 @@ from .gcd import GcdHit, GcdIndex, fold
 from .hashing import dhash_bytes, dhash_file, similarity
 from .i18n import _, ngettext
 from .library import Library
+from .settings import TEBEOSFERA_DB, UNIVERSOMARVEL_DB
 from .tbficha import TbFicha
 from .tbficha import edition_notes as tb_edition_notes
 from .umficha import Ficha, SeriesIssue, comments_section, edition_notes, usa_section
@@ -21,7 +22,10 @@ from .universomarvel import (
     BASE,
     EDITION_BY_PUBLISHER,
     PUBLISHER_BY_SITE,
+    USA_CREDITS,
     Entry,
+    UniversoMarvelClient,
+    UniversoMarvelError,
     UniversoMarvelIndex,
     split_ficha_title,
     split_volume,
@@ -34,11 +38,14 @@ MAX_VOLUMES = 8
 MAX_GCD = 12
 MAX_MARVEL = 8
 MAX_TEBEOSFERA = 8
+MAX_ALTERNATIVES = 30   # fichas que se ofrecen de una serie cuyo número no se encuentra
 CATALOG_SOURCES = ("Universo Marvel", "Tebeosfera")   # catálogos de ediciones españolas: series → ficha de un ejemplar
+# fuentes cuya serie se puede recorrer del todo para «Metadatos colección» (collectionfill.series_issues)
+COLLECTION_SOURCES = (*CATALOG_SOURCES, "GCD", "ComicVine")
 # campos de ComicInfo que traen las fichas de un ejemplar (Tebeosfera da todos los créditos; Universo Marvel, los de la edición)
 MARVEL_METADATA = ("Volume", "Year", "Month", "Day", "Count", "Web", "Translator", "Letterer", "CoverArtist",
                    "Writer", "Penciller", "Inker", "Colorist", "Editor", "Genre", "Characters", "LanguageISO")
-MARVEL_PER_ISSUE = ("GTIN", "Title", "NotesBlock", "BlackAndWhite")   # de un solo ejemplar: solo al etiquetar un archivo suelto
+MARVEL_PER_ISSUE = ("GTIN", "Title", "NotesBlock", "BlackAndWhite", "Summary")   # de un solo ejemplar: solo al etiquetar un archivo suelto
 # ComicVine (inglés, por el principio de la palabra) -> campo(s) de ComicInfo; lo que no se reconoce se ignora
 COMICVINE_ROLE_STEMS = (("writ", ("Writer",)), ("pencil", ("Penciller",)), ("ink", ("Inker",)),
                         ("colo", ("Colorist",)), ("letter", ("Letterer",)), ("cover", ("CoverArtist",)),
@@ -174,12 +181,16 @@ def _issue_candidate(issue: dict) -> Candidate:
     number = issue.get("issue_number") or ""
     series = volume.get("name", "?")
     image = issue.get("image") or {}
+    # el volumen, para «Metadatos colección»: sin él no se puede volver a listar el resto de números de la serie
+    # (issue #63: antes solo lo llevaba el candidato de serie sin resolver, no este, ya con un número concreto)
+    # «Title»: el título de la historia (`issue_name` ya lo lleva el propio candidato, pero hace falta también
+    # aquí para que llegue al formulario de metadatos, igual que el resto de campos de un solo ejemplar)
+    extra = {**comicvine_issue_extra(issue), "volume_id": str(volume.get("id") or ""), "Title": issue.get("name") or ""}
     return Candidate(f"{series} #{number}" if number else series, "ComicVine", url=issue.get("site_detail_url", ""),
                      subtitle=" · ".join(p for p in (issue.get("name"), issue.get("cover_date")) if p),
                      image_url=image.get("super_url") or image.get("screen_url") or image.get("medium_url") or "",
                      series=series, issue_name=issue.get("name") or "", number=number,
-                     year=(issue.get("cover_date") or str(volume.get("start_year") or ""))[:4],
-                     extra=comicvine_issue_extra(issue))
+                     year=(issue.get("cover_date") or str(volume.get("start_year") or ""))[:4], extra=extra)
 
 
 def comicvine_issue_candidate(record: dict, publisher: str = "") -> Candidate:
@@ -280,8 +291,9 @@ def page_candidate(title: str, page: str) -> Candidate:
 
 
 def alternative_candidate(entry: Entry, issue: SeriesIssue) -> Candidate:
-    """Una ficha de la página de una serie que no se pudo buscar por número (las lista por título): se elige en la lista
-    y, como cualquier ficha suelta, se consulta al seleccionarla."""
+    """Una ficha de la página de una serie que no se pudo buscar por número (las lista por título), o cualquier otra
+    ya vista dentro de su índice: se elige en la lista y, como cualquier ficha suelta, se consulta al seleccionarla
+    (necesita quedarse con la página de ESTA ficha, no con la de la serie, para resolverse sola otra vez)."""
     label = issue.label or issue.group
     return _marvel_candidate(Entry(entry.publisher, entry.section, f"{entry.title} · {label}", issue.page))
 
@@ -308,12 +320,17 @@ def marvel_issue_candidate(entry: Entry, issue: SeriesIssue, ficha: Ficha) -> Ca
     details = [ficha.date_text, _("{pages} págs.").format(pages=ficha.pages) if ficha.pages else "", f"{amount} {currency}" if amount else "",
                ficha.format, ficha.comic_title]
     extra = {"Volume": volume, "Year": str(ficha.year or ""), "Month": str(ficha.month or ""), "Web": BASE + issue.page,
-             "Translator": ficha.credit("Traducción"), "Letterer": ficha.credit("Rotulación"),
-             "CoverArtist": ficha.cover_credits, "GTIN": ficha.isbn or ficha.barcode, "Title": ficha.comic_title,
+             "Translator": ficha.credit("Traducción", "Adaptación"), "Letterer": ficha.credit("Rotulación"),
+             "CoverArtist": ficha.cover_credits, "Editor": ficha.credit("Edición"),
+             **{field: ficha.credit(*roles) for field, roles in USA_CREDITS.items()},
+             "GTIN": ficha.isbn or ficha.barcode, "Title": ficha.comic_title,
              "BlackAndWhite": ficha.black_and_white, "ISBN": ficha.isbn, "Cost": ficha.price_euros, "NotesBlock": edition_notes(ficha, BASE),
              "NotesUsa": usa_section(ficha, BASE), "NotesComments": comments_section(ficha),
              "UsaRefs": json.dumps(usa_refs(ficha), ensure_ascii=False), "SpanishPage": issue.page, "level": "issue", "page": issue.page,
-             "index_publisher": publisher}
+             "index_publisher": publisher,
+             # de la propia ficha (su logotipo de cabecera enlaza a la serie), no de `entry`: si se llegó aquí
+             # navegando una ficha suelta (sin buscarla antes por serie), `entry.page` es esta misma ficha, no la serie
+             "series_page": ficha.series_page or entry.page}
     return Candidate(f"{name} #{number}" if number else name, "Universo Marvel", subtitle=" · ".join(d for d in details if d),
                      url=BASE + issue.page, series=name, issue_name=ficha.comic_title, number=number,
                      year=str(ficha.year or ""), publisher=editorial, brand=brand, country="es", extra=extra)
@@ -332,9 +349,13 @@ def _tebeosfera_candidate(entry: tb.Entry) -> Candidate:
 
 
 def tebeosfera_entry(candidate: Candidate) -> tb.Entry:
-    """La colección que representa un candidato de Tebeosfera de nivel «series»."""
+    """La colección que representa un candidato de Tebeosfera de nivel «series»; de uno ya resuelto de un número
+    concreto (nivel «issue»: «series_slug», no el propio de esa ficha, que es otro). Un candidato de nivel «series»
+    que en realidad es una ficha suelta (como los que da `tebeosfera_alternative`, a la espera de resolverse él solo)
+    necesita seguir usando su propio slug, por eso el nivel manda sobre «series_slug»."""
     extra = candidate.extra
-    return tb.Entry(extra["slug"], extra.get("title") or candidate.title, extra.get("year", ""),
+    slug = extra.get("series_slug") if extra.get("level") == "issue" else None
+    return tb.Entry(slug or extra["slug"], extra.get("title") or candidate.title, extra.get("year", ""),
                     extra.get("index_publisher", ""), bool(extra.get("single")))
 
 
@@ -344,8 +365,9 @@ def tebeosfera_page_candidate(title: str, page: str) -> Candidate:
 
 
 def tebeosfera_alternative(entry: tb.Entry, issue: tb.Issue) -> Candidate:
-    """Un número de la colección para elegir a mano cuando no está el escrito; como cualquier ficha suelta, se consulta
-    al seleccionarlo."""
+    """Un número de la colección para elegir a mano cuando no está el escrito, o cualquier otro ya visto dentro de su
+    índice: como cualquier ficha suelta, se consulta al seleccionarlo (necesita quedarse con el slug de ESTA ficha,
+    no con el de la colección, para resolverse sola otra vez)."""
     return _tebeosfera_candidate(tb.Entry(tb.page_slug(issue.page), f"{entry.title} · nº {issue.label}", entry.year,
                                           entry.publisher, single=True))
 
@@ -367,7 +389,10 @@ def tebeosfera_issue_candidate(entry: tb.Entry, issue: tb.Issue, ficha: TbFicha)
              "Genre": ", ".join(ficha.genres), "Characters": ", ".join(ficha.sagas),
              "GTIN": ficha.isbn or ficha.gtin, "Title": ficha.issue_title, "BlackAndWhite": ficha.black_and_white,
              "ISBN": ficha.isbn, "Cost": ficha.price_euros, "NotesBlock": tb_edition_notes(ficha),
-             "SpanishPage": issue.page, "level": "issue", "page": issue.page, "slug": ficha.slug}
+             "SpanishPage": issue.page, "level": "issue", "page": issue.page, "slug": ficha.slug,
+             # de la propia ficha, no de `entry`: si se llegó aquí navegando una ficha suelta (sin buscarla antes por
+             # colección), `entry.slug` es el de esta misma ficha, no el de la colección (issue #63)
+             "series_slug": ficha.collection_slug or entry.slug}
     return Candidate(f"{name} #{number}" if number else name, "Tebeosfera", subtitle=" · ".join(d for d in details if d),
                      url=tb.BASE + issue.page, series=name, issue_name=ficha.issue_title, number=number,
                      year=str(ficha.year or ""), publisher=ficha.publisher or entry.publisher, brand=ficha.imprint,
@@ -395,6 +420,74 @@ def attach_cover(candidate: Candidate, cover: bytes, image: Path | None) -> None
 def search_marvel(index: UniversoMarvelIndex, text: str, publisher: str = "") -> list[Candidate]:
     """Series del catálogo de Universo Marvel (índice local) cuyo título encaja; sin números ni portadas."""
     return [_marvel_candidate(entry) for entry in index.search(text, limit=MAX_MARVEL, publisher=publisher)]
+
+
+def marvel_entry(series: Candidate) -> Entry:
+    """La serie del catálogo de Universo Marvel que representa un candidato de nivel «serie»; de uno ya resuelto de un
+    número concreto (nivel «issue»: «series_page», no la propia página de esa ficha, que es otra). Un candidato de
+    nivel «serie» que en realidad es una ficha suelta (como los que da `alternative_candidate`, a la espera de
+    resolverse él solo) necesita seguir usando su propia página, por eso el nivel manda sobre «series_page»."""
+    extra = series.extra
+    page = extra.get("series_page") if extra.get("level") == "issue" else None
+    return Entry(extra.get("index_publisher", ""), extra.get("section", ""), series.series or series.title,
+                page or extra["page"])
+
+
+def resolve_marvel_issue(series: Candidate, number: str, image: Path | None) -> tuple[Candidate | None, list[Candidate]]:
+    """El número `number` de la serie `series` (Universo Marvel) ya resuelto del todo, con su portada comparada
+    contra `image` si se puede descargar; si no se encuentra por número exacto, alternativas para elegir a mano."""
+    entry = marvel_entry(series)
+    client = UniversoMarvelClient(UniversoMarvelIndex(UNIVERSOMARVEL_DB))
+    issue = client.find_issue(entry, number)
+    if issue is None:
+        # una serie que lista sus fichas por título (Amalgam…) no tiene «nº 1»: se ofrecen tal cual
+        others = [i for i in client.series_issues(entry) if i.page.startswith("esp/")][:MAX_ALTERNATIVES]
+        return None, [alternative_candidate(entry, i) for i in others]
+    ficha = client.ficha(issue.page)
+    candidate = marvel_issue_candidate(entry, issue, ficha)
+    try:   # la portada: una petición más la primera vez; si falla, la ficha vale igual
+        if ficha.cover_image:
+            attach_cover(candidate, client.cover(ficha.cover_image), image)
+    except (UniversoMarvelError, OSError):
+        pass
+    return candidate, []
+
+
+def resolve_tebeosfera_issue(series: Candidate, number: str, image: Path | None) -> tuple[Candidate | None, list[Candidate]]:
+    """El número `number` de la colección `series` (Tebeosfera) ya resuelto del todo, con su portada comparada
+    contra `image` si se puede descargar; si no se encuentra, los números más cercanos para elegir a mano."""
+    entry = tebeosfera_entry(series)
+    client = tb.TebeosferaClient(tb.TebeosferaIndex(TEBEOSFERA_DB))
+    issue = client.find_issue(entry, number)
+    if issue is None:
+        return None, [tebeosfera_alternative(entry, i) for i in client.nearest(entry, number, MAX_ALTERNATIVES)]
+    ficha = client.ficha(issue.page)
+    candidate = tebeosfera_issue_candidate(entry, issue, ficha)
+    try:
+        if ficha.cover_image:
+            attach_cover(candidate, client.cover(ficha.cover_image), image)
+    except (tb.TebeosferaError, OSError):
+        pass
+    return candidate, []
+
+
+def comicvine_find_issue(client: ComicVineClient, volume_id: int, number: str, publisher: str,
+                         image: Path | None) -> Candidate | None:
+    """El número `number` del volumen `volume_id` de ComicVine ya resuelto del todo, con su portada comparada
+    contra `image` si se puede descargar. None si ese número no existe en el volumen."""
+    records = client.issues(volume_id, number)
+    if not records:
+        return None
+    record = records[0]   # variantes de portada del mismo número no se distinguen aquí
+    candidate = comicvine_issue_candidate(comicvine_issue_detail(client, record), publisher)
+    image_dict = record.get("image") or {}
+    url = image_dict.get("medium_url") or image_dict.get("small_url")
+    if url:
+        try:
+            attach_cover(candidate, client.download(url), image)
+        except (ComicVineError, OSError):
+            pass
+    return candidate
 
 
 def identify(image: Path, library: Library | None, client: ComicVineClient | None,

@@ -51,7 +51,7 @@ class LibraryMixin:
         # se ve al indexar desde aquí mismo: antes solo había progreso en Ajustes → Cómics, y desde «Colección»
         # el botón no decía nada mientras tardaba
         self.quick_index_progress = Gtk.ProgressBar(show_text=True, hexpand=True, visible=False)
-        self.quick_index_info = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], visible=False)
+        self.quick_index_info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, visible=False)
         self.series_filter = Gtk.DropDown.new_from_strings(SERIES_FILTERS)
         self.series_filter.set_selected(SERIES_FILTERS.index(_("Todas")))   # por defecto se ve todo, no solo lo incompleto
         self.series_filter.connect("notify::selected", self._show_series)
@@ -120,9 +120,10 @@ class LibraryMixin:
         while (row := self.series_list.get_first_child()) is not None:
             self.series_list.remove(row)
         needle = self.series_search.get_text().strip().lower()
-        # en el orden de SERIES_FILTERS: incompletas, todas, sin todos sus metadatos y sin total indicado
-        keep = (lambda r: bool(r.missing), lambda r: True, lambda r: r.tagged < r.files,
-                lambda r: r.count is None)[self.series_filter.get_selected()]
+        # en el orden de SERIES_FILTERS: todas, completas, incompletas, sin total indicado y sin todos sus metadatos
+        keep = (lambda r: True, lambda r: r.status_key == "complete" and not any(r.gaps.values()),
+                lambda r: bool(r.missing), lambda r: r.count is None,
+                lambda r: r.tagged < r.files)[self.series_filter.get_selected()]
         shown = [r for r in self.series_reports if keep(r) and needle in r.name.lower()]
         for report in shown[:SERIES_SHOWN]:
             self.series_list.append(self._series_card(report))
@@ -202,16 +203,27 @@ class LibraryMixin:
     @staticmethod
     def _series_gaps_table(report):
         """Qué metadatos (de `CHECKED_FIELDS`) le faltan y a cuántos de sus archivos, uno por fila: desglosado de
-        verdad, no apretado en la misma frase que el resto (issue de «solo veo una lista, no el desglose»)."""
+        verdad, no apretado en la misma frase que el resto (issue de «solo veo una lista, no el desglose»). Con los
+        números de serie que sean, para no tener que abrir archivo a archivo cuál es (issue #63)."""
         fields = [field for field in CHECKED_FIELDS if report.gaps[field]]
         if not fields:
             return None
         table = MetaTable(Gtk.Grid(valign=Gtk.Align.START, halign=Gtk.Align.START, css_classes=["meta-table"]))
         table.head(meta_cell(_("Metadatos que faltan"), "meta-heading"))
         for field in fields:
-            table.full_row(meta_cell(CHECKED_LABELS[field], "meta-key"),
-                           meta_cell(_("{count}/{total}").format(count=report.gaps[field], total=report.files),
-                                    "meta-value"))
+            value = _("{count}/{total}").format(count=report.gaps[field], total=report.files)
+            parts = []
+            if numbers := sorted(report.gap_numbers.get(field, [])):
+                parts.append(_("nº {numbers}").format(numbers=ranges(numbers)))
+            if annual := sorted(report.annual_gap_numbers.get(field, [])):
+                # un Annual puede compartir número con la grapa regular: aparte, para no confundirlos
+                # (issue #63: parecía que a la grapa normal le faltaba, cuando era el Annual)
+                parts.append(_("Annual nº {numbers}").format(numbers=ranges(annual)))
+            if extra := sorted(report.extra_gap_numbers.get(field, [])):
+                parts.append(_("Extra nº {numbers}").format(numbers=ranges(extra)))
+            if parts:
+                value += " (" + "; ".join(parts) + ")"
+            table.full_row(meta_cell(CHECKED_LABELS[field], "meta-key"), meta_cell(value, "meta-value"))
         return table.grid
 
     def _series_load_cover(self, holder, path: str):
@@ -295,6 +307,7 @@ class LibraryMixin:
             later(self.index_progress.set_text, f"{done}/{total}")
             later(self.quick_index_progress.set_fraction, done / total)
             later(self.quick_index_progress.set_text, f"{done}/{total}")
+        stats = None
         try:
             stats = Library(LIBRARY_DB).index(folders, progress, self.cancel)
             message = (_("Nuevas: {stats_indexed} · sin cambios: {stats_unchanged} · ilegibles: {stats_failed} · eliminadas: {stats_removed} · metadatos leídos en archivos ya indexados: {stats_refreshed}").format(stats_indexed=stats.indexed, stats_unchanged=stats.unchanged, stats_failed=stats.failed, stats_removed=stats.removed, stats_refreshed=stats.refreshed))
@@ -310,17 +323,49 @@ class LibraryMixin:
                             + ", ".join(stats.unavailable))
         except Exception as error:  # noqa: BLE001
             message = _("Error al indexar: {error}").format(error=error)
-        later(self._index_done, message)
+        later(self._index_done, stats, message)
 
-    def _index_done(self, message):
+    def _index_done(self, stats, message: str):
         self.indexing = False
         set_icon_button(self.index_button, INDEX_ICON, _("Indexar / actualizar"))
         self.quick_index_button.set_icon_name(pick_icon(*INDEX_ICON))
         self.quick_index_button.set_tooltip_text(_("Indexar / actualizar"))
         self.quick_index_progress.set_visible(False)
-        self.quick_index_info.set_text(message)
+        while (child := self.quick_index_info.get_first_child()) is not None:
+            self.quick_index_info.remove(child)
+        dismiss = Gtk.Button(icon_name=pick_icon("window-close-symbolic"), css_classes=["flat"],
+                             halign=Gtk.Align.END, tooltip_text=_("Cerrar este resumen"))
+        dismiss.connect("clicked", lambda _button: self.quick_index_info.set_visible(False))
+        self.quick_index_info.append(dismiss)
+        self.quick_index_info.append(self._index_summary(stats) if stats is not None else
+                                     Gtk.Label(xalign=0, wrap=True, label=message, css_classes=["dim-label"]))
         self.quick_index_info.set_visible(True)
         self._refresh_library()
         self.index_info.set_text(self.index_info.get_text() + "\n" + message)
+
+    @staticmethod
+    def _index_summary(stats):
+        """El resultado de indexar en una tabla, no en un párrafo seguido: de un vistazo, no leyendo frase a
+        frase (issue #63)."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        table = MetaTable(Gtk.Grid(valign=Gtk.Align.START, halign=Gtk.Align.START, css_classes=["meta-table"]))
+        for label, value in ((_("Nuevas"), stats.indexed), (_("Sin cambios"), stats.unchanged),
+                            (_("Ilegibles"), stats.failed), (_("Eliminadas"), stats.removed),
+                            (_("Metadatos releídos"), stats.refreshed)):
+            table.full_row(meta_cell(label, "meta-key"), meta_cell(str(value), "meta-value"))
+        box.append(table.grid)
+        if stats.protected:
+            box.append(Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], label=_(
+                "Protegidos con contraseña: {count} (no se pueden leer).").format(count=stats.protected)))
+        if stats.failed_files:
+            shown = stats.failed_files[:5]
+            more = _(" (y {count} más)").format(count=stats.failed - len(shown)) if stats.failed > len(shown) else ""
+            box.append(Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], label=_("Ilegibles: ") + ", ".join(
+                f"{Path(f).name} ({reason})" for f, reason in shown) + more))
+        if stats.unavailable:
+            box.append(Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"],
+                                 label=_("Sin acceso o vacías (su índice se conserva): ")
+                                 + ", ".join(stats.unavailable)))
+        return box
 
     # ---- Ajustes -----------------------------------------------------------------------

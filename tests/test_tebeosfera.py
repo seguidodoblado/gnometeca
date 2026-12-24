@@ -237,6 +237,11 @@ def test_candidates_carry_the_series_then_the_issue_with_every_metadata_field(in
         "977293854800800020", "", "3.30", "issue", "numeros/daredevil_2019_panini_67.html")
     assert extra["Web"] == BASE + "numeros/daredevil_2019_panini_67.html" and "Datos de la edición (Tebeosfera):" in extra["NotesBlock"]
     assert extra["Title"] == "El Hombre Sin Miedo - Ritos de Reconciliación"
+    # «Metadatos colección» parte de este candidato de nivel «issue» (el único con número): tebeosfera_entry tiene que
+    # reconstruir el slug de la colección (`series_slug`), no el de la propia ficha del número (`extra["slug"]`,
+    # issue #63: antes se confundían y la colección no listaba ningún número)
+    assert extra["slug"] != "daredevil_2019_panini"   # el de esta ficha suelta, no el de la colección
+    assert tebeosfera_entry(issue).slug == "daredevil_2019_panini"
 
 
 def test_alternatives_and_pages_reached_by_browsing_resolve_like_any_single_issue(index):

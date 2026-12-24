@@ -4,6 +4,7 @@ Cada campo de serie se rellena, por orden, con: lo que ya tienen todos los archi
 el nombre de la carpeta o del archivo → lo tecleado en la pantalla principal. Un campo que los archivos ya tienen
 con el mismo valor en todos se muestra tal cual; si difieren, queda vacío y no se toca salvo que se escriba algo.
 """
+import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -23,13 +24,21 @@ from .comicinfo import (
     with_franchise,
     with_type,
 )
+from .gcd import IssueDetails
 from .i18n import _
+from .identify import (
+    CATALOG_SOURCES,
+    COMICVINE_METADATA,
+    MARVEL_METADATA,
+    MARVEL_PER_ISSUE,
+    Candidate,
+)
 from .naming import Values, looks_normalized
-from .umficha import NOTE_HEADINGS
+from .umficha import GCD_CREDITS_HEADING, NOTE_HEADINGS, compose_notes
 
-SERIES_FIELDS = ("Series", "Volume", "Year", "Month", "Day", "Count", "Publisher", "Imprint", "LanguageISO", "Web",
+SERIES_FIELDS = ("Series", "Volume", "Month", "Day", "Count", "Publisher", "Imprint", "LanguageISO", "Web",
                  "Notes", "Writer", "Penciller", "Inker", "Colorist", "Letterer", "CoverArtist", "Translator", "Editor",
-                 "Genre", "Characters")   # créditos: por lote, no por número
+                 "Genre", "Characters")   # créditos: por lote, no por número; Year es por archivo, como Number
 LANGUAGES = {"🇪🇸": "es", "🇺🇸": "en"}
 GCD_SERIES_URL = "https://www.comics.org/series/{}/"
 NO_CATEGORY = ""        # «no cambiar»
@@ -43,7 +52,7 @@ def merge_values(parsed: Values, gcd: Values | None = None, title: str = "") -> 
     if gcd is None:
         return parsed if normalized or not title.strip() else replace(parsed, nombre=title.strip())
     if not normalized:
-        return replace(gcd, contenido=parsed.contenido)
+        return gcd
     filled = {field: getattr(gcd, field) for field in ("nombre", "bandera", "edicion", "sello")
               if not getattr(parsed, field)}
     return replace(parsed, **filled)
@@ -53,19 +62,91 @@ def suggest_fields(values: Values, publisher: str = "", info=None) -> dict[str, 
     """Campos de ComicInfo a partir de los valores del nombre (y de la serie de GCD, si se eligió una)."""
     volume = values.volumen.strip()
     series = values.nombre.strip() if volume.isdigit() or not volume else f"{values.nombre.strip()} {volume}"
-    years = values.edicion.strip() or values.contenido.strip()
+    years = values.edicion.strip()
     year = re.match(r"\d{4}", years.replace(" ", ""))
-    content = values.contenido.strip()
     fields = {"Series": series, "Volume": volume if volume.isdigit() else "", "Year": year.group() if year else "",
               "Publisher": publisher.strip(), "Imprint": values.sello.strip(),
-              "LanguageISO": LANGUAGES.get(values.bandera, ""),
-              "Notes": f"Contenido original: {content}" if content else ""}
+              "LanguageISO": LANGUAGES.get(values.bandera, "")}
     if info is not None:
         fields["Web"] = GCD_SERIES_URL.format(info.id)
         fields["Publisher"] = fields["Publisher"] or info.publisher
         if info.issue_count:
             fields["Count"] = str(info.issue_count)
     return {key: value for key, value in fields.items() if value}
+
+
+def candidate_gcd_details(candidate: Candidate | None, gcd) -> IssueDetails | None:
+    """Los datos que GCD tiene del número elegido (no de la serie): del índice local si los trae, o los ya
+    consultados a su API pública al usar la ficha de un número que no estaba en el índice."""
+    if candidate is None or candidate.source != "GCD" or not candidate.extra.get("issue_id"):
+        return None
+    if api_details := candidate.extra.get("ApiIssueDetails"):
+        return IssueDetails(**json.loads(api_details))
+    if gcd is None:
+        return None
+    return gcd.issue_details(int(candidate.extra["issue_id"]))
+
+
+def candidate_fields(candidate: Candidate | None, single: bool, gcd=None, usa=None,
+                     usa_error: str = "") -> tuple[dict[str, str], dict[str, str], str, str, bool]:
+    """Lo que aporta una ficha ya elegida (`candidate`) a los metadatos de un archivo: (extra, per_issue, el
+    sobrescrito de editorial si lo trae, el aviso de dónde sale todo y si se pinta como advertencia).
+
+    `single` indica si es de un único archivo: créditos, mes, rotulación… solo tienen sentido ahí, nunca repartidos
+    igual entre todo un lote. El llamador decide el valor final de la editorial (`publisher or` lo que devuelva
+    esto), igual que hace con el resto de campos tecleados a mano."""
+    extra, per_issue, publisher, notice, notice_warning = {}, {}, "", "", False
+    if candidate is not None and candidate.source in CATALOG_SOURCES:
+        publisher = candidate.publisher
+        extra = {key: candidate.extra[key] for key in MARVEL_METADATA if single and candidate.extra.get(key)}
+        per_issue = {key: candidate.extra[key] for key in MARVEL_PER_ISSUE if single and candidate.extra.get(key)}
+        if candidate.brand:
+            extra["Imprint"] = candidate.brand
+    details = candidate_gcd_details(candidate, gcd) if single else None
+    if details is not None:   # créditos, género y personajes del número de GCD elegido
+        extra.update({key: value for key, value in details.credits.items() if value})
+        extra.update({"Genre": details.genre, "Characters": details.characters, "Year": details.date[0],
+                      "Month": details.date[1], "Day": details.date[2], "Web": candidate.url})
+        per_issue.update({"GTIN": details.barcode or details.isbn, "Summary": details.summary})
+        if details.story_lines:   # varias historias: quién hizo qué en cada una, en las Notas
+            per_issue["NotesBlock"] = "\n".join([GCD_CREDITS_HEADING, *details.story_lines])
+        notice = (_("Créditos, género y personajes: de la ficha del número en GCD (los de alguna historia, de la "
+                    "original reimpresa).") if details.inherited else
+                  _("Créditos, género y personajes: de la ficha del número en GCD."))
+    elif candidate is not None and candidate.source == "ComicVine" and single:
+        cv_extra = {key: candidate.extra[key] for key in COMICVINE_METADATA if candidate.extra.get(key)}
+        if cv_extra:
+            extra.update(cv_extra)
+            notice = _("Créditos, personajes, equipos y lugares: de la ficha del número en ComicVine.")
+        if candidate.extra.get("Summary"):
+            per_issue["Summary"] = candidate.extra["Summary"]
+        if candidate.extra.get("Title"):
+            per_issue["Title"] = candidate.extra["Title"]
+        extra["Web"] = candidate.url
+        publisher = candidate.publisher
+    if usa is not None:
+        extra.update({key: value for key, value in usa.credits.items() if value})
+        if usa.summary:   # la sinopsis de las historias, para el Resumen (solo si el archivo no lo tiene ya)
+            per_issue["Summary"] = usa.summary
+        if usa.story_lines:   # además de los campos (unión), el desglose de quién hizo qué en cada historia
+            per_issue["NotesBlock"] = compose_notes(candidate.extra.get("NotesUsa", ""), usa.story_lines,
+                                                    candidate.extra.get("NotesComments", ""))
+        if any(usa.credits.values()):
+            years = f" ({', '.join(str(year) for year in usa.years)})" if usa.years else ""
+            notice = _("Guion, lápiz, tinta y color: de las fichas USA de los originales que recoge este "
+                       "ejemplar{years}.").format(years=years)
+            if usa.approximate:
+                notice += " " + _("Revisa: de {titles} no se pudo saber qué historias son las de este ejemplar, "
+                                  "y se han incluido todas.").format(titles=", ".join(usa.approximate))
+                notice_warning = True
+        if usa.missing:
+            unread = _("No se pudo leer la ficha USA de: {titles}.").format(titles=", ".join(usa.missing))
+            notice = f"{notice} {unread}" if notice else unread
+            notice_warning = True
+    elif usa_error:
+        notice = _("No se pudieron consultar las fichas USA (guion, lápiz, tinta y color): {usa_error}").format(usa_error=usa_error)
+        notice_warning = True
+    return extra, per_issue, publisher, notice, notice_warning
 
 
 def append_block(existing: str, block: str) -> str:
@@ -173,21 +254,28 @@ def field_change(key: str, files: Sequence[tuple[Mapping[str, str], Mapping[str,
 def file_changes(series: Mapping[str, str], category: str, number: str, title: str, summary: str,
                  current: Mapping[str, str], pages: int = 0, extra: Mapping[str, str] | None = None,
                  kind: str = NO_TYPE, franchise: str = NO_TYPE, country: str = NO_TYPE,
-                 role: str = "") -> dict[str, str]:
-    """Todo lo que hay que dejar en un archivo: campos de serie + Nº + título + resumen + (si se eligieron) categoría,
-    Tipo, Franquicia y País, todos en `Tags` + `PageCount` (las páginas contadas en el propio archivo, que es la
-    fuente fiable) + `extra` (datos de un solo ejemplar, como el código de barras, que no pisan lo demás).
+                 role: str = "", year: str = "") -> dict[str, str]:
+    """Todo lo que hay que dejar en un archivo: campos de serie + Nº + año + título + resumen + (si se eligieron)
+    categoría, Tipo, Franquicia y País, todos en `Tags` + `PageCount` (las páginas contadas en el propio archivo, que
+    es la fuente fiable) + `extra` (datos de un solo ejemplar, como el código de barras, que no pisan lo demás).
 
     Franquicia solo se escribe si Tipo es «Americano», y País solo si es «Europeo» (Japonés no lleva nivel propio);
     si Tipo cambia a otra cosa, la que ya no aplica se borra para no dejar un dato huérfano. `role` (Annual, Extra…
     de este archivo en concreto, no del lote) va en `Format`: la colección es digital y ese campo ya no hace falta
-    para el formato físico. Si se vacía un rol que el archivo ya tenía, se borra, igual que con el Nº."""
+    para el formato físico. Si se vacía un rol que el archivo ya tenía, se borra, igual que con el Nº.
+
+    `year` es, como el Nº, un dato de este archivo en concreto (cada ejemplar tiene el suyo), no del lote entero."""
     changes = dict(series)
     number = number.strip()
     if number:
         changes["Number"] = str(int(number)) if number.isdigit() else number
     elif current.get("Number"):   # el usuario ha vaciado un Nº que el archivo ya tenía: se borra
         changes["Number"] = ""
+    year = year.strip()
+    if year:
+        changes["Year"] = year
+    elif current.get("Year"):   # el usuario ha vaciado un año que el archivo ya tenía: se borra
+        changes["Year"] = ""
     changes["Title"] = title.strip()
     changes["Summary"] = summary.strip()
     tags = current.get("Tags", "")

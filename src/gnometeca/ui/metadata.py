@@ -18,20 +18,15 @@ from ..covers import (
     COMIC_EXTENSIONS,
     list_pages,
 )
-from ..gcd import IssueDetails
 from ..i18n import _, ngettext
-from ..identify import (
-    CATALOG_SOURCES,
-    COMICVINE_METADATA,
-    MARVEL_METADATA,
-    MARVEL_PER_ISSUE,
-)
+from ..identify import CATALOG_SOURCES
 from ..library import Library
-from ..metadata import differs, write_batch
+from ..metadata import delete_batch, differs, write_batch
 from ..metadata import undo_last as undo_metadata
 from ..metaform import (
     LABELS,
     append_block,
+    candidate_fields,
     common_value,
     field_change,
     file_changes,
@@ -60,7 +55,6 @@ from ..settings import (
     UNIVERSOMARVEL_DB,
 )
 from ..translate import TranslationError
-from ..umficha import GCD_CREDITS_HEADING, compose_notes
 from ..universomarvel import (
     UniversoMarvelClient,
     UniversoMarvelIndex,
@@ -95,7 +89,7 @@ class _MetadataForm:
              "Day": _("opcional, 01-31"), "Count": _("los que tiene la serie"), "LanguageISO": _("es, en…"),
              "Genre": _("crimen, superhéroes…"),
              "Characters": _("Punisher, Micro…"), "Web": _("ficha de GCD u otra"),
-             "Notes": _("años del contenido original…"), "Writer": _("quien escribe"), "Penciller": _("quien dibuja"),
+             "Notes": _("comentarios de la edición…"), "Writer": _("quien escribe"), "Penciller": _("quien dibuja"),
              "Inker": _("quien entinta"), "Colorist": _("quien colorea"), "Letterer": _("quien rotula"),
              "CoverArtist": _("quien dibuja la portada"), "Translator": _("quien traduce"),
              "Editor": _("quien edita")}
@@ -190,6 +184,72 @@ class MetadataMixin:
         if target is not None:
             self._start_metadata(target, [target])
 
+    def _choose_delete_metadata_folder(self, _button):
+        """Borra el ComicInfo.xml entero de todos los cómics de una carpeta, de una sola vez: para empezar de cero
+        una colección entera, en vez de archivo a archivo (issue #63)."""
+        target = self._normalize_target()
+        if target is not None:
+            self._confirm_delete_folder_metadata(target.parent)
+            return
+        Gtk.FileDialog(title=_("Carpeta con los cómics")).select_folder(self, None, self._delete_metadata_folder_chosen)
+
+    def _delete_metadata_folder_chosen(self, dialog, result):
+        try:
+            folder = Path(dialog.select_folder_finish(result).get_path())
+        except GLib.Error:
+            return
+        self._confirm_delete_folder_metadata(folder)
+
+    def _confirm_delete_folder_metadata(self, folder: Path):
+        files = sorted((p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in COMIC_EXTENSIONS),
+                       key=lambda p: natural_key(p.name))
+        if not files:
+            self.status.set_text(_("No hay archivos de cómic directamente en {folder_name}.").format(folder_name=folder.name))
+            return
+        dialog = Gtk.AlertDialog(
+            message=ngettext("¿Borrar el ComicInfo.xml del archivo de «{folder_name}»?",
+                             "¿Borrar el ComicInfo.xml de los {count} archivos de «{folder_name}»?",
+                             len(files)).format(count=len(files), folder_name=folder.name),
+            detail=_("Se quita entero de cada uno; los cómics no se tocan. Se puede recuperar con «Deshacer» en "
+                    "Ajustes, como cualquier otra escritura de metadatos."),
+            buttons=[_("Cancelar"), _("Borrar")], cancel_button=0, default_button=0, modal=True)
+
+        def chosen(source, result):
+            try:
+                answer = source.choose_finish(result)
+            except GLib.Error:
+                return   # se cerró sin elegir
+            if answer == 1:
+                self._delete_folder_metadata(folder, files)
+        dialog.choose(self, None, chosen)
+
+    def _delete_folder_metadata(self, folder: Path, files: list[Path]):
+        self.status.set_text(_("Borrando metadatos de {count} archivo(s)…").format(count=len(files)))
+
+        def progress(done, total):
+            later(self.status.set_text, _("Borrando metadatos… {done}/{total}").format(done=done, total=total))
+
+        def run():
+            library = Library(LIBRARY_DB) if LIBRARY_DB.exists() else None
+            result = delete_batch(files, METADATA_LOG, library, progress)
+            later(self._folder_metadata_deleted, folder, result)
+        Thread(target=run, daemon=True).start()
+
+    def _folder_metadata_deleted(self, folder: Path, result):
+        self._refresh_series()
+        if self.source_file is not None and self.source_file in result.written:
+            self._refresh_meta()
+        message = _("ComicInfo.xml borrado de {count} archivo(s) de «{folder_name}».").format(
+            count=len(result.written), folder_name=folder.name)
+        if result.written:
+            message += " " + _("«Deshacer» en Ajustes lo recupera.")
+        if result.unchanged:
+            message += " " + _("{count} ya no tenían.").format(count=len(result.unchanged))
+        if result.failed:
+            message += " " + _("{count} fallaron: ").format(count=len(result.failed)) + "; ".join(
+                f"{p.name}: {e}" for p, e in result.failed[:3])
+        self.status.set_text(message)
+
     def _start_metadata(self, where: Path, files: list[Path]):
         self.status.set_text(_("Leyendo los metadatos de {files_count} archivo(s)…").format(files_count=len(files)))
         chosen = self.selected   # con una ficha de Universo Marvel y un solo archivo, también las fichas USA
@@ -232,75 +292,11 @@ class MetadataMixin:
         values = merge_values(parse_name(where.stem if where.is_file() else where.name),
                               suggest_values(self.selected) if catalog else
                               series_values(info) if info is not None else None, title)
-        extra, per_issue = {}, {}
-        if catalog:
-            publisher = publisher or self.selected.publisher
-            # Mes, traducción, rotulación… son de UN ejemplar: solo se ofrecen si se etiqueta un único archivo
-            extra = {key: self.selected.extra[key] for key in MARVEL_METADATA
-                     if len(files) == 1 and self.selected.extra.get(key)}
-            per_issue = {key: self.selected.extra[key] for key in MARVEL_PER_ISSUE
-                         if len(files) == 1 and self.selected.extra.get(key)}
-            if self.selected.brand:
-                extra["Imprint"] = self.selected.brand
-        notice = ""
-        notice_warning = False   # el aviso se pinta como advertencia (no por su texto, que se traduce)
-        details = self._gcd_issue_details(gcd) if len(files) == 1 else None
-        if details is not None:   # créditos, género y personajes del número de GCD elegido
-            extra.update({key: value for key, value in details.credits.items() if value})
-            extra.update({"Genre": details.genre, "Characters": details.characters,
-                          "Year": details.date[0], "Month": details.date[1], "Day": details.date[2],
-                          "Web": self.selected.url})
-            per_issue.update({"GTIN": details.barcode or details.isbn, "Summary": details.summary})
-            if details.story_lines:   # varias historias: quién hizo qué en cada una, en las Notas
-                per_issue["NotesBlock"] = "\n".join([GCD_CREDITS_HEADING, *details.story_lines])
-            notice = (_("Créditos, género y personajes: de la ficha del número en GCD (los de alguna historia, de la "
-                        "original reimpresa).") if details.inherited else
-                      _("Créditos, género y personajes: de la ficha del número en GCD."))
-        elif self.selected is not None and self.selected.source == "ComicVine" and len(files) == 1:
-            cv_extra = {key: self.selected.extra[key] for key in COMICVINE_METADATA if self.selected.extra.get(key)}
-            if cv_extra:
-                extra.update(cv_extra)
-                notice = _("Créditos, personajes, equipos y lugares: de la ficha del número en ComicVine.")
-            if self.selected.extra.get("Summary"):
-                per_issue["Summary"] = self.selected.extra["Summary"]
-            extra["Web"] = self.selected.url
-            publisher = publisher or self.selected.publisher
-        if usa is not None:
-            extra.update({key: value for key, value in usa.credits.items() if value})
-            if usa.summary:   # la sinopsis de las historias, para el Resumen (solo si el archivo no lo tiene ya)
-                per_issue["Summary"] = usa.summary
-            if usa.story_lines:   # además de los campos (unión), el desglose de quién hizo qué en cada historia
-                per_issue["NotesBlock"] = compose_notes(self.selected.extra.get("NotesUsa", ""), usa.story_lines,
-                                                        self.selected.extra.get("NotesComments", ""))
-            if any(usa.credits.values()):
-                years = f" ({', '.join(str(year) for year in usa.years)})" if usa.years else ""
-                notice = _("Guion, lápiz, tinta y color: de las fichas USA de los originales que recoge este "
-                           "ejemplar{years}.").format(years=years)
-                if usa.approximate:
-                    notice += " " + _("Revisa: de {titles} no se pudo saber qué historias son las de este ejemplar, "
-                                      "y se han incluido todas.").format(titles=", ".join(usa.approximate))
-                    notice_warning = True
-            if usa.missing:
-                unread = _("No se pudo leer la ficha USA de: {titles}.").format(titles=", ".join(usa.missing))
-                notice = f"{notice} {unread}" if notice else unread
-                notice_warning = True
-        elif usa_error:
-            notice = _("No se pudieron consultar las fichas USA (guion, lápiz, tinta y color): {usa_error}").format(usa_error=usa_error)
-            notice_warning = True
+        extra, per_issue, candidate_publisher, notice, notice_warning = candidate_fields(
+            self.selected, len(files) == 1, gcd, usa, usa_error)
+        publisher = publisher or candidate_publisher
         self._open_metadata_dialog(where, files, infos, values, publisher, info, extra, counts, per_issue, notice,
                                    notice_warning)
-
-    def _gcd_issue_details(self, gcd):
-        """Los datos que GCD tiene del número elegido (no de la serie): del índice local si los trae, o los ya
-        consultados a su API pública al usar la ficha de un número que no estaba en el índice."""
-        chosen = self.selected
-        if chosen is None or chosen.source != "GCD" or not chosen.extra.get("issue_id"):
-            return None
-        if api_details := chosen.extra.get("ApiIssueDetails"):
-            return IssueDetails(**json.loads(api_details))
-        if gcd is None:
-            return None
-        return gcd.issue_details(int(chosen.extra["issue_id"]))
 
     def _open_metadata_dialog(self, where: Path, files: list[Path], infos: list, values: Values, publisher: str,
                               gcd_info, extra=None, counts=None, per_issue=None, notice: str = "",
@@ -312,7 +308,10 @@ class MetadataMixin:
         if (per_issue or {}).get("NotesBlock"):   # ejemplares USA y comentarios de la ficha, bajo lo que ya haya
             texts["Notes"] = append_block(texts.get("Notes", ""), per_issue["NotesBlock"])
         single = len(files) == 1 and not where.is_dir()   # un archivo: sus datos van en el formulario, no en una lista
-        window = Gtk.Window(title=_("Metadatos"), transient_for=self, modal=True, default_width=820, default_height=760)
+        # ni `modal` ni `transient_for`: igual que en «Normalizar nombre/carpeta», para que se pueda maximizar
+        # (issue #63)
+        window = Gtk.Window(title=_("Metadatos"), application=self.get_application(), default_width=820,
+                            default_height=760)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=12, margin_bottom=12,
                         margin_start=14, margin_end=14)
         window.set_child(outer)
@@ -331,10 +330,14 @@ class MetadataMixin:
         for path, (info, error) in zip(files, infos, strict=True):
             number = detect_number(path.stem)[0] or (info or {}).get("Number", "")
             role = (info or {}).get("Format", "") or detect_role(path.stem)
+            year = (info or {}).get("Year", "") or suggested.get("Year", "")
             include = Gtk.CheckButton(active=info is not None, sensitive=info is not None,
                                       tooltip_text=_("Escribir los metadatos de este archivo"))
             number_entry = Gtk.Entry(text=number, width_chars=5, placeholder_text=_("Nº"),
                                      tooltip_text=_("Número de ejemplar (se toma del nombre del archivo)"))
+            year_entry = Gtk.Entry(text=year, width_chars=5, placeholder_text=_("Año"),
+                                   tooltip_text=_("Año de este ejemplar (se toma de su propio ComicInfo.xml, si ya "
+                                                  "lo tiene)."))
             role_entry = Gtk.Entry(text=role, width_chars=8, placeholder_text=_("Formato"),
                                    tooltip_text=_("Annual, Extra… (vacío = ejemplar regular)."))
             title_entry = Gtk.Entry(text=(info or {}).get("Title", "") or (per_issue or {}).get("Title", ""),
@@ -344,11 +347,11 @@ class MetadataMixin:
             summary_entry = NotesBox(summary_text, _("Resumen del ejemplar (opcional)"))
             state_label = Gtk.Label(xalign=0, width_chars=14, ellipsize=Pango.EllipsizeMode.END, tooltip_text=error)
             if not single:
-                listing.append(self._metadata_row(path, error, include, number_entry, role_entry, title_entry,
-                                                  summary_entry, state_label))
+                listing.append(self._metadata_row(path, error, include, number_entry, year_entry, role_entry,
+                                                  title_entry, summary_entry, state_label))
             rows.append({"path": path, "info": info, "error": error, "include": include, "number": number_entry,
-                         "role": role_entry, "title": title_entry, "summary": summary_entry, "state": state_label,
-                         "changes": None, "pages": (counts or {}).get(path, 0)})
+                         "year": year_entry, "role": role_entry, "title": title_entry, "summary": summary_entry,
+                         "state": state_label, "changes": None, "pages": (counts or {}).get(path, 0)})
 
         general = form.grid()
         form.place(general, "Series", 0, 0, 6 if not single else 4)
@@ -360,9 +363,12 @@ class MetadataMixin:
             form.own(general, "Title", _("Título"), rows[0]["title"], 0, 2, 4)
             form.own(general, "Format", _("Formato"), rows[0]["role"], 4, 2, 2)
         for line, keys in enumerate((("Publisher", "Imprint"), ("Year", "Month", "Day") if single else
-                                     ("Year", "Month", "Day", "Count"), ("LanguageISO",)), 3):
+                                     ("Month", "Day", "Count"), ("LanguageISO",)), 3):
             width = (8 if not single else 6) // len(keys)
             for index, key in enumerate(keys):
+                if key == "Year":   # por archivo, como el Nº: no es un campo común a todo el lote
+                    form.own(general, "Year", _("Año"), rows[0]["year"], index * width, line, width)
+                    continue
                 form.place(general, key, index * width, line, width)
         wanted = initial_category(good)
         names = ("", *CATEGORIES)
@@ -442,13 +448,14 @@ class MetadataMixin:
         also = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], visible=False)
         problem = Gtk.Label(xalign=0, wrap=True)
         problem.add_css_class("error")
+        write_progress = Gtk.ProgressBar(show_text=False, visible=False)   # avance al escribir (issue #63)
         buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
         cancel = icon_button(STOP_ICON, _("Cancelar"))
         apply = icon_button(("emblem-ok-symbolic", "object-select-symbolic"), _("Escribir metadatos"))
         apply.add_css_class("suggested-action")
         for widget in (cancel, apply):
             buttons.append(widget)
-        for widget in (Gtk.Separator(), summary, also, problem, buttons):
+        for widget in (Gtk.Separator(), summary, also, problem, write_progress, buttons):
             outer.append(widget)
         state = {"busy": False}
 
@@ -493,7 +500,12 @@ class MetadataMixin:
                                            r["summary"].get_text(), r["info"], r["pages"],
                                            {key: (per_issue or {}).get(key, "") for key in ("GTIN", "BlackAndWhite")},
                                            chosen_kind(), chosen_franchise(), chosen_country(),
-                                           r["role"].get_text())
+                                           r["role"].get_text(), r["year"].get_text())
+                    try:
+                        build_xml(None, changes)   # el año es de este archivo: si está mal, no bloquea a los demás
+                    except MetadataError as error:
+                        r["state"].set_text(str(error))
+                        continue
                     if differs(r["info"], changes):
                         r["changes"] = changes
                         r["state"].set_text(_("se modifica") if r["info"] else _("se crea"))
@@ -519,6 +531,7 @@ class MetadataMixin:
 
         def finished(result):
             state["busy"] = False
+            write_progress.set_visible(False)
             self._refresh_series()
             if self.source_file in result.written:
                 self._refresh_meta()
@@ -540,16 +553,19 @@ class MetadataMixin:
             for widget in (cancel, apply):
                 widget.set_sensitive(False)
             library = Library(LIBRARY_DB) if LIBRARY_DB.exists() else None
+            write_progress.set_fraction(0)
+            write_progress.set_visible(True)
 
             def progress(done, total):
                 later(summary.set_text, _("Escribiendo… {done}/{total}").format(done=done, total=total))
+                later(write_progress.set_fraction, done / total if total else 1)
 
             def run():
                 later(finished, write_batch(items, METADATA_LOG, library, progress))
             Thread(target=run, daemon=True).start()
 
-        for entry in (*entries.values(), *(r["number"] for r in rows), *(r["role"] for r in rows),
-                     *(r["title"] for r in rows), *(r["summary"] for r in rows)):
+        for entry in (*entries.values(), *(r["number"] for r in rows), *(r["year"] for r in rows),
+                     *(r["role"] for r in rows), *(r["title"] for r in rows), *(r["summary"] for r in rows)):
             entry.connect("changed", refresh)
         category.connect("notify::selected", refresh)
         for dropdown in (kind, franchise, country, manga):
@@ -560,7 +576,8 @@ class MetadataMixin:
         apply.connect("clicked", do_apply)
         self.metadata_dialog = {"window": window, "entries": entries, "category": category, "kind": kind,
                                 "franchise": franchise, "country": country, "manga": manga, "rows": rows,
-                                "summary": summary, "problem": problem, "apply": apply}   # para las pruebas
+                                "summary": summary, "problem": problem, "apply": apply,
+                                "write_progress": write_progress}   # para las pruebas
         refresh()
         window.present()
         entries["Series"].grab_focus()
@@ -668,15 +685,16 @@ class MetadataMixin:
         placeholder gris) pasa fácilmente desapercibida junto al número y el título."""
         header = Gtk.Box(spacing=8, margin_start=6, margin_end=6, css_classes=["dim-label"])
         blank = Gtk.Label(label="")   # alinea con la casilla «incluir» de cada fila, que no lleva rótulo
-        labels = ((_("Archivo"), 18), (_("Nº"), 5), (_("Formato"), 8), (_("Título"), 16), (_("Estado"), 14))
+        labels = ((_("Archivo"), 18), (_("Nº"), 5), (_("Año"), 5), (_("Formato"), 8), (_("Título"), 16),
+                 (_("Estado"), 14))
         header.append(blank)
         for text, width in labels:
             header.append(Gtk.Label(label=text, xalign=0, width_chars=width, hexpand=text == _("Título")))
         return header
 
     @staticmethod
-    def _metadata_row(path: Path, error: str, include, number, role, title, summary, state_label) -> Gtk.Box:
-        """Un archivo de la carpeta: incluirlo, su número, formato, título y estado; el resumen, al desplegarlo."""
+    def _metadata_row(path: Path, error: str, include, number, year, role, title, summary, state_label) -> Gtk.Box:
+        """Un archivo de la carpeta: incluirlo, su número, año, formato, título y estado; el resumen, al desplegarlo."""
         row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=4, margin_bottom=4,
                       margin_start=6, margin_end=6)
         line = Gtk.Box(spacing=8)
@@ -684,7 +702,7 @@ class MetadataMixin:
                          max_width_chars=26, tooltip_text=error or str(path))
         unfold = Gtk.ToggleButton(icon_name=pick_icon("pan-down-symbolic"), has_frame=False,
                                   tooltip_text=_("Resumen del ejemplar"))
-        for widget in (include, name, number, role, title, state_label, unfold):
+        for widget in (include, name, number, year, role, title, state_label, unfold):
             line.append(widget)
         revealer = Gtk.Revealer(child=summary)
         unfold.bind_property("active", revealer, "reveal-child")

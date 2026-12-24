@@ -114,6 +114,22 @@ def test_modern_template_ficha_reads_format_price_barcode_and_ignores_commented_
     assert ficha.stories[1].credits == {"Traducci\xf3n": "Ra\xfal Sastre"}         # «-» es «desconocido», no un nombre
 
 
+def test_a_ficha_reads_the_series_page_from_its_own_header_logo():
+    """Toda ficha enlaza en su cabecera, con el logotipo de la editorial, a la página de su propia serie: hace falta
+    para «Metadatos colección» cuando se llega a la ficha navegando, sin haberla buscado antes por serie (issue #63:
+    sin esto, `entry.page` era el de la propia ficha, y la serie no listaba ningún número)."""
+    html = ('<HTML><HEAD><TITLE>Alpha Flight vol.1 n\xba 1 - Forum</TITLE></HEAD><BODY>'
+           '<TABLE><TR><TH><A HREF="../aphff_v1.html"><IMG SRC="../imagen/logoforum.jpg"></A></TH></TR></TABLE>'
+           '</BODY></HTML>')
+    ficha = _ficha(html)
+    assert ficha.series_page == "aphff_v1.html"
+
+
+def test_a_ficha_without_the_header_logo_leaves_the_series_page_empty():
+    ficha = _ficha(OLD)   # sin ese logotipo en el fixture: no se inventa nada
+    assert ficha.series_page == ""
+
+
 def test_credit_joins_roles_across_stories_without_repeating_and_splits_pairs():
     ficha = _ficha(NEW)
     assert ficha.credit("Rotulaci\xf3n") == "Norma Cuadrat, Marina Ariza"
@@ -270,7 +286,9 @@ def test_issue_candidate_carries_the_edition_data_and_feeds_normalization_and_me
     values = suggest_values(candidate)
     assert (values.nombre, values.volumen, values.bandera, values.edicion, values.numero) == (
         "Alerta", "2", FLAGS["es"], "2020", "7")
-    assert (values.editorial, values.sello, values.contenido) == ("Panini Comics", "", "")   # el contenido lo pones tú
+    # sin un sello distinto que se sepa con certeza (solo Forum/Planeta lo tiene), se sugiere el nombre de la
+    # propia web («Panini»): se corrige a mano si no encaja
+    assert (values.editorial, values.sello) == ("Panini Comics", "Panini")
 
 
 def test_issue_candidate_for_a_special_without_number_or_volume_uses_the_catalog_title():

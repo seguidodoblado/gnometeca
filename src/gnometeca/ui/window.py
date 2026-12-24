@@ -27,6 +27,7 @@ from .constants import (
     WINDOW_WIDTH,
 )
 from .cvpanel import ComicVineCharactersMixin
+from .fillcollection import FillCollectionMixin
 from .handbook import HandbookMixin
 from .icons import ensure_icons, icon_file
 from .identify import IdentifyMixin
@@ -59,7 +60,7 @@ from .workshop import WorkshopMixin
 ICONS = Path(__file__).resolve().parent.parent / "assets" / "icons"
 
 
-class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixin, ChatAppsMixin, ComicVineCharactersMixin, HandbookMixin, IdentifyMixin, LibraryMixin, LocalPanelMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, RpgMixin, VersionMixin, SettingsMixin, ShelfMixin, ViewerMixin, WorkshopMixin, Gtk.ApplicationWindow):
+class Window(AssistantMixin, BackupMixin, CatalogPanelMixin, CharacterSearchMixin, ChatAppsMixin, ComicVineCharactersMixin, FillCollectionMixin, HandbookMixin, IdentifyMixin, LibraryMixin, LocalPanelMixin, MetadataMixin, NormalizersMixin, PreviewMixin, ResultsMixin, RpgMixin, VersionMixin, SettingsMixin, ShelfMixin, ViewerMixin, WorkshopMixin, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Gnometeca")
         self.set_default_size(WINDOW_WIDTH, WINDOW_HEIGHT)

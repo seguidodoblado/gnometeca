@@ -11,41 +11,26 @@ from ..gcd_api import GcdApiClient, GcdApiError
 from ..i18n import _
 from ..identify import (
     CATALOG_SOURCES,
+    MAX_ALTERNATIVES,
     Candidate,
-    alternative_candidate,
-    attach_cover,
     comicvine_alternative_candidate,
-    comicvine_issue_candidate,
-    comicvine_issue_detail,
+    comicvine_find_issue,
     ficha_key,
     gcd_issue_candidate,
-    marvel_issue_candidate,
     page_candidate,
-    tebeosfera_alternative,
-    tebeosfera_entry,
-    tebeosfera_issue_candidate,
+    resolve_marvel_issue,
+    resolve_tebeosfera_issue,
     tebeosfera_page_candidate,
 )
 from ..metaform import LABELS
-from ..settings import (
-    TEBEOSFERA_DB,
-    UNIVERSOMARVEL_DB,
-)
-from ..tebeosfera import TebeosferaClient, TebeosferaError, TebeosferaIndex
-from ..universomarvel import Entry as MarvelEntry
-from ..universomarvel import (
-    UniversoMarvelClient,
-    UniversoMarvelError,
-    UniversoMarvelIndex,
-    ficha_page,
-)
+from ..tebeosfera import TebeosferaError
+from ..universomarvel import UniversoMarvelError, ficha_page
 from . import webfilter
 from .constants import (
     ASSISTANT_WIDTH,
     COVER_WIDTH,
     GCD_HOST,
     GCD_SITE,
-    MAX_ALTERNATIVES,
     MAX_SERIES_AUTOLOAD,
     MIN_PANEL_WIDTH,
     PANEL_FRAME,
@@ -286,7 +271,7 @@ class PreviewMixin:
 
         def run():
             fetch = (self._fetch_comicvine if site == "ComicVine" else
-                     self._fetch_tebeosfera if site == "Tebeosfera" else self._fetch_marvel)
+                     resolve_tebeosfera_issue if site == "Tebeosfera" else resolve_marvel_issue)
             try:
                 candidate, others = fetch(series, number, image)
             except (UniversoMarvelError, TebeosferaError, ComicVineError, OSError) as error:
@@ -302,41 +287,6 @@ class PreviewMixin:
                 later(self._marvel_resolved, request, series, candidate, "")
         Thread(target=run, daemon=True).start()
 
-    @staticmethod
-    def _fetch_marvel(series: Candidate, number: str, image) -> tuple[Candidate | None, list[Candidate]]:
-        entry = MarvelEntry(series.extra.get("index_publisher", ""), series.extra.get("section", ""), series.title,
-                            series.extra["page"])
-        client = UniversoMarvelClient(UniversoMarvelIndex(UNIVERSOMARVEL_DB))
-        issue = client.find_issue(entry, number)
-        if issue is None:
-            # una serie que lista sus fichas por título (Amalgam…) no tiene «nº 1»: se ofrecen tal cual
-            others = [i for i in client.series_issues(entry) if i.page.startswith("esp/")][:MAX_ALTERNATIVES]
-            return None, [alternative_candidate(entry, i) for i in others]
-        ficha = client.ficha(issue.page)
-        candidate = marvel_issue_candidate(entry, issue, ficha)
-        try:   # la portada: una petición más la primera vez; si falla, la ficha vale igual
-            if ficha.cover_image:
-                attach_cover(candidate, client.cover(ficha.cover_image), image)
-        except (UniversoMarvelError, OSError):
-            pass
-        return candidate, []
-
-    @staticmethod
-    def _fetch_tebeosfera(series: Candidate, number: str, image) -> tuple[Candidate | None, list[Candidate]]:
-        entry = tebeosfera_entry(series)
-        client = TebeosferaClient(TebeosferaIndex(TEBEOSFERA_DB))
-        issue = client.find_issue(entry, number)
-        if issue is None:   # los números más cercanos al escrito, para elegir a mano
-            return None, [tebeosfera_alternative(entry, i) for i in client.nearest(entry, number, MAX_ALTERNATIVES)]
-        ficha = client.ficha(issue.page)
-        candidate = tebeosfera_issue_candidate(entry, issue, ficha)
-        try:
-            if ficha.cover_image:
-                attach_cover(candidate, client.cover(ficha.cover_image), image)
-        except (TebeosferaError, OSError):
-            pass
-        return candidate, []
-
     def _fetch_comicvine(self, series: Candidate, number: str, image) -> tuple[Candidate | None, list[Candidate]]:
         """A diferencia de Marvel/Tebeosfera (con índice local), aquí «lo más cercano al número» no es posible sin
         traer el índice entero: se ofrece sencillamente el principio de la serie, por número."""
@@ -344,27 +294,11 @@ class PreviewMixin:
         volume_id = int(series.extra.get("volume_id") or 0)
         wanted = series.number or number
         if wanted:
-            candidate = self._comicvine_find_issue(client, volume_id, wanted, series.publisher, image)
+            candidate = comicvine_find_issue(client, volume_id, wanted, series.publisher, image)
             if candidate is not None:
                 return candidate, []
         found, _total = client.volume_issues(volume_id, limit=MAX_ALTERNATIVES)
         return None, [comicvine_alternative_candidate(series, item) for item in found]
-
-    @staticmethod
-    def _comicvine_find_issue(client, volume_id: int, number: str, publisher: str, image) -> Candidate | None:
-        records = client.issues(volume_id, number)
-        if not records:
-            return None
-        record = records[0]   # variantes de portada del mismo número no se distinguen aquí
-        candidate = comicvine_issue_candidate(comicvine_issue_detail(client, record), publisher)
-        image_dict = record.get("image") or {}
-        url = image_dict.get("medium_url") or image_dict.get("small_url")
-        if url:
-            try:
-                attach_cover(candidate, client.download(url), image)
-            except (ComicVineError, OSError):
-                pass
-        return candidate
 
     # ---- Índice de una serie de ComicVine (sin número escrito) ----------------------------------
     def _show_comicvine_series(self, series: Candidate):
@@ -466,7 +400,7 @@ class PreviewMixin:
 
         def run():
             try:
-                candidate = self._comicvine_find_issue(client, volume_id, issue.number, series.publisher, image)
+                candidate = comicvine_find_issue(client, volume_id, issue.number, series.publisher, image)
             except ComicVineError as error:
                 later(self._cv_preview_failed, request, preview, str(error))
             else:

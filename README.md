@@ -38,8 +38,7 @@ todo vive en tu equipo.
   editada en España de [Tebeosfera](https://www.tebeosfera.com/), ComicVine y tu propia colección.
 - **Lee** tus cómics con su propio lector (carrusel, ajustes de imagen, lupa, modo manga) y navega la colección por
   portadas en una estantería visual, por tipo, franquicia o país y serie.
-- **Normaliza** los nombres de archivos y carpetas según un patrón configurable, con deshacer, y ayuda para averiguar
-  los años del material original (Universo Marvel o ComicVine).
+- **Normaliza** los nombres de archivos y carpetas según un patrón configurable, con deshacer.
 - **Escribe metadatos** `ComicInfo.xml` (el formato que entienden Kavita, Komga y ComicTagger), con deshacer y con
   datos de las fichas de Universo Marvel y de Tebeosfera.
 - **Copias de seguridad** verificadas de sus índices y ajustes, con restauración.
@@ -116,8 +115,7 @@ everything lives on your own machine.
   comic published in Spain from [Tebeosfera](https://www.tebeosfera.com/), ComicVine and your own collection.
 - **Reads** your comics with its own reader (carousel, image fit, magnifier, manga mode) and browses the collection
   by covers in a visual shelf, by type, franchise or country, and series.
-- **Normalizes** file and folder names following a configurable pattern, with undo, and helps find the years of the
-  original material (Universo Marvel or ComicVine).
+- **Normalizes** file and folder names following a configurable pattern, with undo.
 - **Writes** `ComicInfo.xml` metadata (the format read by Kavita, Komga and ComicTagger), with undo and data from
   Universo Marvel and Tebeosfera records.
 - **Verified backups** of its indexes and settings, with restore.
