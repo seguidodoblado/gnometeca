@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gnometeca 0.43.1\n"
 "Report-Msgid-Bugs-To: jose.antonio.seguido@gmail.com\n"
-"POT-Creation-Date: 2026-12-19 03:26+0100\n"
+"POT-Creation-Date: 2026-12-24 03:19+0100\n"
 "PO-Revision-Date: 2026-10-04 19:02\n"
 "Last-Translator: José Antonio Seguido Doblado <jose.antonio.seguido@gmail."
 "com>\n"
@@ -166,7 +166,7 @@ msgstr "That issue is not in your GCD index."
 
 #: src/gnometeca/catalogview.py:168 src/gnometeca/catalogview.py:171
 #: src/gnometeca/catalogview.py:265 src/gnometeca/catalogview.py:294
-#: src/gnometeca/metaform.py:294
+#: src/gnometeca/metaform.py:382
 msgid "Fecha"
 msgstr "Date"
 
@@ -180,62 +180,62 @@ msgid "Precio"
 msgstr "Price"
 
 #: src/gnometeca/catalogview.py:169 src/gnometeca/catalogview.py:267
-#: src/gnometeca/catalogview.py:300 src/gnometeca/metaform.py:224
+#: src/gnometeca/catalogview.py:300 src/gnometeca/metaform.py:312
 #: src/gnometeca/ui/results.py:130
 msgid "Código de barras"
 msgstr "Barcode"
 
-#: src/gnometeca/catalogview.py:172 src/gnometeca/metaform.py:215
-#: src/gnometeca/ui/localpanel.py:33 src/gnometeca/ui/metadata.py:87
+#: src/gnometeca/catalogview.py:172 src/gnometeca/metaform.py:303
+#: src/gnometeca/ui/localpanel.py:33 src/gnometeca/ui/metadata.py:81
 #: src/gnometeca/ui/results.py:128
 msgid "Serie"
 msgstr "Series"
 
-#: src/gnometeca/catalogview.py:173 src/gnometeca/metaform.py:307
-#: src/gnometeca/ui/metadata.py:395
+#: src/gnometeca/catalogview.py:173 src/gnometeca/metaform.py:395
+#: src/gnometeca/ui/metadata.py:401
 msgid "País"
 msgstr "Country"
 
 #: src/gnometeca/catalogview.py:174 src/gnometeca/comicinfo.py:53
-#: src/gnometeca/metaform.py:217 src/gnometeca/ui/localpanel.py:34
-#: src/gnometeca/ui/metadata.py:90
+#: src/gnometeca/metaform.py:305 src/gnometeca/ui/localpanel.py:34
+#: src/gnometeca/ui/metadata.py:84
 msgid "Guion"
 msgstr "Script"
 
-#: src/gnometeca/catalogview.py:174 src/gnometeca/metaform.py:217
-#: src/gnometeca/ui/localpanel.py:34 src/gnometeca/ui/metadata.py:90
+#: src/gnometeca/catalogview.py:174 src/gnometeca/metaform.py:305
+#: src/gnometeca/ui/localpanel.py:34 src/gnometeca/ui/metadata.py:84
 msgid "Lápiz"
 msgstr "Pencils"
 
-#: src/gnometeca/catalogview.py:174 src/gnometeca/metaform.py:217
-#: src/gnometeca/ui/metadata.py:90
+#: src/gnometeca/catalogview.py:174 src/gnometeca/metaform.py:305
+#: src/gnometeca/ui/metadata.py:84
 msgid "Tinta"
 msgstr "Inks"
 
 #: src/gnometeca/catalogview.py:174 src/gnometeca/catalogview.py:266
-#: src/gnometeca/catalogview.py:295 src/gnometeca/metaform.py:218
-#: src/gnometeca/ui/metadata.py:91
+#: src/gnometeca/catalogview.py:295 src/gnometeca/metaform.py:306
+#: src/gnometeca/ui/metadata.py:85
 msgid "Color"
 msgstr "Colors"
 
-#: src/gnometeca/catalogview.py:175 src/gnometeca/metaform.py:218
-#: src/gnometeca/ui/metadata.py:91
+#: src/gnometeca/catalogview.py:175 src/gnometeca/metaform.py:306
+#: src/gnometeca/ui/metadata.py:85
 msgid "Rotulación"
 msgstr "Lettering"
 
-#: src/gnometeca/catalogview.py:175 src/gnometeca/metaform.py:219
-#: src/gnometeca/ui/metadata.py:92 src/gnometeca/ui/rpgrecordview.py:2059
+#: src/gnometeca/catalogview.py:175 src/gnometeca/metaform.py:307
+#: src/gnometeca/ui/metadata.py:86 src/gnometeca/ui/rpgrecordview.py:2059
 msgid "Traducción"
 msgstr "Translation"
 
 #: src/gnometeca/catalogview.py:175 src/gnometeca/catalogview.py:266
-#: src/gnometeca/catalogview.py:297 src/gnometeca/metaform.py:218
-#: src/gnometeca/ui/metadata.py:92
+#: src/gnometeca/catalogview.py:297 src/gnometeca/metaform.py:306
+#: src/gnometeca/ui/metadata.py:86
 msgid "Edición"
 msgstr "Editing"
 
-#: src/gnometeca/catalogview.py:180 src/gnometeca/metaform.py:218
-#: src/gnometeca/ui/catalog.py:548 src/gnometeca/ui/metadata.py:91
+#: src/gnometeca/catalogview.py:180 src/gnometeca/metaform.py:306
+#: src/gnometeca/ui/catalog.py:548 src/gnometeca/ui/metadata.py:85
 msgid "Portada"
 msgstr "Cover"
 
@@ -248,14 +248,14 @@ msgstr "Story {position}"
 msgid "Créditos de la historia original que reimprime."
 msgstr "Credits from the original story it reprints."
 
-#: src/gnometeca/catalogview.py:185 src/gnometeca/metaform.py:219
-#: src/gnometeca/ui/metadata.py:89
+#: src/gnometeca/catalogview.py:185 src/gnometeca/metaform.py:307
+#: src/gnometeca/ui/metadata.py:83
 msgid "Género"
 msgstr "Genre"
 
-#: src/gnometeca/catalogview.py:185 src/gnometeca/metaform.py:221
+#: src/gnometeca/catalogview.py:185 src/gnometeca/metaform.py:309
 #: src/gnometeca/ui/charpanel.py:24 src/gnometeca/ui/charpanel.py:47
-#: src/gnometeca/ui/metadata.py:89
+#: src/gnometeca/ui/metadata.py:83
 msgid "Personajes"
 msgstr "Characters"
 
@@ -268,14 +268,14 @@ msgid "GCD no tiene anotadas las historias ni los créditos de este número."
 msgstr "GCD has no stories or credits recorded for this issue."
 
 #: src/gnometeca/catalogview.py:265 src/gnometeca/catalogview.py:294
-#: src/gnometeca/metaform.py:220
+#: src/gnometeca/metaform.py:308
 msgid "Páginas"
 msgstr "Pages"
 
 #: src/gnometeca/catalogview.py:266 src/gnometeca/catalogview.py:295
-#: src/gnometeca/metaform.py:220 src/gnometeca/ui/localpanel.py:38
-#: src/gnometeca/ui/metadata.py:338 src/gnometeca/ui/metadata.py:361
-#: src/gnometeca/ui/metadata.py:671
+#: src/gnometeca/metaform.py:308 src/gnometeca/ui/localpanel.py:38
+#: src/gnometeca/ui/metadata.py:341 src/gnometeca/ui/metadata.py:364
+#: src/gnometeca/ui/metadata.py:688
 msgid "Formato"
 msgstr "Format"
 
@@ -308,8 +308,8 @@ msgstr "{title} (of {count})"
 msgid "Origen"
 msgstr "Source"
 
-#: src/gnometeca/catalogview.py:298 src/gnometeca/metaform.py:220
-#: src/gnometeca/ui/metadata.py:89 src/gnometeca/ui/settings.py:263
+#: src/gnometeca/catalogview.py:298 src/gnometeca/metaform.py:308
+#: src/gnometeca/ui/metadata.py:83 src/gnometeca/ui/settings.py:263
 msgid "Idioma"
 msgstr "Language"
 
@@ -329,7 +329,7 @@ msgstr "City"
 msgid "Depósito legal"
 msgstr "Legal deposit"
 
-#: src/gnometeca/catalogview.py:304 src/gnometeca/ui/metadata.py:425
+#: src/gnometeca/catalogview.py:304 src/gnometeca/ui/metadata.py:431
 #: src/gnometeca/ui/settings.py:108
 msgid "Créditos"
 msgstr "Credits"
@@ -365,28 +365,30 @@ msgstr ""
 "useful. If you are not sure, say so and explain what you are relying on."
 
 #: src/gnometeca/chatapps.py:43 src/gnometeca/comicinfo.py:53
-#: src/gnometeca/metaform.py:215 src/gnometeca/ui/metadata.py:360
-#: src/gnometeca/ui/metadata.py:671 src/gnometeca/ui/metadata.py:674
+#: src/gnometeca/metaform.py:303 src/gnometeca/ui/metadata.py:363
+#: src/gnometeca/ui/metadata.py:688 src/gnometeca/ui/metadata.py:692
 msgid "Título"
 msgstr "Title"
 
 #: src/gnometeca/chatapps.py:43 src/gnometeca/ui/localpanel.py:33
-#: src/gnometeca/ui/preview.py:181
+#: src/gnometeca/ui/preview.py:166
 msgid "Número"
 msgstr "Number"
 
 #: src/gnometeca/chatapps.py:43 src/gnometeca/comicinfo.py:54
-#: src/gnometeca/metaform.py:219 src/gnometeca/sources.py:42
+#: src/gnometeca/metaform.py:307 src/gnometeca/sources.py:42
 #: src/gnometeca/ui/catalog.py:548 src/gnometeca/ui/cvpanel.py:192
-#: src/gnometeca/ui/localpanel.py:33 src/gnometeca/ui/metadata.py:87
-#: src/gnometeca/ui/normalizers.py:93 src/gnometeca/ui/normalizers.py:529
-#: src/gnometeca/ui/preview.py:202
+#: src/gnometeca/ui/localpanel.py:33 src/gnometeca/ui/metadata.py:81
+#: src/gnometeca/ui/normalizers.py:101 src/gnometeca/ui/normalizers.py:257
+#: src/gnometeca/ui/preview.py:187
 msgid "Editorial"
 msgstr "Publisher"
 
 #: src/gnometeca/chatapps.py:43 src/gnometeca/comicinfo.py:54
-#: src/gnometeca/ui/identify.py:251 src/gnometeca/ui/localpanel.py:33
-#: src/gnometeca/ui/metadata.py:88 src/gnometeca/ui/preview.py:181
+#: src/gnometeca/ui/identify.py:262 src/gnometeca/ui/localpanel.py:33
+#: src/gnometeca/ui/metadata.py:82 src/gnometeca/ui/metadata.py:338
+#: src/gnometeca/ui/metadata.py:370 src/gnometeca/ui/metadata.py:688
+#: src/gnometeca/ui/normalizers.py:303 src/gnometeca/ui/preview.py:166
 msgid "Año"
 msgstr "Year"
 
@@ -442,25 +444,25 @@ msgstr ""
 "\n"
 "{USAGE}"
 
-#: src/gnometeca/collection.py:68
+#: src/gnometeca/collection.py:71
 msgid "mezcla"
 msgstr "mixed"
 
-#: src/gnometeca/collection.py:68
+#: src/gnometeca/collection.py:71
 msgid "incompleta"
 msgstr "incomplete"
 
-#: src/gnometeca/collection.py:68
+#: src/gnometeca/collection.py:71
 msgid "sin total"
 msgstr "no total"
 
-#: src/gnometeca/collection.py:69
+#: src/gnometeca/collection.py:72
 msgid "completa"
 msgstr "complete"
 
-#: src/gnometeca/comicinfo.py:53 src/gnometeca/metaform.py:217
-#: src/gnometeca/ui/localpanel.py:34 src/gnometeca/ui/metadata.py:419
-#: src/gnometeca/ui/metadata.py:620
+#: src/gnometeca/comicinfo.py:53 src/gnometeca/metaform.py:305
+#: src/gnometeca/ui/localpanel.py:34 src/gnometeca/ui/metadata.py:425
+#: src/gnometeca/ui/metadata.py:637
 msgid "Resumen"
 msgstr "Summary"
 
@@ -726,55 +728,55 @@ msgid ""
 "En «{name}» no se ha reconocido ninguna ficha: ¿es el Official Handbook?"
 msgstr "No record was recognised in “{name}”: is it the Official Handbook?"
 
-#: src/gnometeca/identify.py:212
+#: src/gnometeca/identify.py:223
 #, python-brace-format
 msgid "{count} número"
 msgid_plural "{count} números"
 msgstr[0] "{count} issue"
 msgstr[1] "{count} issues"
 
-#: src/gnometeca/identify.py:234
+#: src/gnometeca/identify.py:245
 #, python-brace-format
 msgid "Sello: {brand}"
 msgstr "Imprint: {brand}"
 
-#: src/gnometeca/identify.py:308 src/gnometeca/identify.py:358
+#: src/gnometeca/identify.py:320 src/gnometeca/identify.py:380
 #, python-brace-format
 msgid "{pages} págs."
 msgstr "{pages} pp."
 
-#: src/gnometeca/identify.py:327
+#: src/gnometeca/identify.py:344
 msgid "Número único"
 msgstr "One-shot"
 
-#: src/gnometeca/identify.py:409
+#: src/gnometeca/identify.py:502
 msgid "Buscando en tu colección…"
 msgstr "Searching your collection…"
 
-#: src/gnometeca/identify.py:417
+#: src/gnometeca/identify.py:510
 msgid "Leyendo código de barras…"
 msgstr "Reading barcode…"
 
-#: src/gnometeca/identify.py:424
+#: src/gnometeca/identify.py:517
 msgid "Consultando Grand Comics Database…"
 msgstr "Querying Grand Comics Database…"
 
-#: src/gnometeca/identify.py:431
+#: src/gnometeca/identify.py:524
 msgid ""
 "Configura la clave de ComicVine o importa el volcado de GCD (pestaña "
 "Ajustes)."
 msgstr "Set the ComicVine key or import the GCD dump (Settings tab)."
 
-#: src/gnometeca/identify.py:433
+#: src/gnometeca/identify.py:526
 msgid "Escribe el título del cómic para buscarlo."
 msgstr "Type the comic's title to search for it."
 
-#: src/gnometeca/identify.py:458
+#: src/gnometeca/identify.py:551
 #, python-brace-format
 msgid "Consultando ComicVine: «{text}»…"
 msgstr "Querying ComicVine: \"{text}\"…"
 
-#: src/gnometeca/identify.py:465
+#: src/gnometeca/identify.py:558
 #, python-brace-format
 msgid "Comparando con ComicVine ({index}/{len}): «{get}»…"
 msgstr "Comparing with ComicVine ({index}/{len}): \"{get}\"…"
@@ -807,169 +809,194 @@ msgstr "invalid image"
 msgid "imagen enorme"
 msgstr "huge image"
 
-#: src/gnometeca/metadata.py:107
+#: src/gnometeca/metadata.py:132
 msgid "No hay metadatos que deshacer."
 msgstr "There is no metadata to undo."
 
-#: src/gnometeca/metadata.py:118
+#: src/gnometeca/metadata.py:143
 msgid "el archivo ya no está en esa ruta"
 msgstr "the file is no longer at that path"
 
-#: src/gnometeca/metadata.py:121
+#: src/gnometeca/metadata.py:146
 msgid "se ha modificado desde entonces"
 msgstr "it has been modified since"
 
-#: src/gnometeca/metaform.py:215 src/gnometeca/ui/metadata.py:87
-#: src/gnometeca/ui/normalizers.py:90 src/gnometeca/ui/normalizers.py:526
+#: src/gnometeca/metaform.py:113
+msgid ""
+"Créditos, género y personajes: de la ficha del número en GCD (los de alguna "
+"historia, de la original reimpresa)."
+msgstr ""
+"Credits, genre and characters: from the issue's record on GCD (those of some "
+"story, from the reprinted original)."
+
+#: src/gnometeca/metaform.py:115
+msgid "Créditos, género y personajes: de la ficha del número en GCD."
+msgstr "Credits, genre and characters: from the issue's record on GCD."
+
+#: src/gnometeca/metaform.py:120
+msgid ""
+"Créditos, personajes, equipos y lugares: de la ficha del número en ComicVine."
+msgstr ""
+"Credits, characters, teams and locations: from the issue's record on "
+"ComicVine."
+
+#: src/gnometeca/metaform.py:136
+#, python-brace-format
+msgid ""
+"Guion, lápiz, tinta y color: de las fichas USA de los originales que recoge "
+"este ejemplar{years}."
+msgstr ""
+"Script, pencils, inks and colors: from the USA records of the originals this "
+"issue collects{years}."
+
+#: src/gnometeca/metaform.py:139
+#, python-brace-format
+msgid ""
+"Revisa: de {titles} no se pudo saber qué historias son las de este ejemplar, "
+"y se han incluido todas."
+msgstr ""
+"Check: for {titles} it could not be determined which stories are the ones in "
+"this issue, and all of them were included."
+
+#: src/gnometeca/metaform.py:143
+#, python-brace-format
+msgid "No se pudo leer la ficha USA de: {titles}."
+msgstr "Could not read the USA record of: {titles}."
+
+#: src/gnometeca/metaform.py:147
+#, python-brace-format
+msgid ""
+"No se pudieron consultar las fichas USA (guion, lápiz, tinta y color): "
+"{usa_error}"
+msgstr ""
+"Could not query the USA records (script, pencils, inks and colors): "
+"{usa_error}"
+
+#: src/gnometeca/metaform.py:303 src/gnometeca/ui/metadata.py:81
+#: src/gnometeca/ui/normalizers.py:99 src/gnometeca/ui/normalizers.py:255
 msgid "Volumen"
 msgstr "Volume"
 
-#: src/gnometeca/metaform.py:215 src/gnometeca/ui/identify.py:248
-#: src/gnometeca/ui/metadata.py:336 src/gnometeca/ui/metadata.py:356
-#: src/gnometeca/ui/metadata.py:671 src/gnometeca/ui/normalizers.py:94
-#: src/gnometeca/ui/normalizers.py:576
+#: src/gnometeca/metaform.py:303 src/gnometeca/ui/identify.py:259
+#: src/gnometeca/ui/metadata.py:336 src/gnometeca/ui/metadata.py:359
+#: src/gnometeca/ui/metadata.py:688 src/gnometeca/ui/normalizers.py:102
+#: src/gnometeca/ui/normalizers.py:297
 msgid "Nº"
 msgstr "No."
 
-#: src/gnometeca/metaform.py:215
+#: src/gnometeca/metaform.py:303
 msgid "Total"
 msgstr "Total"
 
-#: src/gnometeca/metaform.py:216
+#: src/gnometeca/metaform.py:304
 msgid "Serie alternativa"
 msgstr "Alternate series"
 
-#: src/gnometeca/metaform.py:216
+#: src/gnometeca/metaform.py:304
 msgid "Nº alternativo"
 msgstr "Alternate no."
 
-#: src/gnometeca/metaform.py:216
+#: src/gnometeca/metaform.py:304
 msgid "Total alternativo"
 msgstr "Alternate total"
 
-#: src/gnometeca/metaform.py:217 src/gnometeca/ui/metadata.py:90
+#: src/gnometeca/metaform.py:305 src/gnometeca/ui/metadata.py:84
 #: src/gnometeca/ui/rpgrecordview.py:107
 msgid "Notas"
 msgstr "Notes"
 
-#: src/gnometeca/metaform.py:219 src/gnometeca/ui/metadata.py:87
-#: src/gnometeca/ui/normalizers.py:94 src/gnometeca/ui/normalizers.py:530
+#: src/gnometeca/metaform.py:307 src/gnometeca/ui/metadata.py:81
+#: src/gnometeca/ui/normalizers.py:102 src/gnometeca/ui/normalizers.py:258
 msgid "Sello"
 msgstr "Imprint"
 
-#: src/gnometeca/metaform.py:219
+#: src/gnometeca/metaform.py:307
 msgid "Web"
 msgstr "Web"
 
-#: src/gnometeca/metaform.py:220
+#: src/gnometeca/metaform.py:308
 msgid "Blanco y negro"
 msgstr "Black and white"
 
-#: src/gnometeca/metaform.py:221 src/gnometeca/ui/metadata.py:396
+#: src/gnometeca/metaform.py:309 src/gnometeca/ui/metadata.py:402
 msgid "Manga"
 msgstr "Manga"
 
-#: src/gnometeca/metaform.py:221
+#: src/gnometeca/metaform.py:309
 msgid "Equipos"
 msgstr "Teams"
 
-#: src/gnometeca/metaform.py:221
+#: src/gnometeca/metaform.py:309
 msgid "Lugares"
 msgstr "Locations"
 
-#: src/gnometeca/metaform.py:222
+#: src/gnometeca/metaform.py:310
 msgid "Escaneo"
 msgstr "Scan"
 
-#: src/gnometeca/metaform.py:222
+#: src/gnometeca/metaform.py:310
 msgid "Arco"
 msgstr "Arc"
 
-#: src/gnometeca/metaform.py:222
+#: src/gnometeca/metaform.py:310
 msgid "Nº del arco"
 msgstr "Arc no."
 
-#: src/gnometeca/metaform.py:222 src/gnometeca/ui/rpgrecordview.py:117
+#: src/gnometeca/metaform.py:310 src/gnometeca/ui/rpgrecordview.py:117
 msgid "Grupo"
 msgstr "Group"
 
-#: src/gnometeca/metaform.py:223
+#: src/gnometeca/metaform.py:311
 msgid "Edad"
 msgstr "Age"
 
-#: src/gnometeca/metaform.py:223
+#: src/gnometeca/metaform.py:311
 msgid "Valoración"
 msgstr "Rating"
 
-#: src/gnometeca/metaform.py:223
+#: src/gnometeca/metaform.py:311
 msgid "Protagonista"
 msgstr "Main character"
 
-#: src/gnometeca/metaform.py:224
+#: src/gnometeca/metaform.py:312
 msgid "Reseña"
 msgstr "Review"
 
-#: src/gnometeca/metaform.py:267
+#: src/gnometeca/metaform.py:355
 #, python-brace-format
 msgid "#{number} de {count}"
 msgstr "#{number} of {count}"
 
-#: src/gnometeca/metaform.py:272
+#: src/gnometeca/metaform.py:360
 #, python-brace-format
 msgid "Vol. {volume}"
 msgstr "Vol. {volume}"
 
-#: src/gnometeca/metaform.py:301
+#: src/gnometeca/metaform.py:389
 msgid "Categoría"
 msgstr "Category"
 
-#: src/gnometeca/metaform.py:303 src/gnometeca/ui/rpgrecordview.py:240
+#: src/gnometeca/metaform.py:391 src/gnometeca/ui/rpgrecordview.py:240
 #: src/gnometeca/ui/rpgrecordview.py:1184
 msgid "Tipo"
 msgstr "Type"
 
-#: src/gnometeca/metaform.py:305 src/gnometeca/ui/metadata.py:394
+#: src/gnometeca/metaform.py:393 src/gnometeca/ui/metadata.py:400
 msgid "Franquicia"
 msgstr "Franchise"
 
-#: src/gnometeca/metaform.py:309
+#: src/gnometeca/metaform.py:397
 msgid "Etiquetas"
 msgstr "Tags"
 
-#: src/gnometeca/naming.py:34
+#: src/gnometeca/naming.py:33
 #, python-brace-format
 msgid "Variable desconocida: {desconocidas}. Disponibles: {disponibles}."
 msgstr "Unknown variable: {desconocidas}. Available: {disponibles}."
 
-#: src/gnometeca/naming.py:39
+#: src/gnometeca/naming.py:38
 msgid "Hay una llave {{ o }} sin cerrar en el patrón."
 msgstr "There is an unclosed {{ or }} in the pattern."
-
-#: src/gnometeca/originals.py:25
-#, python-brace-format
-msgid "{issues} números"
-msgstr "{issues} issues"
-
-#: src/gnometeca/originals.py:33
-msgid "Escribe el título original."
-msgstr "Type the original title."
-
-#: src/gnometeca/originals.py:43
-msgid "Indica al menos el número inicial."
-msgstr "Enter at least the first issue number."
-
-#: src/gnometeca/originals.py:51
-msgid "ComicVine no tiene fecha de portada para esos números."
-msgstr "ComicVine has no cover date for those issues."
-
-#: src/gnometeca/originals.py:72
-msgid "Esa serie no lista números con ficha."
-msgstr "That series lists no issues with a record."
-
-#: src/gnometeca/originals.py:104
-#, python-brace-format
-msgid "La ficha del número {number} no dice los años de sus originales."
-msgstr "The record of issue {number} does not give the years of its originals."
 
 #: src/gnometeca/personas.py:57
 #, python-brace-format
@@ -1249,7 +1276,7 @@ msgstr "The assistant is taking too long to answer."
 msgid "Preguntar a {name}"
 msgstr "Ask {name}"
 
-#: src/gnometeca/ui/assistant.py:18 src/gnometeca/ui/preview.py:83
+#: src/gnometeca/ui/assistant.py:18 src/gnometeca/ui/preview.py:68
 #, python-brace-format
 msgid "Volver a {name}"
 msgstr "Back to {name}"
@@ -1346,11 +1373,11 @@ msgstr ""
 
 #: src/gnometeca/ui/backup.py:124 src/gnometeca/ui/backup.py:170
 #: src/gnometeca/ui/backup.py:270 src/gnometeca/ui/confirm.py:20
-#: src/gnometeca/ui/extractor.py:344 src/gnometeca/ui/handbook.py:791
-#: src/gnometeca/ui/identify.py:549 src/gnometeca/ui/library.py:283
-#: src/gnometeca/ui/library.py:285 src/gnometeca/ui/metadata.py:446
-#: src/gnometeca/ui/normalizers.py:139 src/gnometeca/ui/normalizers.py:245
-#: src/gnometeca/ui/normalizers.py:402 src/gnometeca/ui/normalizers.py:593
+#: src/gnometeca/ui/extractor.py:344 src/gnometeca/ui/fillcollection.py:140
+#: src/gnometeca/ui/handbook.py:791 src/gnometeca/ui/identify.py:560
+#: src/gnometeca/ui/library.py:295 src/gnometeca/ui/library.py:297
+#: src/gnometeca/ui/metadata.py:215 src/gnometeca/ui/metadata.py:453
+#: src/gnometeca/ui/normalizers.py:138 src/gnometeca/ui/normalizers.py:326
 #: src/gnometeca/ui/rpgrecordview.py:2188
 #: src/gnometeca/ui/rpgrecordview.py:2286 src/gnometeca/ui/taller.py:1349
 msgid "Cancelar"
@@ -1457,7 +1484,7 @@ msgid "ninguna copia (no había datos)"
 msgstr "no backup (there was no data)"
 
 #: src/gnometeca/ui/catalog.py:123 src/gnometeca/ui/shelfview.py:141
-#: src/gnometeca/ui/window.py:123
+#: src/gnometeca/ui/window.py:124
 msgid "Colección"
 msgstr "Collection"
 
@@ -1545,7 +1572,7 @@ msgstr ""
 msgid "{site} no ha respondido a tiempo. Vuelve a intentarlo."
 msgstr "{site} did not respond in time. Try again."
 
-#: src/gnometeca/ui/catalog.py:269 src/gnometeca/ui/preview.py:293
+#: src/gnometeca/ui/catalog.py:269 src/gnometeca/ui/preview.py:278
 #, python-brace-format
 msgid "No se pudo consultar {site}: {error}"
 msgstr "Could not query {site}: {error}"
@@ -1631,7 +1658,8 @@ msgstr "What to search on Wikipedia"
 
 #
 #: src/gnometeca/ui/catalog.py:723 src/gnometeca/ui/cvpanel.py:62
-#: src/gnometeca/ui/replacebar.py:25
+#: src/gnometeca/ui/fillcollection.py:228
+#: src/gnometeca/ui/fillcollection.py:262 src/gnometeca/ui/replacebar.py:25
 msgid "Buscar"
 msgstr "Search"
 
@@ -1742,7 +1770,7 @@ msgid ""
 "Para consultar ComicVine hace falta tu clave de su API, que es gratuita."
 msgstr "Looking up ComicVine needs your API key, which is free."
 
-#: src/gnometeca/ui/charpanel.py:167
+#: src/gnometeca/ui/charpanel.py:167 src/gnometeca/ui/fillcollection.py:293
 msgid "Buscando…"
 msgstr "Searching…"
 
@@ -1806,51 +1834,51 @@ msgstr ""
 msgid "No se pudo abrir {app}: {error}"
 msgstr "Could not open {app}: {error}"
 
-#: src/gnometeca/ui/comic_reader.py:93 src/gnometeca/ui/extractor.py:301
-#: src/gnometeca/ui/identify.py:181 src/gnometeca/ui/viewer.py:74
+#: src/gnometeca/ui/comic_reader.py:94 src/gnometeca/ui/extractor.py:301
+#: src/gnometeca/ui/identify.py:192 src/gnometeca/ui/viewer.py:74
 msgid "Página anterior"
 msgstr "Previous page"
 
-#: src/gnometeca/ui/comic_reader.py:94 src/gnometeca/ui/extractor.py:303
-#: src/gnometeca/ui/identify.py:182 src/gnometeca/ui/viewer.py:75
+#: src/gnometeca/ui/comic_reader.py:95 src/gnometeca/ui/extractor.py:303
+#: src/gnometeca/ui/identify.py:193 src/gnometeca/ui/viewer.py:75
 msgid "Página siguiente"
 msgstr "Next page"
 
-#: src/gnometeca/ui/comic_reader.py:99
+#: src/gnometeca/ui/comic_reader.py:100
 msgid "Mostrar miniaturas"
 msgstr "Show thumbnails"
 
-#: src/gnometeca/ui/comic_reader.py:101
+#: src/gnometeca/ui/comic_reader.py:102
 msgid "Doble página"
 msgstr "Double page"
 
-#: src/gnometeca/ui/comic_reader.py:104
+#: src/gnometeca/ui/comic_reader.py:105
 msgid "Alternar página a página y scroll continuo"
 msgstr "Switch between page by page and continuous scroll"
 
-#: src/gnometeca/ui/comic_reader.py:106
+#: src/gnometeca/ui/comic_reader.py:107
 msgid "Rotar página"
 msgstr "Rotate page"
 
-#: src/gnometeca/ui/comic_reader.py:109
+#: src/gnometeca/ui/comic_reader.py:110
 msgid "Pantalla completa (F11)"
 msgstr "Full screen (F11)"
 
-#: src/gnometeca/ui/comic_reader.py:112
+#: src/gnometeca/ui/comic_reader.py:113
 msgid "Lectura de derecha a izquierda (manga)"
 msgstr "Right-to-left reading (manga)"
 
-#: src/gnometeca/ui/comic_reader.py:114
+#: src/gnometeca/ui/comic_reader.py:115
 msgid "Lupa"
 msgstr "Magnifier"
 
-#: src/gnometeca/ui/comic_reader.py:429
+#: src/gnometeca/ui/comic_reader.py:470
 #, python-brace-format
 msgid "Página {page} de {count}"
 msgstr "Page {page} of {count}"
 
 #: src/gnometeca/ui/confirm.py:11 src/gnometeca/ui/confirm.py:20
-#: src/gnometeca/ui/normalizers.py:122
+#: src/gnometeca/ui/normalizers.py:124
 msgid "Restablecer"
 msgstr "Reset"
 
@@ -1862,24 +1890,28 @@ msgstr "Reset this record?"
 msgid "No se puede deshacer. Tus imágenes se quedan."
 msgstr "This cannot be undone. Your pictures are kept."
 
-#: src/gnometeca/ui/constants.py:17
-msgid "Incompletas"
-msgstr "Incomplete"
-
-#: src/gnometeca/ui/constants.py:17 src/gnometeca/ui/identify.py:338
+#: src/gnometeca/ui/constants.py:16 src/gnometeca/ui/identify.py:349
 #: src/gnometeca/ui/library.py:56 src/gnometeca/ui/rpgrecordview.py:987
 #: src/gnometeca/ui/rpgrecordview.py:997 src/gnometeca/ui/shelfview.py:383
 #: src/gnometeca/ui/taller.py:57 src/gnometeca/ui/taller.py:651
 msgid "Todas"
 msgstr "All"
 
+#: src/gnometeca/ui/constants.py:16
+msgid "Completas"
+msgstr "Complete"
+
+#: src/gnometeca/ui/constants.py:16
+msgid "Incompletas"
+msgstr "Incomplete"
+
+#: src/gnometeca/ui/constants.py:16
+msgid "Sin total indicado"
+msgstr "No total given"
+
 #: src/gnometeca/ui/constants.py:17
 msgid "Sin todos sus metadatos"
 msgstr "Missing some metadata"
-
-#: src/gnometeca/ui/constants.py:17
-msgid "Sin total indicado"
-msgstr "No total given"
 
 #: src/gnometeca/ui/cvpanel.py:57
 #, python-brace-format
@@ -1946,11 +1978,11 @@ msgstr[1] "Issues ({count})"
 msgid "Mostrar el título bajo cada portada"
 msgstr "Show the title under each cover"
 
-#: src/gnometeca/ui/cvpanel.py:281 src/gnometeca/ui/preview.py:392
+#: src/gnometeca/ui/cvpanel.py:281 src/gnometeca/ui/preview.py:326
 msgid "Consultando…"
 msgstr "Querying…"
 
-#: src/gnometeca/ui/cvpanel.py:343 src/gnometeca/ui/preview.py:438
+#: src/gnometeca/ui/cvpanel.py:343 src/gnometeca/ui/preview.py:372
 #, python-brace-format
 msgid "Cargar más ({shown} de {total})"
 msgstr "Load more ({shown} of {total})"
@@ -1965,8 +1997,8 @@ msgstr "Load all ({remaining})"
 msgid "Cargar {count}"
 msgstr "Load {count}"
 
-#: src/gnometeca/ui/cvpanel.py:364 src/gnometeca/ui/preview.py:450
-#: src/gnometeca/ui/preview.py:481
+#: src/gnometeca/ui/cvpanel.py:364 src/gnometeca/ui/preview.py:384
+#: src/gnometeca/ui/preview.py:415
 #, python-brace-format
 msgid "No se pudo consultar: {problem}"
 msgstr "Could not query it: {problem}"
@@ -2202,8 +2234,8 @@ msgstr ""
 "{wide} × {tall} px in the preview; when you use it, it is drawn again in "
 "more detail."
 
-#: src/gnometeca/ui/extractor.py:510 src/gnometeca/ui/settings.py:614
-#: src/gnometeca/ui/settings.py:698
+#: src/gnometeca/ui/extractor.py:510 src/gnometeca/ui/metadata.py:215
+#: src/gnometeca/ui/settings.py:614 src/gnometeca/ui/settings.py:698
 msgid "Borrar"
 msgstr "Erase"
 
@@ -2258,6 +2290,130 @@ msgstr "Paint over whatever is left over; with “Restore”, whatever is missin
 #: src/gnometeca/ui/extractor.py:634
 msgid "Extrayendo la imagen…"
 msgstr "Extracting the picture…"
+
+#: src/gnometeca/ui/fillcollection.py:69
+#, python-brace-format
+msgid "No hay más archivos de cómic en {folder_name}."
+msgstr "There are no more comic files in {folder_name}."
+
+#: src/gnometeca/ui/fillcollection.py:74
+#, python-brace-format
+msgid "Buscando los números de «{series_title}»…"
+msgstr "Looking for the numbers of “{series_title}”…"
+
+#: src/gnometeca/ui/fillcollection.py:88
+#, python-brace-format
+msgid "Comprobando el número {number} ({position} de {total})…"
+msgstr "Checking number {number} ({position} of {total})…"
+
+#: src/gnometeca/ui/fillcollection.py:104
+#, python-brace-format
+msgid "No se pudieron buscar los números de «{series_title}»: {error}"
+msgstr "Could not look up the numbers of “{series_title}”: {error}"
+
+#: src/gnometeca/ui/fillcollection.py:111
+#, python-brace-format
+msgid ""
+"{matched} de {total} archivo(s) de «{folder_name}» emparejados por número."
+msgstr "{matched} of {total} file(s) in “{folder_name}” matched by number."
+
+#: src/gnometeca/ui/fillcollection.py:115 src/gnometeca/ui/identify.py:134
+msgid "Metadatos colección"
+msgstr "Collection metadata"
+
+#: src/gnometeca/ui/fillcollection.py:120
+#, python-brace-format
+msgid ""
+"«{folder_name}»: revisa cada pareja y desmarca la que no sea correcta antes "
+"de aceptar."
+msgstr ""
+"“{folder_name}”: review each pair and untick any that is wrong before "
+"accepting."
+
+#: src/gnometeca/ui/fillcollection.py:134
+#, python-brace-format
+msgid "Sin emparejar automáticamente ({count}): {names}{more}"
+msgstr "Not matched automatically ({count}): {names}{more}"
+
+#: src/gnometeca/ui/fillcollection.py:137
+msgid "Resolver los que faltan…"
+msgstr "Resolve the missing ones…"
+
+#: src/gnometeca/ui/fillcollection.py:142
+msgid "Aceptar seleccionadas"
+msgstr "Accept selected"
+
+#: src/gnometeca/ui/fillcollection.py:155
+#, python-brace-format
+msgid "Metadatos de colección escritos en {written} archivo(s)"
+msgstr "Collection metadata written to {written} file(s)"
+
+#: src/gnometeca/ui/fillcollection.py:156
+#, python-brace-format
+msgid "; {unchanged} ya estaban igual"
+msgstr "; {unchanged} were already the same"
+
+#: src/gnometeca/ui/fillcollection.py:158
+#, python-brace-format
+msgid ". {failed} fallaron."
+msgstr ". {failed} failed."
+
+#: src/gnometeca/ui/fillcollection.py:171
+#, python-brace-format
+msgid "Escribiendo… 0/{total}"
+msgstr "Writing… 0/{total}"
+
+#: src/gnometeca/ui/fillcollection.py:176 src/gnometeca/ui/metadata.py:560
+#, python-brace-format
+msgid "Escribiendo… {done}/{total}"
+msgstr "Writing… {done}/{total}"
+
+#: src/gnometeca/ui/fillcollection.py:205
+#, python-brace-format
+msgid "Nº {number}: {title}"
+msgstr "No. {number}: {title}"
+
+#: src/gnometeca/ui/fillcollection.py:209
+#: src/gnometeca/ui/fillcollection.py:277
+#, python-brace-format
+msgid "{percent:.0%} de parecido"
+msgstr "{percent:.0%} similar"
+
+#: src/gnometeca/ui/fillcollection.py:218
+msgid "Metadatos colección: pendientes"
+msgstr "Collection metadata: pending"
+
+#: src/gnometeca/ui/fillcollection.py:230
+msgid "Número:"
+msgstr "Number:"
+
+#: src/gnometeca/ui/fillcollection.py:237
+msgid "Anterior"
+msgstr "Previous"
+
+#: src/gnometeca/ui/fillcollection.py:238
+msgid "Saltar"
+msgstr "Skip"
+
+#: src/gnometeca/ui/fillcollection.py:239
+msgid "Confirmar"
+msgstr "Confirm"
+
+#: src/gnometeca/ui/fillcollection.py:254
+#, python-brace-format
+msgid "{index} de {total}: {name}"
+msgstr "{index} of {total}: {name}"
+
+#: src/gnometeca/ui/fillcollection.py:268
+#, python-brace-format
+msgid "No se pudo consultar la ficha del número {number}: {error}"
+msgstr "Could not query the record of number {number}: {error}"
+
+#: src/gnometeca/ui/fillcollection.py:270
+#: src/gnometeca/ui/fillcollection.py:289
+#, python-brace-format
+msgid "No se encontró el número {number}."
+msgstr "Number {number} was not found."
 
 #: src/gnometeca/ui/gui.py:11
 msgid "GTK 4/PyGObject no está instalado."
@@ -2731,9 +2887,10 @@ msgid ""
 "portada"
 msgstr "Ask your AI assistant (needs OpenCode) to identify the cover"
 
-#: src/gnometeca/ui/identify.py:110
-msgid "Normalizar nombre…"
-msgstr "Normalize name…"
+#: src/gnometeca/ui/identify.py:110 src/gnometeca/ui/normalizers.py:85
+#: src/gnometeca/ui/shelfview.py:515
+msgid "Normalizar nombre"
+msgstr "Normalize name"
 
 #: src/gnometeca/ui/identify.py:112
 msgid ""
@@ -2745,9 +2902,9 @@ msgstr ""
 "choose a “Collection” match to enable it). It acts on the original file, not "
 "on a copy."
 
-#: src/gnometeca/ui/identify.py:115 src/gnometeca/ui/shelfview.py:462
-msgid "Normalizar carpeta…"
-msgstr "Normalize folder…"
+#: src/gnometeca/ui/identify.py:115 src/gnometeca/ui/normalizers.py:240
+msgid "Normalizar carpeta"
+msgstr "Normalize folder"
 
 #: src/gnometeca/ui/identify.py:116
 msgid ""
@@ -2758,8 +2915,8 @@ msgstr ""
 "series to fill in its data)"
 
 #: src/gnometeca/ui/identify.py:119
-msgid "Metadatos carpeta…"
-msgstr "Folder metadata…"
+msgid "Metadatos carpeta"
+msgstr "Folder metadata"
 
 #: src/gnometeca/ui/identify.py:120
 msgid ""
@@ -2770,10 +2927,22 @@ msgstr ""
 "a folder"
 
 #: src/gnometeca/ui/identify.py:124
-msgid "Metadatos archivo…"
-msgstr "File metadata…"
+msgid "Borrar metadatos carpeta"
+msgstr "Delete folder metadata"
 
 #: src/gnometeca/ui/identify.py:125
+msgid ""
+"Quita el ComicInfo.xml entero de todos los cómics de una carpeta, para "
+"empezar de cero (se puede deshacer desde Ajustes)"
+msgstr ""
+"Removes the whole ComicInfo.xml from every comic in a folder, to start from "
+"scratch (it can be undone from Settings)"
+
+#: src/gnometeca/ui/identify.py:129
+msgid "Metadatos archivo"
+msgstr "File metadata"
+
+#: src/gnometeca/ui/identify.py:130
 msgid ""
 "Escribe el ComicInfo.xml del cómic abierto o de la coincidencia de "
 "«Colección» elegida, en el archivo original"
@@ -2781,23 +2950,31 @@ msgstr ""
 "Writes the ComicInfo.xml of the open comic, or of the chosen “Collection” "
 "match, into the original file"
 
-#: src/gnometeca/ui/identify.py:128
+#: src/gnometeca/ui/identify.py:135
+msgid ""
+"A partir de esta ficha, busca el resto de números de la serie y empareja con "
+"ellos los demás archivos de la carpeta, comparando portadas"
+msgstr ""
+"Starting from this record, finds the other numbers of the series and matches "
+"the rest of the files in the folder to them, comparing covers"
+
+#: src/gnometeca/ui/identify.py:138
 msgid "Limpiar"
 msgstr "Clear"
 
-#: src/gnometeca/ui/identify.py:129
+#: src/gnometeca/ui/identify.py:139
 msgid "Quita todos los datos: campos, resultados, portada y panel"
 msgstr "Removes all data: fields, results, cover and panel"
 
-#: src/gnometeca/ui/identify.py:154 src/gnometeca/ui/shelfview.py:202
+#: src/gnometeca/ui/identify.py:165 src/gnometeca/ui/shelfview.py:202
 msgid "Catalogar"
 msgstr "Catalog"
 
-#: src/gnometeca/ui/identify.py:156
+#: src/gnometeca/ui/identify.py:167
 msgid "Normalizar nombres y escribir metadatos"
 msgstr "Normalize names and write metadata"
 
-#: src/gnometeca/ui/identify.py:171
+#: src/gnometeca/ui/identify.py:182
 msgid ""
 "Ningún cómic abierto.\n"
 "Arrastra y suelta alguno"
@@ -2805,83 +2982,83 @@ msgstr ""
 "No comic open.\n"
 "Drag and drop one"
 
-#: src/gnometeca/ui/identify.py:196
+#: src/gnometeca/ui/identify.py:207
 msgid "ComicInfo.xml"
 msgstr "ComicInfo.xml"
 
-#: src/gnometeca/ui/identify.py:199
+#: src/gnometeca/ui/identify.py:210
 msgid "Eliminar el ComicInfo.xml de este archivo"
 msgstr "Delete this file's ComicInfo.xml"
 
-#: src/gnometeca/ui/identify.py:211 src/gnometeca/ui/rpgrecordview.py:1924
+#: src/gnometeca/ui/identify.py:222 src/gnometeca/ui/rpgrecordview.py:1924
 msgid "Datos"
 msgstr "Data"
 
-#: src/gnometeca/ui/identify.py:211
+#: src/gnometeca/ui/identify.py:222
 msgid "Resumen y notas"
 msgstr "Summary and notes"
 
-#: src/gnometeca/ui/identify.py:247
+#: src/gnometeca/ui/identify.py:258
 msgid "Título a buscar"
 msgstr "Title to search"
 
-#: src/gnometeca/ui/identify.py:249
+#: src/gnometeca/ui/identify.py:260
 msgid "Editorial / distribuidor (Panini, Planeta, Forum…)"
 msgstr "Publisher / distributor (Panini, Planeta, Forum…)"
 
-#: src/gnometeca/ui/identify.py:255
+#: src/gnometeca/ui/identify.py:266
 msgid "Buscar en ComicVine"
 msgstr "Search ComicVine"
 
-#: src/gnometeca/ui/identify.py:256
+#: src/gnometeca/ui/identify.py:267
 msgid ""
 "Busca en ComicVine con estos datos (necesita su clave gratuita, en Ajustes)"
 msgstr "Searches ComicVine with this data (needs your free key, in Settings)"
 
-#: src/gnometeca/ui/identify.py:266 src/gnometeca/ui/identify.py:290
+#: src/gnometeca/ui/identify.py:277 src/gnometeca/ui/identify.py:301
 msgid "Filtros"
 msgstr "Filters"
 
-#: src/gnometeca/ui/identify.py:270
+#: src/gnometeca/ui/identify.py:281
 msgid "Acotar por editorial y año"
 msgstr "Narrow down by publisher and year"
 
-#: src/gnometeca/ui/identify.py:290
+#: src/gnometeca/ui/identify.py:301
 #, python-brace-format
 msgid "Filtros ({count})"
 msgstr "Filters ({count})"
 
-#: src/gnometeca/ui/identify.py:309
+#: src/gnometeca/ui/identify.py:320
 msgid "Se abre en tu navegador"
 msgstr "Opens in your browser"
 
-#: src/gnometeca/ui/identify.py:310
+#: src/gnometeca/ui/identify.py:321
 #, python-brace-format
 msgid "Busca en las {SOURCES_count} webs, cada una en su pestaña"
 msgstr "Searches all {SOURCES_count} websites, each in its own tab"
 
-#: src/gnometeca/ui/identify.py:311
+#: src/gnometeca/ui/identify.py:322
 msgid "Información"
 msgstr "Information"
 
-#: src/gnometeca/ui/identify.py:313
+#: src/gnometeca/ui/identify.py:324
 msgid "Busca el ejemplar en tu navegador"
 msgstr "Search for the issue in your browser"
 
-#: src/gnometeca/ui/identify.py:315
+#: src/gnometeca/ui/identify.py:326
 #, python-brace-format
 msgid "Busca en las {SHOPS_count} tiendas, cada una en su pestaña"
 msgstr "Searches all {SHOPS_count} stores, each in its own tab"
 
-#: src/gnometeca/ui/identify.py:316
+#: src/gnometeca/ui/identify.py:327
 msgid "Comprar"
 msgstr "Buy"
 
-#: src/gnometeca/ui/identify.py:317
+#: src/gnometeca/ui/identify.py:328
 msgid "Incluir también la editorial y el año"
 msgstr "Also include the publisher and the year"
 
-#: src/gnometeca/ui/identify.py:318
+#: src/gnometeca/ui/identify.py:329
 msgid ""
 "Añade la editorial y el año a la búsqueda de las webs y de las tiendas; si "
 "no salen resultados, desmárcalo"
@@ -2889,11 +3066,11 @@ msgstr ""
 "Adds the publisher and the year to the search on the websites and stores; "
 "untick it if no results come up"
 
-#: src/gnometeca/ui/identify.py:328
+#: src/gnometeca/ui/identify.py:339
 msgid "Buscar fuera"
 msgstr "Search elsewhere"
 
-#: src/gnometeca/ui/identify.py:329
+#: src/gnometeca/ui/identify.py:340
 msgid ""
 "Abre en tu navegador la búsqueda en otras webs, en tiendas o en webs de "
 "segunda mano (Forum y Vértice ya no publican: solo se encuentran de segunda "
@@ -2903,80 +3080,80 @@ msgstr ""
 "sites (Forum and Vértice no longer publish: they can only be found second-"
 "hand)"
 
-#: src/gnometeca/ui/identify.py:350
+#: src/gnometeca/ui/identify.py:361
 #, python-brace-format
 msgid "Busca en {source_host}"
 msgstr "Search on {source_host}"
 
-#: src/gnometeca/ui/identify.py:362
+#: src/gnometeca/ui/identify.py:373
 #, python-brace-format
 msgid "Escribe un título para buscarlo en {name}."
 msgstr "Type a title to search for it on {name}."
 
-#: src/gnometeca/ui/identify.py:382
+#: src/gnometeca/ui/identify.py:393
 #, python-brace-format
 msgid "Escribe un título (o elige un resultado) para buscarlo en {name}."
 msgstr "Type a title (or choose a result) to search for it on {name}."
 
-#: src/gnometeca/ui/identify.py:390
+#: src/gnometeca/ui/identify.py:401
 msgid "Escribe un título (o elige un resultado) para buscarlo en las tiendas."
 msgstr "Type a title (or choose a result) to search for it in the stores."
 
-#: src/gnometeca/ui/identify.py:394
+#: src/gnometeca/ui/identify.py:405
 #, python-brace-format
 msgid "Abriendo la búsqueda en {SHOPS_count} tiendas, cada una en su pestaña…"
 msgstr "Opening the search in {SHOPS_count} stores, each in its own tab…"
 
-#: src/gnometeca/ui/identify.py:399
+#: src/gnometeca/ui/identify.py:410
 msgid "Escribe un título para buscarlo."
 msgstr "Type a title to search for it."
 
-#: src/gnometeca/ui/identify.py:406
+#: src/gnometeca/ui/identify.py:417
 #, python-brace-format
 msgid "Abriendo la búsqueda en {SOURCES_count} webs, cada una en su pestaña…"
 msgstr "Opening the search on {SOURCES_count} websites, each in its own tab…"
 
-#: src/gnometeca/ui/identify.py:409
+#: src/gnometeca/ui/identify.py:420
 msgid "Cómics (CBR/CBZ/CB7) e imágenes"
 msgstr "Comics (CBR/CBZ/CB7) and images"
 
-#: src/gnometeca/ui/identify.py:413
+#: src/gnometeca/ui/identify.py:424
 msgid "Abrir cómic o imagen de portada"
 msgstr "Open a comic or cover image"
 
-#: src/gnometeca/ui/identify.py:427
+#: src/gnometeca/ui/identify.py:438
 #, python-brace-format
 msgid "«{path_name}» no es un cómic (CBR, CBZ, CB7) ni una imagen."
 msgstr "\"{path_name}\" is not a comic (CBR, CBZ, CB7) or an image."
 
-#: src/gnometeca/ui/identify.py:452
+#: src/gnometeca/ui/identify.py:463
 msgid "El portapapeles no contiene un archivo que se pueda abrir."
 msgstr "The clipboard does not contain a file that can be opened."
 
-#: src/gnometeca/ui/identify.py:460
+#: src/gnometeca/ui/identify.py:471
 msgid "El portapapeles no contiene una imagen ni un cómic copiado."
 msgstr "The clipboard does not contain an image or a copied comic."
 
-#: src/gnometeca/ui/identify.py:475
+#: src/gnometeca/ui/identify.py:486
 #, python-brace-format
 msgid "Leyendo la portada de {path_name}…"
 msgstr "Reading the cover of {path_name}…"
 
-#: src/gnometeca/ui/identify.py:490
+#: src/gnometeca/ui/identify.py:501
 #, python-brace-format
 msgid "No se pudo leer la portada de {comic_name}: {error}"
 msgstr "Could not read the cover of {comic_name}: {error}"
 
-#: src/gnometeca/ui/identify.py:508
+#: src/gnometeca/ui/identify.py:519
 msgid "Doble clic para verla más grande"
 msgstr "Double-click to see it larger"
 
-#: src/gnometeca/ui/identify.py:547
+#: src/gnometeca/ui/identify.py:558
 #, python-brace-format
 msgid "¿Eliminar el ComicInfo.xml de «{target_name}»?"
 msgstr "Delete the ComicInfo.xml of “{target_name}”?"
 
-#: src/gnometeca/ui/identify.py:548
+#: src/gnometeca/ui/identify.py:559
 msgid ""
 "Se quita entero; el cómic no se toca. Se puede recuperar con «Deshacer» en "
 "Ajustes."
@@ -2984,60 +3161,60 @@ msgstr ""
 "It is removed entirely; the comic is not touched. You can recover it with "
 "“Undo” in Settings."
 
-#: src/gnometeca/ui/identify.py:549
+#: src/gnometeca/ui/identify.py:560
 msgid "Eliminar"
 msgstr "Delete"
 
-#: src/gnometeca/ui/identify.py:577
+#: src/gnometeca/ui/identify.py:588
 #, python-brace-format
 msgid "No se pudo eliminar el ComicInfo.xml de {target_name}: {error}"
 msgstr "Could not delete the ComicInfo.xml of {target_name}: {error}"
 
-#: src/gnometeca/ui/identify.py:579
+#: src/gnometeca/ui/identify.py:590
 #, python-brace-format
 msgid ""
 "ComicInfo.xml de {target_name} eliminado. «Deshacer» en Ajustes lo recupera."
 msgstr ""
 "ComicInfo.xml of {target_name} deleted. \"Undo\" in Settings restores it."
 
-#: src/gnometeca/ui/identify.py:581
+#: src/gnometeca/ui/identify.py:592
 #, python-brace-format
 msgid "{target_name} ya no tenía ComicInfo.xml."
 msgstr "{target_name} no longer had a ComicInfo.xml."
 
-#: src/gnometeca/ui/identify.py:606
+#: src/gnometeca/ui/identify.py:617
 #, python-brace-format
 msgid "No se pudo leer: {error}"
 msgstr "Could not read: {error}"
 
-#: src/gnometeca/ui/identify.py:606
+#: src/gnometeca/ui/identify.py:617
 msgid "Este archivo no tiene ComicInfo.xml."
 msgstr "This file has no ComicInfo.xml."
 
-#: src/gnometeca/ui/identify.py:731
+#: src/gnometeca/ui/identify.py:742
 #, python-brace-format
 msgid "No se pudo procesar la imagen: {error}"
 msgstr "Could not process the image: {error}"
 
-#: src/gnometeca/ui/identify.py:742
+#: src/gnometeca/ui/identify.py:753
 #, python-brace-format
 msgid "Código de barras: {outcome_barcode}"
 msgstr "Barcode: {outcome_barcode}"
 
-#: src/gnometeca/ui/identify.py:745
+#: src/gnometeca/ui/identify.py:756
 msgid "Sin resultados; prueba a corregir el título o el número."
 msgstr "No results; try correcting the title or the number."
 
-#: src/gnometeca/ui/identify.py:747
+#: src/gnometeca/ui/identify.py:758
 #, python-brace-format
 msgid "{outcome_candidates_count} candidato(s), de más a menos parecido."
 msgstr "{outcome_candidates_count} candidate(s), from most to least similar."
 
-#: src/gnometeca/ui/identify.py:755
+#: src/gnometeca/ui/identify.py:766
 msgid "Haz clic en una sugerencia para ver su ficha a la derecha."
 msgstr "Click a suggestion to see its record on the right."
 
-#: src/gnometeca/ui/identify.py:802
+#: src/gnometeca/ui/identify.py:813
 msgid ""
 "Importa el volcado de GCD o descarga el índice de Universo Marvel o de "
 "Tebeosfera (pestaña Ajustes) para buscar mientras escribes; «Buscar en "
@@ -3046,26 +3223,26 @@ msgstr ""
 "Import the GCD dump or download the Universo Marvel or Tebeosfera index "
 "(Settings tab) to search as you type; \"Search ComicVine\" queries ComicVine."
 
-#: src/gnometeca/ui/identify.py:812
+#: src/gnometeca/ui/identify.py:823
 #, python-brace-format
 msgid "{hits_count} de GCD"
 msgstr "{hits_count} from GCD"
 
-#: src/gnometeca/ui/identify.py:813
+#: src/gnometeca/ui/identify.py:824
 #, python-brace-format
 msgid "{marvel_hits_count} de Universo Marvel"
 msgstr "{marvel_hits_count} from Universo Marvel"
 
-#: src/gnometeca/ui/identify.py:814
+#: src/gnometeca/ui/identify.py:825
 #, python-brace-format
 msgid "{tebeosfera_hits_count} de Tebeosfera"
 msgstr "{tebeosfera_hits_count} from Tebeosfera"
 
-#: src/gnometeca/ui/identify.py:815
+#: src/gnometeca/ui/identify.py:826
 msgid "«Buscar en ComicVine» lo consulta también."
 msgstr "\"Search ComicVine\" queries it as well."
 
-#: src/gnometeca/ui/identify.py:821
+#: src/gnometeca/ui/identify.py:832
 #, python-brace-format
 msgid "Sin resultados para «{query}»"
 msgstr "No results for \"{query}\""
@@ -3120,7 +3297,7 @@ msgid "Series de la colección (por carpeta y metadatos):"
 msgstr "Series in the collection (by folder and metadata):"
 
 #: src/gnometeca/ui/library.py:46 src/gnometeca/ui/library.py:100
-#: src/gnometeca/ui/library.py:317 src/gnometeca/ui/library.py:319
+#: src/gnometeca/ui/library.py:330 src/gnometeca/ui/library.py:332
 msgid "Indexar / actualizar"
 msgstr "Index / update"
 
@@ -3172,24 +3349,24 @@ msgstr ""
 msgid "Añadir carpeta…"
 msgstr "Add folder…"
 
-#: src/gnometeca/ui/library.py:131
+#: src/gnometeca/ui/library.py:132
 #, python-brace-format
 msgid "{series_reports_count} serie(s) reconocidas, {incomplete} con huecos"
 msgstr "{series_reports_count} series recognized, {incomplete} with gaps"
 
-#: src/gnometeca/ui/library.py:132
+#: src/gnometeca/ui/library.py:133
 #, python-brace-format
 msgid ""
 " · se muestran las primeras {SERIES_SHOWN} de {shown_count}: afina el filtro"
 msgstr ""
 " · showing the first {SERIES_SHOWN} of {shown_count}: refine the filter"
 
-#: src/gnometeca/ui/library.py:133
+#: src/gnometeca/ui/library.py:134
 #, python-brace-format
 msgid " · {shown_count} en la lista"
 msgstr " · {shown_count} in the list"
 
-#: src/gnometeca/ui/library.py:134
+#: src/gnometeca/ui/library.py:135
 msgid ""
 ". Una carpeta suelta sin metadatos ni nombre normalizado no cuenta como "
 "serie."
@@ -3197,7 +3374,7 @@ msgstr ""
 ". A loose folder with no metadata or normalized name does not count as a "
 "series."
 
-#: src/gnometeca/ui/library.py:136
+#: src/gnometeca/ui/library.py:137
 msgid ""
 "Todavía no hay series: indexa la colección y escribe metadatos o normaliza "
 "los nombres de las carpetas."
@@ -3205,76 +3382,91 @@ msgstr ""
 "There are no series yet: index the collection and write metadata or "
 "normalize the folder names."
 
-#: src/gnometeca/ui/library.py:153 src/gnometeca/ui/localpanel.py:84
+#: src/gnometeca/ui/library.py:154 src/gnometeca/ui/localpanel.py:84
 #: src/gnometeca/ui/results.py:173
 msgid "Abrir carpeta"
 msgstr "Open folder"
 
-#: src/gnometeca/ui/library.py:167 src/gnometeca/ui/localpanel.py:106
+#: src/gnometeca/ui/library.py:168 src/gnometeca/ui/localpanel.py:106
 #, python-brace-format
 msgid "{owned} de {total}"
 msgstr "{owned} of {total}"
 
-#: src/gnometeca/ui/library.py:168 src/gnometeca/ui/localpanel.py:107
+#: src/gnometeca/ui/library.py:169 src/gnometeca/ui/localpanel.py:107
 #, python-brace-format
 msgid "{report_owned_count} números (total sin indicar)"
 msgstr "{report_owned_count} issues (total not given)"
 
-#: src/gnometeca/ui/library.py:170
+#: src/gnometeca/ui/library.py:171
 msgid "varias series en la carpeta (números repetidos): sin comprobar"
 msgstr "several series in the folder (repeated numbers): not checked"
 
-#: src/gnometeca/ui/library.py:172
+#: src/gnometeca/ui/library.py:173
 #, python-brace-format
 msgid "empieza en el {report_starts_at}"
 msgstr "starts at {report_starts_at}"
 
-#: src/gnometeca/ui/library.py:174
+#: src/gnometeca/ui/library.py:175
 msgid "faltan "
 msgstr "missing "
 
-#: src/gnometeca/ui/library.py:176 src/gnometeca/ui/localpanel.py:130
+#: src/gnometeca/ui/library.py:177 src/gnometeca/ui/localpanel.py:130
 msgid "números sueltos: no se buscan huecos sin el total"
 msgstr "loose issues: gaps are not searched for without the total"
 
-#: src/gnometeca/ui/library.py:178 src/gnometeca/ui/localpanel.py:134
+#: src/gnometeca/ui/library.py:179 src/gnometeca/ui/localpanel.py:134
 msgid "fuera de la serie: "
 msgstr "outside the series: "
 
-#: src/gnometeca/ui/library.py:178 src/gnometeca/ui/localpanel.py:134
+#: src/gnometeca/ui/library.py:179 src/gnometeca/ui/localpanel.py:134
 msgid " (¿de otra serie?)"
 msgstr " (from another series?)"
 
-#: src/gnometeca/ui/library.py:180
+#: src/gnometeca/ui/library.py:181
 msgid "repetidos: "
 msgstr "repeated: "
 
-#: src/gnometeca/ui/library.py:182 src/gnometeca/ui/localpanel.py:136
+#: src/gnometeca/ui/library.py:183 src/gnometeca/ui/localpanel.py:136
 #, python-brace-format
 msgid "{report_other} sin número entero"
 msgstr "{report_other} without an integer number"
 
-#: src/gnometeca/ui/library.py:183
+#: src/gnometeca/ui/library.py:184
 #, python-brace-format
 msgid "metadatos {report_tagged}/{report_files}"
 msgstr "metadata {report_tagged}/{report_files}"
 
-#: src/gnometeca/ui/library.py:210
+#: src/gnometeca/ui/library.py:212
 msgid "Metadatos que faltan"
 msgstr "Missing metadata"
 
-#: src/gnometeca/ui/library.py:213
+#: src/gnometeca/ui/library.py:214
 #, python-brace-format
 msgid "{count}/{total}"
 msgstr "{count}/{total}"
 
-#: src/gnometeca/ui/library.py:243 src/gnometeca/ui/rpgrecordview.py:1608
+#: src/gnometeca/ui/library.py:217
+#, python-brace-format
+msgid "nº {numbers}"
+msgstr "no. {numbers}"
+
+#: src/gnometeca/ui/library.py:221
+#, python-brace-format
+msgid "Annual nº {numbers}"
+msgstr "Annual no. {numbers}"
+
+#: src/gnometeca/ui/library.py:223
+#, python-brace-format
+msgid "Extra nº {numbers}"
+msgstr "Extra no. {numbers}"
+
+#: src/gnometeca/ui/library.py:255 src/gnometeca/ui/rpgrecordview.py:1608
 #: src/gnometeca/ui/rpgrecordview.py:1630 src/gnometeca/ui/settings.py:547
 #: src/gnometeca/ui/settings.py:591 src/gnometeca/ui/taller.py:156
 msgid "Quitar"
 msgstr "Remove"
 
-#: src/gnometeca/ui/library.py:248
+#: src/gnometeca/ui/library.py:260
 #, python-brace-format
 msgid ""
 "{total} portada(s) indexada(s). Las carpetas se recorren con subcarpetas; "
@@ -3283,19 +3475,19 @@ msgstr ""
 "{total} cover(s) indexed. Folders are scanned with their subfolders; files "
 "that are already indexed are not read again."
 
-#: src/gnometeca/ui/library.py:252
+#: src/gnometeca/ui/library.py:264
 msgid "Carpeta de cómics"
 msgstr "Comics folder"
 
-#: src/gnometeca/ui/library.py:266
+#: src/gnometeca/ui/library.py:278
 msgid "Espera a que termine la indexación (o cancélala) para quitar carpetas."
 msgstr "Wait for the indexing to finish (or cancel it) to remove folders."
 
-#: src/gnometeca/ui/library.py:279
+#: src/gnometeca/ui/library.py:291
 msgid "Añade primero alguna carpeta."
 msgstr "Add a folder first."
 
-#: src/gnometeca/ui/library.py:300
+#: src/gnometeca/ui/library.py:313
 #, python-brace-format
 msgid ""
 "Nuevas: {stats_indexed} · sin cambios: {stats_unchanged} · ilegibles: "
@@ -3306,7 +3498,7 @@ msgstr ""
 "{stats_failed} · removed: {stats_removed} · metadata read in already indexed "
 "files: {stats_refreshed}"
 
-#: src/gnometeca/ui/library.py:302
+#: src/gnometeca/ui/library.py:315
 #, python-brace-format
 msgid ""
 "\n"
@@ -3315,12 +3507,12 @@ msgstr ""
 "\n"
 "Password protected: {count} (they cannot be read)."
 
-#: src/gnometeca/ui/library.py:305
+#: src/gnometeca/ui/library.py:318
 #, python-brace-format
 msgid " (y {stats_failed} más)"
 msgstr " (and {stats_failed} more)"
 
-#: src/gnometeca/ui/library.py:306
+#: src/gnometeca/ui/library.py:319
 msgid ""
 "\n"
 "Ilegibles: "
@@ -3328,7 +3520,7 @@ msgstr ""
 "\n"
 "Unreadable: "
 
-#: src/gnometeca/ui/library.py:309
+#: src/gnometeca/ui/library.py:322
 msgid ""
 "\n"
 "Sin acceso o vacías (su índice se conserva): "
@@ -3336,18 +3528,60 @@ msgstr ""
 "\n"
 "No access or empty (their index is kept): "
 
-#: src/gnometeca/ui/library.py:312
+#: src/gnometeca/ui/library.py:325
 #, python-brace-format
 msgid "Error al indexar: {error}"
 msgstr "Error while indexing: {error}"
 
+#: src/gnometeca/ui/library.py:337
+msgid "Cerrar este resumen"
+msgstr "Close this summary"
+
+#: src/gnometeca/ui/library.py:352
+msgid "Nuevas"
+msgstr "New"
+
+#: src/gnometeca/ui/library.py:352
+msgid "Sin cambios"
+msgstr "Unchanged"
+
+#: src/gnometeca/ui/library.py:353
+msgid "Ilegibles"
+msgstr "Unreadable"
+
+#: src/gnometeca/ui/library.py:353
+msgid "Eliminadas"
+msgstr "Removed"
+
+#: src/gnometeca/ui/library.py:354
+msgid "Metadatos releídos"
+msgstr "Metadata re-read"
+
+#: src/gnometeca/ui/library.py:359
+#, python-brace-format
+msgid "Protegidos con contraseña: {count} (no se pueden leer)."
+msgstr "Password protected: {count} (they cannot be read)."
+
+#: src/gnometeca/ui/library.py:362
+#, python-brace-format
+msgid " (y {count} más)"
+msgstr " (and {count} more)"
+
+#: src/gnometeca/ui/library.py:363
+msgid "Ilegibles: "
+msgstr "Unreadable: "
+
+#: src/gnometeca/ui/library.py:367
+msgid "Sin acceso o vacías (su índice se conserva): "
+msgstr "No access or empty (their index is kept): "
+
 #: src/gnometeca/ui/localpanel.py:23 src/gnometeca/ui/localpanel.py:38
-#: src/gnometeca/ui/normalizers.py:90 src/gnometeca/ui/preview.py:181
+#: src/gnometeca/ui/normalizers.py:99 src/gnometeca/ui/preview.py:166
 #: src/gnometeca/ui/rpgrecordview.py:1878
 msgid "Nombre"
 msgstr "Name"
 
-#: src/gnometeca/ui/localpanel.py:23 src/gnometeca/ui/metadata.py:671
+#: src/gnometeca/ui/localpanel.py:23 src/gnometeca/ui/metadata.py:689
 msgid "Estado"
 msgstr "Status"
 
@@ -3439,196 +3673,190 @@ msgstr "Repeated: {numbers}"
 msgid "Según la última indexación de «Colección»."
 msgstr "As of the last indexing of “Collection”."
 
-#: src/gnometeca/ui/metadata.py:88
+#: src/gnometeca/ui/metadata.py:82
 msgid "Mes"
 msgstr "Month"
 
-#: src/gnometeca/ui/metadata.py:88
+#: src/gnometeca/ui/metadata.py:82
 msgid "Día"
 msgstr "Day"
 
-#: src/gnometeca/ui/metadata.py:88
+#: src/gnometeca/ui/metadata.py:82
 msgid "Total de números"
 msgstr "Total issues"
 
-#: src/gnometeca/ui/metadata.py:93
+#: src/gnometeca/ui/metadata.py:87
 msgid "nombre de la serie"
 msgstr "series name"
 
-#: src/gnometeca/ui/metadata.py:93
+#: src/gnometeca/ui/metadata.py:87
 msgid "Panini, Planeta…"
 msgstr "Panini, Planeta…"
 
-#: src/gnometeca/ui/metadata.py:94
+#: src/gnometeca/ui/metadata.py:88
 msgid "el impreso en el ejemplar"
 msgstr "the one printed on the issue"
 
-#: src/gnometeca/ui/metadata.py:94
+#: src/gnometeca/ui/metadata.py:88
 msgid "opcional, 01-12"
 msgstr "optional, 01-12"
 
-#: src/gnometeca/ui/metadata.py:95
+#: src/gnometeca/ui/metadata.py:89
 msgid "opcional, 01-31"
 msgstr "optional, 01-31"
 
-#: src/gnometeca/ui/metadata.py:95
+#: src/gnometeca/ui/metadata.py:89
 msgid "los que tiene la serie"
 msgstr "the ones the series has"
 
-#: src/gnometeca/ui/metadata.py:95
+#: src/gnometeca/ui/metadata.py:89
 msgid "es, en…"
 msgstr "es, en…"
 
-#: src/gnometeca/ui/metadata.py:96
+#: src/gnometeca/ui/metadata.py:90
 msgid "crimen, superhéroes…"
 msgstr "crime, superheroes…"
 
-#: src/gnometeca/ui/metadata.py:97
+#: src/gnometeca/ui/metadata.py:91
 msgid "Punisher, Micro…"
 msgstr "Punisher, Micro…"
 
-#: src/gnometeca/ui/metadata.py:97
+#: src/gnometeca/ui/metadata.py:91
 msgid "ficha de GCD u otra"
 msgstr "GCD record or another"
 
-#: src/gnometeca/ui/metadata.py:98
-msgid "años del contenido original…"
-msgstr "years of the original content…"
+#: src/gnometeca/ui/metadata.py:92
+msgid "comentarios de la edición…"
+msgstr "edition notes…"
 
-#: src/gnometeca/ui/metadata.py:98
+#: src/gnometeca/ui/metadata.py:92
 msgid "quien escribe"
 msgstr "who writes"
 
-#: src/gnometeca/ui/metadata.py:98
+#: src/gnometeca/ui/metadata.py:92
 msgid "quien dibuja"
 msgstr "who draws"
 
-#: src/gnometeca/ui/metadata.py:99
+#: src/gnometeca/ui/metadata.py:93
 msgid "quien entinta"
 msgstr "who inks"
 
-#: src/gnometeca/ui/metadata.py:99
+#: src/gnometeca/ui/metadata.py:93
 msgid "quien colorea"
 msgstr "who colors"
 
-#: src/gnometeca/ui/metadata.py:99
+#: src/gnometeca/ui/metadata.py:93
 msgid "quien rotula"
 msgstr "who letters"
 
-#: src/gnometeca/ui/metadata.py:100
+#: src/gnometeca/ui/metadata.py:94
 msgid "quien dibuja la portada"
 msgstr "who draws the cover"
 
-#: src/gnometeca/ui/metadata.py:100
+#: src/gnometeca/ui/metadata.py:94
 msgid "quien traduce"
 msgstr "who translates"
 
-#: src/gnometeca/ui/metadata.py:101
+#: src/gnometeca/ui/metadata.py:95
 msgid "quien edita"
 msgstr "who edits"
 
-#: src/gnometeca/ui/metadata.py:123
+#: src/gnometeca/ui/metadata.py:117
 msgid "(distinto en cada archivo: se deja como está)"
 msgstr "(different in each file: left as it is)"
 
-#: src/gnometeca/ui/metadata.py:146
+#: src/gnometeca/ui/metadata.py:140
 msgid "cambia"
 msgstr "changes"
 
-#: src/gnometeca/ui/metadata.py:146
+#: src/gnometeca/ui/metadata.py:140
 msgid "nuevo"
 msgstr "new"
 
-#: src/gnometeca/ui/metadata.py:149
+#: src/gnometeca/ui/metadata.py:143
 msgid "El archivo no lo tenía."
 msgstr "The file did not have it."
 
-#: src/gnometeca/ui/metadata.py:149
+#: src/gnometeca/ui/metadata.py:143
 #, python-brace-format
 msgid "Nuevo en {count} archivo(s)."
 msgstr "New in {count} file(s)."
 
-#: src/gnometeca/ui/metadata.py:152
+#: src/gnometeca/ui/metadata.py:146
 #, python-brace-format
 msgid "Ahora en el archivo: {value}"
 msgstr "Now in the file: {value}"
 
-#: src/gnometeca/ui/metadata.py:154
+#: src/gnometeca/ui/metadata.py:148
 #, python-brace-format
 msgid "Cambia en {count} archivo(s). Ahora: {value}"
 msgstr "Changes in {count} file(s). Now: {value}"
 
-#: src/gnometeca/ui/metadata.py:171
+#: src/gnometeca/ui/metadata.py:165 src/gnometeca/ui/metadata.py:194
 msgid "Carpeta con los cómics"
 msgstr "Folder with the comics"
 
-#: src/gnometeca/ui/metadata.py:184
+#: src/gnometeca/ui/metadata.py:178 src/gnometeca/ui/metadata.py:207
 #, python-brace-format
 msgid "No hay archivos de cómic directamente en {folder_name}."
 msgstr "There are no comic files directly in {folder_name}."
 
-#: src/gnometeca/ui/metadata.py:194
+#: src/gnometeca/ui/metadata.py:210
+#, python-brace-format
+msgid "¿Borrar el ComicInfo.xml del archivo de «{folder_name}»?"
+msgid_plural ""
+"¿Borrar el ComicInfo.xml de los {count} archivos de «{folder_name}»?"
+msgstr[0] "Delete the ComicInfo.xml of the file in “{folder_name}”?"
+msgstr[1] "Delete the ComicInfo.xml of the {count} files in “{folder_name}”?"
+
+#: src/gnometeca/ui/metadata.py:213
+msgid ""
+"Se quita entero de cada uno; los cómics no se tocan. Se puede recuperar con "
+"«Deshacer» en Ajustes, como cualquier otra escritura de metadatos."
+msgstr ""
+"It is removed entirely from each one; the comics themselves are not touched. "
+"You can recover it with “Undo” in Settings, like any other metadata write."
+
+#: src/gnometeca/ui/metadata.py:227
+#, python-brace-format
+msgid "Borrando metadatos de {count} archivo(s)…"
+msgstr "Deleting the metadata of {count} file(s)…"
+
+#: src/gnometeca/ui/metadata.py:230
+#, python-brace-format
+msgid "Borrando metadatos… {done}/{total}"
+msgstr "Deleting metadata… {done}/{total}"
+
+#: src/gnometeca/ui/metadata.py:242
+#, python-brace-format
+msgid "ComicInfo.xml borrado de {count} archivo(s) de «{folder_name}»."
+msgstr "ComicInfo.xml deleted from {count} file(s) in “{folder_name}”."
+
+#: src/gnometeca/ui/metadata.py:245
+msgid "«Deshacer» en Ajustes lo recupera."
+msgstr "“Undo” in Settings restores it."
+
+#: src/gnometeca/ui/metadata.py:247
+#, python-brace-format
+msgid "{count} ya no tenían."
+msgstr "{count} had none."
+
+#: src/gnometeca/ui/metadata.py:249
+#, python-brace-format
+msgid "{count} fallaron: "
+msgstr "{count} failed: "
+
+#: src/gnometeca/ui/metadata.py:254
 #, python-brace-format
 msgid "Leyendo los metadatos de {files_count} archivo(s)…"
 msgstr "Reading the metadata of {files_count} file(s)…"
 
-#: src/gnometeca/ui/metadata.py:225
+#: src/gnometeca/ui/metadata.py:285
 #, python-brace-format
 msgid "Metadatos leídos de {files_count} archivo(s)."
 msgstr "Metadata read from {files_count} file(s)."
 
-#: src/gnometeca/ui/metadata.py:256
-msgid ""
-"Créditos, género y personajes: de la ficha del número en GCD (los de alguna "
-"historia, de la original reimpresa)."
-msgstr ""
-"Credits, genre and characters: from the issue's record on GCD (those of some "
-"story, from the reprinted original)."
-
-#: src/gnometeca/ui/metadata.py:258
-msgid "Créditos, género y personajes: de la ficha del número en GCD."
-msgstr "Credits, genre and characters: from the issue's record on GCD."
-
-#: src/gnometeca/ui/metadata.py:263
-msgid ""
-"Créditos, personajes, equipos y lugares: de la ficha del número en ComicVine."
-msgstr ""
-"Credits, characters, teams and locations: from the issue's record on "
-"ComicVine."
-
-#: src/gnometeca/ui/metadata.py:277
-#, python-brace-format
-msgid ""
-"Guion, lápiz, tinta y color: de las fichas USA de los originales que recoge "
-"este ejemplar{years}."
-msgstr ""
-"Script, pencils, inks and colors: from the USA records of the originals this "
-"issue collects{years}."
-
-#: src/gnometeca/ui/metadata.py:280
-#, python-brace-format
-msgid ""
-"Revisa: de {titles} no se pudo saber qué historias son las de este ejemplar, "
-"y se han incluido todas."
-msgstr ""
-"Check: for {titles} it could not be determined which stories are the ones in "
-"this issue, and all of them were included."
-
-#: src/gnometeca/ui/metadata.py:284
-#, python-brace-format
-msgid "No se pudo leer la ficha USA de: {titles}."
-msgstr "Could not read the USA record of: {titles}."
-
-#: src/gnometeca/ui/metadata.py:288
-#, python-brace-format
-msgid ""
-"No se pudieron consultar las fichas USA (guion, lápiz, tinta y color): "
-"{usa_error}"
-msgstr ""
-"Could not query the USA records (script, pencils, inks and colors): "
-"{usa_error}"
-
-#: src/gnometeca/ui/metadata.py:315
+#: src/gnometeca/ui/metadata.py:313
 msgid "Metadatos"
 msgstr "Metadata"
 
@@ -3640,101 +3868,107 @@ msgstr "Write the metadata of this file"
 msgid "Número de ejemplar (se toma del nombre del archivo)"
 msgstr "Issue number (taken from the file name)"
 
-#: src/gnometeca/ui/metadata.py:339
+#: src/gnometeca/ui/metadata.py:339 src/gnometeca/ui/normalizers.py:304
+msgid ""
+"Año de este ejemplar (se toma de su propio ComicInfo.xml, si ya lo tiene)."
+msgstr ""
+"Year of this issue (taken from its own ComicInfo.xml, if it already has one)."
+
+#: src/gnometeca/ui/metadata.py:342
 msgid "Annual, Extra… (vacío = ejemplar regular)."
 msgstr "Annual, Extra… (empty = regular issue)."
 
-#: src/gnometeca/ui/metadata.py:342
+#: src/gnometeca/ui/metadata.py:345
 msgid "Título del ejemplar (opcional)"
 msgstr "Issue title (optional)"
 
-#: src/gnometeca/ui/metadata.py:344
+#: src/gnometeca/ui/metadata.py:347
 msgid "Resumen del ejemplar (opcional)"
 msgstr "Issue summary (optional)"
 
-#: src/gnometeca/ui/metadata.py:369 src/gnometeca/ui/metadata.py:374
-#: src/gnometeca/ui/metadata.py:377 src/gnometeca/ui/metadata.py:380
-#: src/gnometeca/ui/metadata.py:384
+#: src/gnometeca/ui/metadata.py:375 src/gnometeca/ui/metadata.py:380
+#: src/gnometeca/ui/metadata.py:383 src/gnometeca/ui/metadata.py:386
+#: src/gnometeca/ui/metadata.py:390
 msgid "(no cambiar)"
 msgstr "(no change)"
 
-#: src/gnometeca/ui/metadata.py:371
+#: src/gnometeca/ui/metadata.py:377
 msgid "Categoría (se guarda en las etiquetas)"
 msgstr "Category (saved in the tags)"
 
-#: src/gnometeca/ui/metadata.py:383
+#: src/gnometeca/ui/metadata.py:389
 msgid "No"
 msgstr "No"
 
-#: src/gnometeca/ui/metadata.py:383
+#: src/gnometeca/ui/metadata.py:389
 msgid "Sí"
 msgstr "Yes"
 
-#: src/gnometeca/ui/metadata.py:383
+#: src/gnometeca/ui/metadata.py:389
 msgid "Sí (derecha a izquierda)"
 msgstr "Yes (right to left)"
 
-#: src/gnometeca/ui/metadata.py:393
+#: src/gnometeca/ui/metadata.py:399
 msgid "Tipo (estantería visual)"
 msgstr "Type (visual shelf)"
 
-#: src/gnometeca/ui/metadata.py:425 src/gnometeca/ui/rpgrecordview.py:1862
+#: src/gnometeca/ui/metadata.py:431 src/gnometeca/ui/rpgrecordview.py:1862
 #: src/gnometeca/ui/settings.py:97
 msgid "General"
 msgstr "General"
 
-#: src/gnometeca/ui/metadata.py:426
+#: src/gnometeca/ui/metadata.py:432
 msgid "Contenido"
 msgstr "Content"
 
-#: src/gnometeca/ui/metadata.py:432
+#: src/gnometeca/ui/metadata.py:438
 #, python-brace-format
 msgid "Archivos ({count})"
 msgstr "Files ({count})"
 
-#: src/gnometeca/ui/metadata.py:447
+#: src/gnometeca/ui/metadata.py:454
 msgid "Escribir metadatos"
 msgstr "Write metadata"
 
-#: src/gnometeca/ui/metadata.py:486 src/gnometeca/ui/metadata.py:512
+#: src/gnometeca/ui/metadata.py:493 src/gnometeca/ui/metadata.py:524
 msgid "no se puede leer"
 msgstr "cannot be read"
 
-#: src/gnometeca/ui/metadata.py:488
+#: src/gnometeca/ui/metadata.py:495
 msgid "sin tocar"
 msgstr "untouched"
 
-#: src/gnometeca/ui/metadata.py:499
+#: src/gnometeca/ui/metadata.py:511
 msgid "se modifica"
 msgstr "will be modified"
 
-#: src/gnometeca/ui/metadata.py:499
+#: src/gnometeca/ui/metadata.py:511
 msgid "se crea"
 msgstr "will be created"
 
-#: src/gnometeca/ui/metadata.py:502
+#: src/gnometeca/ui/metadata.py:514
 msgid "ya está igual"
 msgstr "already the same"
 
-#: src/gnometeca/ui/metadata.py:508
+#: src/gnometeca/ui/metadata.py:520
 #, python-brace-format
 msgid "{count} campo nuevo"
 msgid_plural "{count} campos nuevos"
 msgstr[0] "{count} new field"
 msgstr[1] "{count} new fields"
 
-#: src/gnometeca/ui/metadata.py:509
+#: src/gnometeca/ui/metadata.py:521
 #, python-brace-format
 msgid "{count} campo cambia"
 msgid_plural "{count} campos cambian"
 msgstr[0] "{count} field changes"
 msgstr[1] "{count} fields change"
 
-#: src/gnometeca/ui/metadata.py:512
+#: src/gnometeca/ui/metadata.py:524
 msgid "No hay nada que cambiar."
 msgstr "There is nothing to change."
 
-#: src/gnometeca/ui/metadata.py:514
+#: src/gnometeca/ui/metadata.py:526
 #, python-brace-format
 msgid ""
 "{pending} archivo(s) se modifican · {same} ya están igual · {skipped} sin "
@@ -3743,48 +3977,43 @@ msgstr ""
 "{pending} file(s) will be modified · {same} already the same · {skipped} "
 "untouched"
 
-#: src/gnometeca/ui/metadata.py:516
+#: src/gnometeca/ui/metadata.py:528
 #, python-brace-format
 msgid "También se actualiza: {fields}."
 msgstr "Also updated: {fields}."
 
-#: src/gnometeca/ui/metadata.py:526
+#: src/gnometeca/ui/metadata.py:539
 #, python-brace-format
 msgid "Metadatos escritos en {result_written_count} archivo(s)"
 msgstr "Metadata written to {result_written_count} file(s)"
 
-#: src/gnometeca/ui/metadata.py:527
+#: src/gnometeca/ui/metadata.py:540
 #, python-brace-format
 msgid "; {result_unchanged_count} ya estaban igual"
 msgstr "; {result_unchanged_count} were already the same"
 
-#: src/gnometeca/ui/metadata.py:528
+#: src/gnometeca/ui/metadata.py:541
 #, python-brace-format
 msgid ". {result_failed_count} fallaron: "
 msgstr ". {result_failed_count} failed: "
 
-#: src/gnometeca/ui/metadata.py:531
+#: src/gnometeca/ui/metadata.py:544
 msgid "No se ha escrito nada: "
 msgstr "Nothing was written: "
 
-#: src/gnometeca/ui/metadata.py:545
-#, python-brace-format
-msgid "Escribiendo… {done}/{total}"
-msgstr "Writing… {done}/{total}"
-
-#: src/gnometeca/ui/metadata.py:583
+#: src/gnometeca/ui/metadata.py:600
 #, python-brace-format
 msgid "{page_count} páginas"
 msgstr "{page_count} pages"
 
-#: src/gnometeca/ui/metadata.py:584
+#: src/gnometeca/ui/metadata.py:601
 #, python-brace-format
 msgid "{count} archivo"
 msgid_plural "{count} archivos"
 msgstr[0] "{count} file"
 msgstr[1] "{count} files"
 
-#: src/gnometeca/ui/metadata.py:590
+#: src/gnometeca/ui/metadata.py:607
 msgid ""
 "Los metadatos se escriben en los propios archivos, no en copias (antes se "
 "verifica una copia de cada uno); cada lote se puede deshacer desde Ajustes."
@@ -3792,7 +4021,7 @@ msgstr ""
 "The metadata is written into the files themselves, not into copies (a copy "
 "of each one is verified first); each batch can be undone from Settings."
 
-#: src/gnometeca/ui/metadata.py:592
+#: src/gnometeca/ui/metadata.py:609
 msgid ""
 "Se rellena con lo que ya tienen los archivos y, en lo demás, con la serie de "
 "GCD y el nombre. Un campo vacío no se toca; si quitas un valor que todos "
@@ -3802,7 +4031,7 @@ msgstr ""
 "GCD series and the name. An empty field is not touched; if you remove a "
 "value that all of them had, it is deleted. Check what comes from GCD."
 
-#: src/gnometeca/ui/metadata.py:594
+#: src/gnometeca/ui/metadata.py:611
 msgid ""
 "Los campos marcados en verde son nuevos y los marcados en ámbar cambian lo "
 "que había: al pasar el ratón se ve el valor anterior."
@@ -3810,40 +4039,40 @@ msgstr ""
 "Fields marked in green are new and those in amber change what was there: "
 "hover over them to see the previous value."
 
-#: src/gnometeca/ui/metadata.py:599
+#: src/gnometeca/ui/metadata.py:616
 msgid "Cómo se escriben los metadatos"
 msgstr "How metadata is written"
 
-#: src/gnometeca/ui/metadata.py:606
+#: src/gnometeca/ui/metadata.py:623
 msgid "Envía a Google el resumen para traducirlo"
 msgstr "Sends the summary to Google to translate it"
 
-#: src/gnometeca/ui/metadata.py:607
+#: src/gnometeca/ui/metadata.py:624
 #, python-brace-format
 msgid "Envía al modelo «{model}» de tu asistente el resumen para traducirlo"
 msgstr "Sends the summary to your assistant's model “{model}” to translate it"
 
-#: src/gnometeca/ui/metadata.py:649
+#: src/gnometeca/ui/metadata.py:666
 msgid "Formato de todos:"
 msgstr "Format for all:"
 
-#: src/gnometeca/ui/metadata.py:649 src/gnometeca/ui/shelfview.py:433
+#: src/gnometeca/ui/metadata.py:666 src/gnometeca/ui/shelfview.py:433
 msgid "Regular"
 msgstr "Regular"
 
-#: src/gnometeca/ui/metadata.py:650
+#: src/gnometeca/ui/metadata.py:667
 msgid "Deja vacía la casilla Formato de todos los archivos de la lista"
 msgstr "Leaves the Format box empty for every file in the list"
 
-#: src/gnometeca/ui/metadata.py:651
+#: src/gnometeca/ui/metadata.py:668
 msgid "Título de todos:"
 msgstr "Title for all:"
 
-#: src/gnometeca/ui/metadata.py:651 src/gnometeca/ui/metadata.py:653
+#: src/gnometeca/ui/metadata.py:668 src/gnometeca/ui/metadata.py:670
 msgid "Sin título"
 msgstr "No title"
 
-#: src/gnometeca/ui/metadata.py:652
+#: src/gnometeca/ui/metadata.py:669
 msgid ""
 "Escribe «Sin título» en la casilla Título de todos los archivos de la lista: "
 "así no sale como metadato que falta"
@@ -3851,15 +4080,15 @@ msgstr ""
 "Writes “No title” in the Title box of every file in the list, so it is not "
 "reported as missing metadata"
 
-#: src/gnometeca/ui/metadata.py:654
+#: src/gnometeca/ui/metadata.py:671
 msgid "Resumen de todos:"
 msgstr "Summary for all:"
 
-#: src/gnometeca/ui/metadata.py:654 src/gnometeca/ui/metadata.py:656
+#: src/gnometeca/ui/metadata.py:671 src/gnometeca/ui/metadata.py:673
 msgid "Sin resumen"
 msgstr "No summary"
 
-#: src/gnometeca/ui/metadata.py:655
+#: src/gnometeca/ui/metadata.py:672
 msgid ""
 "Escribe «Sin resumen» en el Resumen de todos los archivos de la lista: así "
 "no sale como metadato que falta"
@@ -3867,44 +4096,40 @@ msgstr ""
 "Writes “No summary” in the Summary of every file in the list, so it is not "
 "reported as missing metadata"
 
-#: src/gnometeca/ui/metadata.py:671
+#: src/gnometeca/ui/metadata.py:688
 msgid "Archivo"
 msgstr "File"
 
-#: src/gnometeca/ui/metadata.py:686
+#: src/gnometeca/ui/metadata.py:704
 msgid "Resumen del ejemplar"
 msgstr "Issue summary"
 
-#: src/gnometeca/ui/metadata.py:698
+#: src/gnometeca/ui/metadata.py:716
 msgid "Deshaciendo…"
 msgstr "Undoing…"
 
-#: src/gnometeca/ui/metadata.py:712 src/gnometeca/ui/normalizers.py:713
+#: src/gnometeca/ui/metadata.py:730 src/gnometeca/ui/normalizers.py:449
 #, python-brace-format
 msgid "No se pudo deshacer: {error}"
 msgstr "Could not undo: {error}"
 
-#: src/gnometeca/ui/metadata.py:714
+#: src/gnometeca/ui/metadata.py:732
 #, python-brace-format
 msgid ""
 "Deshecho el último lote: {result_restored_count} archivo(s) restaurados."
 msgstr "Last batch undone: {result_restored_count} file(s) restored."
 
-#: src/gnometeca/ui/metadata.py:716
+#: src/gnometeca/ui/metadata.py:734
 #, python-brace-format
 msgid " {result_skipped_count} omitidos: "
 msgstr " {result_skipped_count} skipped: "
 
-#: src/gnometeca/ui/normalizers.py:76 src/gnometeca/ui/shelfview.py:515
-msgid "Normalizar nombre"
-msgstr "Normalize name"
-
-#: src/gnometeca/ui/normalizers.py:81
+#: src/gnometeca/ui/normalizers.py:90
 #, python-brace-format
 msgid "<b>Archivo:</b> {markup_escape_text}"
 msgstr "<b>File:</b> {markup_escape_text}"
 
-#: src/gnometeca/ui/normalizers.py:84
+#: src/gnometeca/ui/normalizers.py:93
 #, python-brace-format
 msgid ""
 "En {target_parent}. Se renombra este mismo archivo, no una copia; se puede "
@@ -3913,70 +4138,52 @@ msgstr ""
 "In {target_parent}. This same file is renamed, not a copy; it can be undone "
 "from Settings."
 
-#: src/gnometeca/ui/normalizers.py:90
+#: src/gnometeca/ui/normalizers.py:99
 msgid "serie u OneShot"
 msgstr "series or OneShot"
 
-#: src/gnometeca/ui/normalizers.py:90 src/gnometeca/ui/normalizers.py:526
+#: src/gnometeca/ui/normalizers.py:99 src/gnometeca/ui/normalizers.py:255
 msgid "8 → «Volumen 8»"
 msgstr "8 → \"Volumen 8\""
 
-#: src/gnometeca/ui/normalizers.py:91 src/gnometeca/ui/normalizers.py:527
-msgid "Contenido [años]"
-msgstr "Content [years]"
-
-#: src/gnometeca/ui/normalizers.py:91
-msgid "años del material original: 1991 o 1991-1993"
-msgstr "years of the original material: 1991 or 1991-1993"
-
-#: src/gnometeca/ui/normalizers.py:92 src/gnometeca/ui/normalizers.py:528
+#: src/gnometeca/ui/normalizers.py:100 src/gnometeca/ui/normalizers.py:256
 msgid "Edición (años)"
 msgstr "Edition (years)"
 
-#: src/gnometeca/ui/normalizers.py:92
+#: src/gnometeca/ui/normalizers.py:100
 msgid "años de la edición que tienes"
 msgstr "years of the edition you have"
 
-#: src/gnometeca/ui/normalizers.py:93 src/gnometeca/ui/normalizers.py:529
+#: src/gnometeca/ui/normalizers.py:101 src/gnometeca/ui/normalizers.py:257
 msgid "quién la publica: Planeta DeAgostini, Panini…"
 msgstr "who publishes it: Planeta DeAgostini, Panini…"
 
-#: src/gnometeca/ui/normalizers.py:94
+#: src/gnometeca/ui/normalizers.py:102
 msgid "solo el que ves impreso en el ejemplar"
 msgstr "only the one you see printed on the issue"
 
-#: src/gnometeca/ui/normalizers.py:94
+#: src/gnometeca/ui/normalizers.py:102
 msgid "opcional"
 msgstr "optional"
 
-#: src/gnometeca/ui/normalizers.py:95 src/gnometeca/ui/normalizers.py:523
+#: src/gnometeca/ui/normalizers.py:103 src/gnometeca/ui/normalizers.py:252
 #: src/gnometeca/ui/settings.py:639
 msgid "(ninguna)"
 msgstr "(none)"
 
-#: src/gnometeca/ui/normalizers.py:97 src/gnometeca/ui/normalizers.py:526
+#: src/gnometeca/ui/normalizers.py:105 src/gnometeca/ui/normalizers.py:255
 msgid "Bandera"
 msgstr "Flag"
 
-#: src/gnometeca/ui/normalizers.py:106 src/gnometeca/ui/normalizers.py:540
-msgid ""
-"Buscar en ComicVine: los años originales, a partir del título original y los "
-"números"
-msgstr ""
-"Search ComicVine: the original years, from the original title and the numbers"
-
-#: src/gnometeca/ui/normalizers.py:112
+#: src/gnometeca/ui/normalizers.py:115
 msgid ""
 "El sello y los años vienen de GCD, transcritos por otro colaborador: "
-"compruébalos con el ejemplar. El año real del contenido en ediciones "
-"españolas no se sabe solo: ponlo tú o búscalo con el botón de ComicVine."
+"compruébalos con el ejemplar."
 msgstr ""
 "The imprint and the years come from GCD, transcribed by another contributor: "
-"check them against the issue. The real year of the content in Spanish "
-"editions cannot be worked out on its own: enter it yourself or look it up "
-"with the ComicVine button."
+"check them against the issue."
 
-#: src/gnometeca/ui/normalizers.py:118
+#: src/gnometeca/ui/normalizers.py:120
 msgid "Patrón del archivo (variables: "
 msgstr "File pattern (variables: "
 
@@ -3984,220 +4191,77 @@ msgstr "File pattern (variables: "
 msgid "Nombre resultante:"
 msgstr "Resulting name:"
 
-#: src/gnometeca/ui/normalizers.py:140
+#: src/gnometeca/ui/normalizers.py:139
 msgid "Renombrar"
 msgstr "Rename"
 
 #: src/gnometeca/ui/normalizers.py:164
-msgid ""
-"Sin años del contenido: el nombre llevará solo (años de la edición). Si más "
-"adelante los averiguas, se completa volviendo a normalizar."
-msgstr ""
-"No content years: the name will only carry (edition years). If you find them "
-"out later, it is completed by normalizing again."
-
-#: src/gnometeca/ui/normalizers.py:168
 msgid "El nombre resultante está vacío."
 msgstr "The resulting name is empty."
 
-#: src/gnometeca/ui/normalizers.py:170
+#: src/gnometeca/ui/normalizers.py:166
 msgid "Es el nombre que ya tiene."
 msgstr "That is the name it already has."
 
-#: src/gnometeca/ui/normalizers.py:172
+#: src/gnometeca/ui/normalizers.py:168
 msgid "Ya existe un archivo con ese nombre en la carpeta; no se sobrescribe."
 msgstr ""
 "A file with that name already exists in the folder; it will not be "
 "overwritten."
 
-#: src/gnometeca/ui/normalizers.py:184
+#: src/gnometeca/ui/normalizers.py:180
 #, python-brace-format
 msgid "No se pudo renombrar: {error}"
 msgstr "Could not rename: {error}"
 
-#: src/gnometeca/ui/normalizers.py:192
+#: src/gnometeca/ui/normalizers.py:188
 #, python-brace-format
 msgid "Renombrado: {target_name} → {new_name}"
 msgstr "Renamed: {target_name} → {new_name}"
 
-#: src/gnometeca/ui/normalizers.py:222
-msgid ""
-"Desde Universo Marvel: los originales del primer y del último número de la "
-"serie"
-msgstr ""
-"From Universo Marvel: the originals of the first and last issue of the series"
-
-#: src/gnometeca/ui/normalizers.py:231 src/gnometeca/ui/normalizers.py:381
-msgid "Años del material original"
-msgstr "Years of the original material"
-
-#: src/gnometeca/ui/normalizers.py:237
-msgid ""
-"Elige tu serie en Universo Marvel y mira sus números. Solo se consultan a "
-"fondo el que marques como primero y el que marques como último, con los "
-"originales que recogen."
-msgstr ""
-"Choose your series in Universo Marvel and see its issues. Only the ones you "
-"mark as first and last are looked up in full, with the originals they "
-"collect."
-
-#: src/gnometeca/ui/normalizers.py:240 src/gnometeca/ui/normalizers.py:526
-msgid "Nombre (serie)"
-msgstr "Name (series)"
-
-#: src/gnometeca/ui/normalizers.py:246
-msgid "Ver sus números"
-msgstr "See its issues"
-
-#: src/gnometeca/ui/normalizers.py:247 src/gnometeca/ui/normalizers.py:403
-msgid "Usar estos años"
-msgstr "Use these years"
-
-#: src/gnometeca/ui/normalizers.py:278
-msgid "Descarga antes el índice de Universo Marvel (pestaña Ajustes)."
-msgstr "Download the Universo Marvel index first (Settings tab)."
-
-#: src/gnometeca/ui/normalizers.py:280
-msgid "No hay ninguna serie con ese nombre."
-msgstr "There is no series with that name."
-
-#: src/gnometeca/ui/normalizers.py:310
-msgid "Consultando la lista de números…"
-msgstr "Looking up the list of issues…"
-
-#: src/gnometeca/ui/normalizers.py:335
-msgid "Primero"
-msgstr "First"
-
-#: src/gnometeca/ui/normalizers.py:335
-msgid "Último"
-msgstr "Last"
-
-#: src/gnometeca/ui/normalizers.py:345
-#, python-brace-format
-msgid ""
-"{count} números. Revisa cuál es el primero y cuál el último (un anual puede "
-"cerrar la serie)."
-msgstr ""
-"{count} issues. Check which is the first and which the last (an annual may "
-"close the series)."
-
-#: src/gnometeca/ui/normalizers.py:355
-msgid "Consultando el primer y el último número…"
-msgstr "Looking up the first and last issues…"
-
-#: src/gnometeca/ui/normalizers.py:363
-#, python-brace-format
-msgid ""
-"Años del contenido: {years} (originales de «{title}» en Universo Marvel)."
-msgstr "Content years: {years} (originals of “{title}” on Universo Marvel)."
-
-#: src/gnometeca/ui/normalizers.py:387
-msgid ""
-"Escribe el título original (en inglés) y los números americanos que recoge "
-"la edición; los años salen de las fechas de portada de ComicVine."
-msgstr ""
-"Type the original title (in English) and the American issue numbers the "
-"edition collects; the years come from ComicVine's cover dates."
-
-#: src/gnometeca/ui/normalizers.py:389
-msgid "Título original, p. ej. Captain Marvel"
-msgstr "Original title, e.g. Captain Marvel"
-
-#: src/gnometeca/ui/normalizers.py:390
-msgid "Nº inicial"
-msgstr "First no."
-
-#: src/gnometeca/ui/normalizers.py:392
-msgid "Nº final (opcional)"
-msgstr "Last no. (optional)"
-
-#: src/gnometeca/ui/normalizers.py:393
-msgid "Buscar series"
-msgstr "Search series"
-
-#: src/gnometeca/ui/normalizers.py:413
-msgid ""
-"Necesitas la clave gratuita de ComicVine (pestaña Ajustes) para esta "
-"búsqueda."
-msgstr "You need the free ComicVine key (Settings tab) for this search."
-
-#: src/gnometeca/ui/normalizers.py:427
-#, python-brace-format
-msgid "{found_count} serie(s). Elige la que recoge tu edición."
-msgstr "{found_count} series. Choose the one your edition collects."
-
-#: src/gnometeca/ui/normalizers.py:428
-msgid ""
-"ComicVine no encuentra esa serie: prueba con el título original en inglés."
-msgstr "ComicVine cannot find that series: try the original title in English."
-
-#: src/gnometeca/ui/normalizers.py:433
-msgid "Buscando en ComicVine…"
-msgstr "Searching ComicVine…"
-
-#: src/gnometeca/ui/normalizers.py:450
-msgid "Consultando las fechas de portada…"
-msgstr "Looking up the cover dates…"
-
-#: src/gnometeca/ui/normalizers.py:463
-#, python-brace-format
-msgid ""
-"Años del contenido: {years} (portadas de {volume_name} {volume_start_year} "
-"en ComicVine)."
-msgstr ""
-"Content years: {years} (covers of {volume_name} {volume_start_year} on "
-"ComicVine)."
-
-#: src/gnometeca/ui/normalizers.py:484
+#: src/gnometeca/ui/normalizers.py:213
 msgid "Carpeta de la serie"
 msgstr "Series folder"
 
-#: src/gnometeca/ui/normalizers.py:497
+#: src/gnometeca/ui/normalizers.py:226
 #, python-brace-format
 msgid "No hay archivos CBR/CBZ directamente en {folder_name}."
 msgstr "There are no CBR/CBZ files directly in {folder_name}."
 
-#: src/gnometeca/ui/normalizers.py:510
-msgid "Normalizar carpeta"
-msgstr "Normalize folder"
-
-#: src/gnometeca/ui/normalizers.py:516
+#: src/gnometeca/ui/normalizers.py:246
 #, python-brace-format
 msgid "<b>Carpeta:</b> {markup_escape_text}  ({files_count} archivos)"
 msgstr "<b>Folder:</b> {markup_escape_text}  ({files_count} files)"
 
-#: src/gnometeca/ui/normalizers.py:527
-msgid "años del material original: 1999-2001"
-msgstr "years of the original material: 1999-2001"
+#: src/gnometeca/ui/normalizers.py:255
+msgid "Nombre (serie)"
+msgstr "Name (series)"
 
-#: src/gnometeca/ui/normalizers.py:528
+#: src/gnometeca/ui/normalizers.py:256
 msgid "2000-2002; 2011- si sigue publicándose"
 msgstr "2000-2002; 2011- if it is still being published"
 
-#: src/gnometeca/ui/normalizers.py:530
+#: src/gnometeca/ui/normalizers.py:258
 msgid "solo el que ves impreso en los ejemplares"
 msgstr "only the one you see printed on the issues"
 
-#: src/gnometeca/ui/normalizers.py:548
+#: src/gnometeca/ui/normalizers.py:269
 msgid ""
 "Nombre, país, años de la serie y sello vienen de GCD (transcritos por otro "
-"colaborador): compruébalos. Los años del contenido original no se saben "
-"solos: ponlos tú o búscalos en ComicVine."
+"colaborador): compruébalos."
 msgstr ""
 "The name, country, series years and imprint come from GCD (transcribed by "
-"another contributor): check them. The years of the original content cannot "
-"be worked out on their own: enter them yourself or look them up on ComicVine."
+"another contributor): check them."
 
-#: src/gnometeca/ui/normalizers.py:553
+#: src/gnometeca/ui/normalizers.py:274
 msgid "Patrón de la carpeta:"
 msgstr "Folder pattern:"
 
-#: src/gnometeca/ui/normalizers.py:557
+#: src/gnometeca/ui/normalizers.py:278
 msgid "Patrón de los archivos:"
 msgstr "Pattern for the files:"
 
-#: src/gnometeca/ui/normalizers.py:561
+#: src/gnometeca/ui/normalizers.py:282
 #, python-brace-format
 msgid ""
 "La carpeta no lleva {numero}. Si el patrón de los archivos lo lleva, el "
@@ -4210,80 +4274,80 @@ msgstr ""
 "plus “ #01”, “ #02”… The number each name already has is used, so gaps are "
 "kept."
 
-#: src/gnometeca/ui/normalizers.py:566
+#: src/gnometeca/ui/normalizers.py:287
 msgid "Carpeta resultante:"
 msgstr "Resulting folder:"
 
-#: src/gnometeca/ui/normalizers.py:573
+#: src/gnometeca/ui/normalizers.py:294
 msgid "Renombrar este archivo"
 msgstr "Rename this file"
 
-#: src/gnometeca/ui/normalizers.py:577
+#: src/gnometeca/ui/normalizers.py:298
 msgid "Número de ejemplar de este archivo"
 msgstr "Issue number of this file"
 
-#: src/gnometeca/ui/normalizers.py:594
+#: src/gnometeca/ui/normalizers.py:327
 msgid "Renombrar carpeta y archivos"
 msgstr "Rename folder and files"
 
-#: src/gnometeca/ui/normalizers.py:621
+#: src/gnometeca/ui/normalizers.py:354
 msgid "El nombre de la carpeta resultante está vacío."
 msgstr "The resulting folder name is empty."
 
-#: src/gnometeca/ui/normalizers.py:623
+#: src/gnometeca/ui/normalizers.py:356
 #, python-brace-format
 msgid "Ya existe una carpeta llamada «{new_folder_name}»."
 msgstr "A folder named \"{new_folder_name}\" already exists."
 
-#: src/gnometeca/ui/normalizers.py:634
+#: src/gnometeca/ui/normalizers.py:367
 msgid "(no se renombra)"
 msgstr "(not renamed)"
 
-#: src/gnometeca/ui/normalizers.py:637
+#: src/gnometeca/ui/normalizers.py:370
 msgid "Sin número"
 msgstr "No number"
 
-#: src/gnometeca/ui/normalizers.py:638
+#: src/gnometeca/ui/normalizers.py:371
 #, python-brace-format
 msgid "{name}: escribe su número o exclúyelo."
 msgstr "{name}: enter its number or exclude it."
 
-#: src/gnometeca/ui/normalizers.py:641
+#: src/gnometeca/ui/normalizers.py:374
 msgid "Nombre vacío"
 msgstr "Empty name"
 
-#: src/gnometeca/ui/normalizers.py:650
+#: src/gnometeca/ui/normalizers.py:385
 msgid "Nombre demasiado largo"
 msgstr "Name too long"
 
-#: src/gnometeca/ui/normalizers.py:651
+#: src/gnometeca/ui/normalizers.py:386
 msgid ""
 "El nombre de los archivos es demasiado largo para el sistema de archivos."
 msgstr "The file names are too long for the file system."
 
-#: src/gnometeca/ui/normalizers.py:654
+#: src/gnometeca/ui/normalizers.py:389
 msgid "revisa el número"
 msgstr "check the number"
 
-#: src/gnometeca/ui/normalizers.py:661
+#: src/gnometeca/ui/normalizers.py:396
 msgid "Repetido"
 msgstr "Duplicate"
 
-#: src/gnometeca/ui/normalizers.py:662
+#: src/gnometeca/ui/normalizers.py:397
 #, python-brace-format
 msgid "Hay varios archivos con el número de «{r}»."
 msgstr "Several files have the number of \"{r}\"."
 
-#: src/gnometeca/ui/normalizers.py:664
+#: src/gnometeca/ui/normalizers.py:399
 msgid "Ya existe"
 msgstr "Already exists"
 
-#: src/gnometeca/ui/normalizers.py:665
+#: src/gnometeca/ui/normalizers.py:400
 #, python-brace-format
 msgid "«{r}» ya existe y no forma parte del lote."
 msgstr "\"{r}\" already exists and is not part of the batch."
 
-#: src/gnometeca/ui/normalizers.py:667
+#: src/gnometeca/ui/normalizers.py:402
 #, python-brace-format
 msgid ""
 "{changes_count} archivo(s) se renombran · {sum} ya tienen ese nombre · "
@@ -4292,17 +4356,17 @@ msgstr ""
 "{changes_count} file(s) will be renamed · {sum} already have that name · "
 "{sum_2} untouched"
 
-#: src/gnometeca/ui/normalizers.py:668
+#: src/gnometeca/ui/normalizers.py:403
 #, python-brace-format
 msgid " (y {blocking_count} problema(s) más)"
 msgstr " (and {blocking_count} more problem(s))"
 
-#: src/gnometeca/ui/normalizers.py:679
+#: src/gnometeca/ui/normalizers.py:414
 #, python-brace-format
 msgid "No se pudo renombrar (no se ha cambiado nada): {error}"
 msgstr "Could not rename (nothing was changed): {error}"
 
-#: src/gnometeca/ui/normalizers.py:687
+#: src/gnometeca/ui/normalizers.py:422
 #, python-brace-format
 msgid ""
 "Carpeta renombrada a «{new_folder_name}» y {moves_count} archivo(s) "
@@ -4310,12 +4374,12 @@ msgid ""
 msgstr ""
 "Folder renamed to \"{new_folder_name}\" and {moves_count} file(s) renumbered."
 
-#: src/gnometeca/ui/normalizers.py:719
+#: src/gnometeca/ui/normalizers.py:455
 #, python-brace-format
 msgid "Deshecho: {name} → {name_2}"
 msgstr "Undone: {name} → {name_2}"
 
-#: src/gnometeca/ui/normalizers.py:720
+#: src/gnometeca/ui/normalizers.py:456
 #, python-brace-format
 msgid ""
 "Deshecho un lote de {pairs_count} renombrado(s), el último: {name} → {name_2}"
@@ -4342,19 +4406,19 @@ msgstr "Zoom in"
 msgid "Ajustar al ancho"
 msgstr "Fit width"
 
-#: src/gnometeca/ui/preview.py:89
+#: src/gnometeca/ui/preview.py:74
 msgid "Volver a la ficha"
 msgstr "Back to the record"
 
-#: src/gnometeca/ui/preview.py:94
+#: src/gnometeca/ui/preview.py:79
 msgid "Abrir en el navegador"
 msgstr "Open in browser"
 
-#: src/gnometeca/ui/preview.py:95
+#: src/gnometeca/ui/preview.py:80
 msgid "Usar esta ficha"
 msgstr "Use this record"
 
-#: src/gnometeca/ui/preview.py:96
+#: src/gnometeca/ui/preview.py:81
 msgid ""
 "Es la ficha de un ejemplar de Universo Marvel, Tebeosfera o GCD: la usa para "
 "rellenar los metadatos"
@@ -4362,27 +4426,27 @@ msgstr ""
 "It is the record of an issue from Universo Marvel, Tebeosfera or GCD: it "
 "uses it to fill in the metadata"
 
-#: src/gnometeca/ui/preview.py:99
+#: src/gnometeca/ui/preview.py:84
 msgid "Cerrar el panel"
 msgstr "Close the panel"
 
-#: src/gnometeca/ui/preview.py:104 src/gnometeca/ui/preview.py:577
+#: src/gnometeca/ui/preview.py:89 src/gnometeca/ui/preview.py:511
 msgid "Ocupar también el centro"
 msgstr "Take the centre too"
 
-#: src/gnometeca/ui/preview.py:125
+#: src/gnometeca/ui/preview.py:110
 msgid "Ficha en uso"
 msgstr "Record in use"
 
-#: src/gnometeca/ui/preview.py:126
+#: src/gnometeca/ui/preview.py:111
 msgid "La que usa «Catalogar»"
 msgstr "The one “Catalog” uses"
 
-#: src/gnometeca/ui/preview.py:129
+#: src/gnometeca/ui/preview.py:114
 msgid "Completar metadatos"
 msgstr "Complete metadata"
 
-#: src/gnometeca/ui/preview.py:163
+#: src/gnometeca/ui/preview.py:148
 msgid ""
 "Abre la ventana de metadatos con los datos de esta ficha; no se escribe nada "
 "hasta que lo confirmes"
@@ -4390,30 +4454,30 @@ msgstr ""
 "Opens the metadata window with the data of this record; nothing is written "
 "until you confirm it"
 
-#: src/gnometeca/ui/preview.py:164
+#: src/gnometeca/ui/preview.py:149
 msgid "Abre antes un cómic CBR o CBZ, o elige uno de «Colección»"
 msgstr "First open a CBR or CBZ comic, or pick one from “Collection”"
 
-#: src/gnometeca/ui/preview.py:253 src/gnometeca/ui/preview.py:706
+#: src/gnometeca/ui/preview.py:238 src/gnometeca/ui/preview.py:640
 msgid "Ficha de Grand Comics Database"
 msgstr "Grand Comics Database record"
 
-#: src/gnometeca/ui/preview.py:281
+#: src/gnometeca/ui/preview.py:266
 #, python-brace-format
 msgid "Consultando la ficha en {site}…"
 msgstr "Querying the record on {site}…"
 
-#: src/gnometeca/ui/preview.py:282
+#: src/gnometeca/ui/preview.py:267
 #, python-brace-format
 msgid "Buscando el nº {number} de «{series_title}» en {site}…"
 msgstr "Looking for no. {number} of \"{series_title}\" on {site}…"
 
-#: src/gnometeca/ui/preview.py:284
+#: src/gnometeca/ui/preview.py:269
 #, python-brace-format
 msgid "Consultando el índice de «{series_title}» en {site}…"
 msgstr "Querying the index of \"{series_title}\" on {site}…"
 
-#: src/gnometeca/ui/preview.py:296
+#: src/gnometeca/ui/preview.py:281
 #, python-brace-format
 msgid ""
 "«{series_title}» no tiene el nº {number} en {site} (o no está catalogado "
@@ -4422,33 +4486,33 @@ msgstr ""
 "\"{series_title}\" has no no. {number} on {site} (or it is not catalogued "
 "yet)."
 
-#: src/gnometeca/ui/preview.py:298
+#: src/gnometeca/ui/preview.py:283
 #, python-brace-format
 msgid "Elige un número de «{series_title}» en la lista."
 msgstr "Choose an issue of \"{series_title}\" from the list."
 
-#: src/gnometeca/ui/preview.py:300
+#: src/gnometeca/ui/preview.py:285
 msgid " Elige una de sus fichas en la lista."
 msgstr " Choose one of its records from the list."
 
-#: src/gnometeca/ui/preview.py:415
+#: src/gnometeca/ui/preview.py:349
 msgid "ComicVine no tiene números catalogados de esta serie."
 msgstr "ComicVine has no issues catalogued for this series."
 
-#: src/gnometeca/ui/preview.py:459
+#: src/gnometeca/ui/preview.py:393
 msgid "Consultando la ficha…"
 msgstr "Querying the record…"
 
-#: src/gnometeca/ui/preview.py:489
+#: src/gnometeca/ui/preview.py:423
 msgid "Ese número ya no está en ComicVine."
 msgstr "That issue is no longer on ComicVine."
 
-#: src/gnometeca/ui/preview.py:537
+#: src/gnometeca/ui/preview.py:471
 #, python-brace-format
 msgid " · {candidate_similarity:.0%} de parecido con tu portada"
 msgstr " · {candidate_similarity:.0%} similar to your cover"
 
-#: src/gnometeca/ui/preview.py:538
+#: src/gnometeca/ui/preview.py:472
 #, python-brace-format
 msgid ""
 "Ficha de {candidate_source}: {candidate_title} · {candidate_subtitle}{match}"
@@ -4456,25 +4520,25 @@ msgstr ""
 "Record from {candidate_source}: {candidate_title} · {candidate_subtitle}"
 "{match}"
 
-#: src/gnometeca/ui/preview.py:577
+#: src/gnometeca/ui/preview.py:511
 msgid "Volver a ver el centro"
 msgstr "Show the centre again"
 
-#: src/gnometeca/ui/preview.py:791
+#: src/gnometeca/ui/preview.py:725
 msgid "Ese número no está en tu índice de GCD: consultando su API pública…"
 msgstr "That issue is not in your GCD index: querying its public API…"
 
-#: src/gnometeca/ui/preview.py:807
+#: src/gnometeca/ui/preview.py:741
 #, python-brace-format
 msgid "No se pudo consultar la API pública de GCD: {problem}"
 msgstr "Could not query the GCD public API: {problem}"
 
-#: src/gnometeca/ui/preview.py:820
+#: src/gnometeca/ui/preview.py:754
 #, python-brace-format
 msgid "Ficha de GCD: {candidate_title} · {candidate_subtitle}"
 msgstr "GCD record: {candidate_title} · {candidate_subtitle}"
 
-#: src/gnometeca/ui/preview.py:844
+#: src/gnometeca/ui/preview.py:778
 msgid "Ficha de ComicVine"
 msgstr "ComicVine record"
 
@@ -6724,6 +6788,10 @@ msgstr "Annual"
 msgid "Extra"
 msgstr "Extra"
 
+#: src/gnometeca/ui/shelfview.py:462
+msgid "Normalizar carpeta…"
+msgstr "Normalize folder…"
+
 #: src/gnometeca/ui/shelfview.py:463
 msgid "Renombra esta carpeta-serie y numera los archivos de dentro"
 msgstr "Renames this series folder and numbers the files inside"
@@ -7532,11 +7600,11 @@ msgstr "Page {page_index} of {count}"
 msgid "No se pudo leer la página {index} de este archivo."
 msgstr "Could not read page {index} of this file."
 
-#: src/gnometeca/ui/window.py:121
+#: src/gnometeca/ui/window.py:122
 msgid "Identificar"
 msgstr "Identify"
 
-#: src/gnometeca/ui/window.py:124
+#: src/gnometeca/ui/window.py:125
 msgid "Ajustes"
 msgstr "Settings"
 
